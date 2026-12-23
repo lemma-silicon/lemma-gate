@@ -1,5 +1,6 @@
 *
 !lemma_gate/**
+!lemma_agent/**
 !pyproject.toml
 !README.md
 !LICENSE

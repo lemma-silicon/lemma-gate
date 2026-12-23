@@ -280,6 +280,21 @@ def test_port_only_gate_passes_and_blocks_a_leak(project, tmp_path):
     assert not answer["accepted"] and "'h'" in answer["problems"][0]
 
 
+def test_docker_build_context_holds_everything_the_image_copies():
+    root = Path(__file__).parent.parent
+    allowed = {
+        line[1:].removesuffix("/**")
+        for line in (root / ".dockerignore").read_text().splitlines()
+        if line.startswith("!")
+    }
+    copies = [
+        line.split()[1:-1]
+        for line in (root / "Dockerfile").read_text().splitlines()
+        if line.startswith("COPY ")
+    ]
+    assert copies and {name for names in copies for name in names} <= allowed
+
+
 # --------------------------------------------------------------------------- Salt
 
 
