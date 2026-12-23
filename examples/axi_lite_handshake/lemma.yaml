@@ -1,0 +1,29 @@
+version: 1
+
+top: axil_regs
+clock: aclk
+reset:
+  signal: aresetn
+  active: low
+
+rtl:
+  - rtl/axil_regs.sv
+sva:
+  - sva/axil_regs_sva.sv
+
+formal:
+  depth: 12
+  # These must exist and be reachable. Deleting one fails the gate.
+  required_covers:
+    - c_write_okay
+    - c_write_slverr
+    - c_write_backpressure
+    - c_w_before_aw
+    - c_read_written_data
+
+mutation:
+  seed: 20261223
+  held_out_fraction: 0.4
+  # Not 1.0: five mutants are equivalent to the design. README.md lists them.
+  tuning_threshold: 0.85
+  held_out_threshold: 0.85

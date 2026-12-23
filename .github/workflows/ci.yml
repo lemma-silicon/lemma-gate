@@ -1,0 +1,51 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install '.[dev]'
+      - run: ruff check . && ruff format --check .
+      - run: pytest -m "not eda"
+
+  # The published action, on the reference example.
+  action:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./
+        with:
+          config: examples/axi_lite_handshake/lemma.yaml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: attestation
+          path: |
+            lemma-out/attestation.json
+            lemma-out/REPORT.md
+
+  # The tests that need the EDA tools, in the image that the action uses.
+  eda:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -t lemma-gate .
+      - name: Run the EDA tests
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" --entrypoint sh lemma-gate -c '
+            set -e
+            apt-get update -qq && apt-get install -y -qq g++ make >/dev/null
+            cp -r /repo /work && cd /work
+            python3.12 -m venv /tmp/venv && /tmp/venv/bin/pip install -q ".[dev]"
+            /tmp/venv/bin/pytest -m eda -n 4 -rs'

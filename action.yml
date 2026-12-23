@@ -1,0 +1,25 @@
+name: lemma-gate
+description: Deterministic RTL formal verification gate with anti-vacuity checks and held-out mutation grading
+author: Lemma Silicon
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  config:
+    description: Path to lemma.yaml, relative to the repository root
+    default: lemma.yaml
+  out:
+    description: Output directory, relative to the repository root. It must be empty or absent.
+    default: lemma-out
+outputs:
+  verdict:
+    description: PASS or FAIL. Empty if the gate could not run.
+  attestation-sha256:
+    description: SHA-256 digest of the attestation
+runs:
+  using: docker
+  image: Dockerfile
+  entrypoint: /usr/local/bin/lemma-gate-action
+  args:
+    - ${{ inputs.config }}
+    - ${{ inputs.out }}

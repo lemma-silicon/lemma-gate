@@ -1,0 +1,7 @@
+*
+!lemma_gate/**
+!pyproject.toml
+!README.md
+!LICENSE
+!entrypoint.sh
+**/__pycache__

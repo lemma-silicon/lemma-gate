@@ -1,0 +1,47 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lemma-gate"
+version = "0.1.0"
+description = "Deterministic RTL formal verification gate with anti-vacuity checks and held-out mutation grading"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
+authors = [{ name = "Lemma Silicon" }]
+keywords = ["rtl", "systemverilog", "formal-verification", "sva", "mutation-testing", "symbiyosys"]
+classifiers = [
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Electronic Design Automation (EDA)",
+]
+dependencies = ["PyYAML>=6.0.2,<7"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "pytest-xdist>=3.6,<4", "jsonschema>=4.23,<5", "ruff>=0.8"]
+
+[project.scripts]
+lemma-gate = "lemma_gate.cli:main"
+
+[project.urls]
+Homepage = "https://lemmasilicon.dev"
+Evidence = "https://lemmasilicon.dev/evidence.html"
+Services = "https://lemmasilicon.dev/engagements.html"
+Repository = "https://github.com/lemma-silicon/lemma-gate"
+
+[tool.hatch.build.targets.wheel]
+packages = ["lemma_gate"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["eda: runs Verilator, Yosys and SymbiYosys"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
