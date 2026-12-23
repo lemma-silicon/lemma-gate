@@ -6,9 +6,10 @@ ARG SUITE_RELEASE=2026-12-09
 ARG SUITE_SHA256_AMD64=47d45d058469b7b6b7ca0cdbaa2c9c8ce4f381b3b08271f6b2df91c77ec8b964
 ARG SUITE_SHA256_ARM64=17d5da1c23d4339a3425faf30da9ba86d8ed5624659680e4080600ccb13b05d2
 
-# Ubuntu 24.04 ships Python 3.12. Verilator's launcher is a Perl script.
+# Ubuntu 24.04 ships Python 3.12. Verilator's launcher is a Perl script and its
+# generated Makefile invokes python3 (for verilator_includer).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl git perl python3.12 python3.12-venv \
+ && apt-get install -y --no-install-recommends ca-certificates curl git perl python3 python3.12 python3.12-venv \
  && rm -rf /var/lib/apt/lists/*
 
 # Place-and-route, VHDL and waveform tools are not used here, so they are not unpacked.

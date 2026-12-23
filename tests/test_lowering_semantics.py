@@ -51,7 +51,11 @@ def test_lowered_properties_fail_in_the_same_cycles(tmp_path):
     source = module("native", "\n".join(plain)) + module("lowered", lowered) + BENCH
     (tmp_path / "tb.sv").write_text(source)
     build = "verilator --binary --assert -Wno-fatal -Wno-lint -O0 -j 2 --top-module tb tb.sv"
-    subprocess.run(build.split(), cwd=tmp_path, check=True, capture_output=True)
+    r = subprocess.run(build.split(), cwd=tmp_path, capture_output=True, text=True)
+    if r.returncode != 0:
+        raise AssertionError(
+            f"verilator failed ({r.returncode})\nSTDOUT:\n{r.stdout}\nSTDERR:\n{r.stderr}"
+        )
     done = subprocess.run(["obj_dir/Vtb"], cwd=tmp_path, check=True, capture_output=True, text=True)
 
     failures = {"native": set(), "lowered": set()}
