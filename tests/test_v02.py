@@ -171,6 +171,35 @@ def test_stub_has_the_ports_and_no_body():
         ports.stub("module old (a, b); input a; output b; endmodule", "old")
 
 
+def test_port_and_checker_names():
+    header = (
+        "module m #(parameter int W = 2) (input clk, input p::t_t [W-1:0] a, b, output logic "
+        "[3:0] o [W], input logic [1:0] d = f(1, x)); endmodule"
+    )
+    assert ports.port_names(header, "m") == {"clk", "a", "b", "o", "d"}
+    text = "bind m chk #(.W(2)) u_one (.*); bind m chk u_two (.*);"
+    assert ports.bound_instances({"k.sv": text}) == {"u_one", "u_two"}
+
+
+@pytest.mark.eda
+def test_a_trace_shows_no_internal_signal(project, tmp_path):
+    design = RTL.replace(
+        "  assign in_ready = !out_valid;",
+        "  logic secret;\n  assign secret = out_valid;\n  assign in_ready = !secret;",
+    )
+    false = checker(f"a_false: assert property ({AT} in_valid |=> !out_valid);", "proposal")
+    seen = {}
+    for flag in (False, True):
+        config = project(port_only_sva=flag, design=design)
+        session = AgentSession(config, tmp_path / str(flag), jobs=2)
+        assert session.propose_sva(false)["accepted"]
+        session.evaluate_tuning()
+        seen[flag] = set(session.counterexample_feedback()["failed_assertions"][0]["signals"])
+    assert "secret" in seen[False] and "secret" not in seen[True]
+    assert {"in_valid", "out_valid", "u_proposal.in_valid"} <= seen[True]
+    assert all("." in name or name in ports.port_names(RTL, "slot") for name in seen[True])
+
+
 @pytest.mark.parametrize(
     ("text", "problem"),
     [

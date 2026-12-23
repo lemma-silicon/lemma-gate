@@ -294,7 +294,21 @@ class AgentSession:
         trace = (
             read_vcd(traces[0], failure["step"]) if traces else {"first_cycle": 0, "signals": {}}
         )
+        if self._config.port_only_sva:
+            trace["signals"] = self._visible(trace["signals"])
         return {key: failure[key] for key in ("assertion", "location", "step")} | trace
+
+    def _visible(self, signals: dict) -> dict:
+        """Keep the ports and the checkers. The trace also holds the inside of the design."""
+        source = ports.top_source(self._config).read_text(encoding="utf-8")
+        names = ports.port_names(source, self._config.top)
+        files = [p.read_text(encoding="utf-8") for p in self._config.sva] + [self._proposal or ""]
+        checkers = ports.bound_instances({str(i): text for i, text in enumerate(files)})
+        return {
+            name: values
+            for name, values in signals.items()
+            if (name.split(".")[0] in checkers if "." in name else name.split("[")[0] in names)
+        }
 
     def _describe(self, result: dict) -> dict:
         mutant = next(m for m in self._bank.tuning if m.id == result["id"])

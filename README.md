@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: lemma-silicon/lemma-gate@v0.1.0
+      - uses: lemma-silicon/lemma-gate@v0.2.0
         with:
           config: lemma.yaml
 ```
@@ -37,6 +37,7 @@ The report is added to the job summary. The image holds pinned versions of all t
 | --- | --- |
 | Lint and elaboration | Verilator `-Wall` reports anything on the RTL that is not waived, or the RTL and the SVA do not elaborate together |
 | SVA portability | The SVA uses a Yosys-only construct, such as `$anyconst`, or an assertion without a clock |
+| Port-only SVA (option) | The SVA does not elaborate against an empty module that has only the ports of the design |
 | Golden soundness | An assertion fails, is not proven for unbounded time, or was never bound to the design |
 | Non-vacuity | A cover is unreachable, a required cover is missing, or the left side of an implication can never be true |
 | Tuning kill rate | Too few visible mutants are killed |
@@ -55,6 +56,9 @@ rtl: [rtl/my_block.sv]
 sva: [sva/my_block_sva.sv]            # checker modules and their bind statements
 headers: []                           # `include files
 defines: {}
+parameters: {}                        # of the top module
+frontend: slang                       # or verilog: convert the RTL with sv2v first
+port_only_sva: false                  # true: reject SVA that uses an internal signal
 lint:
   waive: []                           # Verilator rules, for example UNUSEDSIGNAL
 formal:                               # the values below are the defaults
@@ -71,7 +75,20 @@ mutation:
   tuning_threshold: 0.9
   held_out_threshold: 0.9
   timeout: 120
+  targets: []                         # RTL files to mutate; empty means all of them
 ```
+
+### Front ends
+
+`frontend: slang` reads the RTL and the SVA with `read_slang`: packages, structs, typedefs and `bind`. lemma-gate uses the slang plugin of OSS CAD Suite, or the `read_slang` that is built into Yosys 0.67 and later if there is no plugin.
+
+`frontend: verilog` first converts the RTL to plain Verilog with [sv2v](https://github.com/zachjs/sv2v), which must be on your `PATH`. Use it if slang cannot elaborate the RTL. The SVA is still read by slang, because neither sv2v nor the Verilog reader of Yosys supports `bind` with clocked assertions.
+
+### Port-only SVA
+
+With `port_only_sva: true` the body of the top module is cut out, and the SVA must elaborate against what is left. A hierarchical name, a `bind` connection to an internal signal, or a `.*` that picks one up fails in the compiler. SVA that binds to a submodule, instantiates a design module, or hides text in `` `include `` or an unknown macro is rejected too.
+
+This shows that the assertions use the ports only. It cannot show that their author did not read the RTL.
 
 ### Which SVA you can write
 
@@ -88,7 +105,45 @@ Each mutant changes one operator: a relational, arithmetic or bitwise operator, 
 
 A high tuning rate with a low held-out rate means that the assertions were fitted to the mutants that were visible.
 
-The split can be computed by anyone who has the RTL and the seed. To keep it secret, set `LEMMA_GATE_HELD_OUT_SALT` to a random value and reveal it after grading. The report names held-out survivors, so change the seed or the salt after you have acted on them.
+Mutants that do not elaborate, or that leave the netlist unchanged (for example in a generate branch that the parameters switch off), are listed and not graded. An assertion inside the RTL never counts as a kill.
+
+The split can be computed by anyone who has the RTL and the seed. To keep it secret, set `LEMMA_GATE_HELD_OUT_SALT` to a random value of at least 16 characters and reveal it after grading. The salt is read from the environment only. It is not passed to the tools, and lemma-gate stops if it would appear in a response, a report or an attestation. The report names held-out survivors, so change the seed or the salt after you have acted on them.
+
+### Which survivors matter
+
+```sh
+lemma-gate equiv --config lemma.yaml   # after check
+```
+
+This compares each surviving mutant with the design in a miter and tries to prove that all outputs are equal in every cycle. `equivalent` means that no port-level assertion can kill it. `distinguishable` means that the assertions have a gap, or that only a value without meaning differs, such as data while `valid` is low. The result is in `equivalence.json`. The verdict and the kill rates do not change.
+
+## Hand-over to a commercial tool
+
+Every run writes `export/`: `bind_sva.sv` with your SVA as you wrote it, and the start scripts `jasper_import.tcl` and `questa_formal_import.tcl`. The SVA is checked as source text. **Neither the SVA nor the scripts were run in a commercial tool.** Expect to adapt the commands to your version.
+
+## lemma-agent
+
+`lemma-agent` writes the assertions, and lemma-gate judges them.
+
+```sh
+pip install '.[agent]'
+export LEMMA_GATE_HELD_OUT_SALT=$(openssl rand -hex 24)
+lemma-agent run --config lemma.yaml --spec spec.md --out agent-out
+```
+
+1. **Plan.** The model gets the specification, the port list and the packages you name with `--interface`. The run stops if a line of the RTL body is in that text. The answer is `verif_plan.json`.
+2. **Write.** The model writes a checker with `bind`.
+3. **Refine**, at most 4 rounds. The model sees counterexample traces, unreachable covers and surviving tuning mutants, which include the mutated line. Assertions that are false or vacuous are removed and recorded in `evidence.json`.
+4. **Seal.** The best suite is graded once on the held-out mutants. Then the bundle runs again in another process and directory, and `attestation.json` must have the same bytes.
+
+| `--provider` | Settings |
+| --- | --- |
+| `anthropic` (default) | `ant auth login`   # or set `ANTHROPIC_API_KEY`, [ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart). The default model is `claude-opus-5-6`, which needs 30-day data retention. A refused request falls back to another Claude model. |
+| `openai` | `LEMMA_AGENT_MODEL`, `LEMMA_AGENT_BASE_URL` for a local server, `LEMMA_AGENT_API_KEY` |
+| `replay` | `--transcript`: recorded answers, without a model or a network |
+| `mailbox` | `--transcript`: prompts and answers as files, for an agent or a person outside the process |
+
+`port_only_sva: true` and a salt are required. The specification and the port list go to the provider that you choose.
 
 ## Agent interface
 
@@ -107,8 +162,8 @@ The agent never grades itself. A proposal can add assertions and covers. It cann
 ## Limits
 
 - Mutants are graded up to `formal.depth`. A mutant that fails only later counts as survived.
-- Equivalent mutants are not detected and count as survived. They can only lower a kill rate, so a threshold of 1.0 is often out of reach.
-- Held-out grading does not detect assertions that copy the RTL. Such assertions kill mutants in both sets. Review them, and prefer checkers that see only the ports.
+- Equivalent mutants count as survived in the kill rates, also when `lemma-gate equiv` proves them equivalent. They can only lower a kill rate, so a threshold of 1.0 is often out of reach.
+- Held-out grading does not detect assertions that copy the RTL. Such assertions kill mutants in both sets. `port_only_sva` rules out internal signals, not a copy of the logic between the ports.
 - One clock per block. Asynchronous resets are modelled as synchronous.
 - The portability check reads the source against IEEE 1800. It has not been validated by running JasperGold, VC Formal or Questa Formal.
 - The attestation is a hash, not a signature. To show who made it, sign the file, for example with `cosign` or GitHub artifact attestations.

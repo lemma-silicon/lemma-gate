@@ -13,7 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .config import Config, ConfigError
-from .lexer import Token, match_forward, tokenize
+from .lexer import CLOSERS, OPENERS, Token, match_forward, tokenize
 from .tools import read_slang, run
 
 _NET_OR_VAR = {"wire", "tri", "var", "wand", "wor", "uwire"}
@@ -73,6 +73,39 @@ def interface(source: str, top: str) -> str:
     """The module header as written: parameters and ports, and no body."""
     tokens, first, _, close = _find_header(source, top)
     return source[tokens[first].start : tokens[close].end] + ";\nendmodule\n"
+
+
+def port_names(source: str, top: str) -> set[str]:
+    """The port names: the last identifier of each entry, outside brackets."""
+    tokens, _, opening, close = _find_header(source, top)
+    names: set[str] = set()
+    depth, last, value = 0, "", False
+    for token in tokens[opening + 1 : close + 1]:
+        depth -= token.text in CLOSERS
+        if (token.text == "," and depth == 0) or depth < 0:
+            names.add(last)
+            last, value = "", False
+        elif depth == 0 and token.text == "=":
+            value = True
+        elif depth == 0 and token.kind == "ident" and not value:
+            last = token.text
+        depth += token.text in OPENERS
+    return names - {""}
+
+
+def bound_instances(sva: dict[str, str]) -> set[str]:
+    """The instance names of the checkers: "bind top checker #(...) name (...);"."""
+    found = set()
+    for source in sva.values():
+        tokens = tokenize(source)
+        for i, token in enumerate(tokens):
+            if token.text != "bind":
+                continue
+            j = i + 3
+            if tokens[j].text == "#":
+                j = match_forward(tokens, j + 1) + 1
+            found.add(tokens[j].text)
+    return found
 
 
 def stub(source: str, top: str) -> str:

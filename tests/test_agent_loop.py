@@ -95,6 +95,11 @@ def test_context_is_blind_to_the_body(project, spec, tmp_path):
     spec.write_text(SPEC + "\nelse if (in_valid && in_ready) out_valid <= 1'b1;\n")
     with pytest.raises(context.BlindnessError, match="RTL body"):
         context.build(config, [spec], [])
+    spec.write_text(SPEC + "\nlogic [LongWidth-1:0] a_declaration;\n")
+    config.rtl[0].write_text(
+        RTL.replace("  assign", "logic [LongWidth-1:0] a_declaration;\nassign")
+    )
+    assert "a_declaration" in context.build(config, [spec], []).text  # says nothing about logic
     with pytest.raises(context.BlindnessError, match="not a package"):
         context.build(config, [], [config.rtl[0]])
 
