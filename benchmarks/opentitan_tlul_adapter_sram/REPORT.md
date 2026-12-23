@@ -102,17 +102,21 @@ It downloads the pinned files, runs the full gate in a new directory and compare
 with `attestation.json`. `--baseline` repeats the baseline, `--survivors` repeats
 `equivalence.json`, and `findings/check.py` repeats the findings.
 
-The sealed run was made on macOS. Yosys names its compiler in its version line, so the bytes of
-an attestation differ on another platform. The cross-host digest leaves out that compiler and the
-record of the container, and nothing else: not a tool release, an input or the outcome of a mutant.
+The sealed run was made on macOS. On x64 Linux, every verdict, count and mutant outcome is the
+same, and the bytes differ in two ways. Yosys names its compiler in its version line. And where a
+mutant breaks several assertions in the same cycle, the solver can show another one of them, so
+`killed_by` differs for 16 of the 181 mutants. The cross-host digest leaves out these two and the record
+of the container, and nothing else.
 
 | | SHA-256 |
 | --- | --- |
-| Sealed suite, cross-host | `73c8a158255b3b52151a23fab40b5ade7d0ae0b30337ba86cbc86ef406de9ab6` |
-| Baseline, cross-host | `31bd0eab5f41a9aaa5ce51781c194fc7ac85ccc616e35a82f5bd38d07d85c8c2` |
+| Sealed suite, cross-host | `a7485b6d10af1312671cb8e15f91f6dfb0ab3f87de260d7098e475b2fb7d357e` |
+| Attestation on x64 Linux (`attestation_sha256`) | `1ecd4a47ff5dcf169829c62f8e6f88c0e36c069afa9cbd255f6e5f249bfb6f23` |
+| Baseline, cross-host | `8266a0c92343e51192171386671316987fe12231a9c51c4fb692de53c60c685e` |
 
 The CI of this repository repeats all four steps on x64 Linux, in the image that the action uses,
-and fails if a result differs.
+and fails if a result differs. The grade must also give
+`attestation_x64_linux.json` again, byte for byte.
 
 For a commercial tool, run `fetch.py`, set `LEMMA_RTL_ROOT` to this directory, and start from
 `jasper_import.tcl` or `questa_formal_import.tcl`.
@@ -123,6 +127,7 @@ For a commercial tool, run `fetch.py`, set `LEMMA_RTL_ROOT` to this directory, a
 | --- | --- |
 | `lemma_proposal.sv`, `bind_sva.sv` | the sealed suite; the same with the environment, for other tools |
 | `attestation.json`, `gate_report.md` | the sealed grade |
+| `attestation_x64_linux.json` | the same grade, repeated by CI |
 | `baseline_attestation.json` | the grade of the baseline |
 | `verif_plan.json`, `evidence.json`, `transcript/` | plan, rejected properties, every prompt and answer |
 | `revealed_salt.txt` | the salt of the held-out split, secret until the seal |

@@ -35,15 +35,26 @@ def test_only_the_build_host_is_left_out_of_a_version_line():
 
 
 def test_cross_host_digest_ignores_the_host_and_nothing_else():
-    base = {"tools": {"yosys": OSX, "z3": "4.15"}, "verdict": "PASS"}
+    def stages(outcome, killer):
+        mutant = {"id": "m1", "outcome": outcome, "killed_by": [killer]}
+        return {"mutation": {"tuning": {"mutants": [mutant]}}}
+
+    base = {
+        "tools": {"yosys": OSX, "z3": "4.15"},
+        "verdict": "PASS",
+        "stages": stages("killed", "a_one"),
+    }
     same = report.cross_host_digest(base)
     host = {"container": {"platform": "linux-x64"}, "tools": {**base["tools"], "yosys": LINUX}}
     assert report.cross_host_digest({**base, **host}) == same
+    assert report.cross_host_digest({**base, "stages": stages("killed", "a_two")}) == same
+    assert base["stages"] == stages("killed", "a_one")  # the input is not changed
     newer = OSX.replace("0717fcbab", "0717fcbac")
     for change in (
         {"tools": {**base["tools"], "yosys": newer}},
         {"tools": {**base["tools"], "z3": "4.16"}},
         {"verdict": "FAIL"},
+        {"stages": stages("survived", "a_one")},
     ):
         assert report.cross_host_digest({**base, **change}) != same
 
@@ -64,6 +75,19 @@ def test_attestation_is_intact_and_its_inputs_are_pinned(name):
             assert pinned[path.removeprefix("opentitan/")] == digest
         else:
             assert digest in own
+
+
+def test_x64_linux_attestation_holds_the_sealed_result():
+    sealed, linux = read("attestation.json"), read("attestation_x64_linux.json")
+    assert report.digest(linux) == linux[report.DIGEST]
+    assert report.cross_host_digest(linux) == report.cross_host_digest(sealed)
+    assert linux["container"]["platform"] == "linux-x64"
+    base = linux["container"]["base_image"]
+    dockerfile = (BENCHMARK.parent.parent / "Dockerfile").read_text()
+    assert base in dockerfile and linux["container"]["oss_cad_suite_sha256"] in dockerfile
+    changed = {k for k in sealed | linux if sealed.get(k) != linux.get(k)}
+    assert {"tools", "container", report.DIGEST} <= changed
+    assert changed <= {"tools", "container", "stages", report.DIGEST}
 
 
 def test_published_files_are_the_sealed_ones():
@@ -93,6 +117,8 @@ def test_report_states_the_recorded_numbers():
     assert attestation["verdict"] == "FAIL" and "**Verdict of the gate: FAIL.**" in text
     assert equivalence["attestation_sha256"] == attestation[report.DIGEST]
     assert report.cross_host_digest(attestation) in text
+    assert report.cross_host_digest(read("baseline_attestation.json")) in text
+    assert read("attestation_x64_linux.json")[report.DIGEST] in text
     for split in ("tuning", "held_out"):
         killed, total = mutation[split]["killed"], mutation[split]["total"]
         assert f"{killed} / {total} ({killed / total:.1%}".replace("%", " %") in text

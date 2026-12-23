@@ -47,10 +47,12 @@ Exit codes: `0` the gate passed, `1` it failed, `2` it could not run. A timeout 
 
 ### Reproducibility
 
-The same inputs and tools give the same `attestation.json`, byte for byte. Between platforms one
-recorded line differs, because Yosys names the compiler that built it. The report therefore also
-gives a cross-host SHA-256, which leaves out that compiler and the container record. Tool releases,
-source commits, inputs, settings and every outcome stay in it.
+The same inputs and tools give the same `attestation.json`, byte for byte. Between platforms two
+things can differ. Yosys names the compiler that built it. And if a mutant breaks several assertions
+in the same cycle, the solver can show a counterexample to another one of them (`killed_by`). The
+report therefore also gives a cross-host SHA-256, which leaves out these two and the container
+record. Tool releases, source commits, inputs, settings, and the outcome of every property and
+mutant stay in it.
 
 In the image, the attestation records the digest of the base image and of the OSS CAD Suite
 archive. The Ubuntu packages in the image are not pinned.

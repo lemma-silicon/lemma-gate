@@ -6,6 +6,7 @@ same inputs, tools and settings give the same bytes and the same digest.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from pathlib import Path
@@ -45,14 +46,20 @@ def digest(attestation: dict) -> str:
 
 
 def cross_host_digest(attestation: dict) -> str:
-    """The digest without what names only the build host: equal results on two platforms
-    give the same value.
+    """The digest without what depends on the host: equal results on two platforms give
+    the same value.
 
-    Two things are left out: the compiler in the Yosys version line, and the record of
-    the container image. Tool releases, source commits, inputs, settings and the outcome
-    of every property and mutant stay in.
+    Three things are left out: the compiler in the Yosys version line, the record of the
+    container image, and ``killed_by``. If a mutant breaks several assertions in the same
+    cycle, the solver shows a counterexample to one of them, and the same solver release
+    can choose another one on another platform. That the mutant is killed stays in, with
+    the outcome of every property, the tool releases, the inputs and the settings.
     """
     body = {k: v for k, v in attestation.items() if k != "container"}
+    body["stages"] = copy.deepcopy(attestation["stages"])
+    for split in ("tuning", "held_out"):
+        for mutant in body["stages"]["mutation"].get(split, {}).get("mutants", []):
+            del mutant["killed_by"]
     body["tools"] = {k: without_build_host(v) for k, v in attestation["tools"].items()}
     return digest(body)
 

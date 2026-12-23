@@ -10,7 +10,8 @@ attestation.json. Exit code 0 means that the result is the recorded one.
 
 The bytes of attestation.json are the same only on the platform that wrote it, because
 the Yosys version line names its compiler. On another platform the cross-host digest is
-compared. It leaves out that compiler and the container record, and nothing else.
+compared. It leaves out that compiler, the container record, and which of several broken
+assertions the solver shows for a killed mutant. Nothing else is left out.
 """
 
 import argparse
@@ -68,6 +69,16 @@ def grade(out: Path, jobs: int, baseline: bool) -> int:
     if not same_bytes:
         for key in sorted(k for k in recorded | result if recorded.get(k) != result.get(k)):
             print(f"differs   {key}")
+        shown = [
+            {
+                m["id"]: m["killed_by"]
+                for split in ("tuning", "held_out")
+                for m in data["stages"]["mutation"][split]["mutants"]
+            }
+            for data in (recorded, result)
+        ]
+        others = sum(shown[0][i] != shown[1].get(i) for i in shown[0])
+        print(f"killed_by names another broken assertion for {others} mutant(s)")
         if recorded["tools"] != result["tools"]:
             print(f"tools     {result['tools']}")
     print(f"bytes     {'identical' if same_bytes else 'different'}")
