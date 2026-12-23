@@ -92,7 +92,7 @@ mutation:
 
 `frontend: slang` reads the RTL and the SVA with `read_slang`: packages, structs, typedefs and `bind`. lemma-gate uses the slang plugin of OSS CAD Suite, or the `read_slang` that is built into Yosys 0.67 and later if there is no plugin.
 
-`frontend: verilog` first converts the RTL to plain Verilog with [sv2v](https://github.com/zachjs/sv2v), which must be on your `PATH`. Use it if slang cannot elaborate the RTL. The SVA is still read by slang, because neither sv2v nor the Verilog reader of Yosys supports `bind` with clocked assertions.
+`frontend: verilog` first converts the RTL to plain Verilog with [sv2v](https://github.com/zachjs/sv2v), which must be on your `PATH`. The image of the GitHub Action does not contain sv2v, so this front end is for local use. Use it if slang cannot elaborate the RTL. The SVA is still read by slang, because neither sv2v nor the Verilog reader of Yosys supports `bind` with clocked assertions.
 
 ### Port-only SVA
 

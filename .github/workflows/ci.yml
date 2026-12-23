@@ -77,7 +77,7 @@ jobs:
           docker run --rm -v "$PWD:/repo:ro" -v "$PWD/out:/out" --entrypoint sh lemma-gate -c '
             set -e
             cp -r /repo/benchmarks /work && cd /work/opentitan_tlul_adapter_sram
-            /opt/lemma-gate/bin/python ${{ matrix.command }}' | tee log.txt
+            /opt/lemma-gate/bin/python ${{ matrix.command }}' 2>&1 | tee log.txt
           { echo '```'; cat log.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
         shell: bash
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

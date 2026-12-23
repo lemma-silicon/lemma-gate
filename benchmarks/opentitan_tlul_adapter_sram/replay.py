@@ -46,7 +46,11 @@ def grade(out: Path, jobs: int, baseline: bool) -> int:
             text = staged.read_text().replace(ENVIRONMENT, f"{ENVIRONMENT}  - baseline.sv\n")
             staged.write_text(text)
             shutil.copyfile(HERE / "baseline.sv", bundle / "baseline.sv")
-            result = pipeline.run_check(load(staged), out, jobs)
+            workspace = Path(scratch) / "out"
+            result = pipeline.run_check(load(staged), workspace, jobs)
+            out.mkdir(parents=True, exist_ok=True)
+            for name in ("attestation.json", "REPORT.md"):
+                shutil.copyfile(workspace / name, out / name)
         else:
             shutil.copyfile(HERE / PROPOSAL, bundle / PROPOSAL)
             result = replay(bundle, staged.name, out, jobs)
