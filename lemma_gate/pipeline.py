@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
-from . import formal, lint, mutate, portability, report, tools
+from . import export, formal, lint, mutate, portability, ports, report, salt, tools
 from .config import Config
 
-SALT_VARIABLE = "LEMMA_GATE_HELD_OUT_SALT"
 NOT_RUN = {"status": "NOT_RUN"}
 
 
@@ -22,8 +20,9 @@ class Bank:
     tuning: list[mutate.Mutant]
     held_out: list[mutate.Mutant]
     stillborn: list[mutate.Mutant]
+    inactive: list[mutate.Mutant]
     generated: int
-    salt: str
+    salted: bool  # the salt itself is not kept
 
     @property
     def commitments(self) -> dict[str, str]:
@@ -38,14 +37,14 @@ def build_bank(workspace: formal.Workspace, jobs: int) -> Bank:
     settings = config.mutation
     everything = [
         mutant
-        for path in config.rtl
+        for path in config.mutated
         for mutant in mutate.generate(path.read_text(encoding="utf-8"), config.name(path))
     ]
     drawn = mutate.select(everything, settings.seed, settings.max_mutants)
-    valid, stillborn = formal.split_stillborn(workspace, drawn, jobs)
-    salt = os.environ.get(SALT_VARIABLE, "")
-    tuning, held_out = mutate.partition(valid, settings.seed, settings.held_out_fraction, salt)
-    return Bank(tuning, held_out, stillborn, len(everything), salt)
+    valid, stillborn, inactive = formal.triage(workspace, drawn, jobs)
+    secret = salt.read()
+    tuning, held_out = mutate.partition(valid, settings.seed, settings.held_out_fraction, secret)
+    return Bank(tuning, held_out, stillborn, inactive, len(everything), bool(secret))
 
 
 def run_check(
@@ -64,6 +63,9 @@ def run_check(
     versions = tools.versions(
         (config.formal.bmc_engine, config.formal.prove_engine, config.formal.cover_engine)
     )
+    if config.frontend == "verilog":
+        versions["sv2v"] = tools.version("sv2v")
+    salt.read()  # an unusable salt stops the run before any work is done
     source = report.describe_source(config, extra_sva)
     workspace = formal.Workspace(config, out)
     written = tuple(workspace.add_proposal(name, text) for name, text in extra_sva.items())
@@ -76,6 +78,11 @@ def run_check(
     }
     progress(f"portability  {portable['status']}")
 
+    stages: dict = {}
+    if config.port_only_sva:
+        stages["port_only"] = ports.check(config, sva, workspace.path)
+        progress(f"port-only    {stages['port_only']['status']}")
+
     linted = lint.check(config, written)
     progress(f"lint         {linted['status']}")
 
@@ -86,11 +93,13 @@ def run_check(
     progress(f"non-vacuity  {golden['non_vacuity']['status']}")
 
     mutation: dict = dict(NOT_RUN)
-    if all(part["status"] == "PASS" for part in golden.values()):
+    ready = [*golden.values(), *stages.values()]
+    if all(part["status"] == "PASS" for part in ready):
         mutation = _grade(workspace, jobs, progress)
 
-    stages = {"lint": linted, "portability": portable, **golden, "mutation": mutation}
-    attestation = report.build(config, source, versions, stages)
+    stages = {"lint": linted, "portability": portable, **stages, **golden, "mutation": mutation}
+    exports = export.write(workspace.path / "export", config, sva)
+    attestation = report.build(config, source, versions, stages, exports)
     report.write(workspace.path, attestation)
     return attestation
 
@@ -100,10 +109,11 @@ def _grade(workspace: formal.Workspace, jobs: int, progress: Callable[[str], Non
     bank = build_bank(workspace, jobs)
     result: dict = {
         "seed": settings.seed,
-        "salted": bool(bank.salt),
+        "salted": bank.salted,
         "generated": bank.generated,
-        "drawn": len(bank.tuning) + len(bank.held_out) + len(bank.stillborn),
+        "drawn": sum(map(len, (bank.tuning, bank.held_out, bank.stillborn, bank.inactive))),
         "stillborn": [m.id for m in bank.stillborn],
+        "inactive": [m.id for m in bank.inactive],
         "commitments": bank.commitments,
     }
     reasons = []

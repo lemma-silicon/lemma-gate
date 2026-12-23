@@ -7,7 +7,10 @@ import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
+
+from .salt import tool_environment
 
 VERSION_COMMANDS = {
     "verilator": ["verilator", "--version"],
@@ -18,6 +21,7 @@ VERSION_COMMANDS = {
     "boolector": ["boolector", "--version"],
     "yices": ["yices-smt2", "--version"],
     "cvc5": ["cvc5", "--version"],
+    "sv2v": ["sv2v", "--version"],
 }
 REQUIRED = ("verilator", "yosys", "sby")
 
@@ -48,7 +52,7 @@ def run(command: list[str], cwd: Path, timeout: float | None = None) -> tuple[in
         done = subprocess.run(
             command, cwd=cwd, timeout=timeout, stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            encoding="utf-8", errors="replace", check=False,
+            encoding="utf-8", errors="replace", check=False, env=tool_environment(),
         )  # fmt: skip
     except FileNotFoundError as error:
         raise ToolError(f"'{command[0]}' is not on PATH") from error
@@ -57,20 +61,50 @@ def run(command: list[str], cwd: Path, timeout: float | None = None) -> tuple[in
     return done.returncode, done.stdout
 
 
+@cache
+def slang_reader() -> str:
+    """How this Yosys reads SystemVerilog: "plugin" or "built-in".
+
+    Yosys 0.67 and later can have read_slang built in. The plugin is preferred
+    if both exist, because only the plugin has the --formal option.
+    """
+    if run(["yosys", "-q", "-p", "plugin -i slang; help read_slang"], Path.cwd(), 60)[0] == 0:
+        return "plugin"
+    code, output = run(["yosys", "-p", "help read_slang"], Path.cwd(), 60)
+    if code == 0 and "read_slang [options]" in output:
+        return "built-in"
+    raise ToolError(
+        "this Yosys cannot read SystemVerilog: it has no slang plugin and no built-in read_slang "
+        "(Yosys 0.67 or later, or OSS CAD Suite)"
+    )
+
+
+def read_slang() -> list[str]:
+    """The start of a Yosys script that reads a design with its assertions."""
+    if slang_reader() == "plugin":
+        return ["plugin", "-i", "slang;", "read_slang", "--formal"]
+    # The same macros as --formal: FORMAL is defined and SYNTHESIS is not.
+    return ["read_slang", "--no-synthesis-define", "-D", "FORMAL"]
+
+
 def versions(engines: tuple[str, ...]) -> dict[str, str]:
     """Return the version line of each tool that a run uses."""
     solvers = {word for engine in engines for word in engine.split() if word in VERSION_COMMANDS}
     found = {}
     for name in (*REQUIRED, *sorted(solvers)):
-        command = VERSION_COMMANDS[name]
-        if shutil.which(command[0]) is None:
-            raise ToolError(f"'{command[0]}' is not on PATH")
-        code, output = run(command, Path.cwd(), timeout=60)
-        lines = output.strip().splitlines()
-        if code != 0 or not lines:
-            raise ToolError(f"cannot read the version of '{name}'")
-        found[name] = lines[0].strip()
+        found[name] = version(name)
     return found
+
+
+def version(name: str) -> str:
+    command = VERSION_COMMANDS[name]
+    if shutil.which(command[0]) is None:
+        raise ToolError(f"'{command[0]}' is not on PATH")
+    code, output = run(command, Path.cwd(), timeout=60)
+    lines = output.strip().splitlines()
+    if code != 0 or not lines:
+        raise ToolError(f"cannot read the version of '{name}'")
+    return lines[0].strip()
 
 
 def run_sby(job: str, cwd: Path) -> SbyResult:

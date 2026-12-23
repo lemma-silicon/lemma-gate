@@ -13,7 +13,8 @@ from pathlib import Path
 from . import __version__
 from .config import Config
 from .formal import RESET_ENVIRONMENT
-from .tools import ToolError, run
+from .salt import guard
+from .tools import ToolError, run, slang_reader
 
 SCHEMA = "lemma-gate/attestation/v1"
 DIGEST = "attestation_sha256"
@@ -27,6 +28,8 @@ LIMITS = [
     "assertions are complete.",
     "Asynchronous resets are modelled as synchronous (the SBY default), with one clock.",
     "The portability check reads the source against IEEE 1800. No commercial tool was run.",
+    "A port-only check shows that the SVA uses no internal signal. It does not show that its "
+    "author did not read the RTL.",
     "The digest shows that the content is unchanged. It is not a signature and does not "
     "show who made it.",
 ]
@@ -63,7 +66,9 @@ def _git_state(config: Config) -> tuple[str | None, bool | None]:
     return head.strip(), bool(status.strip()) if code == 0 else None
 
 
-def build(config: Config, source: dict, versions: dict[str, str], stages: dict) -> dict:
+def build(
+    config: Config, source: dict, versions: dict[str, str], stages: dict, exports: dict[str, str]
+) -> dict:
     failed = [name for name, stage in stages.items() if stage["status"] != "PASS"]
     assumptions = []
     if config.reset:
@@ -80,6 +85,10 @@ def build(config: Config, source: dict, versions: dict[str, str], stages: dict) 
         "tools": {"lemma-gate": __version__, **versions},
         "settings": {
             "depth": config.formal.depth,
+            "frontend": config.frontend,
+            "read_slang": slang_reader(),
+            "parameters": config.parameters,
+            "mutated_files": [config.name(p) for p in config.mutated],
             "engines": {
                 "bmc": config.formal.bmc_engine,
                 "prove": config.formal.prove_engine,
@@ -88,6 +97,7 @@ def build(config: Config, source: dict, versions: dict[str, str], stages: dict) 
             "generated_assumptions": assumptions,
         },
         "stages": stages,
+        "exports_sha256": exports,
         "limits": LIMITS,
         "replay": _replay(config, stages),
     }
@@ -121,8 +131,8 @@ def _replay(config: Config, stages: dict) -> list[dict]:
 
 def write(directory: Path, attestation: dict) -> None:
     text = json.dumps(attestation, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-    (directory / "attestation.json").write_text(text, encoding="utf-8")
-    (directory / "REPORT.md").write_text(render(attestation), encoding="utf-8")
+    for name, content in (("attestation.json", text), ("REPORT.md", render(attestation))):
+        (directory / name).write_text(guard(content, name), encoding="utf-8")
 
 
 def render(attestation: dict) -> str:
@@ -164,7 +174,8 @@ def render(attestation: dict) -> str:
             "",
             f"Split by {salted} (seed {mutation['seed']}). "
             f"{mutation['generated']} mutants generated, {mutation['drawn']} drawn, "
-            f"{len(mutation['stillborn'])} did not elaborate and are not counted.",
+            f"{len(mutation['stillborn'])} did not elaborate and {len(mutation['inactive'])} "
+            "gave the netlist of the design; these are not counted.",
             "",
             f"- Tuning bank: `{mutation['commitments']['tuning_sha256']}`",
             f"- Held-out bank: `{mutation['commitments']['held_out_sha256']}`",
@@ -179,6 +190,12 @@ def render(attestation: dict) -> str:
     lines += _table(
         ("File", "SHA-256"), [(f"`{k}`", f"`{v}`") for k, v in source["files_sha256"].items()]
     )
+    lines += ["", "## Hand-over files", ""]
+    lines += _table(
+        ("File in `export/`", "SHA-256"),
+        [(f"`{k}`", f"`{v}`") for k, v in sorted(attestation["exports_sha256"].items())],
+    )
+    lines += ["", "Checked for portability as source text. Not run in a commercial tool."]
     lines += ["", "## Tools", ""]
     lines += _table(("Tool", "Version"), sorted(attestation["tools"].items()))
     lines += ["", "## Replay", ""]
@@ -200,6 +217,11 @@ def _stage_rows(stages: dict) -> list[tuple[str, str, str]]:
          f"{len(messages)} message(s)" + (f", waived: {waived}" if waived else "")),
         ("SVA portability", stages["portability"]["status"], f"{len(findings)} finding(s)"),
     ]  # fmt: skip
+    if "port_only" in stages:
+        port_only = stages["port_only"]
+        rows.append(
+            ("Port-only SVA", port_only["status"], f"{len(port_only['problems'])} problem(s)")
+        )
     detail = ""
     if sound["status"] != "NOT_RUN":
         count = len(sound["assertions"])
@@ -232,6 +254,7 @@ def _problems(stages: dict) -> list[str]:
             problems.append(f"Verilator {m['severity']} {m['rule']} {place}{m['message']}")
     for f in stages["portability"]["findings"]:
         problems.append(f"{f['severity']} {f['rule']} {f['file']}:{f['line']}: {f['message']}")
+    problems += [f"port-only: {p}" for p in stages.get("port_only", {}).get("problems", [])]
     for name in ("soundness", "non_vacuity", "mutation"):
         problems += [f"{name}: {reason}" for reason in stages[name].get("reasons", [])]
     return problems

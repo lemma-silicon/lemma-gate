@@ -19,16 +19,18 @@ Two things this module cannot enforce, and the caller must:
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-from . import formal, lint, pipeline, portability, report
+from . import formal, lint, pipeline, portability, ports, report
 from .config import Config, load
 from .lexer import LexError, tokenize
 from .lowering import UnsupportedSVA, lower
+from .salt import guard
 from .trace import read_vcd
 
 PROPOSAL = "lemma_proposal.sv"
@@ -141,7 +143,9 @@ class AgentSession:
         expected = set(SCHEMAS[method]["request"]["properties"])
         if set(params) != expected:
             raise ProtocolError(f"{method} takes exactly these params: {sorted(expected)}")
-        return getattr(self, method)(**params)
+        response = getattr(self, method)(**params)
+        guard(json.dumps(response), "the agent")
+        return response
 
     def propose_sva(self, sva: str) -> dict:
         """Replace the current proposal. It is added to the SVA files of the config."""
@@ -153,7 +157,11 @@ class AgentSession:
         if not problems:
             original = self._workspace.add_proposal(PROPOSAL, sva)
             linted = lint.check(self._config, (original,))["rtl_with_sva"]
-            if linted["exit_code"] != 0:
+            if self._config.port_only_sva:
+                problems = self._port_only(sva)
+            if problems:
+                pass
+            elif linted["exit_code"] != 0:
                 problems = [
                     f"{m['file']}:{m['line']}: {m['message']}"
                     for m in linted["messages"] if m["severity"] == "error"
@@ -268,6 +276,10 @@ class AgentSession:
         text = [f"{f.file}:{f.line}: {f.message}" for f in findings if f.severity == "error"]
         warnings = [f"{f.file}:{f.line}: {f.message}" for f in findings if f.severity != "error"]
         return problems + text, warnings
+
+    def _port_only(self, sva: str) -> list[str]:
+        files = {self._config.name(p): p.read_text(encoding="utf-8") for p in self._config.sva}
+        return ports.check(self._config, files | {PROPOSAL: sva}, self._workspace.path)["problems"]
 
     def _score(self, graded: dict | None, threshold: float) -> dict | None:
         if graded is None:

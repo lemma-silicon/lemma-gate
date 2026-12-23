@@ -44,6 +44,12 @@ class Mutation:
     tuning_threshold: float = 0.9
     held_out_threshold: float = 0.9
     timeout: int = 120
+    # The RTL files to mutate. Empty: all of them. Limit this to the block under
+    # test when the list holds packages and library cells.
+    targets: tuple[str, ...] = ()
+
+
+FRONTENDS = ("slang", "verilog")
 
 
 @dataclass(frozen=True)
@@ -56,6 +62,9 @@ class Config:
     sva: tuple[Path, ...]
     headers: tuple[Path, ...] = ()
     defines: dict[str, str] = field(default_factory=dict)
+    parameters: dict[str, str] = field(default_factory=dict)
+    frontend: str = "slang"
+    port_only_sva: bool = False
     lint: Lint = Lint()
     formal: Formal = Formal()
     mutation: Mutation = Mutation()
@@ -63,6 +72,13 @@ class Config:
     @property
     def inputs(self) -> tuple[Path, ...]:
         return (*self.rtl, *self.headers, *self.sva)
+
+    @property
+    def mutated(self) -> tuple[Path, ...]:
+        """The RTL files that get mutants, in the order of ``rtl``."""
+        base, targets = self.path.parent, self.mutation.targets
+        chosen = {(base / t).resolve() for t in targets}
+        return tuple(p for p in self.rtl if p in chosen or not targets)
 
     @property
     def root(self) -> Path:
@@ -98,12 +114,12 @@ def load(path: str | Path) -> Config:
         if reset.active not in ("low", "high"):
             raise ConfigError("'reset.active' must be low or high")
 
-    defines = raw.get("defines") or {}
-    if not isinstance(defines, dict):
-        raise ConfigError("'defines' must be a mapping")
-    for key, value in defines.items():
-        if not re.fullmatch(r"\w+", str(key)) or not re.fullmatch(r"[\w']*", str(value)):
-            raise ConfigError(f"'defines.{key}' must be a plain name and value")
+    frontend = raw.get("frontend", "slang")
+    if frontend not in FRONTENDS:
+        raise ConfigError(f"'frontend' must be one of: {', '.join(FRONTENDS)}")
+    port_only = raw.get("port_only_sva", False)
+    if not isinstance(port_only, bool):
+        raise ConfigError("'port_only_sva' must be true or false")
 
     config = Config(
         path=path,
@@ -113,7 +129,10 @@ def load(path: str | Path) -> Config:
         rtl=_files(raw, "rtl", path.parent, required=True),
         sva=_files(raw, "sva", path.parent, required=True),
         headers=_files(raw, "headers", path.parent, required=False),
-        defines={str(k): str(v) for k, v in defines.items()},
+        defines=_names(raw, "defines", r"[\w']*"),
+        parameters=_names(raw, "parameters", r"[\w']+"),
+        frontend=frontend,
+        port_only_sva=port_only,
         lint=_section(raw, "lint", Lint),
         formal=_section(raw, "formal", Formal),
         mutation=_section(raw, "mutation", Mutation),
@@ -126,6 +145,17 @@ def _reject_unknown(raw: dict, known: set[str], where: str) -> None:
     unknown = sorted(str(key) for key in raw if key not in known)
     if unknown:
         raise ConfigError(f"{where}: unknown setting(s): {', '.join(unknown)}")
+
+
+def _names(raw: dict, key: str, pattern: str) -> dict[str, str]:
+    values = raw.get(key) or {}
+    if not isinstance(values, dict):
+        raise ConfigError(f"'{key}' must be a mapping")
+    for name, value in values.items():
+        plain = re.fullmatch(r"\w+", str(name)) and re.fullmatch(pattern, str(value))
+        if not plain or (key == "parameters" and isinstance(value, bool)):
+            raise ConfigError(f"'{key}.{name}' must be a plain name and value")
+    return {str(k): str(v) for k, v in values.items()}
 
 
 def _identifier(raw: dict, key: str) -> str:
@@ -167,7 +197,8 @@ def _section(raw: dict, key: str, cls: type) -> Any:
             continue
         value, kind = values[f.name], str(f.type)
         if kind.startswith("tuple"):
-            ok = isinstance(value, list) and all(re.fullmatch(r"\w+", str(v)) for v in value)
+            pattern = r"[\w./+-]+" if f.name == "targets" else r"\w+"
+            ok = isinstance(value, list) and all(re.fullmatch(pattern, str(v)) for v in value)
             value = tuple(str(v) for v in value) if ok else value
         elif kind == "float":
             ok = isinstance(value, (int, float)) and not isinstance(value, bool)
@@ -194,6 +225,9 @@ def _check_ranges(config: Config) -> None:
     ):
         if value < 1:
             raise ConfigError(f"'{name}' must be at least 1")
+    for target in m.targets:
+        if (config.path.parent / target).resolve() not in config.rtl:
+            raise ConfigError(f"'mutation.targets': {target} is not in 'rtl'")
     if not 0 < m.held_out_fraction < 1:
         raise ConfigError("'mutation.held_out_fraction' must be between 0 and 1")
     for name, value in (

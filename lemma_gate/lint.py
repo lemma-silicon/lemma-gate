@@ -26,6 +26,7 @@ def check(config: Config, extra_sva: tuple[Path, ...] = ()) -> dict:
     names = {p: os.path.relpath(p, base) for p in config.inputs}
     common = ["verilator", "--lint-only", "--quiet", "--top-module", config.top]
     common += [f"-D{k}={v}" if v else f"-D{k}" for k, v in sorted(config.defines.items())]
+    common += [f"-G{k}={v}" for k, v in sorted(config.parameters.items())]
     common += [f"-I{d}" for d in sorted({os.path.dirname(names[h]) or "." for h in config.headers})]
     rtl = [names[p] for p in config.rtl]
     sva = [names[p] for p in config.sva] + [os.path.relpath(p, base) for p in extra_sva]

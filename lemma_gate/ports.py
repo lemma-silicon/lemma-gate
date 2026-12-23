@@ -1,0 +1,165 @@
+"""The black-box view of a design: its port list, and a check that SVA uses only that.
+
+``stub`` cuts the body out of the top module. If the SVA still elaborates
+against the stub, no property, helper or bind connection depends on an internal
+signal. That is decided by the compiler, not by matching names.
+
+What this cannot show: that an assertion was not written by someone who read
+the RTL. A checker that computes the same function from the ports passes.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from .config import Config, ConfigError
+from .lexer import Token, match_forward, tokenize
+from .tools import read_slang, run
+
+_NET_OR_VAR = {"wire", "tri", "var", "wand", "wor", "uwire"}
+_DIRECTIVES = {
+    "`define", "`undef", "`ifdef", "`ifndef", "`elsif", "`else", "`endif",
+    "`timescale", "`default_nettype", "`resetall",
+}  # fmt: skip
+
+
+def declared_modules(source: str) -> set[str]:
+    tokens = tokenize(source)
+    found = set()
+    for i, token in enumerate(tokens):
+        if token.text == "module":
+            name = i + 1 + (tokens[i + 1].text in ("automatic", "static"))
+            found.add(tokens[name].text)
+    return found
+
+
+def is_package_file(source: str) -> bool:
+    words = {t.text for t in tokenize(source)}
+    return "package" in words and "module" not in words
+
+
+def _find_header(source: str, top: str) -> tuple[list[Token], int, int, int]:
+    """Return (tokens, index of 'module', index of the port "(", index of its ")")."""
+    tokens = tokenize(source)
+    for i, token in enumerate(tokens[:-1]):
+        if token.text != "module" or tokens[i + 1].text != top:
+            continue
+        j = i + 2
+        while tokens[j].text != "(":
+            if tokens[j].text == "#":
+                j = match_forward(tokens, j + 1)
+            elif tokens[j].text == "import":
+                while tokens[j].text != ";":
+                    j += 1
+            elif tokens[j].text == ";":
+                raise ConfigError(f"module {top} has no ANSI port list")
+            j += 1
+        close = match_forward(tokens, j)
+        words = {t.text for t in tokens[j:close]}
+        if not words & {"input", "output", "inout"}:
+            raise ConfigError(f"module {top} has no ANSI port list")
+        return tokens, i, j, close
+    raise ConfigError(f"no RTL file declares module {top}")
+
+
+def top_source(config: Config) -> Path:
+    for path in config.rtl:
+        if config.top in declared_modules(path.read_text(encoding="utf-8")):
+            return path
+    raise ConfigError(f"no RTL file declares module {config.top}")
+
+
+def interface(source: str, top: str) -> str:
+    """The module header as written: parameters and ports, and no body."""
+    tokens, first, _, close = _find_header(source, top)
+    return source[tokens[first].start : tokens[close].end] + ";\nendmodule\n"
+
+
+def stub(source: str, top: str) -> str:
+    """An empty module with the same ports, in which an unknown name is an error.
+
+    Without ```default_nettype none``, a bind connection to an internal signal
+    would silently create a new net. With it, every port needs its net type.
+    """
+    tokens, first, opening, close = _find_header(source, top)
+    out, copied = [], tokens[first].start
+    for i in range(opening, close):
+        following = tokens[i + 1].text
+        implicit = following == "[" or tokens[i + 2].text in (",", ")", "[", "=")
+        if (tokens[i].text in ("input", "inout") and following not in _NET_OR_VAR) or (
+            tokens[i].text == "output" and following not in _NET_OR_VAR and implicit
+        ):
+            out += [source[copied : tokens[i].end], " wire"]
+            copied = tokens[i].end
+    out.append(source[copied : tokens[close].end])
+    return "`default_nettype none\n" + "".join(out) + ";\nendmodule\n`default_nettype wire\n"
+
+
+def screen(sva: dict[str, str], top: str, rtl_modules: set[str]) -> list[str]:
+    """Find what the stub cannot show: hidden text, other targets, copies of the RTL."""
+    problems = []
+    for file, source in sorted(sva.items()):
+        tokens = tokenize(source)
+        words = [t.text for t in tokens] + ["", ""]
+        macros = {"`" + words[i + 1] for i, w in enumerate(words[:-2]) if w == "`define"}
+        for i, token in enumerate(tokens):
+            text = token.text
+            what = ""
+            if text == "$root":
+                what = "'$root' reaches into the design"
+            elif text == "`include":
+                what = "'`include' hides text from this check"
+            elif token.kind == "directive" and text not in _DIRECTIVES | macros:
+                what = f"'{text}' is not defined in this file"
+            elif text == "bind" and words[i + 1] != top:
+                what = f"'bind {words[i + 1]}' does not attach to the ports of {top}"
+            elif text == "." and i and words[i - 1] == top:
+                what = f"'{top}.' reaches into the design"
+            elif (
+                text in rtl_modules
+                and token.kind == "ident"
+                and words[i - 1] not in ("bind", ".", "::")
+                and (words[i + 1] == "#" or tokens[min(i + 1, len(tokens) - 1)].kind == "ident")
+            ):
+                what = f"it instantiates the design module '{text}'"
+            if what:
+                problems.append(f"{file}:{token.line}: {what}")
+    return problems
+
+
+def check(config: Config, sva: dict[str, str], directory: Path) -> dict:
+    """PASS if the SVA elaborates against the ports of the top module alone.
+
+    ``directory`` is a workspace whose ``src`` holds the staged sources.
+    """
+    texts = {p: p.read_text(encoding="utf-8") for p in config.rtl}
+    modules = {name for text in texts.values() for name in declared_modules(text)}
+    problems = screen(sva, config.top, modules)
+    packages = [config.name(p) for p, text in texts.items() if is_package_file(text)]
+    name = f"{config.top}_ports.sv"
+    target = directory / "ports" / name
+    target.parent.mkdir(exist_ok=True)
+    target.write_text(stub(texts[top_source(config)], config.top), encoding="utf-8")
+    script = [*read_slang(), "--top", config.top, *arguments(config), *packages, f"../ports/{name}"]
+    code, output = run(
+        ["yosys", "-q", "-p", " ".join([*script, *sva])], directory / "src", timeout=120
+    )
+    if code != 0:
+        problems += [
+            line.replace("ERROR: ", "").strip() + " (seen from the ports only)"
+            for line in output.splitlines()
+            if "ERROR: " in line and "elaboration failed" not in line
+        ] or ["the SVA does not elaborate against the port list"]
+    return {"status": "FAIL" if problems else "PASS", "problems": problems}
+
+
+def arguments(config: Config) -> list[str]:
+    """Defines, include directories and top-level parameters, for read_slang."""
+    words = []
+    for key, value in sorted(config.defines.items()):
+        words += ["-D", f"{key}={value}" if value else key]
+    for directory in sorted({Path(config.name(h)).parent.as_posix() for h in config.headers}):
+        words += ["-I", directory]
+    for key, value in sorted(config.parameters.items()):
+        words += ["-G", f"{key}={value}"]
+    return words

@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
+import hashlib
 import shutil
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import lowering
+from . import lowering, ports
 from .config import Config, ConfigError
 from .mutate import Mutant
-from .tools import SbyResult, ToolError, run, run_sby
+from .tools import SbyResult, ToolError, read_slang, run, run_sby
 
 MARKER = ".lemma-gate"
 RESET_ENVIRONMENT = "lemma_reset_env"
+CONVERTED = "lemma_rtl.v"  # the RTL after sv2v, with frontend: verilog
 
 
 class Workspace:
@@ -36,6 +38,31 @@ class Workspace:
             self.add_sva(config.name(source), source.read_text(encoding="utf-8"))
         if config.reset:
             self._write(f"src/{RESET_ENVIRONMENT}.sv", _reset_environment(config))
+        self._rtl = [config.name(p) for p in config.rtl]
+        if config.frontend == "verilog":
+            # sv2v resolves packages away, and the checkers may still import them.
+            packages = [
+                config.name(p) for p in config.rtl
+                if ports.is_package_file(p.read_text(encoding="utf-8"))
+            ]  # fmt: skip
+            self._rtl = [*packages, CONVERTED]
+            error = self._convert(f"src/{CONVERTED}")
+            if error:
+                raise ToolError(f"sv2v cannot convert the RTL: {error}")
+
+    def _convert(self, target: str, mutant: Mutant | None = None, source: str = "") -> str:
+        """Write the RTL as plain Verilog to ``target``. Return an error, or ""."""
+        config = self.config
+        command = ["sv2v", f"--write={self.path / target}"]
+        command += [f"-D{k}={v}" if v else f"-D{k}" for k, v in sorted(config.defines.items())]
+        folders = {Path(config.name(h)).parent.as_posix() for h in config.headers}
+        command += [f"-I{folder}" for folder in sorted(folders)]
+        for path in config.rtl:
+            name = config.name(path)
+            command.append(source if mutant and name == mutant.file else name)
+        (self.path / target).parent.mkdir(parents=True, exist_ok=True)
+        code, output = run(command, self.path / "src", timeout=config.mutation.timeout)
+        return "" if code == 0 else (output.strip().splitlines() or ["no message"])[0]
 
     def _create(self) -> None:
         if self.path.exists():
@@ -70,24 +97,24 @@ class Workspace:
 
     def _script(self) -> list[str]:
         config = self.config
-        words = ["read_slang", "--formal", "--top", config.top]
-        for key, value in sorted(config.defines.items()):
-            words += ["-D", f"{key}={value}" if value else key]
-        for directory in sorted({Path(config.name(h)).parent.as_posix() for h in config.headers}):
-            words += ["-I", directory]
-        words += [config.name(p) for p in config.rtl] + list(self._sva)
-        if config.reset:
-            words.append(f"{RESET_ENVIRONMENT}.sv")
-        return ["plugin -i slang", " ".join(words), f"prep -top {config.top}"]
+        words = [*read_slang(), "--top", config.top, *ports.arguments(config)]
+        words += self.job_sources()
+        return [*" ".join(words).split("; "), f"prep -top {config.top}"]
 
-    def _files(self, mutant: Mutant | None) -> list[tuple[str, str]]:
+    def job_sources(self) -> list[str]:
+        """The sources of a job, in the order in which they are read."""
+        reset = [f"{RESET_ENVIRONMENT}.sv"] if self.config.reset else []
+        return [*self._rtl, *self._sva, *reset]
+
+    def job_files(self, mutant: Mutant | None) -> list[tuple[str, str]]:
         """(name inside the job, path from this directory) of every staged source."""
-        names = [self.config.name(p) for p in (*self.config.rtl, *self.config.headers)]
-        names += list(self._sva)
+        names = [*self._rtl, *(self.config.name(p) for p in self.config.headers), *self._sva]
         if self.config.reset:
             names.append(f"{RESET_ENVIRONMENT}.sv")
         files = {name: f"src/{name}" for name in names}
-        if mutant:
+        if mutant and self.config.frontend == "verilog":
+            files[CONVERTED] = f"mutants/{mutant.id}.v"
+        elif mutant:
             files[mutant.file] = f"mutants/{mutant.id}.sv"
         return list(files.items())
 
@@ -101,8 +128,11 @@ class Workspace:
             "options": options,
             "engines": [engine],
             "script": self._script(),
-            "files": [f"{name} {path}" for name, path in self._files(mutant)],
+            "files": [f"{name} {path}" for name, path in self.job_files(mutant)],
         }
+        self.write_sections(job, sections)
+
+    def write_sections(self, job: str, sections: dict[str, list[str]]) -> None:
         text = "\n".join(f"[{k}]\n" + "\n".join(v) + "\n" for k, v in sections.items())
         self._write(f"{job}.sby", text)
 
@@ -110,22 +140,45 @@ class Workspace:
         original = next(p for p in self.config.rtl if self.config.name(p) == mutant.file)
         text = mutant.apply(original.read_text(encoding="utf-8"))
         self._write(f"mutants/{mutant.id}.sv", text)
+        if self.config.frontend == "verilog":
+            error = self._convert(f"mutants/{mutant.id}.v", mutant, f"../mutants/{mutant.id}.sv")
+            if error:
+                raise ToolError(f"sv2v cannot convert mutant {mutant.id}: {error}")
         self.write_job(f"mutants/{mutant.id}", "bmc", self.config.formal.bmc_engine, mutant)
 
-    def elaborates(self, mutant: Mutant) -> bool:
-        """True if Yosys can build the mutated design. The mutated file is removed again."""
-        name = f"elaborate/{mutant.id}.sv"
-        original = next(p for p in self.config.rtl if self.config.name(p) == mutant.file)
-        self._write(name, mutant.apply(original.read_text(encoding="utf-8")))
-        script = self._script()[1:]
-        words = script[0].split()
-        words = [f"../elaborate/{mutant.id}.sv" if w == mutant.file else w for w in words]
+    def netlist(self, file: str, text: str, tag: str) -> str | None:
+        """Hash of the elaborated RTL with ``file`` replaced by ``text``, or None.
+
+        The hash covers every cell and wire, without source locations. Two equal
+        hashes mean the same circuit. The files are removed again, because they
+        would show which mutants exist.
+        """
+        config = self.config
+        folder = f"elaborate/{tag}"
+        source = f"../{folder}/{Path(file).name}"
+        self._write(f"{folder}/{Path(file).name}", text)
         try:
-            command = ["yosys", "-q", "-m", "slang", "-p", "; ".join([" ".join(words), script[1]])]
-            code, _ = run(command, self.path / "src", timeout=self.config.mutation.timeout)
+            if config.frontend == "verilog":
+                mutant = Mutant("", file, 0, 0, "", "", "", 0, 0, "")
+                if self._convert(f"{folder}/{CONVERTED}", mutant, source):
+                    return None
+                files = [f"../{folder}/{CONVERTED}" if n == CONVERTED else n for n in self._rtl]
+            else:
+                files = [source if name == file else name for name in self._rtl]
+            words = [*read_slang(), "--top", config.top, *ports.arguments(config), *files]
+            steps = [
+                " ".join(words), f"prep -top {config.top}", "setattr -unset src *",
+                "setattr -mod -unset src *", f"write_rtlil ../{folder}/netlist.il",
+            ]  # fmt: skip
+            command = ["yosys", "-q", "-p", "; ".join(steps)]
+            code, _ = run(command, self.path / "src", timeout=config.mutation.timeout)
+            if code != 0:
+                return None
+            netlist = (self.path / folder / "netlist.il").read_text(encoding="utf-8")
         finally:
-            (self.path / name).unlink()
-        return code == 0
+            shutil.rmtree(self.path / folder)
+        # Generated names hold the path of the file, and yosys counts its own objects.
+        return hashlib.sha256(netlist.replace(f"../{folder}/", "").encode()).hexdigest()
 
 
 def _reset_environment(config: Config) -> str:
@@ -227,25 +280,56 @@ def judge_vacuity(cover: SbyResult, triggers: set[str], required: set[str]) -> d
 # ----------------------------------------------------------------------- Mutants
 
 
-def split_stillborn(
+def triage(
     workspace: Workspace, mutants: Iterable[Mutant], jobs: int
-) -> tuple[list[Mutant], list[Mutant]]:
-    """Separate the mutants that elaborate from those that do not."""
+) -> tuple[list[Mutant], list[Mutant], list[Mutant]]:
+    """Split mutants into (valid, stillborn, inactive).
+
+    A stillborn mutant does not elaborate. An inactive one gives exactly the
+    netlist of the design, for example because it is in a generate branch that
+    these parameters switch off. Neither says anything about the assertions.
+    """
     mutants = list(mutants)
+    sources = {
+        workspace.config.name(p): p.read_text(encoding="utf-8") for p in workspace.config.mutated
+    }
     with ThreadPoolExecutor(jobs) as pool:
-        verdicts = list(pool.map(workspace.elaborates, mutants))
-    valid = [m for m, ok in zip(mutants, verdicts, strict=True) if ok]
-    return valid, [m for m, ok in zip(mutants, verdicts, strict=True) if not ok]
+        golden = dict(
+            zip(
+                sources,
+                pool.map(
+                    lambda item: workspace.netlist(item[1][0], item[1][1], f"golden{item[0]}"),
+                    enumerate(sources.items()),
+                ),
+                strict=True,
+            )
+        )
+        if None in golden.values():
+            raise ToolError("the RTL does not elaborate, so no mutant can be graded")
+        found = list(
+            pool.map(lambda m: workspace.netlist(m.file, m.apply(sources[m.file]), m.id), mutants)
+        )
+    valid, stillborn, inactive = [], [], []
+    for mutant, netlist in zip(mutants, found, strict=True):
+        if netlist is None:
+            stillborn.append(mutant)
+        else:
+            (inactive if netlist == golden[mutant.file] else valid).append(mutant)
+    return valid, stillborn, inactive
 
 
 def grade(workspace: Workspace, mutants: Iterable[Mutant], jobs: int) -> dict:
-    """Run every mutant. Only a counterexample to an assertion counts as a kill."""
+    """Run every mutant. Only a counterexample to an assertion of the SVA files is a kill.
+
+    An assertion inside the RTL does not count: it is not part of what is graded.
+    """
     mutants = list(mutants)
 
     def one(mutant: Mutant) -> dict:
         workspace.write_mutant(mutant)
         result = run_sby(f"mutants/{mutant.id}", workspace.path)
-        killed = result.status == "FAIL" and bool(result.failures)
+        killers = {f.assertion for f in result.failures} & workspace.expected_assertions
+        killed = result.status == "FAIL" and bool(killers)
         outcome = "killed" if killed else "survived" if result.status == "PASS" else "unresolved"
         return {
             "id": mutant.id,
@@ -257,7 +341,7 @@ def grade(workspace: Workspace, mutants: Iterable[Mutant], jobs: int) -> dict:
             "replacement": mutant.replacement,
             "outcome": outcome,
             "engine_status": result.status,
-            "killed_by": sorted({f.assertion for f in result.failures}),
+            "killed_by": sorted(killers),
         }
 
     with ThreadPoolExecutor(jobs) as pool:
