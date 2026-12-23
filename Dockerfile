@@ -30,6 +30,7 @@ RUN set -eu; \
 
 COPY pyproject.toml README.md LICENSE /src/
 COPY lemma_gate /src/lemma_gate
+COPY lemma_agent /src/lemma_agent
 RUN python3.12 -m venv /opt/lemma-gate \
  && /opt/lemma-gate/bin/pip install --no-cache-dir /src \
  && ln -s /opt/lemma-gate/bin/lemma-gate /usr/local/bin/lemma-gate

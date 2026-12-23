@@ -29,11 +29,13 @@ def check(config: Config, extra_sva: tuple[Path, ...] = ()) -> dict:
     common += [f"-G{k}={v}" for k, v in sorted(config.parameters.items())]
     common += [f"-I{d}" for d in sorted({os.path.dirname(names[h]) or "." for h in config.headers})]
     rtl = [names[p] for p in config.rtl]
-    sva = [names[p] for p in config.sva] + [os.path.relpath(p, base) for p in extra_sva]
+    # The place of the output directory must not change the attestation.
+    extra = {os.path.relpath(p, base): f"<output directory>/proposal/{p.name}" for p in extra_sva}
+    sva = [names[p] for p in config.sva] + list(extra)
 
     waivers = [f"-Wno-{rule}" for rule in config.lint.waive]
     strict = _run([*common, "-Wall", *waivers, *rtl], base)
-    attached = _run([*common, "--assert", "-Wno-fatal", *rtl, *sva], base)
+    attached = _run([*common, "--assert", "-Wno-fatal", *rtl, *sva], base, extra)
     passed = strict["exit_code"] == 0 and not strict["messages"] and attached["exit_code"] == 0
     return {
         "status": "PASS" if passed else "FAIL",
@@ -43,13 +45,16 @@ def check(config: Config, extra_sva: tuple[Path, ...] = ()) -> dict:
     }
 
 
-def _run(command: list[str], cwd: Path) -> dict:
+def _run(command: list[str], cwd: Path, shown_as: dict[str, str] | None = None) -> dict:
     code, output = run(command, cwd, timeout=600)
-    return {
-        "command": " ".join(command),
-        "exit_code": code,
-        "messages": parse(output),
-    }
+    messages = parse(output)
+    for path, name in (shown_as or {}).items():
+        command = [name if word == path else word for word in command]
+        messages = [
+            {k: v.replace(path, name) if isinstance(v, str) else v for k, v in m.items()}
+            for m in messages
+        ]
+    return {"command": " ".join(command), "exit_code": code, "messages": messages}
 
 
 def parse(output: str) -> list[dict]:

@@ -1,0 +1,78 @@
+# OpenTitan tlul_adapter_sram, commit 12cbb7711d0d955060abe0626bfe144428450a4c.
+# Run fetch.py first. The RTL is used as it is: no change and no stub.
+version: 1
+top: tlul_adapter_sram
+clock: clk_i
+reset: {signal: rst_ni, active: low}
+frontend: slang
+port_only_sva: true
+
+# As in hw/ip/sram_ctrl/rtl/sram_ctrl.sv, except that the readback feature is off.
+parameters:
+  Outstanding: 2
+  ByteAccess: 1
+  CmdIntgCheck: 1
+  EnableRspIntgGen: 1
+  EnableDataIntgGen: 0
+  EnableDataIntgPt: 1
+  SecFifoPtr: 1
+  EnableRmwIntgChk: 1
+  EnableReadback: 0
+defines: {SYNTHESIS: ""}   # turns the assertion macros inside the RTL off
+
+headers:
+  - opentitan/hw/ip/prim/rtl/prim_assert.sv
+  - opentitan/hw/ip/prim/rtl/prim_assert_dummy_macros.svh
+  - opentitan/hw/ip/prim/rtl/prim_assert_sec_cm.svh
+  - opentitan/hw/ip/prim/rtl/prim_fifo_assert.svh
+  - opentitan/hw/ip/prim/rtl/prim_flop_macros.sv
+rtl:
+  - opentitan/hw/ip/prim/rtl/prim_util_pkg.sv
+  - opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv
+  - opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv
+  - opentitan/hw/ip/prim/rtl/prim_count_pkg.sv
+  - opentitan/hw/top_earlgrey/rtl/top_pkg.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_pkg.sv
+  - opentitan/hw/ip/prim/rtl/prim_count.sv
+  - opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv
+  - opentitan/hw/ip/prim/rtl/prim_fifo_sync_cnt.sv
+  - opentitan/hw/ip/prim/rtl/prim_fifo_sync_redundant.sv
+  - opentitan/hw/ip/prim/rtl/prim_sec_anchor_buf.sv
+  - opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv
+  - opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv
+  - opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv
+  - opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv
+  - opentitan/hw/ip/prim/rtl/prim_sparse_fsm_flop.sv
+  - opentitan/hw/ip/prim_generic/rtl/prim_buf.sv
+  - opentitan/hw/ip/prim_generic/rtl/prim_flop.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_err.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv
+sva:
+  - env/sram_env.sv
+
+lint:
+  waive: [PINCONNECTEMPTY, UNUSEDPARAM, UNUSEDSIGNAL]   # normal in this code base
+
+formal:
+  depth: 12
+  timeout: 900
+  required_covers: [c_env_read_granted, c_env_write_granted, c_env_two_reads_open]
+
+mutation:
+  seed: 20261223
+  max_mutants: 260
+  held_out_fraction: 0.4
+  tuning_threshold: 0.8
+  held_out_threshold: 0.8
+  # The adapter and its TL-UL checks. Packages, FIFOs and ECC cells are library code.
+  targets:
+    - opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv
+    - opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv
+    - opentitan/hw/ip/tlul/rtl/tlul_err.sv
+    - opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv
+    - opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv
