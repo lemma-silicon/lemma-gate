@@ -145,6 +145,15 @@ lemma-agent run --config lemma.yaml --spec spec.md --out agent-out
 
 `port_only_sva: true` and a salt are required. The specification and the port list go to the provider that you choose.
 
+## Benchmark: OpenTitan
+
+[`benchmarks/opentitan_tlul_adapter_sram`](benchmarks/opentitan_tlul_adapter_sram/REPORT.md)
+holds one sealed `lemma-agent` run on unmodified OpenTitan RTL. **The gate verdict is FAIL**:
+all 47 assertions are proven, but 41 of 72 held-out mutants were killed (56.9 %, threshold
+80 %). `lemma-gate equiv` later proved 28 of the 31 held-out survivors equivalent. A baseline
+with 5 assertions killed 4 of 72. The report also describes two findings in the RTL, and why
+the run is not a clean blind result.
+
 ## Agent interface
 
 `lemma_gate.agent_api.AgentSession` is a JSON interface for a program that writes assertions. `SCHEMAS` holds the JSON Schema of every request and response.

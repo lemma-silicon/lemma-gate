@@ -1,0 +1,396 @@
+{
+  "schema": "lemma-agent/evidence/v1",
+  "provider": {
+    "name": "mailbox",
+    "model": "claude-opus-5-6 (Claude Code session)"
+  },
+  "blind_context_sha256": {
+    "specification: README.md": "eb7166756b7d260c23dcdb97793ae1aa039c7d7e64abcb49ab2276899417670a",
+    "specification: TlulProtocolChecker.md": "c5d25ff05783a548f05d7a40084ee7d951625f757191cdcb8402199d1524ecbb",
+    "interface package: tlul_pkg.sv": "a26274dd17824645eedac5160e01ed2ab422e04daefcde2306b167ee65c9833c",
+    "interface package: top_pkg.sv": "5f8a0e366b9e6f300dc58552e693342173b4e0a716221b583a2a55550785b55f",
+    "interface package: prim_mubi_pkg.sv": "11a2f1a16ddaf750d859c95e07fc48c54743fe6ad3b5c5eabe2e14a51d9fb1af",
+    "port list of tlul_adapter_sram": "30e93d9e0d80004db051276ad8fbdd72efdeacbb7fa9bf24e55179450daf074f",
+    "parameter values of this configuration": "2362ab84ff37c55b7b8776c188c15b5f58d5c55ee61eea25de2b171a69636fa8",
+    "given environment and base checker: sram_env.sv": "33abc29c5771ab36eec7ed5c3ef713d427c7b59be2d9292ad9d0d306613a6074"
+  },
+  "config": "lemma.yaml",
+  "turns": [
+    {
+      "prompt_sha256": "23ea3aa49cf61bda69b426435383ffe13d864e906b5ff7b566a0339dd148ea27",
+      "response_sha256": "7539568456c5999b59433cac2e4eed2b81c336a2a549e79fa064f7d99c2a1616"
+    },
+    {
+      "prompt_sha256": "e94c2d8575bb2e182200a52087611224c898b228fe5ba85ab3eb1b0ca3d87f19",
+      "response_sha256": "616d2654c940a522f77ab12ad1a7d598149dde1d9030751bcd814ef05179887f"
+    },
+    {
+      "prompt_sha256": "d9f627ac25309500d8d8a40c151ae89f586cab372507aca98bd3e5d47cc4d65a",
+      "response_sha256": "575dd4ea51e1e9ecebfb9d0fa1207b7a844daf77afdf26455262e74cb5e87154"
+    },
+    {
+      "prompt_sha256": "0737ba73762cb999262665bb6276650629c189c2e11114aa1b24679dbd6d67a0",
+      "response_sha256": "151e2bcdf2e5f0690469d1793de14a919dee78f637f6d716265251b710cae9de"
+    },
+    {
+      "prompt_sha256": "293c6dc65cc89e7db6b7dd22432684ddf2663ded30ae6acd067b77614e6d2e70",
+      "response_sha256": "a081c4ea90d033ad6b05f2b45e69c84a8f6584f0482ae01e302976f76813284c"
+    }
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "tuning": {
+        "total": 109,
+        "killed": 52,
+        "kill_rate": 0.4771,
+        "threshold": 0.8,
+        "met": false
+      },
+      "properties": 30
+    },
+    {
+      "round": 2,
+      "tuning": null,
+      "properties": 46
+    },
+    {
+      "round": 3,
+      "tuning": {
+        "total": 109,
+        "killed": 71,
+        "kill_rate": 0.6514,
+        "threshold": 0.8,
+        "met": false
+      },
+      "properties": 45
+    },
+    {
+      "round": 4,
+      "tuning": {
+        "total": 109,
+        "killed": 74,
+        "kill_rate": 0.6789,
+        "threshold": 0.8,
+        "met": false
+      },
+      "properties": 60
+    }
+  ],
+  "rejected_by_lemma_gate": {
+    "counts": {
+      "unsound": 40
+    },
+    "list": [
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_legal_request_forwarded",
+        "detail": "counterexample at step 2"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_bad_request_accepted",
+        "detail": "counterexample at step 2"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_intg_no_false_alert",
+        "detail": "counterexample at step 2"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_accept_is_granted",
+        "detail": "counterexample at step 3"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_compound_flag",
+        "detail": "counterexample at step 4"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_rmw_no_false_alert",
+        "detail": "counterexample at step 4"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_no_early_response",
+        "detail": "counterexample at step 4"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_no_false_error",
+        "detail": "counterexample at step 4"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_read_data",
+        "detail": "counterexample at step 4"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_rmw_alert",
+        "detail": "counterexample at step 4"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_rmw_write_command",
+        "detail": "counterexample at step 5"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_d_data_intg",
+        "detail": "counterexample at step 7"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_d_error_read",
+        "detail": "counterexample at step 7"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_error_data",
+        "detail": "counterexample at step 7"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_rmw_write_after_read",
+        "detail": "counterexample at step 5"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_rmw_read_error",
+        "detail": "counterexample at step 6"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_rmw_blocks_requests",
+        "detail": "counterexample at step 6"
+      },
+      {
+        "round": 1,
+        "kind": "unsound",
+        "property": "a_rmw_write_requested",
+        "detail": "counterexample at step 6"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_read_data",
+        "detail": "counterexample at step 4"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_rmw_alert",
+        "detail": "counterexample at step 5"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_rmw_no_false_alert",
+        "detail": "counterexample at step 4"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_compound_flag",
+        "detail": "counterexample at step 6"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_rmw_write_requested",
+        "detail": "counterexample at step 6"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_no_early_response",
+        "detail": "counterexample at step 8"
+      },
+      {
+        "round": 3,
+        "kind": "unsound",
+        "property": "a_partial_read_intg",
+        "detail": "counterexample at step 4"
+      },
+      {
+        "round": 3,
+        "kind": "unsound",
+        "property": "a_legal_request_forwarded",
+        "detail": "counterexample at step 4"
+      },
+      {
+        "round": 3,
+        "kind": "unsound",
+        "property": "a_response_when_done",
+        "detail": "counterexample at step 4"
+      },
+      {
+        "round": 3,
+        "kind": "unsound",
+        "property": "a_rmw_alert_any_enable",
+        "detail": "counterexample at step 4"
+      },
+      {
+        "round": 3,
+        "kind": "unsound",
+        "property": "a_partial_read_blank",
+        "detail": "counterexample at step 4"
+      },
+      {
+        "round": 3,
+        "kind": "unsound",
+        "property": "a_ready_when_free",
+        "detail": "counterexample at step 4"
+      },
+      {
+        "round": 3,
+        "kind": "unsound",
+        "property": "a_rmw_alert",
+        "detail": "counterexample at step 4"
+      },
+      {
+        "round": 3,
+        "kind": "unsound",
+        "property": "a_compound_flag",
+        "detail": "counterexample at step 5"
+      },
+      {
+        "round": 3,
+        "kind": "unsound",
+        "property": "a_rmw_read_command",
+        "detail": "counterexample at step 5"
+      },
+      {
+        "round": 3,
+        "kind": "unsound",
+        "property": "a_req_has_cause",
+        "detail": "counterexample at step 5"
+      },
+      {
+        "round": 3,
+        "kind": "unsound",
+        "property": "a_read_command",
+        "detail": "counterexample at step 5"
+      },
+      {
+        "round": 3,
+        "kind": "unsound",
+        "property": "a_user_rsvd",
+        "detail": "counterexample at step 5"
+      },
+      {
+        "round": 3,
+        "kind": "unsound",
+        "property": "a_d_error_request",
+        "detail": "counterexample at step 6"
+      },
+      {
+        "round": 3,
+        "kind": "unsound",
+        "property": "a_full_write_command",
+        "detail": "counterexample at step 5"
+      },
+      {
+        "round": 3,
+        "kind": "unsound",
+        "property": "a_grant_is_accepted",
+        "detail": "counterexample at step 5"
+      },
+      {
+        "round": 4,
+        "kind": "unsound",
+        "property": "a_rmw_alert",
+        "detail": "counterexample at step 4"
+      }
+    ]
+  },
+  "plan_trace": {
+    "obligations": 21,
+    "covered": [
+      "RST1",
+      "HS1",
+      "HS2",
+      "HS3",
+      "HS4",
+      "HS5",
+      "ERR1",
+      "ERR2",
+      "ERR3",
+      "ERR4",
+      "ERR5",
+      "ERR6",
+      "DAT1",
+      "DAT2",
+      "DAT3",
+      "DAT4",
+      "DAT5",
+      "LIV1",
+      "LIV2",
+      "LIV3"
+    ],
+    "open": [
+      "ERR7"
+    ],
+    "unplanned_properties": [
+      "a_bad_request_not_stuck",
+      "a_empty_read",
+      "a_error_intg",
+      "a_no_readback_error",
+      "a_ready_has_cause",
+      "a_ready_when_free",
+      "a_rmw_alert_stays",
+      "a_rmw_write_address",
+      "a_rmw_write_intg",
+      "a_rmw_write_keeps",
+      "a_rmw_write_type",
+      "a_we_is_write",
+      "a_write_type",
+      "c_accept_without_grant",
+      "c_rmw_mem_error",
+      "c_rmw_with_read_open",
+      "c_rmw_without_read"
+    ]
+  },
+  "grade": {
+    "proposal_sha256": "f6a5bbcbe634968040264724722603798ab1e86558b47b0ac3dcfaaf4140dde4",
+    "verdict": "FAIL",
+    "failed_stages": [
+      "mutation"
+    ],
+    "held_out": {
+      "total": 72,
+      "killed": 41,
+      "kill_rate": 0.5694,
+      "threshold": 0.8,
+      "met": false
+    },
+    "held_out_sha256": "eb43e863af048269d206096ae0561d3b00b6fd3b9a5b8ca5d8a4c47b67e315a9",
+    "attestation_sha256": "302bc9ef47dfe28edac07b1487cfd50e2ae9a0828b6384b21de992a78a627a89"
+  },
+  "replay": {
+    "identical": true,
+    "file_sha256": "cdcffbd7f65c8907bb42cae6a0c223e64afbff44ba639cd580d77a26f74de20c",
+    "replayed_file_sha256": "cdcffbd7f65c8907bb42cae6a0c223e64afbff44ba639cd580d77a26f74de20c"
+  },
+  "wall_seconds": 4551
+}

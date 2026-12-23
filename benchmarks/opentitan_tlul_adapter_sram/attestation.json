@@ -1,0 +1,2848 @@
+{
+  "attestation_sha256": "302bc9ef47dfe28edac07b1487cfd50e2ae9a0828b6384b21de992a78a627a89",
+  "exports_sha256": {
+    "bind_sva.sv": "c72a9630d9ddc2810dea46b4f62de2b31bc7f3e5fa47a38385ef6d6096695f55",
+    "jasper_import.tcl": "4f6564dd15aa7b5f291bda25f2631b809457c0a614645d82738026203c9e9e48",
+    "questa_formal_import.tcl": "d7f0acaaa0771c058426d5a9812ceb1022a7ec504e7a754e29553f89fa2691a6"
+  },
+  "failed_stages": [
+    "mutation"
+  ],
+  "limits": [
+    "BMC and mutant grading are bounded by formal.depth. A mutant that fails only later counts as survived.",
+    "Equivalent mutants are not detected. They count as survived, so they can only lower a kill rate.",
+    "A kill rate measures these operators on this RTL. It is not a proof that the assertions are complete.",
+    "Asynchronous resets are modelled as synchronous (the SBY default), with one clock.",
+    "The portability check reads the source against IEEE 1800. No commercial tool was run.",
+    "A port-only check shows that the SVA uses no internal signal. It does not show that its author did not read the RTL.",
+    "The digest shows that the content is unchanged. It is not a signature and does not show who made it."
+  ],
+  "replay": [
+    {
+      "command": "lemma-gate check --config lemma.yaml",
+      "cwd": "config directory",
+      "step": "full gate"
+    },
+    {
+      "command": "verilator --lint-only --quiet --top-module tlul_adapter_sram -DSYNTHESIS -GByteAccess=1 -GCmdIntgCheck=1 -GEnableDataIntgGen=0 -GEnableDataIntgPt=1 -GEnableReadback=0 -GEnableRmwIntgChk=1 -GEnableRspIntgGen=1 -GOutstanding=2 -GSecFifoPtr=1 -Iopentitan/hw/ip/prim/rtl -Wall -Wno-PINCONNECTEMPTY -Wno-UNUSEDPARAM -Wno-UNUSEDSIGNAL opentitan/hw/ip/prim/rtl/prim_util_pkg.sv opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv opentitan/hw/ip/prim/rtl/prim_count_pkg.sv opentitan/hw/top_earlgrey/rtl/top_pkg.sv opentitan/hw/ip/tlul/rtl/tlul_pkg.sv opentitan/hw/ip/prim/rtl/prim_count.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync_cnt.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync_redundant.sv opentitan/hw/ip/prim/rtl/prim_sec_anchor_buf.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv opentitan/hw/ip/prim/rtl/prim_sparse_fsm_flop.sv opentitan/hw/ip/prim_generic/rtl/prim_buf.sv opentitan/hw/ip/prim_generic/rtl/prim_flop.sv opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv opentitan/hw/ip/tlul/rtl/tlul_err.sv opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+      "cwd": "config directory",
+      "step": "lint, RTL only"
+    },
+    {
+      "command": "verilator --lint-only --quiet --top-module tlul_adapter_sram -DSYNTHESIS -GByteAccess=1 -GCmdIntgCheck=1 -GEnableDataIntgGen=0 -GEnableDataIntgPt=1 -GEnableReadback=0 -GEnableRmwIntgChk=1 -GEnableRspIntgGen=1 -GOutstanding=2 -GSecFifoPtr=1 -Iopentitan/hw/ip/prim/rtl --assert -Wno-fatal opentitan/hw/ip/prim/rtl/prim_util_pkg.sv opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv opentitan/hw/ip/prim/rtl/prim_count_pkg.sv opentitan/hw/top_earlgrey/rtl/top_pkg.sv opentitan/hw/ip/tlul/rtl/tlul_pkg.sv opentitan/hw/ip/prim/rtl/prim_count.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync_cnt.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync_redundant.sv opentitan/hw/ip/prim/rtl/prim_sec_anchor_buf.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv opentitan/hw/ip/prim/rtl/prim_sparse_fsm_flop.sv opentitan/hw/ip/prim_generic/rtl/prim_buf.sv opentitan/hw/ip/prim_generic/rtl/prim_flop.sv opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv opentitan/hw/ip/tlul/rtl/tlul_err.sv opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv env/sram_env.sv <output directory>/proposal/lemma_proposal.sv",
+      "cwd": "config directory",
+      "step": "lint, RTL with SVA"
+    },
+    {
+      "command": "sby -f golden_bmc.sby",
+      "cwd": "output directory",
+      "step": "golden bmc"
+    },
+    {
+      "command": "sby -f golden_prove.sby",
+      "cwd": "output directory",
+      "step": "golden prove"
+    },
+    {
+      "command": "sby -f golden_cover.sby",
+      "cwd": "output directory",
+      "step": "golden cover"
+    },
+    {
+      "command": "sby -f mutants/<id>.sby",
+      "cwd": "output directory",
+      "step": "one mutant"
+    }
+  ],
+  "schema": "lemma-gate/attestation/v1",
+  "settings": {
+    "depth": 12,
+    "engines": {
+      "bmc": "smtbmc bitwuzla",
+      "cover": "smtbmc z3",
+      "prove": "abc pdr"
+    },
+    "frontend": "slang",
+    "generated_assumptions": [
+      "rst_ni is active (low) in the first cycle (generated: src/lemma_reset_env.sv)"
+    ],
+    "mutated_files": [
+      "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+      "opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv",
+      "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+      "opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv",
+      "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv"
+    ],
+    "parameters": {
+      "ByteAccess": "1",
+      "CmdIntgCheck": "1",
+      "EnableDataIntgGen": "0",
+      "EnableDataIntgPt": "1",
+      "EnableReadback": "0",
+      "EnableRmwIntgChk": "1",
+      "EnableRspIntgGen": "1",
+      "Outstanding": "2",
+      "SecFifoPtr": "1"
+    },
+    "read_slang": "plugin"
+  },
+  "source": {
+    "files_sha256": {
+      "env/sram_env.sv": "33abc29c5771ab36eec7ed5c3ef713d427c7b59be2d9292ad9d0d306613a6074",
+      "lemma.yaml": "124ed1459237ea4265820d97815706c73c83c1fb365ae044f907caeaf22cff2c",
+      "lemma_proposal.sv": "f6a5bbcbe634968040264724722603798ab1e86558b47b0ac3dcfaaf4140dde4",
+      "opentitan/hw/ip/prim/rtl/prim_assert.sv": "d717d5dbcba3b5aa8a731ef9f8af18b036b49edef282f0a43a51f5ad2dd9bb40",
+      "opentitan/hw/ip/prim/rtl/prim_assert_dummy_macros.svh": "cac4a930105da662547de873f0b80246074fb22df9a398663e1c8ac3e7998218",
+      "opentitan/hw/ip/prim/rtl/prim_assert_sec_cm.svh": "25db89fe5f250c1bcbd808d0b4808206b9e85ac337b26e4ebb23f2ad569e1a13",
+      "opentitan/hw/ip/prim/rtl/prim_count.sv": "d1004b35b275b79e45325e475f9570342e557d562ae66f8d332ea7f69a1c215a",
+      "opentitan/hw/ip/prim/rtl/prim_count_pkg.sv": "8e465ed25b7d59f29faf0f315243a774cf0e50d178ec2068d8c71983cb2f18df",
+      "opentitan/hw/ip/prim/rtl/prim_fifo_assert.svh": "4d695096c6582de1e723474e06ca002d3aa2cc87f85e9ffd25bb8c8275ff6118",
+      "opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv": "2655befe56a70ee672c2f1259a82ef2beb2adf429ed0405bcf26bea7c4de3630",
+      "opentitan/hw/ip/prim/rtl/prim_fifo_sync_cnt.sv": "33b87939c31a6d71ccd2fe005e5a5dcaaeb343990f9425568cb8686def9f4fb7",
+      "opentitan/hw/ip/prim/rtl/prim_fifo_sync_redundant.sv": "82bbc2bb3a0cc101114c7894f4c8c4ccc2a28e40f77a567d99188060ea41557e",
+      "opentitan/hw/ip/prim/rtl/prim_flop_macros.sv": "2e8e6c2ee484899ae5d0020eaf0c9732c31537c60c30cb2a0a0acd2e92baee03",
+      "opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv": "11a2f1a16ddaf750d859c95e07fc48c54743fe6ad3b5c5eabe2e14a51d9fb1af",
+      "opentitan/hw/ip/prim/rtl/prim_sec_anchor_buf.sv": "c413cad04e3ce83cb8e3987d026b4776ed6537e123751fe20beccfd87241daf0",
+      "opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv": "04359a3170300c16bd8da489025f8bf9e9a47057097154bad4a58b0c3dc95ce3",
+      "opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv": "e509c07a2bff0940e9472c9d81662e5bb5d2bd38e1f1eb085333669cc6fce88c",
+      "opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv": "620150185cf885b5b9fe990e07d8ec963d604b8fef13144514ef97d88811d44a",
+      "opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv": "161e803ff13c84ce5ceedfe020491481f7f37dd4c65e5de98f68c78d1f1d59bf",
+      "opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv": "150ef0ca05e835a1b46ba96f4eeacf315395e018869f7a44d1f506ecba546e57",
+      "opentitan/hw/ip/prim/rtl/prim_sparse_fsm_flop.sv": "7c9fdf97523bb5eac16f0d219668811a790c2b5bc591660340e75b1cf429d11f",
+      "opentitan/hw/ip/prim/rtl/prim_util_pkg.sv": "12ec73502dc8115cf1e6051f10cba6fc73259f066581722d9d895d1e634676b2",
+      "opentitan/hw/ip/prim_generic/rtl/prim_buf.sv": "4eab11951a0016aa912b65f74c37334ad106a72b768cd6df37374c2fd5c83e9e",
+      "opentitan/hw/ip/prim_generic/rtl/prim_flop.sv": "fb37474bc9fd82e648f7fda5f935d83f0f9269fe9193e82a8d47e458151460a8",
+      "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv": "0750fd1495da66ade853c62d8815e5d378f928db24dac9a0b0344195227d40a0",
+      "opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv": "1b56b9fca7e0b8643110622f6e9d5e6d8bb263bec923a5836748ba3b6f7f76ad",
+      "opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv": "0df25d94c03bef617e6ef309375c2d40cbc27719a0696fb1119ca53c3a68d2cb",
+      "opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv": "28567bc5483eddcf20b51890bc82497f32728b6a46b134a43c01f7180a14c7a9",
+      "opentitan/hw/ip/tlul/rtl/tlul_err.sv": "850cefc36e1a5c6f78161b8bf04786dc72138336a48edaf5ca92242690294462",
+      "opentitan/hw/ip/tlul/rtl/tlul_pkg.sv": "a26274dd17824645eedac5160e01ed2ab422e04daefcde2306b167ee65c9833c",
+      "opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv": "673bce2f23ef8e60f95f96f14bb3a71de6e88d788e12f0b3e89bc7125ed7e145",
+      "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv": "2342f6daade7bd959468e72320e589f9d5c71463c2290cdb3f699b475d5d565a",
+      "opentitan/hw/top_earlgrey/rtl/top_pkg.sv": "5f8a0e366b9e6f300dc58552e693342173b4e0a716221b583a2a55550785b55f"
+    },
+    "git_commit": null,
+    "git_dirty": null
+  },
+  "stages": {
+    "lint": {
+      "rtl_strict": {
+        "command": "verilator --lint-only --quiet --top-module tlul_adapter_sram -DSYNTHESIS -GByteAccess=1 -GCmdIntgCheck=1 -GEnableDataIntgGen=0 -GEnableDataIntgPt=1 -GEnableReadback=0 -GEnableRmwIntgChk=1 -GEnableRspIntgGen=1 -GOutstanding=2 -GSecFifoPtr=1 -Iopentitan/hw/ip/prim/rtl -Wall -Wno-PINCONNECTEMPTY -Wno-UNUSEDPARAM -Wno-UNUSEDSIGNAL opentitan/hw/ip/prim/rtl/prim_util_pkg.sv opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv opentitan/hw/ip/prim/rtl/prim_count_pkg.sv opentitan/hw/top_earlgrey/rtl/top_pkg.sv opentitan/hw/ip/tlul/rtl/tlul_pkg.sv opentitan/hw/ip/prim/rtl/prim_count.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync_cnt.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync_redundant.sv opentitan/hw/ip/prim/rtl/prim_sec_anchor_buf.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv opentitan/hw/ip/prim/rtl/prim_sparse_fsm_flop.sv opentitan/hw/ip/prim_generic/rtl/prim_buf.sv opentitan/hw/ip/prim_generic/rtl/prim_flop.sv opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv opentitan/hw/ip/tlul/rtl/tlul_err.sv opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+        "exit_code": 0,
+        "messages": []
+      },
+      "rtl_with_sva": {
+        "command": "verilator --lint-only --quiet --top-module tlul_adapter_sram -DSYNTHESIS -GByteAccess=1 -GCmdIntgCheck=1 -GEnableDataIntgGen=0 -GEnableDataIntgPt=1 -GEnableReadback=0 -GEnableRmwIntgChk=1 -GEnableRspIntgGen=1 -GOutstanding=2 -GSecFifoPtr=1 -Iopentitan/hw/ip/prim/rtl --assert -Wno-fatal opentitan/hw/ip/prim/rtl/prim_util_pkg.sv opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv opentitan/hw/ip/prim/rtl/prim_count_pkg.sv opentitan/hw/top_earlgrey/rtl/top_pkg.sv opentitan/hw/ip/tlul/rtl/tlul_pkg.sv opentitan/hw/ip/prim/rtl/prim_count.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync_cnt.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync_redundant.sv opentitan/hw/ip/prim/rtl/prim_sec_anchor_buf.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv opentitan/hw/ip/prim/rtl/prim_sparse_fsm_flop.sv opentitan/hw/ip/prim_generic/rtl/prim_buf.sv opentitan/hw/ip/prim_generic/rtl/prim_flop.sv opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv opentitan/hw/ip/tlul/rtl/tlul_err.sv opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv env/sram_env.sv <output directory>/proposal/lemma_proposal.sv",
+        "exit_code": 0,
+        "messages": []
+      },
+      "status": "PASS",
+      "waived": [
+        "PINCONNECTEMPTY",
+        "UNUSEDPARAM",
+        "UNUSEDSIGNAL"
+      ]
+    },
+    "mutation": {
+      "commitments": {
+        "held_out_sha256": "eb43e863af048269d206096ae0561d3b00b6fd3b9a5b8ca5d8a4c47b67e315a9",
+        "tuning_sha256": "5701c958f9437d6afa3ba32f1578a3093e176b8f4290772f5b97851cf7e3f7d0"
+      },
+      "drawn": 260,
+      "generated": 449,
+      "held_out": {
+        "kill_rate": 0.5694,
+        "killed": 41,
+        "mutants": [
+          {
+            "column": 92,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "37bf80d69ec1",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 266,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "column": 7,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "ce062fddccdf",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 275,
+            "operator": "guard",
+            "original": "ErrOnWrite == 1",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "273685a7177d",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 275,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "column": 27,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "1fae609fe670",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 278,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 7,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "30ae444d5e45",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 281,
+            "operator": "guard",
+            "original": "ErrOnRead == 1",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 39,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "5381d0e1ef9c",
+            "killed_by": [
+              "a_d_error_request"
+            ],
+            "line": 444,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "column": 31,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "7e14b543262a",
+            "killed_by": [
+              "a_error_data"
+            ],
+            "line": 482,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 63,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "3d36ffab29a3",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 498,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 53,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "b573006c9d78",
+            "killed_by": [],
+            "line": 513,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "column": 18,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "f8ebedb8e793",
+            "killed_by": [],
+            "line": 517,
+            "operator": "guard",
+            "original": "d_valid",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 26,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "9d25a8f90f22",
+            "killed_by": [
+              "a_no_false_error"
+            ],
+            "line": 517,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "610026b05882",
+            "killed_by": [
+              "a_no_false_error"
+            ],
+            "line": 517,
+            "operator": "guard",
+            "original": "d_error",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 62,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "76bca86ad648",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 518,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 41,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "d940e7695075",
+            "killed_by": [
+              "a_grant_is_accepted",
+              "a_req_has_cause"
+            ],
+            "line": 530,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 58,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "f722c89f5496",
+            "killed_by": [
+              "a_grant_is_accepted"
+            ],
+            "line": 530,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 22,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "a8b1a26ac015",
+            "killed_by": [
+              "a_full_write_command"
+            ],
+            "line": 543,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "killed",
+            "replacement": "'1"
+          },
+          {
+            "column": 28,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "4e2fed653b6a",
+            "killed_by": [
+              "a_d_error_request"
+            ],
+            "line": 614,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "52d71351deb9",
+            "killed_by": [
+              "a_read_data"
+            ],
+            "line": 626,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 36,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "68322814a65d",
+            "killed_by": [
+              "a_no_early_response"
+            ],
+            "line": 629,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 35,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "7c200658c3d8",
+            "killed_by": [],
+            "line": 693,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "survived",
+            "replacement": "1"
+          },
+          {
+            "column": 7,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "ca6970ab7a93",
+            "killed_by": [],
+            "line": 797,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "survived",
+            "replacement": ""
+          },
+          {
+            "column": 25,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "84937d3814ec",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 44,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "column": 42,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "c22da4b4e811",
+            "killed_by": [
+              "a_req_has_cause"
+            ],
+            "line": 44,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "column": 20,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "43eb37041e8c",
+            "killed_by": [],
+            "line": 57,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 20,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "6e0f876d3cb0",
+            "killed_by": [],
+            "line": 58,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 26,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "cf9758a2b484",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 64,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 63,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "71a9ad2c3d57",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 72,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 65,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "b755c48ce819",
+            "killed_by": [
+              "a_bad_request_not_stuck"
+            ],
+            "line": 72,
+            "operator": "constant",
+            "original": "4'b0011",
+            "outcome": "killed",
+            "replacement": "4'b0010"
+          },
+          {
+            "column": 9,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "74580327d187",
+            "killed_by": [
+              "a_req_has_cause"
+            ],
+            "line": 77,
+            "operator": "constant",
+            "original": "'h2",
+            "outcome": "killed",
+            "replacement": "'h3"
+          },
+          {
+            "column": 27,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "fb815c0d5117",
+            "killed_by": [
+              "a_req_has_cause"
+            ],
+            "line": 94,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 33,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "a874cf3e6e54",
+            "killed_by": [
+              "a_ready_when_free"
+            ],
+            "line": 159,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 69,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "cccc720c0d38",
+            "killed_by": [
+              "a_rmw_read_command",
+              "a_we_is_write"
+            ],
+            "line": 163,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "column": 47,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "2d86b728c87d",
+            "killed_by": [
+              "a_ready_when_free"
+            ],
+            "line": 165,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 39,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "52ddd73b6046",
+            "killed_by": [
+              "a_full_write_command",
+              "a_we_is_write"
+            ],
+            "line": 166,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 17,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "015453cb2a9a",
+            "killed_by": [
+              "a_response_when_done"
+            ],
+            "line": 282,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 20,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "97d85347ef87",
+            "killed_by": [
+              "a_grant_is_accepted",
+              "a_ready_when_free"
+            ],
+            "line": 284,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "c29b39a7a8f8",
+            "killed_by": [
+              "a_compound_flag"
+            ],
+            "line": 285,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "bfce2d78ac1a",
+            "killed_by": [
+              "a_full_write_command",
+              "a_we_is_write"
+            ],
+            "line": 286,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 22,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "707f4bd77704",
+            "killed_by": [],
+            "line": 292,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 27,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "1609a761c220",
+            "killed_by": [
+              "a_rmw_no_false_alert"
+            ],
+            "line": 297,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 30,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "75795c31568c",
+            "killed_by": [],
+            "line": 306,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 17,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "92159b585b60",
+            "killed_by": [],
+            "line": 310,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "survived",
+            "replacement": ""
+          },
+          {
+            "column": 17,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "c080f77cf138",
+            "killed_by": [],
+            "line": 310,
+            "operator": "guard",
+            "original": "!rdback_chk_ok",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 30,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "84cad91d4a79",
+            "killed_by": [
+              "a_compound_flag",
+              "a_req_has_cause",
+              "a_write_type"
+            ],
+            "line": 320,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "column": 33,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "46245ab178ae",
+            "killed_by": [
+              "a_ready_when_free"
+            ],
+            "line": 320,
+            "operator": "guard",
+            "original": "mubi4_test_true_loose(rdback_en_q)",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 71,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "551f1d743db4",
+            "killed_by": [],
+            "line": 320,
+            "operator": "guard",
+            "original": "!error_i",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 28,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "0bbe4628084f",
+            "killed_by": [],
+            "line": 324,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 15,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "aad036237c54",
+            "killed_by": [],
+            "line": 328,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "survived",
+            "replacement": ""
+          },
+          {
+            "column": 37,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "3757cf881fc7",
+            "killed_by": [],
+            "line": 328,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "survived",
+            "replacement": ""
+          },
+          {
+            "column": 24,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "53f7ea32d0a6",
+            "killed_by": [],
+            "line": 373,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 15,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "ae3a0f965031",
+            "killed_by": [],
+            "line": 377,
+            "operator": "guard",
+            "original": "sync_fifo_a_size_outputs.pending_txn_cnt == PendingTxnCntW'(1)",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 17,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "a64dea91226a",
+            "killed_by": [],
+            "line": 383,
+            "operator": "guard",
+            "original": "d_ack",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 30,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "4df9f73caa8b",
+            "killed_by": [],
+            "line": 411,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "survived",
+            "replacement": "!="
+          },
+          {
+            "column": 33,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "6c3d0d732846",
+            "killed_by": [],
+            "line": 431,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "survived",
+            "replacement": "1"
+          },
+          {
+            "column": 28,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "6933392c7d47",
+            "killed_by": [],
+            "line": 433,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 30,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "dff7c0b1e78c",
+            "killed_by": [],
+            "line": 473,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "survived",
+            "replacement": "!="
+          },
+          {
+            "column": 28,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "ba8a7780c71f",
+            "killed_by": [],
+            "line": 493,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 24,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "5f453920f1b4",
+            "killed_by": [],
+            "line": 498,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 17,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "e1eb4cbb6142",
+            "killed_by": [],
+            "line": 505,
+            "operator": "guard",
+            "original": "d_ack",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 24,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "7efb567c813f",
+            "killed_by": [],
+            "line": 523,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 26,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "1bb779968c1b",
+            "killed_by": [],
+            "line": 536,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 44,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "f9ef13f09dba",
+            "killed_by": [
+              "a_rmw_write_type"
+            ],
+            "line": 566,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "column": 17,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "38934d440552",
+            "killed_by": [],
+            "line": 660,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 11,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "e8f12bdc14c6",
+            "killed_by": [],
+            "line": 686,
+            "operator": "guard",
+            "original": "sram_d_ack",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 20,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "cf718d556cf7",
+            "killed_by": [
+              "a_rmw_write_requested"
+            ],
+            "line": 736,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "column": 23,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "43237ad53a8c",
+            "killed_by": [],
+            "line": 743,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "survived",
+            "replacement": "&"
+          },
+          {
+            "column": 23,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "d6e8726f9c5e",
+            "killed_by": [],
+            "line": 750,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "survived",
+            "replacement": "&"
+          },
+          {
+            "column": 13,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "2cd1f51f3769",
+            "killed_by": [
+              "a_d_opcode"
+            ],
+            "line": 760,
+            "operator": "guard",
+            "original": "!error_i || stall_host",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 44,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "b32de7ba8bb4",
+            "killed_by": [
+              "a_rmw_write_keeps"
+            ],
+            "line": 764,
+            "operator": "constant",
+            "original": "'1",
+            "outcome": "killed",
+            "replacement": "'0"
+          },
+          {
+            "column": 54,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "ebc2b3c9eb30",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 863,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 70,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "673cdb0ef21e",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 863,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 65,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "cbc0fa930494",
+            "killed_by": [],
+            "line": 910,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "survived",
+            "replacement": "&"
+          }
+        ],
+        "threshold": 0.8,
+        "total": 72
+      },
+      "inactive": [
+        "0c1cb924f9e1",
+        "c2f1b5235598",
+        "14f1628c906e",
+        "2d03ff5aa493",
+        "23cd989655ad",
+        "6596e5211ca3",
+        "8ad14deee0fb",
+        "da75ba3da06e",
+        "f036cfabb086",
+        "451a6b703aaa",
+        "5868e706fc49",
+        "2732066d4673",
+        "a52f3087a4f9",
+        "e455ed6f83ae",
+        "479d803941ac",
+        "65a7b5eced5a",
+        "439c43ce1374",
+        "ec5abeb68622",
+        "bcb76a3e1670",
+        "65db159c96cb",
+        "d1f77e88381f",
+        "c57545edbfde",
+        "14869915d158",
+        "968e6e75849f",
+        "36710c969eed",
+        "02a5a2f39185",
+        "86dffed60c7d",
+        "c2ba83d07631",
+        "ac5e41b96932",
+        "1e8962f84e29",
+        "67837bc9adc0",
+        "008418bf39e8",
+        "bb03f55b72c9",
+        "fb9c58f6ad3b",
+        "5fb328153dd7",
+        "e7b77790c8f9",
+        "184da06b6b6d",
+        "3b9bc8e81fb0",
+        "55a45d606fb2",
+        "aa5c6d9db967",
+        "9fda441f7b30",
+        "5721cb5b96dd",
+        "e8ded71dc498",
+        "e9efb3261be2",
+        "28c8194ab37c",
+        "183834dcf902",
+        "44d17928ef44",
+        "1f145a25ebcb",
+        "29fe555fe271",
+        "f27c856ec4cb",
+        "cb47f3d5b3b8",
+        "983ca273b6da",
+        "b7bb193ba53d",
+        "e24c4e531b42",
+        "eee11e1480cd",
+        "ed224e31cb02",
+        "703d7354d647",
+        "c229f2708507",
+        "a1824284aacf",
+        "d5ae810d3aec",
+        "13e5b6a73954",
+        "b5cae3fb4d60",
+        "cb49e731fa0a",
+        "0f9df46bd510",
+        "cd15fc48c991",
+        "b2553c0e2f02",
+        "1f27735a8373",
+        "1febee57e701",
+        "6085276d2cd7",
+        "1c2e21dfc569",
+        "017aaf557715",
+        "957d34fefadc"
+      ],
+      "reasons": [
+        "tuning kill rate 67.89% is below 80.00%",
+        "held_out kill rate 56.94% is below 80.00%"
+      ],
+      "salted": true,
+      "seed": 20261223,
+      "status": "FAIL",
+      "stillborn": [
+        "84e23ac4eb22",
+        "20d601650e6a",
+        "d5d5d1e21f76",
+        "3a0583d3d3db",
+        "4f13fe05fd7d",
+        "eab6c8806a1a",
+        "c9cf743c5306"
+      ],
+      "tuning": {
+        "kill_rate": 0.6789,
+        "killed": 74,
+        "mutants": [
+          {
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "eb91405c9c2c",
+            "killed_by": [
+              "a_rmw_no_false_alert"
+            ],
+            "line": 172,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 20,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "b6e43b0a8936",
+            "killed_by": [
+              "a_rmw_no_false_alert"
+            ],
+            "line": 173,
+            "operator": "guard",
+            "original": "rmw_intg_error",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "2994c32e0bd2",
+            "killed_by": [
+              "a_rmw_alert_stays"
+            ],
+            "line": 174,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 23,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "82ce3a83fbeb",
+            "killed_by": [
+              "a_intg_no_false_alert"
+            ],
+            "line": 252,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "killed",
+            "replacement": "'1"
+          },
+          {
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "53f5871edc7e",
+            "killed_by": [
+              "a_intg_alert_stays"
+            ],
+            "line": 253,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "column": 36,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "23d9804ad6fc",
+            "killed_by": [
+              "a_intg_alert"
+            ],
+            "line": 260,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "column": 26,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "c3254867a352",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 265,
+            "operator": "guard",
+            "original": "(ByteAccess == 0)",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 38,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "9473fe6e362c",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 265,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "column": 17,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "8b9cf224813a",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 281,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "column": 36,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "82930f0fce47",
+            "killed_by": [
+              "a_bad_request_not_stuck",
+              "a_req_has_cause"
+            ],
+            "line": 307,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "column": 7,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "aa16ec203e56",
+            "killed_by": [],
+            "line": 399,
+            "operator": "guard",
+            "original": "DataXorAddr",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 38,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "c15523c211df",
+            "killed_by": [
+              "a_d_has_request"
+            ],
+            "line": 413,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 34,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "b510e041418a",
+            "killed_by": [
+              "a_ready_when_free"
+            ],
+            "line": 415,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 9,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "a14eb35866f0",
+            "killed_by": [
+              "a_reset_no_response"
+            ],
+            "line": 422,
+            "operator": "guard",
+            "original": "reqfifo_rvalid",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 19,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "cf37e307f2c7",
+            "killed_by": [
+              "a_response_when_done"
+            ],
+            "line": 430,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 17,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "c9f443b06d65",
+            "killed_by": [
+              "a_reset_no_response"
+            ],
+            "line": 433,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 11,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "27d5a6ffbff5",
+            "killed_by": [
+              "a_d_hold",
+              "a_no_false_error"
+            ],
+            "line": 443,
+            "operator": "guard",
+            "original": "reqfifo_rdata.is_read",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 48,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "ce346f1acbb7",
+            "killed_by": [
+              "a_d_data_intg",
+              "a_d_hold"
+            ],
+            "line": 454,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 34,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "9604a4867ec3",
+            "killed_by": [
+              "a_d_data_intg"
+            ],
+            "line": 487,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 36,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "4029811c4e2f",
+            "killed_by": [
+              "a_error_intg"
+            ],
+            "line": 487,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "column": 44,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "0e9f1bb34427",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 498,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 27,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "31d070563702",
+            "killed_by": [
+              "a_d_opcode"
+            ],
+            "line": 510,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "column": 29,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "b28dd8833f16",
+            "killed_by": [],
+            "line": 516,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "column": 25,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "af7325a6f2c1",
+            "killed_by": [
+              "a_ready_when_free"
+            ],
+            "line": 518,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "column": 45,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "ab3c0e603e80",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 518,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 41,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "0eb6c9a7425f",
+            "killed_by": [
+              "a_rmw_read_command",
+              "a_we_is_write"
+            ],
+            "line": 532,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 17,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "83bcca55d127",
+            "killed_by": [],
+            "line": 564,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "column": 60,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "b672e9940fdc",
+            "killed_by": [],
+            "line": 570,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "survived",
+            "replacement": "||"
+          },
+          {
+            "column": 97,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "855f28689b90",
+            "killed_by": [],
+            "line": 570,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "column": 19,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "54a265fa2cb4",
+            "killed_by": [],
+            "line": 576,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "column": 9,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "6c8831a970cb",
+            "killed_by": [],
+            "line": 579,
+            "operator": "guard",
+            "original": "tl_i_int.a_valid",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 44,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "0a82bae165b8",
+            "killed_by": [
+              "a_full_write_command"
+            ],
+            "line": 580,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 38,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "9f4efe2e17bf",
+            "killed_by": [
+              "a_empty_read",
+              "a_no_false_error"
+            ],
+            "line": 614,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 42,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "e580240284b9",
+            "killed_by": [
+              "a_read_data"
+            ],
+            "line": 626,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "column": 13,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "6bf7707ab2cf",
+            "killed_by": [],
+            "line": 656,
+            "operator": "guard",
+            "original": "DataXorAddr",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 49,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "e44a84ee61d3",
+            "killed_by": [
+              "a_d_hold",
+              "a_response_when_done"
+            ],
+            "line": 689,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 51,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "44bb38d07bdf",
+            "killed_by": [
+              "a_no_early_response"
+            ],
+            "line": 689,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "column": 17,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "8b424e02a8ec",
+            "killed_by": [
+              "a_response_when_done"
+            ],
+            "line": 735,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 17,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "d084929d1a34",
+            "killed_by": [
+              "a_read_data"
+            ],
+            "line": 784,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 17,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "0aa94034c01f",
+            "killed_by": [
+              "a_d_hold",
+              "a_response_when_done"
+            ],
+            "line": 840,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 31,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv",
+            "id": "8d2375cde6bf",
+            "killed_by": [
+              "a_intg_no_false_alert"
+            ],
+            "line": 44,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 38,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "2bdf5ab8a80b",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 26,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "column": 38,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "a9f67be55ff5",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 27,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "column": 38,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "b3e8fa1184d6",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 28,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "column": 34,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "3d9517c26d9b",
+            "killed_by": [
+              "a_bad_request_not_stuck"
+            ],
+            "line": 33,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "column": 70,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "742bac0b82b6",
+            "killed_by": [
+              "a_bad_request_not_stuck"
+            ],
+            "line": 39,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "column": 25,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "c8e3843f3e70",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 43,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "column": 20,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "94a48c86a251",
+            "killed_by": [],
+            "line": 59,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 41,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "31c7233fa442",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 65,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 9,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "16e71e470318",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 69,
+            "operator": "constant",
+            "original": "'h1",
+            "outcome": "killed",
+            "replacement": "'h0"
+          },
+          {
+            "column": 41,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "5170becc6ef4",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 73,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 42,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "05df6a0f7ea1",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 74,
+            "operator": "constant",
+            "original": "1",
+            "outcome": "killed",
+            "replacement": "2"
+          },
+          {
+            "column": 26,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "da974c136039",
+            "killed_by": [],
+            "line": 86,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 27,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "47ad258bc9c3",
+            "killed_by": [
+              "a_req_has_cause"
+            ],
+            "line": 93,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 37,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "629ce97187e0",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 94,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "column": 50,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "2964b1afb4e8",
+            "killed_by": [
+              "a_legal_request_forwarded"
+            ],
+            "line": 94,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "column": 16,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv",
+            "id": "50a435db7d5b",
+            "killed_by": [
+              "a_d_data_intg"
+            ],
+            "line": 59,
+            "operator": "guard",
+            "original": "UserInIsZero",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 33,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "0a9016cd90b0",
+            "killed_by": [
+              "a_d_size"
+            ],
+            "line": 160,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 43,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "65f39ab7ffc0",
+            "killed_by": [
+              "a_compound_flag",
+              "a_rmw_blocks_requests",
+              "a_rmw_write_address",
+              "a_rmw_write_command",
+              "a_rmw_write_intg"
+            ],
+            "line": 161,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 43,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "dab9ca2ea1b7",
+            "killed_by": [
+              "a_compound_flag",
+              "a_d_opcode",
+              "a_no_early_response",
+              "a_rmw_write_after_read"
+            ],
+            "line": 162,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 39,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "f2a54e2b4eaf",
+            "killed_by": [
+              "a_legal_request_forwarded"
+            ],
+            "line": 165,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 49,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "e233b9af4a02",
+            "killed_by": [
+              "a_d_opcode",
+              "a_no_early_response",
+              "a_rmw_write_after_read"
+            ],
+            "line": 165,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "column": 9,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "923b27769c51",
+            "killed_by": [
+              "a_compound_flag",
+              "a_full_write_command",
+              "a_req_has_cause",
+              "a_we_is_write",
+              "a_write_type"
+            ],
+            "line": 177,
+            "operator": "guard",
+            "original": "EnableReadback",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 39,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "036ff01a6c49",
+            "killed_by": [],
+            "line": 239,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 22,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "893dcca884a0",
+            "killed_by": [
+              "a_compound_flag"
+            ],
+            "line": 287,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 33,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "e57236768613",
+            "killed_by": [
+              "a_compound_flag"
+            ],
+            "line": 288,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 21,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "b00b6411d444",
+            "killed_by": [
+              "a_response_when_done"
+            ],
+            "line": 289,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 22,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "3a43d5149571",
+            "killed_by": [
+              "a_ready_when_free"
+            ],
+            "line": 291,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 15,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "633d41132a34",
+            "killed_by": [],
+            "line": 301,
+            "operator": "guard",
+            "original": "mubi4_test_true_loose(rdback_en_q)",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 30,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "74c145987fca",
+            "killed_by": [],
+            "line": 311,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 68,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "a8be04022cca",
+            "killed_by": [
+              "a_rmw_read_command",
+              "a_we_is_write"
+            ],
+            "line": 320,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "column": 71,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "c197cc2f4e99",
+            "killed_by": [],
+            "line": 320,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "survived",
+            "replacement": ""
+          },
+          {
+            "column": 15,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "d91e82645f33",
+            "killed_by": [],
+            "line": 328,
+            "operator": "guard",
+            "original": "!tl_sram_o.a_valid",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 37,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "457d5c9a6502",
+            "killed_by": [],
+            "line": 328,
+            "operator": "guard",
+            "original": "!tl_o.d_valid",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 22,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "9b08d2da9dd3",
+            "killed_by": [
+              "a_rmw_write_after_read"
+            ],
+            "line": 341,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 15,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "664b3b536ba8",
+            "killed_by": [
+              "a_d_hold",
+              "a_response_when_done"
+            ],
+            "line": 343,
+            "operator": "guard",
+            "original": "sync_fifo_a_size_outputs.pending_txn_cnt == PendingTxnCntW'(1)",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 56,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "9902da774e56",
+            "killed_by": [
+              "a_d_opcode",
+              "a_no_early_response"
+            ],
+            "line": 343,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "column": 75,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "3893ae248268",
+            "killed_by": [
+              "a_d_opcode",
+              "a_no_early_response"
+            ],
+            "line": 343,
+            "operator": "constant",
+            "original": "1",
+            "outcome": "killed",
+            "replacement": "2"
+          },
+          {
+            "column": 15,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "6a0dfa4ebac1",
+            "killed_by": [
+              "a_compound_flag",
+              "a_rmw_write_keeps"
+            ],
+            "line": 357,
+            "operator": "guard",
+            "original": "sram_a_ack",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 28,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "b27dd70495f6",
+            "killed_by": [],
+            "line": 398,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 33,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "39ce83b14606",
+            "killed_by": [],
+            "line": 411,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "survived",
+            "replacement": "1"
+          },
+          {
+            "column": 30,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "f5cef7ebaef9",
+            "killed_by": [],
+            "line": 431,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "survived",
+            "replacement": "!="
+          },
+          {
+            "column": 24,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "71f77811f262",
+            "killed_by": [],
+            "line": 438,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 15,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "22918af84780",
+            "killed_by": [],
+            "line": 444,
+            "operator": "guard",
+            "original": "d_ack",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 33,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "2cd28a3a9b3d",
+            "killed_by": [],
+            "line": 460,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "survived",
+            "replacement": "1"
+          },
+          {
+            "column": 28,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "b6466d332b93",
+            "killed_by": [],
+            "line": 462,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 28,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "ba973b66ce95",
+            "killed_by": [],
+            "line": 475,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 24,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "e3e8cc4dad4a",
+            "killed_by": [],
+            "line": 478,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 15,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "d8f816b0509d",
+            "killed_by": [],
+            "line": 483,
+            "operator": "guard",
+            "original": "d_ack",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 15,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "39134ccc34c7",
+            "killed_by": [],
+            "line": 502,
+            "operator": "guard",
+            "original": "sync_fifo_a_size_outputs.pending_txn_cnt == PendingTxnCntW'(1)",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 75,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "2e415d83df18",
+            "killed_by": [],
+            "line": 502,
+            "operator": "constant",
+            "original": "1",
+            "outcome": "survived",
+            "replacement": "2"
+          },
+          {
+            "column": 28,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "ed8c09586a21",
+            "killed_by": [],
+            "line": 503,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 14,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "7f7d4f662f33",
+            "killed_by": [],
+            "line": 577,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 20,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "a5c1241eb63a",
+            "killed_by": [],
+            "line": 676,
+            "operator": "guard",
+            "original": "txn_data_intg_wr",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 22,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "1bff1f58940e",
+            "killed_by": [],
+            "line": 686,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "survived",
+            "replacement": "||"
+          },
+          {
+            "column": 11,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "6da7e46f0b8b",
+            "killed_by": [
+              "a_write_type"
+            ],
+            "line": 736,
+            "operator": "guard",
+            "original": "wr_phase | rdback_phase | rdback_phase_wrreadback",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 31,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "ff1f19fc9fc3",
+            "killed_by": [
+              "a_rmw_write_address",
+              "a_rmw_write_intg",
+              "a_rmw_write_keeps",
+              "a_rmw_write_requested"
+            ],
+            "line": 737,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "column": 63,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "db5d86461f16",
+            "killed_by": [
+              "a_rmw_write_address"
+            ],
+            "line": 745,
+            "operator": "constant",
+            "original": "'1",
+            "outcome": "killed",
+            "replacement": "'0"
+          },
+          {
+            "column": 58,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "9e19f1dd400e",
+            "killed_by": [],
+            "line": 753,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "column": 58,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "bcdb9553ae30",
+            "killed_by": [],
+            "line": 754,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "column": 20,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "aa0081911fe1",
+            "killed_by": [
+              "a_full_write_command",
+              "a_we_is_write"
+            ],
+            "line": 756,
+            "operator": "guard",
+            "original": "rd_phase",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 22,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "f740956c6c50",
+            "killed_by": [
+              "a_rmw_read_command",
+              "a_we_is_write"
+            ],
+            "line": 760,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "column": 20,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "66782674c807",
+            "killed_by": [
+              "a_bad_request_not_stuck"
+            ],
+            "line": 769,
+            "operator": "guard",
+            "original": "wait_phase",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 29,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "3baa9211c777",
+            "killed_by": [],
+            "line": 772,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 30,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "6b2453e18928",
+            "killed_by": [
+              "a_ready_has_cause"
+            ],
+            "line": 779,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 32,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "4387f2097d30",
+            "killed_by": [
+              "a_bad_request_not_stuck",
+              "a_req_has_cause"
+            ],
+            "line": 779,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "debabd4e620b",
+            "killed_by": [
+              "a_d_size"
+            ],
+            "line": 790,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "f6749bf7368f",
+            "killed_by": [
+              "a_reset_no_response"
+            ],
+            "line": 868,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "column": 51,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "3ca13f8efa77",
+            "killed_by": [
+              "a_reset_no_response"
+            ],
+            "line": 868,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          }
+        ],
+        "threshold": 0.8,
+        "total": 109
+      }
+    },
+    "non_vacuity": {
+      "covers": {
+        "c_accept_without_grant": true,
+        "c_backpressure": true,
+        "c_env_read_granted": true,
+        "c_env_two_reads_open": true,
+        "c_env_write_granted": true,
+        "c_error_response": true,
+        "c_fetch_denied": true,
+        "c_fetch_ok": true,
+        "c_intg_alert": true,
+        "c_memory_error": true,
+        "c_rmw_alert": true,
+        "c_rmw_done": true,
+        "c_rmw_mem_error": true,
+        "c_rmw_with_read_open": true,
+        "c_rmw_without_read": true,
+        "c_two_open": true,
+        "lemma_trigger_a_accept_is_granted": true,
+        "lemma_trigger_a_bad_request_not_stuck": true,
+        "lemma_trigger_a_d_data_intg": true,
+        "lemma_trigger_a_d_error_read": true,
+        "lemma_trigger_a_d_error_request": true,
+        "lemma_trigger_a_d_has_request": true,
+        "lemma_trigger_a_d_hold": true,
+        "lemma_trigger_a_d_opcode": true,
+        "lemma_trigger_a_d_reserved_zero": true,
+        "lemma_trigger_a_d_size": true,
+        "lemma_trigger_a_d_source": true,
+        "lemma_trigger_a_empty_read": true,
+        "lemma_trigger_a_error_data": true,
+        "lemma_trigger_a_error_intg": true,
+        "lemma_trigger_a_full_write_command": true,
+        "lemma_trigger_a_grant_is_accepted": true,
+        "lemma_trigger_a_intg_alert": true,
+        "lemma_trigger_a_intg_alert_stays": true,
+        "lemma_trigger_a_intg_no_false_alert": true,
+        "lemma_trigger_a_legal_request_forwarded": true,
+        "lemma_trigger_a_no_early_response": true,
+        "lemma_trigger_a_no_false_error": true,
+        "lemma_trigger_a_outstanding_limit": true,
+        "lemma_trigger_a_read_command": true,
+        "lemma_trigger_a_read_data": true,
+        "lemma_trigger_a_ready_has_cause": true,
+        "lemma_trigger_a_ready_when_free": true,
+        "lemma_trigger_a_req_has_cause": true,
+        "lemma_trigger_a_reset_no_response": true,
+        "lemma_trigger_a_response_when_done": true,
+        "lemma_trigger_a_rmw_alert_stays": true,
+        "lemma_trigger_a_rmw_blocks_requests": true,
+        "lemma_trigger_a_rmw_no_false_alert": true,
+        "lemma_trigger_a_rmw_read_command": true,
+        "lemma_trigger_a_rmw_write_address": true,
+        "lemma_trigger_a_rmw_write_after_read": true,
+        "lemma_trigger_a_rmw_write_command": true,
+        "lemma_trigger_a_rmw_write_intg": true,
+        "lemma_trigger_a_rmw_write_keeps": true,
+        "lemma_trigger_a_rmw_write_requested": true,
+        "lemma_trigger_a_rmw_write_type": true,
+        "lemma_trigger_a_rsp_intg": true,
+        "lemma_trigger_a_user_rsvd": true,
+        "lemma_trigger_a_we_is_write": true,
+        "lemma_trigger_a_write_type": true
+      },
+      "reasons": [],
+      "required": [
+        "c_env_read_granted",
+        "c_env_two_reads_open",
+        "c_env_write_granted"
+      ],
+      "status": "PASS"
+    },
+    "port_only": {
+      "problems": [],
+      "status": "PASS"
+    },
+    "portability": {
+      "findings": [],
+      "status": "PASS"
+    },
+    "soundness": {
+      "assertions": [
+        "a_accept_is_granted",
+        "a_bad_request_not_stuck",
+        "a_compound_flag",
+        "a_d_data_intg",
+        "a_d_error_read",
+        "a_d_error_request",
+        "a_d_has_request",
+        "a_d_hold",
+        "a_d_opcode",
+        "a_d_reserved_zero",
+        "a_d_size",
+        "a_d_source",
+        "a_empty_read",
+        "a_error_data",
+        "a_error_intg",
+        "a_full_write_command",
+        "a_grant_is_accepted",
+        "a_intg_alert",
+        "a_intg_alert_stays",
+        "a_intg_no_false_alert",
+        "a_legal_request_forwarded",
+        "a_no_early_response",
+        "a_no_false_error",
+        "a_no_readback_error",
+        "a_outstanding_limit",
+        "a_read_command",
+        "a_read_data",
+        "a_ready_has_cause",
+        "a_ready_when_free",
+        "a_req_has_cause",
+        "a_reset_no_response",
+        "a_response_when_done",
+        "a_rmw_alert_stays",
+        "a_rmw_blocks_requests",
+        "a_rmw_no_false_alert",
+        "a_rmw_read_command",
+        "a_rmw_write_address",
+        "a_rmw_write_after_read",
+        "a_rmw_write_command",
+        "a_rmw_write_intg",
+        "a_rmw_write_keeps",
+        "a_rmw_write_requested",
+        "a_rmw_write_type",
+        "a_rsp_intg",
+        "a_user_rsvd",
+        "a_we_is_write",
+        "a_write_type"
+      ],
+      "bmc": "PASS",
+      "failures": [],
+      "prove": "PASS",
+      "reasons": [],
+      "status": "PASS"
+    }
+  },
+  "tools": {
+    "bitwuzla": "0.9.1",
+    "lemma-gate": "0.2.0",
+    "sby": "SBY v0.71-7-gb21f778",
+    "verilator": "Verilator 5.055 devel rev v5.054-582-g3b026d650 (mod)",
+    "yosys": "Yosys 0.71+220 (git sha1 0717fcbab, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  },
+  "top": "tlul_adapter_sram",
+  "verdict": "FAIL"
+}
