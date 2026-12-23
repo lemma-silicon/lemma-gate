@@ -11,7 +11,7 @@ from . import __version__, equiv, pipeline
 from .config import ConfigError, load
 from .lexer import LexError
 from .lowering import UnsupportedSVA
-from .report import DIGEST
+from .report import DIGEST, cross_host_digest
 from .salt import SaltError
 from .tools import ToolError
 
@@ -54,6 +54,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(f"\n{attestation['verdict']}  {out / 'REPORT.md'}")
     print(f"attestation sha256 {attestation[DIGEST]}")
+    print(f"cross-host sha256  {cross_host_digest(attestation)}")
     if attestation["failed_stages"]:
         print(f"failed: {', '.join(attestation['failed_stages'])}")
     return EXIT_PASS if attestation["verdict"] == "PASS" else EXIT_FAIL

@@ -1,10 +1,24 @@
-FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+ARG BASE_IMAGE=ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+FROM ${BASE_IMAGE}
+ARG BASE_IMAGE
 
 # OSS CAD Suite holds one tested set of Verilator, Yosys, yosys-slang, SymbiYosys,
 # Z3, Bitwuzla and ABC. The release and both archives are pinned.
 ARG SUITE_RELEASE=2026-12-09
 ARG SUITE_SHA256_AMD64=47d45d058469b7b6b7ca0cdbaa2c9c8ce4f381b3b08271f6b2df91c77ec8b964
 ARG SUITE_SHA256_ARM64=17d5da1c23d4339a3425faf30da9ba86d8ed5624659680e4080600ccb13b05d2
+
+# lemma-gate copies this record into every attestation that it writes in the image.
+# The Ubuntu packages below are not pinned, so the record names what is.
+RUN set -eu; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) arch=x64;   sha="$SUITE_SHA256_AMD64" ;; \
+      arm64) arch=arm64; sha="$SUITE_SHA256_ARM64" ;; \
+      *) echo "unsupported architecture" >&2; exit 1 ;; \
+    esac; \
+    mkdir -p /etc/lemma-gate; \
+    printf '{"base_image": "%s", "platform": "linux-%s", "oss_cad_suite": "%s", "oss_cad_suite_sha256": "%s"}\n' \
+      "$BASE_IMAGE" "$arch" "$SUITE_RELEASE" "$sha" > /etc/lemma-gate/image.json
 
 # Ubuntu 24.04 ships Python 3.12. Verilator's launcher is a Perl script and its
 # generated Makefile invokes python3 (for verilator_includer).

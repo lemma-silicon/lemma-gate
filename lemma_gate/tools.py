@@ -107,6 +107,19 @@ def version(name: str) -> str:
     return lines[0].strip()
 
 
+# "Yosys 0.71+220 (git sha1 0717fcbab, Release, Clang /usr/bin/clang++ 21.1.8)"
+_YOSYS_BUILD = re.compile(r"(Yosys \S+ \(git sha1 [0-9a-f]+), .*\)")
+
+
+def without_build_host(version_line: str) -> str:
+    """A version line without the compiler and the path that Yosys was built with.
+
+    The release and the source commit stay. Any other line is returned unchanged.
+    """
+    match = _YOSYS_BUILD.fullmatch(version_line)
+    return f"{match[1]})" if match else version_line
+
+
 def run_sby(job: str, cwd: Path) -> SbyResult:
     """Run ``<job>.sby`` in ``cwd``. SBY writes its results to the directory ``<job>``."""
     _, output = run(["sby", "-f", f"{job}.sby"], cwd)

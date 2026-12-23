@@ -14,10 +14,12 @@ from . import __version__
 from .config import Config
 from .formal import RESET_ENVIRONMENT
 from .salt import guard
-from .tools import ToolError, run, slang_reader
+from .tools import ToolError, run, slang_reader, without_build_host
 
 SCHEMA = "lemma-gate/attestation/v1"
 DIGEST = "attestation_sha256"
+# Written by the Dockerfile. It names the pinned inputs of the image.
+IMAGE_RECORD = Path("/etc/lemma-gate/image.json")
 
 LIMITS = [
     "BMC and mutant grading are bounded by formal.depth. A mutant that fails only later "
@@ -40,6 +42,19 @@ def digest(attestation: dict) -> str:
     body = {k: v for k, v in attestation.items() if k != DIGEST}
     text = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def cross_host_digest(attestation: dict) -> str:
+    """The digest without what names only the build host: equal results on two platforms
+    give the same value.
+
+    Two things are left out: the compiler in the Yosys version line, and the record of
+    the container image. Tool releases, source commits, inputs, settings and the outcome
+    of every property and mutant stay in.
+    """
+    body = {k: v for k, v in attestation.items() if k != "container"}
+    body["tools"] = {k: without_build_host(v) for k, v in attestation["tools"].items()}
+    return digest(body)
 
 
 def describe_source(config: Config, extra_sva: dict[str, str]) -> dict:
@@ -101,6 +116,8 @@ def build(
         "limits": LIMITS,
         "replay": _replay(config, stages),
     }
+    if IMAGE_RECORD.is_file():
+        attestation["container"] = json.loads(IMAGE_RECORD.read_text(encoding="utf-8"))
     attestation[DIGEST] = digest(attestation)
     return attestation
 
@@ -147,6 +164,7 @@ def render(attestation: dict) -> str:
         f"**Verdict: {attestation['verdict']}**",
         "",
         f"- Attestation SHA-256: `{attestation[DIGEST]}`",
+        f"- Cross-host SHA-256: `{cross_host_digest(attestation)}`",
         f"- Git commit: `{commit}`",
         "",
         *_table(("Stage", "Status", "Detail"), _stage_rows(stages)),
@@ -198,6 +216,9 @@ def render(attestation: dict) -> str:
     lines += ["", "Checked for portability as source text. Not run in a commercial tool."]
     lines += ["", "## Tools", ""]
     lines += _table(("Tool", "Version"), sorted(attestation["tools"].items()))
+    if container := attestation.get("container"):
+        lines += ["", "## Container", ""]
+        lines += _table(("Pinned input", "Value"), sorted(container.items()))
     lines += ["", "## Replay", ""]
     lines += _table(
         ("Step", "Run in", "Command"),

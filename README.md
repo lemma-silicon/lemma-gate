@@ -45,6 +45,16 @@ The report is added to the job summary. The image holds pinned versions of all t
 
 Exit codes: `0` the gate passed, `1` it failed, `2` it could not run. A timeout or an unknown result is never a pass. Only a counterexample counts as a kill.
 
+### Reproducibility
+
+The same inputs and tools give the same `attestation.json`, byte for byte. Between platforms one
+recorded line differs, because Yosys names the compiler that built it. The report therefore also
+gives a cross-host SHA-256, which leaves out that compiler and the container record. Tool releases,
+source commits, inputs, settings and every outcome stay in it.
+
+In the image, the attestation records the digest of the base image and of the OSS CAD Suite
+archive. The Ubuntu packages in the image are not pinned.
+
 ## Configuration
 
 ```yaml
@@ -138,7 +148,7 @@ lemma-agent run --config lemma.yaml --spec spec.md --out agent-out
 
 | `--provider` | Settings |
 | --- | --- |
-| `anthropic` (default) | `ant auth login`   # or set `ANTHROPIC_API_KEY`, [ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart). The default model is `claude-opus-5-6`, which needs 30-day data retention. A refused request falls back to another Claude model. |
+| `anthropic` (default) | `ANTHROPIC_API_KEY`, or a login with the [ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart). The default model is `claude-opus-5-6`, which needs 30-day data retention. A refused request falls back to another Claude model. |
 | `openai` | `LEMMA_AGENT_MODEL`, `LEMMA_AGENT_BASE_URL` for a local server, `LEMMA_AGENT_API_KEY` |
 | `replay` | `--transcript`: recorded answers, without a model or a network |
 | `mailbox` | `--transcript`: prompts and answers as files, for an agent or a person outside the process |
@@ -152,7 +162,7 @@ holds one sealed `lemma-agent` run on unmodified OpenTitan RTL. **The gate verdi
 all 47 assertions are proven, but 41 of 72 held-out mutants were killed (56.9 %, threshold
 80 %). `lemma-gate equiv` later proved 28 of the 31 held-out survivors equivalent. A baseline
 with 5 assertions killed 4 of 72. The report also describes two findings in the RTL, and why
-the run is not a clean blind result.
+the run is not a clean blind result. CI repeats the grade on x64 Linux.
 
 ## Agent interface
 
