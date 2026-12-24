@@ -1,0 +1,535 @@
+{
+  "obligations": [
+    {
+      "id": "R1",
+      "category": "reset",
+      "requirement": "In the first cycle after rst_ni deasserts, no TL-UL response is pending (tl_o.d_valid = 0).",
+      "source": "tlul/README.md, Reset Timing; TlulProtocolChecker.md, d_source respMustHaveReq",
+      "properties": [
+        "a_reset_no_d_valid"
+      ]
+    },
+    {
+      "id": "R2",
+      "category": "reset",
+      "requirement": "After reset, intr_timer_expired_hart0_timer0_o is 0 and stays 0 until software has written INTR_ENABLE0.IE_0 = 1.",
+      "source": "registers.md, INTR_ENABLE0 and INTR_STATE0 reset default 0x0",
+      "properties": [
+        "a_reset_intr_low",
+        "a_intr_low_until_enabled"
+      ]
+    },
+    {
+      "id": "R3",
+      "category": "reset",
+      "requirement": "In the first cycle after reset, alert_tx_o holds its inactive differential value (alert_p = 0, alert_n = 1).",
+      "source": "prim_alert_pkg.sv, ALERT_TX_DEFAULT; interfaces.md, Security Alerts",
+      "properties": [
+        "a_reset_alert_idle"
+      ]
+    },
+    {
+      "id": "R4",
+      "category": "reset",
+      "requirement": "A legal read of a control, configuration or interrupt register before any write since reset returns its reset default: ALERT_TEST 0x80000000, CTRL 0x0, INTR_ENABLE0 0x0, INTR_STATE0 0x0, INTR_TEST0 0x0, CFG0 0x10000.",
+      "source": "registers.md, reset default of ALERT_TEST, CTRL, INTR_ENABLE0, INTR_STATE0, INTR_TEST0, CFG0",
+      "properties": [
+        "a_reset_val_alert_test",
+        "a_reset_val_ctrl",
+        "a_reset_val_intr_enable",
+        "a_reset_val_intr_state",
+        "a_reset_val_intr_test",
+        "a_reset_val_cfg0"
+      ]
+    },
+    {
+      "id": "R5",
+      "category": "reset",
+      "requirement": "A legal read of a timer value or compare register before any write since reset returns its reset default: TIMER_V_LOWER0 and TIMER_V_UPPER0 0x0, COMPARE_LOWER0_0 and COMPARE_UPPER0_0 0xffffffff.",
+      "source": "registers.md, reset default of TIMER_V_LOWER0, TIMER_V_UPPER0, COMPARE_LOWER0_0, COMPARE_UPPER0_0",
+      "properties": [
+        "a_reset_val_timer_v_lower",
+        "a_reset_val_timer_v_upper",
+        "a_reset_val_compare_lower",
+        "a_reset_val_compare_upper"
+      ]
+    },
+    {
+      "id": "R6",
+      "category": "handshake",
+      "requirement": "Once tl_o.d_valid is asserted with tl_i.d_ready low, d_valid stays asserted and all D-channel fields stay stable until d_ready is high.",
+      "source": "tlul/README.md, Signals and Timing Diagrams (d_valid/d_ready); TL-UL compliance statement in Compatibility",
+      "properties": [
+        "a_d_valid_held",
+        "a_d_payload_stable"
+      ]
+    },
+    {
+      "id": "R7",
+      "category": "handshake",
+      "requirement": "Every response corresponds to an accepted and not yet answered request, so the number of responses never exceeds the number of accepted requests.",
+      "source": "TlulProtocolChecker.md, d_source respMustHaveReq",
+      "properties": [
+        "a_rsp_has_req"
+      ]
+    },
+    {
+      "id": "R8",
+      "category": "handshake",
+      "requirement": "The response carries the a_source of the request it answers on d_source.",
+      "source": "tlul/README.md, Source ID requirements for device elements",
+      "properties": [
+        "a_rsp_source_match"
+      ]
+    },
+    {
+      "id": "R9",
+      "category": "handshake",
+      "requirement": "The response carries the a_size of the request it answers on d_size.",
+      "source": "TlulProtocolChecker.md, d_size respSzEqReqSz",
+      "properties": [
+        "a_rsp_size_match"
+      ]
+    },
+    {
+      "id": "R10",
+      "category": "handshake",
+      "requirement": "The response opcode is AccessAckData if the request was a Get and AccessAck otherwise.",
+      "source": "TlulProtocolChecker.md, d_opcode respOpcode; tlul/README.md, Usage of Opcode, Size and Mask",
+      "properties": [
+        "a_rsp_opcode_get",
+        "a_rsp_opcode_put"
+      ]
+    },
+    {
+      "id": "R11",
+      "category": "handshake",
+      "requirement": "d_param is 0 whenever d_valid is high.",
+      "source": "TlulProtocolChecker.md, d_param legalDParam",
+      "properties": [
+        "a_d_param_zero"
+      ]
+    },
+    {
+      "id": "R12",
+      "category": "handshake",
+      "requirement": "Outside reset, a_ready and d_valid are never X, and the D-channel control fields are never X while d_valid is high.",
+      "source": "TlulProtocolChecker.md, aReadyKnown_A and dKnown_A",
+      "properties": [
+        "a_ready_valid_known",
+        "a_d_payload_known"
+      ]
+    },
+    {
+      "id": "R13",
+      "category": "error_integrity",
+      "requirement": "A request with an undefined a_opcode (not PutFullData, PutPartialData or Get) is answered with d_error = 1.",
+      "source": "tlul/README.md, Explicit Error Cases item 1",
+      "properties": [
+        "a_err_bad_opcode"
+      ]
+    },
+    {
+      "id": "R14",
+      "category": "error_integrity",
+      "requirement": "A request with an illegal size, address and mask combination is answered with d_error = 1: a_size above 2, address not aligned to a_size, a mask bit set on an inactive lane, or PutFullData without all active lanes set.",
+      "source": "tlul/README.md, Explicit Error Cases item 2",
+      "properties": [
+        "a_err_size_too_big",
+        "a_err_addr_misaligned",
+        "a_err_mask_inactive_lane",
+        "a_err_putfull_mask_incomplete"
+      ]
+    },
+    {
+      "id": "R15",
+      "category": "error_integrity",
+      "requirement": "A write that is not word aligned, or whose mask does not cover every implemented byte of the addressed register, is answered with d_error = 1.",
+      "source": "tlul/README.md, Explicit Error Cases item 4",
+      "properties": [
+        "a_err_write_not_word_aligned",
+        "a_err_write_partial_reg"
+      ]
+    },
+    {
+      "id": "R16",
+      "category": "error_integrity",
+      "requirement": "An access to a word offset inside the register window that is not listed in the register summary (for example 0x008 to 0x0FC) is answered with d_error = 1.",
+      "source": "tlul/README.md, Explicit Error Cases item 5; registers.md, Summary",
+      "properties": [
+        "a_err_unmapped_addr"
+      ]
+    },
+    {
+      "id": "R17",
+      "category": "error_integrity",
+      "requirement": "A request whose a_user.instr_type is neither MuBi4True nor MuBi4False is answered with d_error = 1.",
+      "source": "tlul_pkg.sv, tl_a_user_chk; tlul/README.md, Usage of User Bits",
+      "properties": [
+        "a_err_bad_instr_type"
+      ]
+    },
+    {
+      "id": "R18",
+      "category": "error_integrity",
+      "requirement": "A request with wrong cmd_intg, or a write with wrong data_intg, is answered with d_error = 1.",
+      "source": "interfaces.md, RV_TIMER.BUS.INTEGRITY; tlul/README.md, a_user Command Integrity and Data Integrity",
+      "properties": [
+        "a_err_cmd_intg",
+        "a_err_data_intg"
+      ]
+    },
+    {
+      "id": "R19",
+      "category": "error_integrity",
+      "requirement": "An aligned 32-bit Get or PutFullData with full mask to a listed register, with instr_type MuBi4False and correct command and data integrity, is answered with d_error = 0.",
+      "source": "tlul/README.md, Explicit Error Cases; registers.md, Summary",
+      "properties": [
+        "a_no_err_legal_read",
+        "a_no_err_legal_write"
+      ]
+    },
+    {
+      "id": "R20",
+      "category": "error_integrity",
+      "requirement": "A write answered with d_error = 1 does not change any register.",
+      "source": "tlul/README.md, Explicit Error Cases; interfaces.md, RV_TIMER.BUS.INTEGRITY",
+      "properties": [
+        "a_err_write_no_effect"
+      ]
+    },
+    {
+      "id": "R21",
+      "category": "error_integrity",
+      "requirement": "A non-instruction Get answered with d_error = 1 returns the all-ones value DataWhenError on d_data.",
+      "source": "tlul_pkg.sv, DataWhenError",
+      "properties": [
+        "a_err_read_data_blanked"
+      ]
+    },
+    {
+      "id": "R22",
+      "category": "error_integrity",
+      "requirement": "Whenever d_valid is high, d_user.rsp_intg equals the integrity code computed over d_opcode, d_size and d_error.",
+      "source": "tlul/README.md, d_user Response Integrity; tlul_pkg.sv, get_rsp_intg",
+      "properties": [
+        "a_rsp_intg_correct"
+      ]
+    },
+    {
+      "id": "R23",
+      "category": "error_integrity",
+      "requirement": "For every read response, d_user.data_intg equals the integrity code computed over d_data.",
+      "source": "tlul/README.md, d_user Data Integrity; tlul_pkg.sv, get_data_intg",
+      "properties": [
+        "a_rsp_data_intg_correct"
+      ]
+    },
+    {
+      "id": "R24",
+      "category": "error_integrity",
+      "requirement": "After an accepted request with a bus integrity fault, the fatal_fault alert is eventually signalled on alert_tx_o, given a well-formed alert receiver.",
+      "source": "interfaces.md, Security Alerts fatal_fault",
+      "properties": [
+        "a_intg_fault_raises_alert"
+      ]
+    },
+    {
+      "id": "R25",
+      "category": "error_integrity",
+      "requirement": "After a bus integrity fault the alert is fatal: it is signalled again after each completed alert handshake until reset.",
+      "source": "interfaces.md, Security Alerts fatal_fault (fatal alert)",
+      "properties": [
+        "a_fatal_alert_persists"
+      ]
+    },
+    {
+      "id": "R26",
+      "category": "error_integrity",
+      "requirement": "While alert_rx_i stays idle, alert_tx_o stays inactive if, since reset, no request with bad integrity has been presented on channel A and no ALERT_TEST.fatal_fault write of 1 has been accepted.",
+      "source": "interfaces.md, Security Alerts; registers.md, ALERT_TEST",
+      "properties": [
+        "a_no_spurious_alert"
+      ]
+    },
+    {
+      "id": "R27",
+      "category": "error_integrity",
+      "requirement": "alert_p and alert_n are always complementary while the alert_rx_i ping and ack pairs are complementary.",
+      "source": "prim_alert_pkg.sv, alert_tx_t and ALERT_TX_DEFAULT",
+      "properties": [
+        "a_alert_tx_differential"
+      ]
+    },
+    {
+      "id": "R28",
+      "category": "error_integrity",
+      "requirement": "With ALERT_TEST.regwen = 1, a legal write of 1 to ALERT_TEST.fatal_fault eventually triggers an alert on alert_tx_o.",
+      "source": "registers.md, ALERT_TEST.fatal_fault",
+      "properties": [
+        "a_alert_test_raises_alert"
+      ]
+    },
+    {
+      "id": "R29",
+      "category": "error_integrity",
+      "requirement": "Once ALERT_TEST.regwen has been written to 0 it reads 0 until the next reset, whatever is written to it.",
+      "source": "registers.md, ALERT_TEST.regwen (rw0c)",
+      "properties": [
+        "a_alert_regwen_sticky_low"
+      ]
+    },
+    {
+      "id": "R30",
+      "category": "error_integrity",
+      "requirement": "While ALERT_TEST.regwen is 0, a write of 1 to ALERT_TEST.fatal_fault does not trigger an alert.",
+      "source": "registers.md, ALERT_TEST.regwen",
+      "properties": [
+        "a_alert_test_locked"
+      ]
+    },
+    {
+      "id": "R31",
+      "category": "error_integrity",
+      "requirement": "With EnableRacl = 0, racl_error_o.valid is always 0.",
+      "source": "interfaces.md, Inter-Module Signals racl_error; port list, parameter EnableRacl",
+      "properties": [
+        "a_racl_disabled_no_error"
+      ]
+    },
+    {
+      "id": "R32",
+      "category": "data",
+      "requirement": "A legal read of CTRL, INTR_ENABLE0, CFG0, COMPARE_LOWER0_0 or COMPARE_UPPER0_0 returns the last value legally written to its implemented fields.",
+      "source": "registers.md, rw fields of CTRL, INTR_ENABLE0, CFG0, COMPARE_LOWER0_0, COMPARE_UPPER0_0",
+      "properties": [
+        "a_rw_ctrl",
+        "a_rw_intr_enable",
+        "a_rw_cfg0",
+        "a_rw_compare_lower",
+        "a_rw_compare_upper"
+      ]
+    },
+    {
+      "id": "R33",
+      "category": "data",
+      "requirement": "Reserved bits and write-only fields read as 0 in every legal read.",
+      "source": "registers.md, reset masks, Reserved rows, and wo fields of ALERT_TEST and INTR_TEST0",
+      "properties": [
+        "a_reserved_bits_read_zero",
+        "a_wo_fields_read_zero"
+      ]
+    },
+    {
+      "id": "R34",
+      "category": "data",
+      "requirement": "With CTRL.active_0 = 0, a legal write to TIMER_V_LOWER0 or TIMER_V_UPPER0 sets that half of mtime and leaves the other half unchanged.",
+      "source": "registers.md, TIMER_V_LOWER0 and TIMER_V_UPPER0; programmers_guide.md, Register Access",
+      "properties": [
+        "a_mtime_write_lower",
+        "a_mtime_write_upper"
+      ]
+    },
+    {
+      "id": "R35",
+      "category": "data",
+      "requirement": "While CTRL.active_0 = 0 and software does not write TIMER_V_LOWER0 or TIMER_V_UPPER0, mtime does not change.",
+      "source": "registers.md, CTRL.active_0 (If 1, timer operates)",
+      "properties": [
+        "a_mtime_hold_inactive"
+      ]
+    },
+    {
+      "id": "R36",
+      "category": "data",
+      "requirement": "While the timer is active with stable CFG0 and no mtime write, consecutive mtime increments are exactly prescale + 1 clock cycles apart.",
+      "source": "theory_of_operation.md, Tick Generator (47 for 48MHz and 199 for 200MHz give a 1us tick)",
+      "properties": [
+        "a_tick_period",
+        "a_tick_every_cycle_prescale0"
+      ]
+    },
+    {
+      "id": "R37",
+      "category": "data",
+      "requirement": "Each tick adds CFG0.step to the full 64-bit mtime modulo 2^64, with the carry from the lower half propagated to the upper half.",
+      "source": "theory_of_operation.md, Block Diagram; programmers_guide.md, Register Access and Timer behaviour close to 2^64",
+      "properties": [
+        "a_mtime_step_add",
+        "a_mtime_carry_to_upper",
+        "a_mtime_step_zero_holds"
+      ]
+    },
+    {
+      "id": "R38",
+      "category": "data",
+      "requirement": "While the timer is active and mtime >= mtimecmp (unsigned 64-bit), INTR_STATE0.IS_0 becomes 1 unless software clears it or writes a compare register at that time.",
+      "source": "theory_of_operation.md, Block Diagram; programmers_guide.md, Interrupt Handling",
+      "properties": [
+        "a_expiry_sets_intr_state"
+      ]
+    },
+    {
+      "id": "R39",
+      "category": "data",
+      "requirement": "INTR_STATE0.IS_0 changes from 0 to 1 only because mtime >= mtimecmp or because 1 was written to INTR_TEST0.T_0.",
+      "source": "interfaces.md, Interrupts; registers.md, INTR_STATE0 and INTR_TEST0",
+      "properties": [
+        "a_intr_state_only_on_cause"
+      ]
+    },
+    {
+      "id": "R40",
+      "category": "data",
+      "requirement": "While CTRL.active_0 = 0, INTR_STATE0.IS_0 does not become 1 unless 1 is written to INTR_TEST0.T_0.",
+      "source": "registers.md, CTRL.active_0 (If 1, timer operates)",
+      "properties": [
+        "a_inactive_no_expiry"
+      ]
+    },
+    {
+      "id": "R41",
+      "category": "data",
+      "requirement": "Once set, INTR_STATE0.IS_0 stays 1 until software writes 1 to it or writes a compare register, even if mtime wraps or is rewritten below mtimecmp.",
+      "source": "programmers_guide.md, Timer behaviour close to 2^64 case 1 and Register Access; interfaces.md, interrupt type Event",
+      "properties": [
+        "a_intr_state_sticky",
+        "a_intr_state_w0_no_effect"
+      ]
+    },
+    {
+      "id": "R42",
+      "category": "data",
+      "requirement": "A legal write of 1 to INTR_STATE0.IS_0 clears it when the timer is not expired.",
+      "source": "programmers_guide.md, Interrupt Handling; registers.md, INTR_STATE0 (rw1c)",
+      "properties": [
+        "a_intr_state_w1c"
+      ]
+    },
+    {
+      "id": "R43",
+      "category": "data",
+      "requirement": "A legal write to COMPARE_LOWER0_0 or COMPARE_UPPER0_0 clears INTR_STATE0.IS_0 when mtime is below the resulting mtimecmp.",
+      "source": "programmers_guide.md, Interrupt Handling",
+      "properties": [
+        "a_compare_lower_write_clears",
+        "a_compare_upper_write_clears"
+      ]
+    },
+    {
+      "id": "R44",
+      "category": "data",
+      "requirement": "A legal write of 1 to INTR_TEST0.T_0 sets INTR_STATE0.IS_0 regardless of the timer state, and a write of 0 does not set it.",
+      "source": "registers.md, INTR_TEST0.T_0",
+      "properties": [
+        "a_intr_test_sets_state",
+        "a_intr_test_zero_no_effect"
+      ]
+    },
+    {
+      "id": "R45",
+      "category": "data",
+      "requirement": "With INTR_STATE0.IS_0 and INTR_ENABLE0.IE_0 stable, intr_timer_expired_hart0_timer0_o settles to IS_0 AND IE_0.",
+      "source": "registers.md, INTR_ENABLE0 and INTR_STATE0; interfaces.md, Interrupts",
+      "properties": [
+        "a_intr_out_when_enabled",
+        "a_intr_out_low_when_disabled",
+        "a_intr_out_low_when_no_state"
+      ]
+    },
+    {
+      "id": "R46",
+      "category": "data",
+      "requirement": "With nonzero step and mtimecmp = 2^64 - step, mtime never wraps on a tick without having first been >= mtimecmp, so the expiry is recorded in INTR_STATE0.IS_0 unless software clears it.",
+      "source": "programmers_guide.md, Timer behaviour close to 2^64 case 2",
+      "properties": [
+        "a_wrap_safe_compare_expires"
+      ]
+    },
+    {
+      "id": "R47",
+      "category": "liveness_cover",
+      "requirement": "Every accepted request is eventually answered with d_valid.",
+      "source": "tlul/README.md, Timing Diagrams; TlulProtocolChecker.md, noOutstandingReqsAtEndOfSim_A",
+      "properties": [
+        "a_req_eventually_rsp"
+      ]
+    },
+    {
+      "id": "R48",
+      "category": "liveness_cover",
+      "requirement": "If the host keeps accepting responses, a pending a_valid is eventually accepted with a_ready.",
+      "source": "tlul/README.md, Signals (a_valid, a_ready)",
+      "properties": [
+        "a_req_eventually_accepted"
+      ]
+    },
+    {
+      "id": "R49",
+      "category": "liveness_cover",
+      "requirement": "Successful read, successful write, error response, response back-pressure and a second request after a completed one are all reachable.",
+      "source": "tlul/README.md, Timing Diagrams and Explicit Error Cases",
+      "properties": [
+        "c_read_ok",
+        "c_write_ok",
+        "c_error_rsp",
+        "c_rsp_backpressure",
+        "c_two_transactions"
+      ]
+    },
+    {
+      "id": "R50",
+      "category": "liveness_cover",
+      "requirement": "The timer can count with a nonzero prescaler, with step above 1, across a carry into the upper half, and across the 2^64 wrap.",
+      "source": "theory_of_operation.md, Tick Generator; programmers_guide.md, Timer behaviour close to 2^64",
+      "properties": [
+        "c_tick_prescaled",
+        "c_tick_step_gt1",
+        "c_mtime_carry",
+        "c_mtime_wrap"
+      ]
+    },
+    {
+      "id": "R51",
+      "category": "liveness_cover",
+      "requirement": "The interrupt output can rise from a real timer expiry and from INTR_TEST0, and can fall after a write-1-to-clear and after a compare register write.",
+      "source": "programmers_guide.md, Interrupt Handling; registers.md, INTR_TEST0",
+      "properties": [
+        "c_intr_from_expiry",
+        "c_intr_from_test",
+        "c_intr_cleared_w1c",
+        "c_intr_cleared_compare"
+      ]
+    },
+    {
+      "id": "R52",
+      "category": "liveness_cover",
+      "requirement": "With step above 1, mtime can go from below mtimecmp past 2^64 in one tick without INTR_STATE0.IS_0 being set.",
+      "source": "programmers_guide.md, Timer behaviour close to 2^64 case 1",
+      "properties": [
+        "c_wrap_skips_compare"
+      ]
+    },
+    {
+      "id": "R53",
+      "category": "liveness_cover",
+      "requirement": "The documented three-write sequences for updating mtimecmp and for setting mtime can complete while the timer is active.",
+      "source": "programmers_guide.md, Register Access",
+      "properties": [
+        "c_compare_update_sequence",
+        "c_mtime_set_sequence"
+      ]
+    },
+    {
+      "id": "R54",
+      "category": "liveness_cover",
+      "requirement": "An alert caused by a bus integrity fault, an alert caused by ALERT_TEST, and the locked state ALERT_TEST.regwen = 0 are all reachable.",
+      "source": "interfaces.md, Security Alerts; registers.md, ALERT_TEST",
+      "properties": [
+        "c_alert_from_intg_fault",
+        "c_alert_from_test",
+        "c_alert_test_locked"
+      ]
+    }
+  ]
+}

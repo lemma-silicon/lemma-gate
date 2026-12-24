@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: lemma-silicon/lemma-gate@v0.3.0
+      - uses: lemma-silicon/lemma-gate@v0.4.0
         with:
           config: lemma.yaml
 ```
@@ -230,7 +230,30 @@ lemma-agent run --config lemma.yaml --spec spec.md --out agent-out --preregistra
 
 The file fixes the model, the thresholds, the number of rounds, and the SHA-256 of the config, of every input, of both sets of mutants, of the salt and of lemma-gate itself. The run does not start if the file is not committed or if one of these is different.
 
-## Benchmark: OpenTitan
+## Benchmark: a clean-room run on OpenTitan `rv_timer`
+
+[`benchmarks/opentitan_rv_timer`](benchmarks/opentitan_rv_timer/REPORT.md): `claude-opus-5-6`
+started with no assertion on unmodified OpenTitan RTL. It got the documents, the port list and the
+packages with the types of the ports, and no other RTL. The model, the threshold and the hashes of
+both sets of mutants were
+[committed before round 1](https://github.com/lemma-silicon/lemma-gate/commit/356a3c728616c01032af584e510f42764faf2bbd).
+**The gate verdict is PASS.**
+
+| Step | Assertions proven | Rejected by lemma-gate | Kill rate, raw | Kill rate, effective |
+| --- | ---: | --- | ---: | ---: |
+| Round 0 | 0 | - | 0 / 133 (0.0 %) | 0 / 118 (0.0 %) |
+| Round 1 | 58 | 22 not proven in time | 102 / 133 (76.7 %) | 102 / 118 (86.4 %) |
+| Round 2 | 82 | 6 false | 105 / 133 (78.9 %) | 105 / 118 (89.0 %) |
+| Round 3 | 88 | none | 118 / 133 (88.7 %) | 118 / 118 (100.0 %) |
+| **Sealed suite, held-out** | 88 | - | 78 / 88 (88.6 %) | **78 / 80 (97.5 %)** |
+
+Rounds are graded on the tuning mutants, the sealed suite once on the held-out mutants. The
+threshold is 85 % on the effective rate. 1 held-out mutant shows a real gap in the suite, and 1
+could not be compared with the design and counts as not killed. OpenTitan is public, so the model
+may have seen its RTL in training: [METHODOLOGY.md](benchmarks/opentitan_rv_timer/METHODOLOGY.md)
+says what the run shows and what it does not. CI repeats the grade on x64 Linux.
+
+## Earlier benchmark: OpenTitan `tlul_adapter_sram`
 
 [`benchmarks/opentitan_tlul_adapter_sram`](benchmarks/opentitan_tlul_adapter_sram/REPORT.md)
 holds one sealed `lemma-agent` run on unmodified OpenTitan RTL. **The gate verdict is PASS on the

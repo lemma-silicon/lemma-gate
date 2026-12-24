@@ -1,0 +1,420 @@
+{
+  "schema": "lemma-agent/evidence/v2",
+  "provider": {
+    "name": "claude-cli",
+    "model": "claude-opus-5-6",
+    "allow_model_fallback": false
+  },
+  "preregistration": {
+    "sha256": "4df111d6083419c1a3d6c71c0148f7b755956651976e338a8b4f2215347b4ae3",
+    "commit": "356a3c728616c01032af584e510f42764faf2bbd"
+  },
+  "lemma_gate_source_sha256": "107c2c37162ea37b6dd19bdf0c864d2d55c16e42e24b0c1ff21193dbced556f2",
+  "blind_context_sha256": {
+    "specification: rv_timer/README.md": "c84fcbcfd2783af1aa2725173409346e1584590a53fddc1bf7523235c3f75817",
+    "specification: theory_of_operation.md": "3698e309ab6d4f6aa964f358b3810a311dd7049e4edf8a77639629ca466a189c",
+    "specification: interfaces.md": "8e04bb9f48e28b3442f0c125a3f4b52448857ade130757b50114af4d38d819e2",
+    "specification: programmers_guide.md": "c4332074f57c51c69d2063f90afa752eebc661ce0271043d56e4edd7f5b6cc74",
+    "specification: registers.md": "c0937b7bb177fa444bd2701717ac6c57bd45bae3254a3d6deca6a254cddba6b3",
+    "specification: tlul/README.md": "eb7166756b7d260c23dcdb97793ae1aa039c7d7e64abcb49ab2276899417670a",
+    "specification: TlulProtocolChecker.md": "c5d25ff05783a548f05d7a40084ee7d951625f757191cdcb8402199d1524ecbb",
+    "interface package: tlul_pkg.sv": "a26274dd17824645eedac5160e01ed2ab422e04daefcde2306b167ee65c9833c",
+    "interface package: top_pkg.sv": "5f8a0e366b9e6f300dc58552e693342173b4e0a716221b583a2a55550785b55f",
+    "interface package: prim_mubi_pkg.sv": "11a2f1a16ddaf750d859c95e07fc48c54743fe6ad3b5c5eabe2e14a51d9fb1af",
+    "interface package: prim_alert_pkg.sv": "32d9e1647d61bab570c41c5d61b7464c29925c9d38f03d0648b626e8ce42c1f4",
+    "interface package: top_racl_pkg.sv": "fd932f944025a1ab8f064fc03afeaafdae4fce3f3c69d40083b3ef206bebaf7f",
+    "port list of rv_timer": "8bbb04c59a23af0ecca7fb80de6a9643ad837f6b80362458a880db48eb8884bb"
+  },
+  "config": "lemma.yaml",
+  "commitments": {
+    "tuning_sha256": "ce03eb5e71487fe4b0845b5f3fe70a07c12978d061068b2fe9c64cd1e6bee56a",
+    "held_out_sha256": "0e562a4166f2543095276eee9bc0ce755fe181418e53417be840080c730563d6",
+    "tuning": 133,
+    "held_out": 88
+  },
+  "turns": [
+    {
+      "model": "claude-opus-5-6",
+      "effort": "xhigh",
+      "stdin_sha256": "d1b5117e558051e4724b146bfc7cd43cc88df3a133859de6430ed1867b3ef476",
+      "sandbox": "sandbox-exec",
+      "prompt_sha256": "d1b5117e558051e4724b146bfc7cd43cc88df3a133859de6430ed1867b3ef476",
+      "response_sha256": "63a23806544057965c3eb4ad2af3feaf0dd9254bfc9689c492b6ebf7a580ccff"
+    },
+    {
+      "model": "claude-opus-5-6",
+      "effort": "xhigh",
+      "stdin_sha256": "615f4112e29324c6df69474bbf3baa01adcb4ee5eca4117002fc542bdebe715b",
+      "sandbox": "sandbox-exec",
+      "prompt_sha256": "4a6b46f2c5b649edade728d8a46e8fc836ebf06e0845582c0692a202c70a4322",
+      "response_sha256": "b8468e61108166fc59f94be92848e7433bf82a32a3183603298add49945f2c7a"
+    },
+    {
+      "model": "claude-opus-5-6",
+      "effort": "xhigh",
+      "stdin_sha256": "672609445f255ac04cc08ab7f7387e40969e82bd21d96605b674a32fe796c16f",
+      "sandbox": "sandbox-exec",
+      "prompt_sha256": "36d2708586b715655cb896799b2fed92d0088e2624db7727e6122880ca632ceb",
+      "response_sha256": "53fa0de0400d35406b23d84f3d71a0ce099e005ba5655198cba17c8f3c360fe0"
+    },
+    {
+      "model": "claude-opus-5-6",
+      "effort": "xhigh",
+      "stdin_sha256": "8e41218997081aee3d00371d60247ad3bb204b1e8ecbcfbb7694d8ca58e20ab8",
+      "sandbox": "sandbox-exec",
+      "prompt_sha256": "bf959a4161d203e119995ccef226f751f02be93477dd82262c3226481bddc6b8",
+      "response_sha256": "0475da0f66e55edfe2221257cb50952ca6f81b994cf1dc4896dfe6c21bab9f51"
+    }
+  ],
+  "interruptions": [],
+  "baseline": {
+    "total": 133,
+    "killed": 0,
+    "proven_equivalent": 15,
+    "survived_real": 118,
+    "equiv_undecided": 0,
+    "raw_kill_rate": 0.0,
+    "effective_kill_rate": 0.0,
+    "threshold": 0.85,
+    "threshold_basis": "effective",
+    "met": false
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "properties": 77,
+      "properties_written": 99,
+      "assertions_proven": 58,
+      "covers_reached": 19,
+      "rejected": {
+        "unproven": 22
+      },
+      "tuning": {
+        "total": 133,
+        "killed": 102,
+        "proven_equivalent": 15,
+        "survived_real": 16,
+        "equiv_undecided": 0,
+        "raw_kill_rate": 0.7669,
+        "effective_kill_rate": 0.8644,
+        "threshold": 0.85,
+        "threshold_basis": "effective",
+        "met": true
+      }
+    },
+    {
+      "round": 2,
+      "properties": 101,
+      "properties_written": 107,
+      "assertions_proven": 82,
+      "covers_reached": 19,
+      "rejected": {
+        "unsound": 6
+      },
+      "tuning": {
+        "total": 133,
+        "killed": 105,
+        "proven_equivalent": 15,
+        "survived_real": 13,
+        "equiv_undecided": 0,
+        "raw_kill_rate": 0.7895,
+        "effective_kill_rate": 0.8898,
+        "threshold": 0.85,
+        "threshold_basis": "effective",
+        "met": true
+      }
+    },
+    {
+      "round": 3,
+      "properties": 107,
+      "properties_written": 107,
+      "assertions_proven": 88,
+      "covers_reached": 19,
+      "rejected": {},
+      "tuning": {
+        "total": 133,
+        "killed": 118,
+        "proven_equivalent": 15,
+        "survived_real": 0,
+        "equiv_undecided": 0,
+        "raw_kill_rate": 0.8872,
+        "effective_kill_rate": 1.0,
+        "threshold": 0.85,
+        "threshold_basis": "effective",
+        "met": true
+      }
+    }
+  ],
+  "rejected_by_lemma_gate": {
+    "counts": {
+      "unproven": 22,
+      "unsound": 6
+    },
+    "list": [
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_compare_lower_write_clears",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_compare_upper_write_clears",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_d_payload_stable",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_err_write_no_effect",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_expiry_sets_intr_state",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_inactive_no_expiry",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_intr_out_low_when_no_state",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_intr_out_when_enabled",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_intr_state_only_on_cause",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_intr_state_sticky",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_intr_state_w0_no_effect",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_intr_state_w1c",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_intr_test_zero_no_effect",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_mtime_carry_to_upper",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_mtime_hold_inactive",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_mtime_step_add",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_mtime_step_zero_holds",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_mtime_write_lower",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_mtime_write_upper",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_tick_every_cycle_prescale0",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_tick_period",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_wrap_safe_compare_expires",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_no_err_legal_write",
+        "detail": "counterexample at step 3"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_alert_regwen_sticky_low",
+        "detail": "counterexample at step 5"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_alert_test_locked",
+        "detail": "counterexample at step 5"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_no_spurious_alert",
+        "detail": "counterexample at step 5"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_alert_test_raises_alert",
+        "detail": "counterexample at step 6"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_err_write_no_effect",
+        "detail": "counterexample at step 7"
+      }
+    ]
+  },
+  "plan_trace": {
+    "obligations": 54,
+    "covered": [
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6",
+      "R7",
+      "R8",
+      "R9",
+      "R10",
+      "R11",
+      "R12",
+      "R13",
+      "R14",
+      "R15",
+      "R16",
+      "R17",
+      "R18",
+      "R19",
+      "R20",
+      "R21",
+      "R22",
+      "R23",
+      "R24",
+      "R25",
+      "R26",
+      "R27",
+      "R28",
+      "R29",
+      "R30",
+      "R31",
+      "R32",
+      "R33",
+      "R34",
+      "R35",
+      "R36",
+      "R37",
+      "R38",
+      "R39",
+      "R40",
+      "R41",
+      "R42",
+      "R43",
+      "R44",
+      "R45",
+      "R46",
+      "R47",
+      "R48",
+      "R49",
+      "R50",
+      "R51",
+      "R52",
+      "R53",
+      "R54"
+    ],
+    "open": [],
+    "unplanned_properties": [
+      "a_d_data_stable",
+      "a_d_user_stable",
+      "a_intr_state_all",
+      "a_mtime_lower_all",
+      "a_mtime_upper_all",
+      "a_racl_disabled_no_overflow",
+      "a_racl_disabled_requester_zero",
+      "a_racl_disabled_role_zero"
+    ]
+  },
+  "suite_sha256": "779672d6adfc1b87b66d890d0c89cb73d0b757ef3d8f750e01a65e456cbaf483",
+  "grade": {
+    "proposal_sha256": "779672d6adfc1b87b66d890d0c89cb73d0b757ef3d8f750e01a65e456cbaf483",
+    "verdict": "PASS",
+    "failed_stages": [],
+    "held_out": {
+      "total": 88,
+      "killed": 78,
+      "proven_equivalent": 8,
+      "survived_real": 1,
+      "equiv_undecided": 1,
+      "raw_kill_rate": 0.8864,
+      "effective_kill_rate": 0.975,
+      "threshold": 0.85,
+      "threshold_basis": "effective",
+      "met": true
+    },
+    "held_out_sha256": "0e562a4166f2543095276eee9bc0ce755fe181418e53417be840080c730563d6",
+    "attestation_sha256": "a743e2aa1d4770a9b6e0340c90d077fde8adbc5979d64db3664b35777615dfad"
+  },
+  "replay": {
+    "identical": true,
+    "file_sha256": "a94053eda5accc865c432a23e351f887a75fbba2ee31154aa974c7537d63b139",
+    "replayed_file_sha256": "a94053eda5accc865c432a23e351f887a75fbba2ee31154aa974c7537d63b139"
+  },
+  "wall_seconds": 7848
+}

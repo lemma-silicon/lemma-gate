@@ -1,7 +1,7 @@
 # How this benchmark was made
 
 The question: how many faults can a model find in a real block if it starts with no assertion and
-never sees the RTL?
+gets the documents and the definition of the ports, but no other RTL?
 
 ## Rules fixed before the run
 
@@ -41,10 +41,31 @@ salt. The program adds a short text of its own to each prompt: the name of the e
 operating system, the date, the name of the model and the account. That text is not in the
 transcript.
 
+## What happened in the run
+
+The registration was committed at 07:36 UTC on 24 December 2026. GitHub
+[started CI for that commit](https://github.com/lemma-silicon/lemma-gate/actions/runs/51537495756)
+at 07:36:54 UTC, and the run started at 07:43 UTC. It was not interrupted, and no answer came from
+another model.
+
+1. **Round 0.** No assertion: 0 of 133 tuning mutants killed.
+2. **Round 1.** The model planned 54 obligations and wrote 80 assertions. None was false. 22 had no
+   unbounded proof in the time limit and were removed. Most of them used one large model of the
+   64-bit timer.
+3. **Round 2.** The model saw the names of those 22 and 16 witnesses. It split its timer model into
+   small ones, and every assertion that was kept had a proof. 6 of 88 were false and were removed:
+   they assumed the wrong byte lanes for a legal write to `ALERT_TEST`.
+4. **Round 3.** It corrected that from the traces. All 88 assertions were proven, nothing was
+   rejected, and no tuning mutant was left except those that are proven equivalent.
+
+lemma-agent stops when no such mutant is left, so there was no round 4. The operator read the prompts
+and the answers during the run, and changed nothing that the run used: `evidence.json` holds the same
+hash of lemma-gate as the registration.
+
 ## What this does not show
 
 - **The model may know OpenTitan.** The project is public and older than the model. "Blind" means
-  that no RTL was in a prompt. It does not mean that the model never saw the RTL in training.
+  that no prompt had RTL of the timer. It does not mean that the model never saw the RTL in training.
 - **The operator was not blind.** The operator was the same model, `claude-opus-5-6`, in another
   session with tools. Before the registration it read the documents, looked at parts of the RTL, and
   wrote a small checker of its own to tune the proof engine and the depth. No text from that checker
@@ -57,6 +78,10 @@ transcript.
   same model. That run found a fault in the proof stage and unclear words in the prompts. Both were
   corrected before the registration. No answer about `rv_timer` was asked for before it.
 - **The mutants were counted before the registration**, once with another salt, to see that the
-  number is large enough. The split of this run uses a new salt, which was made after that.
+  number is large enough, and compared with the design to see that the miters end in time. The split
+  of this run uses a new salt, which was made after that.
+- **A first draft of the registration was not committed.** It also gave the model
+  `rv_timer_reg_pkg`, and it lost the hash of one of two files with the same name. Both were
+  corrected before the commit and before the first prompt.
 - **The settings of the design** are those of `lemma.yaml`: the assertions inside the RTL are off,
   and one alert and one timer, as in the RTL.
