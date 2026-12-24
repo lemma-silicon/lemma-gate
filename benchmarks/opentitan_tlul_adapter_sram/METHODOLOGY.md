@@ -47,8 +47,9 @@ survivors of v0.2.0. This is what it decided:
   score, 70 of 109. The first answer to round 2 was dropped without a score. No held-out mutant
   had been graded.
 - **The model changed during the run.** The free quota of `gemini-4-helium` was used up and other
-  models were overloaded. From round 2 on, each prompt went to a list of six Gemini models in a
-  fixed order, and the first answer was taken, whatever it said. Each model got the whole
+  models were overloaded. From round 2 on, each prompt went to a list of six Gemini models until
+  one answered. The model that had answered last was tried first, and the others followed in a
+  fixed order. The first answer was taken, whatever it said. Each model got the whole
   conversation.
 - After the last round it wrote `gap_closure/rmw_alert.sv` for the gap that the suite leaves open.
   That file is **not blind**, and it is in no score.
