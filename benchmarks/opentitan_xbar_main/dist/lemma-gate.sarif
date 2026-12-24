@@ -1,0 +1,228 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "lemma-gate",
+          "organization": "Lemma Silicon",
+          "version": "0.6.0",
+          "semanticVersion": "0.6.0",
+          "informationUri": "https://github.com/lemma-silicon/lemma-gate",
+          "rules": [
+            {
+              "id": "LG-GAP-CWE-1271-RESET-LEAK",
+              "name": "SurvivingMutant",
+              "shortDescription": {
+                "text": "Verification gap: no assertion notices a register that keeps its value through reset"
+              },
+              "fullDescription": {
+                "text": "lemma-gate put this fault into a copy of the design. It changes an output for some input, and every assertion still holds. The RTL has no defect here; the assertions have a gap."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://github.com/lemma-silicon/lemma-gate#readme",
+              "properties": {
+                "tags": [
+                  "verification-gap",
+                  "cwe-1271"
+                ]
+              },
+              "relationships": [
+                {
+                  "target": {
+                    "id": "1271",
+                    "index": 1,
+                    "toolComponent": {
+                      "name": "CWE",
+                      "index": 0
+                    }
+                  },
+                  "kinds": [
+                    "relevant"
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "LG-GAP-OPERATOR",
+              "name": "SurvivingMutant",
+              "shortDescription": {
+                "text": "Verification gap: no assertion notices a changed operator, condition or constant"
+              },
+              "fullDescription": {
+                "text": "lemma-gate put this fault into a copy of the design. It changes an output for some input, and every assertion still holds. The RTL has no defect here; the assertions have a gap."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://github.com/lemma-silicon/lemma-gate#readme",
+              "properties": {
+                "tags": [
+                  "verification-gap"
+                ]
+              }
+            }
+          ],
+          "supportedTaxonomies": [
+            {
+              "name": "CWE",
+              "index": 0
+            }
+          ]
+        }
+      },
+      "automationDetails": {
+        "id": "lemma-gate/xbar_main/"
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true
+        }
+      ],
+      "originalUriBaseIds": {
+        "SRCROOT": {
+          "description": {
+            "text": "The root of the repository that was checked."
+          }
+        }
+      },
+      "taxonomies": [
+        {
+          "name": "CWE",
+          "organization": "MITRE",
+          "informationUri": "https://cwe.mitre.org/",
+          "shortDescription": {
+            "text": "Common Weakness Enumeration"
+          },
+          "taxa": [
+            {
+              "id": "1262",
+              "shortDescription": {
+                "text": "Improper Access Control for Register Interface"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/1262.html"
+            },
+            {
+              "id": "1271",
+              "shortDescription": {
+                "text": "Uninitialized Value on Reset for Registers Holding Security Settings"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/1271.html"
+            },
+            {
+              "id": "1280",
+              "shortDescription": {
+                "text": "Access Control Check Implemented After Asset is Accessed"
+              },
+              "helpUri": "https://cwe.mitre.org/data/definitions/1280.html"
+            }
+          ]
+        }
+      ],
+      "columnKind": "unicodeCodePoints",
+      "results": [
+        {
+          "ruleId": "LG-GAP-OPERATOR",
+          "level": "note",
+          "message": {
+            "text": "Verification gap, not a defect of the RTL: no assertion notices the change `1'b1` -> `1'b0`, which can be seen at the ports."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 210,
+                  "startColumn": 33
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "lemmaGate/v1": "mutant:0ac2df4aba7f"
+          },
+          "properties": {
+            "mutant": "0ac2df4aba7f",
+            "split": "held_out",
+            "class": "SURVIVED_REAL",
+            "operator": "constant"
+          },
+          "ruleIndex": 1
+        },
+        {
+          "ruleId": "LG-GAP-OPERATOR",
+          "level": "note",
+          "message": {
+            "text": "Verification gap, not a defect of the RTL: no assertion notices the change `'0` -> `'1`, which can be seen at the ports."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 211,
+                  "startColumn": 49
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "lemmaGate/v1": "mutant:ea97e2c92231"
+          },
+          "properties": {
+            "mutant": "ea97e2c92231",
+            "split": "held_out",
+            "class": "SURVIVED_REAL",
+            "operator": "constant"
+          },
+          "ruleIndex": 1
+        },
+        {
+          "ruleId": "LG-GAP-CWE-1271-RESET-LEAK",
+          "level": "warning",
+          "message": {
+            "text": "Verification gap, not a defect of the RTL: no assertion notices the change `dev_select_outstanding <= '0` -> `dev_select_outstanding is not reset`, which can be seen at the ports."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv",
+                  "uriBaseId": "SRCROOT"
+                },
+                "region": {
+                  "startLine": 118,
+                  "startColumn": 7
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "lemmaGate/v1": "mutant:1cd75d8a3bfb"
+          },
+          "properties": {
+            "mutant": "1cd75d8a3bfb",
+            "split": "held_out",
+            "class": "SURVIVED_REAL",
+            "operator": "not_reset"
+          },
+          "ruleIndex": 0
+        }
+      ],
+      "properties": {
+        "verdict": "PASS",
+        "attestation_sha256": "cf0050fd0657078612b909b29a89517f90a0c6d1f7419a7869897030c89b5292",
+        "failed_stages": []
+      }
+    }
+  ]
+}

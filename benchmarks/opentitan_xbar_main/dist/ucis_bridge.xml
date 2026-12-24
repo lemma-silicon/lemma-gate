@@ -1,0 +1,2214 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<UCIS ucisVersion="1.0" writtenBy="lemma-gate" writtenTime="1970-01-01T00:00:00">
+  <sourceFiles fileName="benchmarks/opentitan_xbar_main/lemma.yaml" id="1" />
+  <sourceFiles fileName="benchmarks/opentitan_xbar_main/lemma_proposal.sv" id="2" />
+  <sourceFiles fileName="benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_arbiter_ppc.sv" id="3" />
+  <sourceFiles fileName="benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv" id="4" />
+  <sourceFiles fileName="benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv" id="5" />
+  <sourceFiles fileName="benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_leading_one_ppc.sv" id="6" />
+  <sourceFiles fileName="benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv" id="7" />
+  <sourceFiles fileName="benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv" id="8" />
+  <sourceFiles fileName="benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv" id="9" />
+  <sourceFiles fileName="benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_m1.sv" id="10" />
+  <sourceFiles fileName="benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv" id="11" />
+  <historyNodes historyNodeId="0" logicalName="lemma-gate xbar_main" kind="FORMAL" testStatus="true" date="1970-01-01T00:00:00" toolCategory="UCIS:Formal" ucisVersion="1.0" vendorId="LEMMA" vendorTool="lemma-gate" vendorToolVersion="0.6.0" comment="UCIS-aligned export of lemma-gate. It follows the XML interchange format of UCIS 1.0. It was not read by a commercial tool. A mutation bin is a fault that lemma-gate made, not a covergroup of the design. attestation_sha256=cf0050fd0657078612b909b29a89517f90a0c6d1f7419a7869897030c89b5292" />
+  <instanceCoverages name="xbar_main" key="0" moduleName="xbar_main">
+    <id file="1" line="1" inlineCount="1" />
+    <assertionCoverage>
+      <assertion name="a_addr_async" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">784</userAttr>
+      </assertion>
+      <assertion name="a_addr_cfg" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">786</userAttr>
+      </assertion>
+      <assertion name="a_addr_mem" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">783</userAttr>
+      </assertion>
+      <assertion name="a_addr_sec" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">785</userAttr>
+      </assertion>
+      <assertion name="a_connect_corei" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">787</userAttr>
+      </assertion>
+      <assertion name="a_connect_tbre" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">788</userAttr>
+      </assertion>
+      <assertion name="a_err_answer_direct" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">818</userAttr>
+      </assertion>
+      <assertion name="a_err_bounded_direct" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">832</userAttr>
+      </assertion>
+      <assertion name="a_err_bounded_sba" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">833</userAttr>
+      </assertion>
+      <assertion name="a_err_rsp_direct" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">814</userAttr>
+      </assertion>
+      <assertion name="a_err_rsp_sba" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">815</userAttr>
+      </assertion>
+      <assertion name="a_fwd_bounded_async" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">827</userAttr>
+      </assertion>
+      <assertion name="a_fwd_bounded_direct" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">826</userAttr>
+      </assertion>
+      <assertion name="a_fwd_bounded_sba" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">828</userAttr>
+      </assertion>
+      <assertion name="a_no_false_err" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">816</userAttr>
+      </assertion>
+      <assertion name="a_no_spurious_req_async_dev" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">772</userAttr>
+      </assertion>
+      <assertion name="a_no_spurious_req_main_dev" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">771</userAttr>
+      </assertion>
+      <assertion name="a_no_spurious_req_rom" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">773</userAttr>
+      </assertion>
+      <assertion name="a_no_spurious_req_sram" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">774</userAttr>
+      </assertion>
+      <assertion name="a_no_spurious_rsp" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">760</userAttr>
+      </assertion>
+      <assertion name="a_order_one_device_sba" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">766</userAttr>
+      </assertion>
+      <assertion name="a_order_stall_cored" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">764</userAttr>
+      </assertion>
+      <assertion name="a_order_stall_corei" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">763</userAttr>
+      </assertion>
+      <assertion name="a_order_stall_tbre" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">765</userAttr>
+      </assertion>
+      <assertion name="a_req_accept_idle" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">824</userAttr>
+      </assertion>
+      <assertion name="a_req_hold_async_dev" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">745</userAttr>
+      </assertion>
+      <assertion name="a_req_hold_main_dev" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">744</userAttr>
+      </assertion>
+      <assertion name="a_req_hold_rom" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">746</userAttr>
+      </assertion>
+      <assertion name="a_req_hold_sram_main" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">748</userAttr>
+      </assertion>
+      <assertion name="a_req_hold_sram_sec" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">749</userAttr>
+      </assertion>
+      <assertion name="a_req_payload_async" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">795</userAttr>
+      </assertion>
+      <assertion name="a_req_payload_direct" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">794</userAttr>
+      </assertion>
+      <assertion name="a_req_payload_first_sba" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">796</userAttr>
+      </assertion>
+      <assertion name="a_req_payload_rom_pass" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">793</userAttr>
+      </assertion>
+      <assertion name="a_req_payload_sram_cored" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">791</userAttr>
+      </assertion>
+      <assertion name="a_req_payload_sram_corei" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">790</userAttr>
+      </assertion>
+      <assertion name="a_req_payload_sram_tbre" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">792</userAttr>
+      </assertion>
+      <assertion name="a_req_registered_sba" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">758</userAttr>
+      </assertion>
+      <assertion name="a_rr_sram_main" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">768</userAttr>
+      </assertion>
+      <assertion name="a_rr_sram_sec" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">769</userAttr>
+      </assertion>
+      <assertion name="a_rsp_accept_idle" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">825</userAttr>
+      </assertion>
+      <assertion name="a_rsp_bounded_async" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">830</userAttr>
+      </assertion>
+      <assertion name="a_rsp_bounded_direct" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">829</userAttr>
+      </assertion>
+      <assertion name="a_rsp_bounded_sba" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">831</userAttr>
+      </assertion>
+      <assertion name="a_rsp_hold_sba" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">750</userAttr>
+      </assertion>
+      <assertion name="a_rsp_once" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">778</userAttr>
+      </assertion>
+      <assertion name="a_rsp_payload_async" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">807</userAttr>
+      </assertion>
+      <assertion name="a_rsp_payload_direct" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">806</userAttr>
+      </assertion>
+      <assertion name="a_rsp_payload_sram_cored" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">804</userAttr>
+      </assertion>
+      <assertion name="a_rsp_payload_sram_corei" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">803</userAttr>
+      </assertion>
+      <assertion name="a_rsp_payload_sram_tbre" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">805</userAttr>
+      </assertion>
+      <assertion name="a_rsp_registered_sba" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">761</userAttr>
+      </assertion>
+      <assertion name="a_rst_async_dev_idle" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">732</userAttr>
+      </assertion>
+      <assertion name="a_rst_clears_outstanding" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">736</userAttr>
+      </assertion>
+      <assertion name="a_rst_host_rsp_idle" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">735</userAttr>
+      </assertion>
+      <assertion name="a_rst_main_dev_idle" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">731</userAttr>
+      </assertion>
+      <assertion name="a_rst_pass_dev_idle" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">733</userAttr>
+      </assertion>
+      <assertion name="a_rst_sba_rsp_idle" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">734</userAttr>
+      </assertion>
+      <assertion name="a_sram_main_accept" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">752</userAttr>
+      </assertion>
+      <assertion name="a_sram_req_same_cycle_cored" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">755</userAttr>
+      </assertion>
+      <assertion name="a_sram_req_same_cycle_corei" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">754</userAttr>
+      </assertion>
+      <assertion name="a_sram_req_same_cycle_tbre" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">756</userAttr>
+      </assertion>
+      <assertion name="a_sram_sec_accept" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">753</userAttr>
+      </assertion>
+      <assertion name="a_src_unique" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">776</userAttr>
+      </assertion>
+      <assertion name="a_subsrc_range_rom" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">798</userAttr>
+      </assertion>
+      <assertion name="a_subsrc_range_rv_dm_mem" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">799</userAttr>
+      </assertion>
+      <assertion name="a_subsrc_unique_sram_main" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">800</userAttr>
+      </assertion>
+      <assertion name="a_subsrc_unique_sram_sec" assertionKind="assert">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <passBin>
+          <contents coverageCount="1" />
+        </passBin>
+        <failBin>
+          <contents coverageCount="0" />
+        </failBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">801</userAttr>
+      </assertion>
+      <assertion name="c_contend_sram_main" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">855</userAttr>
+      </assertion>
+      <assertion name="c_dev_error_async" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">861</userAttr>
+      </assertion>
+      <assertion name="c_dev_error_sram" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">860</userAttr>
+      </assertion>
+      <assertion name="c_dev_stalls_req" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">856</userAttr>
+      </assertion>
+      <assertion name="c_err_after_revbm" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">850</userAttr>
+      </assertion>
+      <assertion name="c_err_after_rom" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">849</userAttr>
+      </assertion>
+      <assertion name="c_err_corei_unconnected" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">851</userAttr>
+      </assertion>
+      <assertion name="c_err_rsp_waits" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">853</userAttr>
+      </assertion>
+      <assertion name="c_host_stalls_rsp" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">857</userAttr>
+      </assertion>
+      <assertion name="c_order_stall_released" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">859</userAttr>
+      </assertion>
+      <assertion name="c_peri_high_range" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">846</userAttr>
+      </assertion>
+      <assertion name="c_revbm_last_word" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">848</userAttr>
+      </assertion>
+      <assertion name="c_rom_last_word" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">847</userAttr>
+      </assertion>
+      <assertion name="c_rom_req_same_cycle" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">854</userAttr>
+      </assertion>
+      <assertion name="c_rst_with_outstanding" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">737</userAttr>
+      </assertion>
+      <assertion name="c_sba_write_sram_main" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">844</userAttr>
+      </assertion>
+      <assertion name="c_sba_write_sram_sec" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">845</userAttr>
+      </assertion>
+      <assertion name="c_trip_cored_hmac" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">840</userAttr>
+      </assertion>
+      <assertion name="c_trip_cored_spi_host0" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">841</userAttr>
+      </assertion>
+      <assertion name="c_trip_corei_rom" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">838</userAttr>
+      </assertion>
+      <assertion name="c_trip_corei_sram_main" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">839</userAttr>
+      </assertion>
+      <assertion name="c_trip_sba_rv_dm_regs" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">843</userAttr>
+      </assertion>
+      <assertion name="c_trip_tbre_rram_host" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">842</userAttr>
+      </assertion>
+      <assertion name="c_two_outstanding" assertionKind="cover">
+        <coverBin>
+          <contents coverageCount="1" />
+        </coverBin>
+        <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/lemma_proposal.sv</userAttr>
+        <userAttr key="line" type="int">858</userAttr>
+      </assertion>
+    </assertionCoverage>
+    <covergroupCoverage>
+      <cgInstance name="mutation_tuning" key="0">
+        <options per_instance="true" />
+        <cgId cgName="mutation_tuning" moduleName="xbar_main">
+          <cginstSourceId file="1" line="1" inlineCount="1" />
+          <cgSourceId file="1" line="1" inlineCount="1" />
+        </cgId>
+        <coverpoint name="cwe_1271_reset_leak" key="0">
+          <options />
+          <coverpointBin name="ada6b24c0756" key="0" type="ignore">
+            <range from="0" to="0">
+              <contents coverageCount="0" />
+            </range>
+            <userAttr key="class" type="str">PROVEN_EQUIVALENT</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv</userAttr>
+            <userAttr key="line" type="int">42</userAttr>
+            <userAttr key="change" type="str">'0 -&gt; '1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="49e57efb4f50" key="0" type="bins">
+            <range from="1" to="1">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv</userAttr>
+            <userAttr key="line" type="int">117</userAttr>
+            <userAttr key="change" type="str">num_req_outstanding &lt;= '0 -&gt; num_req_outstanding is not reset</userAttr>
+          </coverpointBin>
+          <coverpointBin name="a116c727be9b" key="0" type="bins">
+            <range from="2" to="2">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv</userAttr>
+            <userAttr key="line" type="int">117</userAttr>
+            <userAttr key="change" type="str">'0 -&gt; '1</userAttr>
+          </coverpointBin>
+          <userAttr key="effective_kill_rate" type="double">1.0</userAttr>
+        </coverpoint>
+        <coverpoint name="cwe_1280_access_guard" key="0">
+          <options />
+          <coverpointBin name="f1f44169dc0a" key="0" type="ignore">
+            <range from="0" to="0">
+              <contents coverageCount="0" />
+            </range>
+            <userAttr key="class" type="str">PROVEN_EQUIVALENT</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv</userAttr>
+            <userAttr key="line" type="int">111</userAttr>
+            <userAttr key="change" type="str">1'b0 -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="d05287fcf51b" key="0" type="bins">
+            <range from="1" to="1">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv</userAttr>
+            <userAttr key="line" type="int">55</userAttr>
+            <userAttr key="change" type="str">err_rsp_pending -&gt; 1'b0</userAttr>
+          </coverpointBin>
+          <coverpointBin name="792ffa2e5967" key="0" type="bins">
+            <range from="2" to="2">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">892</userAttr>
+            <userAttr key="change" type="str">&gt;= -&gt; &gt;</userAttr>
+          </coverpointBin>
+          <userAttr key="effective_kill_rate" type="double">1.0</userAttr>
+        </coverpoint>
+        <coverpoint name="operator" key="0">
+          <options />
+          <coverpointBin name="6ae4d7742cce" key="0" type="bins">
+            <range from="0" to="0">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_arbiter_ppc.sv</userAttr>
+            <userAttr key="line" type="int">88</userAttr>
+            <userAttr key="change" type="str">1'b0 -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="8a1a8b747022" key="0" type="bins">
+            <range from="1" to="1">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv</userAttr>
+            <userAttr key="line" type="int">83</userAttr>
+            <userAttr key="change" type="str">! -&gt; </userAttr>
+          </coverpointBin>
+          <coverpointBin name="295de14d54e2" key="0" type="bins">
+            <range from="2" to="2">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_leading_one_ppc.sv</userAttr>
+            <userAttr key="line" type="int">25</userAttr>
+            <userAttr key="change" type="str">| -&gt; &amp;</userAttr>
+          </coverpointBin>
+          <coverpointBin name="fc0882b43947" key="0" type="bins">
+            <range from="3" to="3">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv</userAttr>
+            <userAttr key="line" type="int">42</userAttr>
+            <userAttr key="change" type="str">1'b0 -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="7cce970d37dd" key="0" type="bins">
+            <range from="4" to="4">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv</userAttr>
+            <userAttr key="line" type="int">121</userAttr>
+            <userAttr key="change" type="str">+ -&gt; -</userAttr>
+          </coverpointBin>
+          <coverpointBin name="8d157f323270" key="0" type="bins">
+            <range from="5" to="5">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv</userAttr>
+            <userAttr key="line" type="int">133</userAttr>
+            <userAttr key="change" type="str">'0 -&gt; '1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="7e2954fda851" key="0" type="bins">
+            <range from="6" to="6">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">561</userAttr>
+            <userAttr key="change" type="str">0 -&gt; 1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="44d48d4e4855" key="0" type="bins">
+            <range from="7" to="7">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">572</userAttr>
+            <userAttr key="change" type="str">1 -&gt; 2</userAttr>
+          </coverpointBin>
+          <coverpointBin name="15fa6af254fd" key="0" type="bins">
+            <range from="8" to="8">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">582</userAttr>
+            <userAttr key="change" type="str">1 -&gt; 2</userAttr>
+          </coverpointBin>
+          <coverpointBin name="9dd9258dfbb2" key="0" type="bins">
+            <range from="9" to="9">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">606</userAttr>
+            <userAttr key="change" type="str">0 -&gt; 1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="208622397353" key="0" type="bins">
+            <range from="10" to="10">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">633</userAttr>
+            <userAttr key="change" type="str">0 -&gt; 1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="ec72fcc4533f" key="0" type="bins">
+            <range from="11" to="11">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">639</userAttr>
+            <userAttr key="change" type="str">0 -&gt; 1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="eba36354ce38" key="0" type="bins">
+            <range from="12" to="12">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">651</userAttr>
+            <userAttr key="change" type="str">0 -&gt; 1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="9c541f3674fc" key="0" type="bins">
+            <range from="13" to="13">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">889</userAttr>
+            <userAttr key="change" type="str">3'd5 -&gt; 3'd4</userAttr>
+          </coverpointBin>
+          <coverpointBin name="6b2f0b78af2d" key="0" type="bins">
+            <range from="14" to="14">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">893</userAttr>
+            <userAttr key="change" type="str">3'd0 -&gt; 3'd1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="c2c554521af7" key="0" type="bins">
+            <range from="15" to="15">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">901</userAttr>
+            <userAttr key="change" type="str">3'd2 -&gt; 3'd3</userAttr>
+          </coverpointBin>
+          <coverpointBin name="8c1b7e7236ce" key="0" type="bins">
+            <range from="16" to="16">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">947</userAttr>
+            <userAttr key="change" type="str">(tl_s1n_41_us_h2d.a_address &amp; ~(ADDR_MASK_SPI_HOST0)) == ADDR_SPACE_SPI_HOST0 -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="1ee3d9c95b70" key="0" type="bins">
+            <range from="17" to="17">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">991</userAttr>
+            <userAttr key="change" type="str">&amp; -&gt; |</userAttr>
+          </coverpointBin>
+          <coverpointBin name="1a58a6c66c2d" key="0" type="bins">
+            <range from="18" to="18">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">999</userAttr>
+            <userAttr key="change" type="str">(tl_s1n_41_us_h2d.a_address &amp; ~(ADDR_MASK_HMAC)) == ADDR_SPACE_HMAC -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="6dd819b8f33d" key="0" type="bins">
+            <range from="19" to="19">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1013</userAttr>
+            <userAttr key="change" type="str">5'd23 -&gt; 5'd22</userAttr>
+          </coverpointBin>
+          <coverpointBin name="15ec645b2f94" key="0" type="bins">
+            <range from="20" to="20">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1019</userAttr>
+            <userAttr key="change" type="str">&amp; -&gt; |</userAttr>
+          </coverpointBin>
+          <coverpointBin name="b05b32932fb3" key="0" type="bins">
+            <range from="21" to="21">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1021</userAttr>
+            <userAttr key="change" type="str">5'd25 -&gt; 5'd24</userAttr>
+          </coverpointBin>
+          <coverpointBin name="9020e0eb283f" key="0" type="bins">
+            <range from="22" to="22">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1023</userAttr>
+            <userAttr key="change" type="str">&amp; -&gt; |</userAttr>
+          </coverpointBin>
+          <coverpointBin name="4ac97a657d93" key="0" type="bins">
+            <range from="23" to="23">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1025</userAttr>
+            <userAttr key="change" type="str">5'd26 -&gt; 5'd27</userAttr>
+          </coverpointBin>
+          <coverpointBin name="9f8102c6fe88" key="0" type="bins">
+            <range from="24" to="24">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1027</userAttr>
+            <userAttr key="change" type="str">(tl_s1n_41_us_h2d.a_address &amp; ~(ADDR_MASK_SRAM_CTRL_META__REGS)) == ADDR_SPACE_SRAM_CTRL_META__REGS -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="67361fea95b8" key="0" type="bins">
+            <range from="25" to="25">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1027</userAttr>
+            <userAttr key="change" type="str">&amp; -&gt; |</userAttr>
+          </coverpointBin>
+          <coverpointBin name="2339c3eac2c0" key="0" type="bins">
+            <range from="26" to="26">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1043</userAttr>
+            <userAttr key="change" type="str">5'd30 -&gt; 5'd31</userAttr>
+          </coverpointBin>
+          <coverpointBin name="0da531e4e24f" key="0" type="bins">
+            <range from="27" to="27">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1050</userAttr>
+            <userAttr key="change" type="str">&amp; -&gt; |</userAttr>
+          </coverpointBin>
+          <coverpointBin name="1f1eb090e73c" key="0" type="bins">
+            <range from="28" to="28">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1056</userAttr>
+            <userAttr key="change" type="str">2'd1 -&gt; 2'd0</userAttr>
+          </coverpointBin>
+          <coverpointBin name="b7aa53ad341f" key="0" type="bins">
+            <range from="29" to="29">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1058</userAttr>
+            <userAttr key="change" type="str">&amp; -&gt; |</userAttr>
+          </coverpointBin>
+          <coverpointBin name="84068b1c8674" key="0" type="bins">
+            <range from="30" to="30">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1068</userAttr>
+            <userAttr key="change" type="str">&amp;&amp; -&gt; ||</userAttr>
+          </coverpointBin>
+          <coverpointBin name="207c16023695" key="0" type="bins">
+            <range from="31" to="31">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1084</userAttr>
+            <userAttr key="change" type="str">(tl_s1n_75_us_h2d.a_address &amp; ~(ADDR_MASK_SRAM_CTRL_MAIN__RAM)) == ADDR_SPACE_SRAM_CTRL_MAIN__RAM -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="0eb76db2cc93" key="0" type="bins">
+            <range from="32" to="32">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1089</userAttr>
+            <userAttr key="change" type="str">~ -&gt; </userAttr>
+          </coverpointBin>
+          <coverpointBin name="e6812fe57e55" key="0" type="bins">
+            <range from="33" to="33">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1093</userAttr>
+            <userAttr key="change" type="str">((tl_s1n_75_us_h2d.a_address &amp; ~(ADDR_MASK_PERI[0])) == ADDR_SPACE_PERI[0]) || ((tl_s1n_75_us_h2d.a_address &amp; ~(ADDR_MASK_PERI[1])) == ADDR_SPACE_PERI[1]) -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="79a75838a3a7" key="0" type="bins">
+            <range from="34" to="34">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1098</userAttr>
+            <userAttr key="change" type="str">&amp; -&gt; |</userAttr>
+          </coverpointBin>
+          <coverpointBin name="71b6a5c18b58" key="0" type="bins">
+            <range from="35" to="35">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1103</userAttr>
+            <userAttr key="change" type="str">== -&gt; !=</userAttr>
+          </coverpointBin>
+          <coverpointBin name="639ee1018082" key="0" type="bins">
+            <range from="36" to="36">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1111</userAttr>
+            <userAttr key="change" type="str">== -&gt; !=</userAttr>
+          </coverpointBin>
+          <coverpointBin name="3c1f403698c5" key="0" type="bins">
+            <range from="37" to="37">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1126</userAttr>
+            <userAttr key="change" type="str">(tl_s1n_75_us_h2d.a_address &amp; ~(ADDR_MASK_RRAM_MACRO__PRIM)) == ADDR_SPACE_RRAM_MACRO__PRIM -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="a443761e4393" key="0" type="bins">
+            <range from="38" to="38">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1135</userAttr>
+            <userAttr key="change" type="str">== -&gt; !=</userAttr>
+          </coverpointBin>
+          <coverpointBin name="66a3f383199a" key="0" type="bins">
+            <range from="39" to="39">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1144</userAttr>
+            <userAttr key="change" type="str">5'd18 -&gt; 5'd19</userAttr>
+          </coverpointBin>
+          <coverpointBin name="3efcb95ee52a" key="0" type="bins">
+            <range from="40" to="40">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1147</userAttr>
+            <userAttr key="change" type="str">== -&gt; !=</userAttr>
+          </coverpointBin>
+          <coverpointBin name="9be4c93ad207" key="0" type="bins">
+            <range from="41" to="41">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1150</userAttr>
+            <userAttr key="change" type="str">&amp; -&gt; |</userAttr>
+          </coverpointBin>
+          <coverpointBin name="c869c95fca6a" key="0" type="bins">
+            <range from="42" to="42">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1159</userAttr>
+            <userAttr key="change" type="str">~ -&gt; </userAttr>
+          </coverpointBin>
+          <coverpointBin name="a7dfee5e4393" key="0" type="bins">
+            <range from="43" to="43">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1167</userAttr>
+            <userAttr key="change" type="str">~ -&gt; </userAttr>
+          </coverpointBin>
+          <coverpointBin name="a63724e1125c" key="0" type="bins">
+            <range from="44" to="44">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1168</userAttr>
+            <userAttr key="change" type="str">5'd24 -&gt; 5'd25</userAttr>
+          </coverpointBin>
+          <coverpointBin name="6c911402f3ef" key="0" type="bins">
+            <range from="45" to="45">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1171</userAttr>
+            <userAttr key="change" type="str">== -&gt; !=</userAttr>
+          </coverpointBin>
+          <coverpointBin name="344380077781" key="0" type="bins">
+            <range from="46" to="46">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1174</userAttr>
+            <userAttr key="change" type="str">&amp; -&gt; |</userAttr>
+          </coverpointBin>
+          <coverpointBin name="6ed0f93ccb64" key="0" type="bins">
+            <range from="47" to="47">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1183</userAttr>
+            <userAttr key="change" type="str">== -&gt; !=</userAttr>
+          </coverpointBin>
+          <coverpointBin name="67721d4c7ec1" key="0" type="bins">
+            <range from="48" to="48">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1184</userAttr>
+            <userAttr key="change" type="str">5'd28 -&gt; 5'd29</userAttr>
+          </coverpointBin>
+          <coverpointBin name="1e011086582a" key="0" type="bins">
+            <range from="49" to="49">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1187</userAttr>
+            <userAttr key="change" type="str">== -&gt; !=</userAttr>
+          </coverpointBin>
+          <coverpointBin name="cb86aa0d78b0" key="0" type="bins">
+            <range from="50" to="50">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1194</userAttr>
+            <userAttr key="change" type="str">5'd30 -&gt; 5'd31</userAttr>
+          </coverpointBin>
+          <userAttr key="effective_kill_rate" type="double">1.0</userAttr>
+        </coverpoint>
+        <coverpoint name="temporal" key="0">
+          <options />
+          <coverpointBin name="839cdabb86e7" key="0" type="bins">
+            <range from="0" to="0">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv</userAttr>
+            <userAttr key="line" type="int">29</userAttr>
+            <userAttr key="change" type="str">rdata_o -&gt; rdata_o is one cycle late</userAttr>
+          </coverpointBin>
+          <coverpointBin name="c759dbb7a211" key="0" type="ignore">
+            <range from="1" to="1">
+              <contents coverageCount="0" />
+            </range>
+            <userAttr key="class" type="str">PROVEN_EQUIVALENT</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv</userAttr>
+            <userAttr key="line" type="int">37</userAttr>
+            <userAttr key="change" type="str">full_o -&gt; full_o is one cycle late</userAttr>
+          </coverpointBin>
+          <coverpointBin name="0499b71c8727" key="0" type="bins">
+            <range from="2" to="2">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv</userAttr>
+            <userAttr key="line" type="int">33</userAttr>
+            <userAttr key="change" type="str">rvalid_o -&gt; rvalid_o keeps the first cycle of a pulse only</userAttr>
+          </coverpointBin>
+          <userAttr key="effective_kill_rate" type="double">1.0</userAttr>
+        </coverpoint>
+        <userAttr key="raw_kill_rate" type="double">0.95</userAttr>
+        <userAttr key="effective_kill_rate" type="double">1.0</userAttr>
+        <userAttr key="effective_wilson_ci_95_high" type="double">1.0</userAttr>
+        <userAttr key="effective_wilson_ci_95_low" type="double">0.936861</userAttr>
+        <userAttr key="raw_wilson_ci_95_high" type="double">0.98285</userAttr>
+        <userAttr key="raw_wilson_ci_95_low" type="double">0.862995</userAttr>
+      </cgInstance>
+    </covergroupCoverage>
+    <covergroupCoverage>
+      <cgInstance name="mutation_held_out" key="0">
+        <options per_instance="true" />
+        <cgId cgName="mutation_held_out" moduleName="xbar_main">
+          <cginstSourceId file="1" line="1" inlineCount="1" />
+          <cgSourceId file="1" line="1" inlineCount="1" />
+        </cgId>
+        <coverpoint name="cwe_1271_reset_leak" key="0">
+          <options />
+          <coverpointBin name="75ee670af709" key="0" type="bins">
+            <range from="0" to="0">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv</userAttr>
+            <userAttr key="line" type="int">39</userAttr>
+            <userAttr key="change" type="str">1'b0 -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="1cd75d8a3bfb" key="0" type="bins">
+            <range from="1" to="1">
+              <contents coverageCount="0" />
+            </range>
+            <userAttr key="class" type="str">SURVIVED_REAL</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv</userAttr>
+            <userAttr key="line" type="int">118</userAttr>
+            <userAttr key="change" type="str">dev_select_outstanding &lt;= '0 -&gt; dev_select_outstanding is not reset</userAttr>
+          </coverpointBin>
+          <userAttr key="effective_kill_rate" type="double">0.5</userAttr>
+        </coverpoint>
+        <coverpoint name="cwe_1280_access_guard" key="0">
+          <options />
+          <coverpointBin name="50670c3b872a" key="0" type="bins">
+            <range from="0" to="0">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv</userAttr>
+            <userAttr key="line" type="int">69</userAttr>
+            <userAttr key="change" type="str">~ -&gt; </userAttr>
+          </coverpointBin>
+          <coverpointBin name="32e053373489" key="0" type="bins">
+            <range from="1" to="1">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv</userAttr>
+            <userAttr key="line" type="int">89</userAttr>
+            <userAttr key="change" type="str">buf_reqfifo_intg_out -&gt; 1'b0</userAttr>
+          </coverpointBin>
+          <coverpointBin name="a3f531e45d66" key="0" type="bins">
+            <range from="2" to="2">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv</userAttr>
+            <userAttr key="line" type="int">168</userAttr>
+            <userAttr key="change" type="str">buf_rspfifo_intg_out -&gt; 1'b0</userAttr>
+          </coverpointBin>
+          <coverpointBin name="8fc660cfffc9" key="0" type="bins">
+            <range from="3" to="3">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1068</userAttr>
+            <userAttr key="change" type="str">&lt; -&gt; &lt;=</userAttr>
+          </coverpointBin>
+          <userAttr key="effective_kill_rate" type="double">1.0</userAttr>
+        </coverpoint>
+        <coverpoint name="operator" key="0">
+          <options />
+          <coverpointBin name="5d9cabaf9d45" key="0" type="ignore">
+            <range from="0" to="0">
+              <contents coverageCount="0" />
+            </range>
+            <userAttr key="class" type="str">PROVEN_EQUIVALENT</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_arbiter_ppc.sv</userAttr>
+            <userAttr key="line" type="int">95</userAttr>
+            <userAttr key="change" type="str">!ready_i -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="ae1b4364c9ea" key="0" type="bins">
+            <range from="1" to="1">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_arbiter_ppc.sv</userAttr>
+            <userAttr key="line" type="int">101</userAttr>
+            <userAttr key="change" type="str">1 -&gt; 2</userAttr>
+          </coverpointBin>
+          <coverpointBin name="ef1ccbce3a77" key="0" type="bins">
+            <range from="2" to="2">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv</userAttr>
+            <userAttr key="line" type="int">129</userAttr>
+            <userAttr key="change" type="str">1 -&gt; 2</userAttr>
+          </coverpointBin>
+          <coverpointBin name="5b2a40b76517" key="0" type="ignore">
+            <range from="3" to="3">
+              <contents coverageCount="0" />
+            </range>
+            <userAttr key="class" type="str">PROVEN_EQUIVALENT</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv</userAttr>
+            <userAttr key="line" type="int">202</userAttr>
+            <userAttr key="change" type="str">1'b1 -&gt; 1'b0</userAttr>
+          </coverpointBin>
+          <coverpointBin name="0ac2df4aba7f" key="0" type="bins">
+            <range from="4" to="4">
+              <contents coverageCount="0" />
+            </range>
+            <userAttr key="class" type="str">SURVIVED_REAL</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv</userAttr>
+            <userAttr key="line" type="int">210</userAttr>
+            <userAttr key="change" type="str">1'b1 -&gt; 1'b0</userAttr>
+          </coverpointBin>
+          <coverpointBin name="ea97e2c92231" key="0" type="bins">
+            <range from="5" to="5">
+              <contents coverageCount="0" />
+            </range>
+            <userAttr key="class" type="str">SURVIVED_REAL</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv</userAttr>
+            <userAttr key="line" type="int">211</userAttr>
+            <userAttr key="change" type="str">'0 -&gt; '1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="6934dc09e316" key="0" type="ignore">
+            <range from="6" to="6">
+              <contents coverageCount="0" />
+            </range>
+            <userAttr key="class" type="str">PROVEN_EQUIVALENT</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv</userAttr>
+            <userAttr key="line" type="int">55</userAttr>
+            <userAttr key="change" type="str">1'b1 -&gt; 1'b0</userAttr>
+          </coverpointBin>
+          <coverpointBin name="2ffd696ff173" key="0" type="bins">
+            <range from="7" to="7">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv</userAttr>
+            <userAttr key="line" type="int">101</userAttr>
+            <userAttr key="change" type="str">!rvalid_o -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="aa6b52d7f517" key="0" type="bins">
+            <range from="8" to="8">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_leading_one_ppc.sv</userAttr>
+            <userAttr key="line" type="int">23</userAttr>
+            <userAttr key="change" type="str">0 -&gt; 1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="284883e445f2" key="0" type="bins">
+            <range from="9" to="9">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv</userAttr>
+            <userAttr key="line" type="int">46</userAttr>
+            <userAttr key="change" type="str">tl_h_i.a_valid -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="170d03a06bf2" key="0" type="bins">
+            <range from="10" to="10">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv</userAttr>
+            <userAttr key="line" type="int">121</userAttr>
+            <userAttr key="change" type="str">1'b1 -&gt; 1'b0</userAttr>
+          </coverpointBin>
+          <coverpointBin name="0c013228269f" key="0" type="bins">
+            <range from="11" to="11">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv</userAttr>
+            <userAttr key="line" type="int">125</userAttr>
+            <userAttr key="change" type="str">- -&gt; +</userAttr>
+          </coverpointBin>
+          <coverpointBin name="81f4936f7e18" key="0" type="ignore">
+            <range from="12" to="12">
+              <contents coverageCount="0" />
+            </range>
+            <userAttr key="class" type="str">PROVEN_EQUIVALENT</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv</userAttr>
+            <userAttr key="line" type="int">139</userAttr>
+            <userAttr key="change" type="str">1 -&gt; 2</userAttr>
+          </coverpointBin>
+          <coverpointBin name="f21140596e65" key="0" type="ignore">
+            <range from="13" to="13">
+              <contents coverageCount="0" />
+            </range>
+            <userAttr key="class" type="str">PROVEN_EQUIVALENT</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_m1.sv</userAttr>
+            <userAttr key="line" type="int">157</userAttr>
+            <userAttr key="change" type="str">1'b0 -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="a68170b86553" key="0" type="bins">
+            <range from="14" to="14">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_m1.sv</userAttr>
+            <userAttr key="line" type="int">241</userAttr>
+            <userAttr key="change" type="str">&amp; -&gt; |</userAttr>
+          </coverpointBin>
+          <coverpointBin name="dad6e208144b" key="0" type="bins">
+            <range from="15" to="15">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">579</userAttr>
+            <userAttr key="change" type="str">0 -&gt; 1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="43d636f1149a" key="0" type="bins">
+            <range from="16" to="16">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">620</userAttr>
+            <userAttr key="change" type="str">17 -&gt; 18</userAttr>
+          </coverpointBin>
+          <coverpointBin name="0f4a30112d87" key="0" type="bins">
+            <range from="17" to="17">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">626</userAttr>
+            <userAttr key="change" type="str">19 -&gt; 20</userAttr>
+          </coverpointBin>
+          <coverpointBin name="1362db15740f" key="0" type="bins">
+            <range from="18" to="18">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">647</userAttr>
+            <userAttr key="change" type="str">26 -&gt; 27</userAttr>
+          </coverpointBin>
+          <coverpointBin name="0352d4fc237c" key="0" type="bins">
+            <range from="19" to="19">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">663</userAttr>
+            <userAttr key="change" type="str">2 -&gt; 3</userAttr>
+          </coverpointBin>
+          <coverpointBin name="1b99df6c237e" key="0" type="bins">
+            <range from="20" to="20">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">669</userAttr>
+            <userAttr key="change" type="str">2 -&gt; 3</userAttr>
+          </coverpointBin>
+          <coverpointBin name="7637c0922c1a" key="0" type="bins">
+            <range from="21" to="21">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">677</userAttr>
+            <userAttr key="change" type="str">2 -&gt; 3</userAttr>
+          </coverpointBin>
+          <coverpointBin name="b3ea69c38564" key="0" type="bins">
+            <range from="22" to="22">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">698</userAttr>
+            <userAttr key="change" type="str">9 -&gt; 10</userAttr>
+          </coverpointBin>
+          <coverpointBin name="858a34a82db3" key="0" type="bins">
+            <range from="23" to="23">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">918</userAttr>
+            <userAttr key="change" type="str">(tl_s1n_41_us_h2d.a_address &gt;= ADDR_SPACE_ROM_CTRL__ROM) -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="b0e0cec85e55" key="0" type="bins">
+            <range from="24" to="24">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">923</userAttr>
+            <userAttr key="change" type="str">5'd1 -&gt; 5'd0</userAttr>
+          </coverpointBin>
+          <coverpointBin name="9f98c5225d55" key="0" type="bins">
+            <range from="25" to="25">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">930</userAttr>
+            <userAttr key="change" type="str">== -&gt; !=</userAttr>
+          </coverpointBin>
+          <coverpointBin name="0d15befd822b" key="0" type="bins">
+            <range from="26" to="26">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">933</userAttr>
+            <userAttr key="change" type="str">&amp; -&gt; |</userAttr>
+          </coverpointBin>
+          <coverpointBin name="b13ab1ea6640" key="0" type="bins">
+            <range from="27" to="27">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">942</userAttr>
+            <userAttr key="change" type="str">((tl_s1n_41_us_h2d.a_address &amp; ~(ADDR_MASK_PERI[0])) == ADDR_SPACE_PERI[0]) || ((tl_s1n_41_us_h2d.a_address &amp; ~(ADDR_MASK_PERI[1])) == ADDR_SPACE_PERI[1]) -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="d48a66648695" key="0" type="bins">
+            <range from="28" to="28">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">942</userAttr>
+            <userAttr key="change" type="str">~ -&gt; </userAttr>
+          </coverpointBin>
+          <coverpointBin name="dadeec8f4cce" key="0" type="bins">
+            <range from="29" to="29">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">943</userAttr>
+            <userAttr key="change" type="str">&amp; -&gt; |</userAttr>
+          </coverpointBin>
+          <coverpointBin name="1241da08b695" key="0" type="bins">
+            <range from="30" to="30">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">945</userAttr>
+            <userAttr key="change" type="str">5'd6 -&gt; 5'd7</userAttr>
+          </coverpointBin>
+          <coverpointBin name="26628e97a31f" key="0" type="bins">
+            <range from="31" to="31">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">948</userAttr>
+            <userAttr key="change" type="str">== -&gt; !=</userAttr>
+          </coverpointBin>
+          <coverpointBin name="ccc0e478e724" key="0" type="bins">
+            <range from="32" to="32">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">951</userAttr>
+            <userAttr key="change" type="str">(tl_s1n_41_us_h2d.a_address &amp; ~(ADDR_MASK_SPI_HOST1)) == ADDR_SPACE_SPI_HOST1 -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="5057ba18cf34" key="0" type="bins">
+            <range from="33" to="33">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">972</userAttr>
+            <userAttr key="change" type="str">~ -&gt; </userAttr>
+          </coverpointBin>
+          <coverpointBin name="839068e7ff94" key="0" type="bins">
+            <range from="34" to="34">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">980</userAttr>
+            <userAttr key="change" type="str">== -&gt; !=</userAttr>
+          </coverpointBin>
+          <coverpointBin name="d87ac23af0f2" key="0" type="bins">
+            <range from="35" to="35">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">984</userAttr>
+            <userAttr key="change" type="str">~ -&gt; </userAttr>
+          </coverpointBin>
+          <coverpointBin name="1303ae262af8" key="0" type="bins">
+            <range from="36" to="36">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">988</userAttr>
+            <userAttr key="change" type="str">~ -&gt; </userAttr>
+          </coverpointBin>
+          <coverpointBin name="5d9f3b1cdd20" key="0" type="bins">
+            <range from="37" to="37">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1000</userAttr>
+            <userAttr key="change" type="str">~ -&gt; </userAttr>
+          </coverpointBin>
+          <coverpointBin name="3bf81cca4829" key="0" type="bins">
+            <range from="38" to="38">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1016</userAttr>
+            <userAttr key="change" type="str">~ -&gt; </userAttr>
+          </coverpointBin>
+          <coverpointBin name="5758d9bf0669" key="0" type="bins">
+            <range from="39" to="39">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1016</userAttr>
+            <userAttr key="change" type="str">== -&gt; !=</userAttr>
+          </coverpointBin>
+          <coverpointBin name="bb5092bed4cb" key="0" type="bins">
+            <range from="40" to="40">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1020</userAttr>
+            <userAttr key="change" type="str">== -&gt; !=</userAttr>
+          </coverpointBin>
+          <coverpointBin name="9991dc3cf0e6" key="0" type="bins">
+            <range from="41" to="41">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1031</userAttr>
+            <userAttr key="change" type="str">&amp; -&gt; |</userAttr>
+          </coverpointBin>
+          <coverpointBin name="9a3ee04e3264" key="0" type="bins">
+            <range from="42" to="42">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1085</userAttr>
+            <userAttr key="change" type="str">== -&gt; !=</userAttr>
+          </coverpointBin>
+          <coverpointBin name="9a88ab5e3bbe" key="0" type="bins">
+            <range from="43" to="43">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1093</userAttr>
+            <userAttr key="change" type="str">0 -&gt; 1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="fc94cc26158f" key="0" type="bins">
+            <range from="44" to="44">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1111</userAttr>
+            <userAttr key="change" type="str">~ -&gt; </userAttr>
+          </coverpointBin>
+          <coverpointBin name="20ce8679f219" key="0" type="bins">
+            <range from="45" to="45">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1140</userAttr>
+            <userAttr key="change" type="str">5'd17 -&gt; 5'd16</userAttr>
+          </coverpointBin>
+          <coverpointBin name="7cea833c82e1" key="0" type="bins">
+            <range from="46" to="46">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1171</userAttr>
+            <userAttr key="change" type="str">~ -&gt; </userAttr>
+          </coverpointBin>
+          <coverpointBin name="3aa92af5acfd" key="0" type="bins">
+            <range from="47" to="47">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1182</userAttr>
+            <userAttr key="change" type="str">(tl_s1n_75_us_h2d.a_address &amp; ~(ADDR_MASK_RV_CORE_IBEX__CFG)) == ADDR_SPACE_RV_CORE_IBEX__CFG -&gt; 1'b1</userAttr>
+          </coverpointBin>
+          <coverpointBin name="52e680ee6777" key="0" type="bins">
+            <range from="48" to="48">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1182</userAttr>
+            <userAttr key="change" type="str">&amp; -&gt; |</userAttr>
+          </coverpointBin>
+          <coverpointBin name="5bdbe99a2fb2" key="0" type="bins">
+            <range from="49" to="49">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv</userAttr>
+            <userAttr key="line" type="int">1192</userAttr>
+            <userAttr key="change" type="str">&amp;&amp; -&gt; ||</userAttr>
+          </coverpointBin>
+          <userAttr key="effective_kill_rate" type="double">0.9556</userAttr>
+        </coverpoint>
+        <coverpoint name="temporal" key="0">
+          <options />
+          <coverpointBin name="6677fb21fc9b" key="0" type="ignore">
+            <range from="0" to="0">
+              <contents coverageCount="0" />
+            </range>
+            <userAttr key="class" type="str">PROVEN_EQUIVALENT</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv</userAttr>
+            <userAttr key="line" type="int">30</userAttr>
+            <userAttr key="change" type="str">rdepth_o -&gt; rdepth_o is one cycle late</userAttr>
+          </coverpointBin>
+          <coverpointBin name="79f7d064ff0d" key="0" type="bins">
+            <range from="1" to="1">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv</userAttr>
+            <userAttr key="line" type="int">20</userAttr>
+            <userAttr key="change" type="str">wready_o -&gt; wready_o loses the first cycle of each pulse</userAttr>
+          </coverpointBin>
+          <coverpointBin name="bcd443946a1d" key="0" type="ignore">
+            <range from="2" to="2">
+              <contents coverageCount="0" />
+            </range>
+            <userAttr key="class" type="str">PROVEN_EQUIVALENT</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv</userAttr>
+            <userAttr key="line" type="int">38</userAttr>
+            <userAttr key="change" type="str">depth_o -&gt; depth_o is one cycle late</userAttr>
+          </coverpointBin>
+          <coverpointBin name="f32ec82412a9" key="0" type="bins">
+            <range from="3" to="3">
+              <contents coverageCount="1" />
+            </range>
+            <userAttr key="class" type="str">KILLED</userAttr>
+            <userAttr key="file" type="str">benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv</userAttr>
+            <userAttr key="line" type="int">30</userAttr>
+            <userAttr key="change" type="str">wready_o -&gt; wready_o keeps the first cycle of a pulse only</userAttr>
+          </coverpointBin>
+          <userAttr key="effective_kill_rate" type="double">1.0</userAttr>
+        </coverpoint>
+        <userAttr key="raw_kill_rate" type="double">0.8333</userAttr>
+        <userAttr key="effective_kill_rate" type="double">0.9434</userAttr>
+        <userAttr key="effective_wilson_ci_95_high" type="double">0.980563</userAttr>
+        <userAttr key="effective_wilson_ci_95_low" type="double">0.846298</userAttr>
+        <userAttr key="raw_wilson_ci_95_high" type="double">0.906868</userAttr>
+        <userAttr key="raw_wilson_ci_95_low" type="double">0.719684</userAttr>
+      </cgInstance>
+    </covergroupCoverage>
+  </instanceCoverages>
+</UCIS>

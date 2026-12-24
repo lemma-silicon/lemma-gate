@@ -96,10 +96,13 @@ def test_one_model_wrote_everything(asked):
 
 
 def test_feedback_holds_ports_and_nothing_from_the_rtl(asked):
-    """Every signal in every prompt is a port, or inside the checker that the model wrote."""
+    """Every signal in a prompt is a port, or inside the model's checker or the assumption."""
     checkers = set()
     for path in (BENCHMARK / "transcript").glob("*.response.md"):
         checkers |= set(re.findall(r"\bbind\s+xbar_main\s+(?:\w+\s+)?(\w+)\s*\(", path.read_text()))
+    # The instance of the assumption. The model got the text of that file in its first prompt.
+    assert (BENCHMARK / "xbar_main_env.sv").read_text().strip() in asked[0]
+    checkers.add("u_xbar_main_env")
     rounds = [feedback(p) for p in asked if '"surviving_mutants"' in p or '"unsound"' in p]
     assert rounds
     for found in rounds:

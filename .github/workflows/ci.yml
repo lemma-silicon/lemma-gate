@@ -118,6 +118,9 @@ jobs:
           - check: rv_timer
             folder: opentitan_rv_timer
             command: replay.py --out /out --exact attestation_x64_linux.json
+          - check: xbar_main
+            folder: opentitan_xbar_main
+            command: replay.py --out /out
           - check: cleanroom_secure_ctrl
             folder: cleanroom_secure_ctrl
             command: replay.py --out /out --exact attestation_x64_linux.json
@@ -181,10 +184,14 @@ jobs:
           python tests/validate_exports.py air | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Give the Jenkinsfile to the linter of a Jenkins server
         run: |
-          docker build -q -t jenkins-linter - <<'EOF'
+          cat > linter.dockerfile <<'EOF'
           FROM jenkins/jenkins:lts-jdk21
           RUN jenkins-plugin-cli --plugins workflow-aggregator docker-workflow junit htmlpublisher
           EOF
+          for wait in 30 90 0; do # the plugin server does not always answer
+            docker build -q -t jenkins-linter - < linter.dockerfile && break
+            sleep "$wait"
+          done
           csrf=hudson.security.csrf.GlobalCrumbIssuerConfiguration.DISABLE_CSRF_PROTECTION
           docker run -d --rm -p 127.0.0.1:8080:8080 \
             -e JAVA_OPTS="-Djenkins.install.runSetupWizard=false -D$csrf=true" jenkins-linter

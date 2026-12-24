@@ -1,0 +1,5 @@
+OpenTitan is public, so the model may have seen this RTL in training. "Blind" means that no prompt held it.
+On the raw rate the held-out set is below the threshold. The registered basis is the effective rate, without the mutants that are proven equivalent.
+The kill rates come from a sample of 120 mutants. Read them with their intervals.
+The run models one clock. It says nothing about the clock crossings of the crossbar.
+Cells are word-level Yosys cells, not gates. Nothing was run on commercial tools, and no defect in OpenTitan is claimed.

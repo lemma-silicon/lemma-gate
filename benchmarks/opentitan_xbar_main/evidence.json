@@ -1,0 +1,393 @@
+{
+  "schema": "lemma-agent/evidence/v2",
+  "provider": {
+    "name": "claude-cli",
+    "model": "claude-opus-5-6",
+    "allow_model_fallback": false
+  },
+  "preregistration": {
+    "sha256": "93ec737e13c95f2092f3216fd7455ec9df1b5bd290d50a2338b47b4c620b89af",
+    "commit": "ce7e94edd1ca810be7a423d0ceb0ae38f6bbb8d9"
+  },
+  "lemma_gate_source_sha256": "f6213b3e129a1bd930b55e75a2c1b01e3f8db69803d27b1480581376ce43dbcd",
+  "blind_context_sha256": {
+    "specification: xbar_main.hjson": "3be81a14c447b4a08a0d91611b39408030cd7efcd33329f5941b81232e9cf2a8",
+    "specification: tlgen/README.md": "ffa17d1d274c5cf48ac09c904da84ae5fcd45d31e7c3a44a348d014a34902c8f",
+    "specification: tlul/README.md": "eb7166756b7d260c23dcdb97793ae1aa039c7d7e64abcb49ab2276899417670a",
+    "specification: TlulProtocolChecker.md": "c5d25ff05783a548f05d7a40084ee7d951625f757191cdcb8402199d1524ecbb",
+    "interface package: tlul_pkg.sv": "a26274dd17824645eedac5160e01ed2ab422e04daefcde2306b167ee65c9833c",
+    "interface package: tl_main_pkg.sv": "1dbc999b37cda4b30141c38dfac5c77c5c8f95f70648306610c328da9ab08318",
+    "interface package: top_pkg.sv": "5f8a0e366b9e6f300dc58552e693342173b4e0a716221b583a2a55550785b55f",
+    "interface package: prim_mubi_pkg.sv": "11a2f1a16ddaf750d859c95e07fc48c54743fe6ad3b5c5eabe2e14a51d9fb1af",
+    "port list of xbar_main": "f819d25e9e5c3b75a557d52c21958f8746ec87d4a2f92824cd574ea820c42553",
+    "given environment: xbar_main_env.sv": "b0cc4d8fccf97294886da7992c763b575f150f55fd3565b7f7bf5cab8da1b6b0"
+  },
+  "config": "lemma.yaml",
+  "commitments": {
+    "tuning_sha256": "2a1247cf36e71be559bf5ef27dc7cdcd0ab7a4ecd07cf9ff0468ed04508bd165",
+    "held_out_sha256": "5962c007bfb4087e6e27b584174aedcdad09cf03cdbc7ca17ec16606a3596c0e",
+    "tuning": 60,
+    "held_out": 60,
+    "by_fault_class": {
+      "tuning": {
+        "cwe_1271_reset_leak": 3,
+        "cwe_1280_access_guard": 3,
+        "operator": 51,
+        "temporal": 3
+      },
+      "held_out": {
+        "cwe_1271_reset_leak": 2,
+        "cwe_1280_access_guard": 4,
+        "operator": 50,
+        "temporal": 4
+      }
+    },
+    "design_scale": {
+      "module_count": 17,
+      "instance_count": 1433,
+      "yosys_cell_count": 3245,
+      "wire_count": 15061,
+      "dff_count": 4553,
+      "memory_bits": 1026,
+      "port_bits": 6137,
+      "unit": "word-level Yosys cells after prep -flatten, not gates; dff_count in bits"
+    },
+    "sampling": {
+      "method": "proportional stratified by fault class, without replacement; edits that do not elaborate, change nothing or repeat another one are passed over",
+      "interval_method": "Wilson score interval, 95 %, two-sided, for the mutants of the split that can be graded",
+      "population_size": 1281,
+      "population_by_class": {
+        "cwe_1271_reset_leak": 38,
+        "cwe_1280_access_guard": 56,
+        "operator": 1145,
+        "temporal": 42
+      },
+      "examined": 207,
+      "sampled_size": 120,
+      "sampled_by_class": {
+        "cwe_1271_reset_leak": 5,
+        "cwe_1280_access_guard": 7,
+        "operator": 101,
+        "temporal": 7
+      },
+      "gradable_estimate": 743
+    },
+    "coi": {
+      "targets": [
+        "tl_rv_core_ibex__corei_o",
+        "tl_cheriot_mem_sys__cored_o",
+        "tl_cheriot_mem_sys__tbre_o",
+        "tl_rv_dm__sba_o",
+        "tl_rv_dm__regs_o",
+        "tl_rv_dm__mem_o",
+        "tl_rom_ctrl__rom_o",
+        "tl_rom_ctrl__regs_o",
+        "tl_rram_ctrl__core_o",
+        "tl_rram_macro__prim_o",
+        "tl_rram_ctrl__host_o",
+        "tl_hmac_o",
+        "tl_kmac_o",
+        "tl_aes_o",
+        "tl_entropy_src_o",
+        "tl_csrng_o",
+        "tl_edn0_o",
+        "tl_edn1_o",
+        "tl_rv_plic_o",
+        "tl_otbn_o",
+        "tl_keymgr_dpe_o",
+        "tl_rv_core_ibex__cfg_o",
+        "tl_sram_ctrl_main__regs_o",
+        "tl_sram_ctrl_main__ram_o",
+        "tl_sram_ctrl_sec__regs_o",
+        "tl_sram_ctrl_meta__regs_o",
+        "tl_sram_ctrl_sec__ram_o",
+        "tl_cheriot_mem_sys__regs_o",
+        "tl_cheriot_mem_sys__revbm_o"
+      ],
+      "yosys_cells_total": 6078,
+      "yosys_cells_in_cone": 6054,
+      "cell_reduction": 0.0039,
+      "mutants_before": 1285,
+      "mutants_in_cone": 1281,
+      "mutant_reduction": 0.0031
+    }
+  },
+  "turns": [
+    {
+      "model": "claude-opus-5-6",
+      "effort": "xhigh",
+      "stdin_sha256": "37a2eb56ae69e8a6be9b4cbf8959ff0dd7d31410ce1c06af412a5a61f16974f4",
+      "sandbox": "sandbox-exec",
+      "prompt_sha256": "37a2eb56ae69e8a6be9b4cbf8959ff0dd7d31410ce1c06af412a5a61f16974f4",
+      "response_sha256": "1b8388cac9bb4a8aa29ef22a976af4e6259c60d947ce5bde7fb1ad80644bd901"
+    },
+    {
+      "model": "claude-opus-5-6",
+      "effort": "xhigh",
+      "stdin_sha256": "8368edb4724ff1205c1a9e98810526a465d15a091a974869888a70d8f7cbcabe",
+      "sandbox": "sandbox-exec",
+      "prompt_sha256": "18b5125756fce2c2a68a595299b5a88a0e6fc49429ddc4e2be6416f9fa2629fe",
+      "response_sha256": "92f35425b1900874dfa1c76fbb4f4cd950698ae0088faa8a166c6d29eade9c12"
+    },
+    {
+      "model": "claude-opus-5-6",
+      "effort": "xhigh",
+      "stdin_sha256": "c8e8f957953cbef7fccbca94232711c6120b1757010587074fb9f36af58d496c",
+      "sandbox": "sandbox-exec",
+      "prompt_sha256": "d8d96ce07b670ffe4ded7da9516dfb5153356cbf866845be87112bbd2962651d",
+      "response_sha256": "c333ceb6354232356dd16538d00b651cdeee55dff7dd2019e46772aa4ffd13ab"
+    },
+    {
+      "model": "claude-opus-5-6",
+      "effort": "xhigh",
+      "stdin_sha256": "ff1df76fcf3ad31584964447a4320d1a222cccc36c694b55ea4d0e529163d340",
+      "sandbox": "sandbox-exec",
+      "prompt_sha256": "4604c6503bac8c0dbf4665e57dccf73fba008d5a1d972895246bdd58e0afaca6",
+      "response_sha256": "f1749ef91e1510f6de6f749fc363cc98f14ddf9f46373d4ccca7fdbd0bb6b771"
+    }
+  ],
+  "interruptions": [
+    {
+      "after_turn": 0,
+      "reason": "ProviderUnavailable: 'claude' ended with 1, no answer: EEXIST: file already exists, mkdir '/tmp/claude-501'"
+    }
+  ],
+  "baseline": {
+    "total": 60,
+    "killed": 0,
+    "proven_equivalent": 3,
+    "survived_real": 57,
+    "equiv_undecided": 0,
+    "raw_kill_rate": 0.0,
+    "effective_kill_rate": 0.0,
+    "threshold": 0.85,
+    "threshold_basis": "effective",
+    "met": false
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "properties": 0,
+      "properties_written": 185,
+      "assertions_proven": 0,
+      "covers_reached": 0,
+      "rejected": {
+        "not_judged": 2
+      },
+      "tuning": null
+    },
+    {
+      "round": 2,
+      "properties": 87,
+      "properties_written": 91,
+      "assertions_proven": 64,
+      "covers_reached": 23,
+      "rejected": {
+        "unsound": 4
+      },
+      "tuning": {
+        "total": 60,
+        "killed": 56,
+        "proven_equivalent": 3,
+        "survived_real": 1,
+        "equiv_undecided": 0,
+        "raw_kill_rate": 0.9333,
+        "effective_kill_rate": 0.9825,
+        "threshold": 0.85,
+        "threshold_basis": "effective",
+        "met": true
+      }
+    },
+    {
+      "round": 3,
+      "properties": 92,
+      "properties_written": 93,
+      "assertions_proven": 68,
+      "covers_reached": 24,
+      "rejected": {
+        "unproven": 1
+      },
+      "tuning": {
+        "total": 60,
+        "killed": 57,
+        "proven_equivalent": 3,
+        "survived_real": 0,
+        "equiv_undecided": 0,
+        "raw_kill_rate": 0.95,
+        "effective_kill_rate": 1.0,
+        "threshold": 0.85,
+        "threshold_basis": "effective",
+        "met": true
+      }
+    }
+  ],
+  "rejected_by_lemma_gate": {
+    "counts": {
+      "not_judged": 2,
+      "unproven": 1,
+      "unsound": 4
+    },
+    "list": [
+      {
+        "round": 1,
+        "kind": "not_judged",
+        "property": "",
+        "detail": "bmc: TIMEOUT"
+      },
+      {
+        "round": 1,
+        "kind": "not_judged",
+        "property": "",
+        "detail": "prove: TIMEOUT"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_fwd_bounded_sba",
+        "detail": "counterexample at step 5"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_rsp_payload_first_sba",
+        "detail": "counterexample at step 5"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_rsp_bounded_sba",
+        "detail": "counterexample at step 6"
+      },
+      {
+        "round": 2,
+        "kind": "unsound",
+        "property": "a_err_bounded_sba",
+        "detail": "counterexample at step 8"
+      },
+      {
+        "round": 3,
+        "kind": "unproven",
+        "property": "a_rsp_payload_first_sba",
+        "detail": "no unbounded proof in the time limit"
+      }
+    ]
+  },
+  "plan_trace": {
+    "obligations": 52,
+    "covered": [
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6",
+      "R7",
+      "R8",
+      "R10",
+      "R12",
+      "R14",
+      "R15",
+      "R16",
+      "R17",
+      "R19",
+      "R23",
+      "R24",
+      "R26",
+      "R27",
+      "R28",
+      "R34",
+      "R43",
+      "R44",
+      "R45",
+      "R46",
+      "R47",
+      "R48",
+      "R49",
+      "R50",
+      "R51",
+      "R52"
+    ],
+    "open": [
+      "R9",
+      "R11",
+      "R13",
+      "R18",
+      "R20",
+      "R21",
+      "R22",
+      "R25",
+      "R29",
+      "R30",
+      "R31",
+      "R32",
+      "R33",
+      "R35",
+      "R36",
+      "R37",
+      "R38",
+      "R39",
+      "R40",
+      "R41",
+      "R42"
+    ],
+    "unplanned_properties": [
+      "a_addr_async",
+      "a_addr_cfg",
+      "a_addr_mem",
+      "a_addr_sec",
+      "a_err_answer_direct",
+      "a_err_bounded_direct",
+      "a_err_rsp_direct",
+      "a_fwd_bounded_async",
+      "a_fwd_bounded_direct",
+      "a_no_false_err",
+      "a_no_spurious_rsp",
+      "a_req_accept_idle",
+      "a_req_payload_async",
+      "a_req_payload_direct",
+      "a_req_payload_rom_pass",
+      "a_req_payload_sram_cored",
+      "a_req_payload_sram_corei",
+      "a_req_payload_sram_tbre",
+      "a_rr_sram_main",
+      "a_rr_sram_sec",
+      "a_rsp_accept_idle",
+      "a_rsp_bounded_async",
+      "a_rsp_bounded_direct",
+      "a_rsp_once",
+      "a_rsp_payload_async",
+      "a_rsp_payload_direct",
+      "a_rsp_payload_sram_cored",
+      "a_rsp_payload_sram_corei",
+      "a_rsp_payload_sram_tbre",
+      "a_src_unique",
+      "c_err_rsp_waits"
+    ]
+  },
+  "suite_sha256": "c408d535bd30dbfb5aa3a57db07d0963426302258fdc42d27ed2cc413d116281",
+  "grade": {
+    "proposal_sha256": "c408d535bd30dbfb5aa3a57db07d0963426302258fdc42d27ed2cc413d116281",
+    "verdict": "PASS",
+    "failed_stages": [],
+    "held_out": {
+      "total": 60,
+      "killed": 50,
+      "proven_equivalent": 7,
+      "survived_real": 3,
+      "equiv_undecided": 0,
+      "raw_kill_rate": 0.8333,
+      "effective_kill_rate": 0.9434,
+      "threshold": 0.85,
+      "threshold_basis": "effective",
+      "met": true
+    },
+    "held_out_sha256": "5962c007bfb4087e6e27b584174aedcdad09cf03cdbc7ca17ec16606a3596c0e",
+    "attestation_sha256": "cf0050fd0657078612b909b29a89517f90a0c6d1f7419a7869897030c89b5292"
+  },
+  "replay": {
+    "identical": true,
+    "file_sha256": "30db8c19da6cbc4cbe890ac8d02dc31cbab0d47f8e561a61053e426ea457b2a5",
+    "replayed_file_sha256": "30db8c19da6cbc4cbe890ac8d02dc31cbab0d47f8e561a61053e426ea457b2a5"
+  },
+  "wall_seconds": 13620
+}

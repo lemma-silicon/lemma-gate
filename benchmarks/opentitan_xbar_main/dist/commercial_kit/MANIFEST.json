@@ -1,0 +1,29 @@
+{
+  "attestation_sha256": "cf0050fd0657078612b909b29a89517f90a0c6d1f7419a7869897030c89b5292",
+  "commercial_tools_run_by_lemma_gate": [],
+  "design": "xbar_main",
+  "files_sha256": {
+    "README_VERIFY_60S.md": "80736621f7934d42668210de80c9056d464cab9d46396c76f0d0cf732c92647d",
+    "bind_sva.sv": "9b3774a98e064f1d9400f47e3a5b322ae5ce37530f4333a8b855fe3c148d20d7",
+    "jasper_check.tcl": "bbb2f69c5eac39603b829060c8a9b9b6776b4ed95dca00ba397bb5e6532848d6",
+    "questa_formal.do": "a6d2332b17e3f8d19c3fedbb6ff82937ad25f9fbbb64e2d9ef7caa851e64482d",
+    "vcs_check.sh": "c3ac70e72fbad274ec1019ce8ba4dfd1d9a62121f4146612708553f15ba17b35",
+    "xcelium_check.sh": "111129249f86849260043e99807cb8e27b3742f9f95fac95c958bec8def636d2"
+  },
+  "parsers": {
+    "slang": {
+      "command": "slang --lint-only --std 1800-2017 --top xbar_main -DSYNTHESIS -Iopentitan/hw/ip/prim/rtl opentitan/hw/ip/prim/rtl/prim_util_pkg.sv opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv opentitan/hw/ip/prim/rtl/prim_count_pkg.sv opentitan/hw/top_earlgrey/rtl/top_pkg.sv opentitan/hw/ip/tlul/rtl/tlul_pkg.sv opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/tl_main_pkg.sv opentitan/hw/ip/prim/rtl/prim_count.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync_cnt.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv opentitan/hw/ip/prim/rtl/prim_fifo_async.sv opentitan/hw/ip/prim/rtl/prim_arbiter_ppc.sv opentitan/hw/ip/prim/rtl/prim_leading_one_ppc.sv opentitan/hw/ip/prim/rtl/prim_cdc_rand_delay.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv opentitan/hw/ip/prim_generic/rtl/prim_flop.sv opentitan/hw/ip/prim_generic/rtl/prim_flop_2sync.sv opentitan/hw/ip/prim_generic/rtl/prim_buf.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_gen.sv opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv opentitan/hw/ip/tlul/rtl/tlul_fifo_async.sv opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv opentitan/hw/ip/tlul/rtl/tlul_socket_m1.sv opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv bind_sva.sv",
+      "errors": [],
+      "status": "PASS",
+      "version": "slang version 12.1.0+42710c788"
+    },
+    "verilator": {
+      "command": "verilator --lint-only --assert --quiet -Wno-fatal --top-module xbar_main -DSYNTHESIS -Iopentitan/hw/ip/prim/rtl opentitan/hw/ip/prim/rtl/prim_util_pkg.sv opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv opentitan/hw/ip/prim/rtl/prim_count_pkg.sv opentitan/hw/top_earlgrey/rtl/top_pkg.sv opentitan/hw/ip/tlul/rtl/tlul_pkg.sv opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/tl_main_pkg.sv opentitan/hw/ip/prim/rtl/prim_count.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync_cnt.sv opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv opentitan/hw/ip/prim/rtl/prim_fifo_async.sv opentitan/hw/ip/prim/rtl/prim_arbiter_ppc.sv opentitan/hw/ip/prim/rtl/prim_leading_one_ppc.sv opentitan/hw/ip/prim/rtl/prim_cdc_rand_delay.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv opentitan/hw/ip/prim_generic/rtl/prim_flop.sv opentitan/hw/ip/prim_generic/rtl/prim_flop_2sync.sv opentitan/hw/ip/prim_generic/rtl/prim_buf.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_gen.sv opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv opentitan/hw/ip/tlul/rtl/tlul_fifo_async.sv opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv opentitan/hw/ip/tlul/rtl/tlul_socket_m1.sv opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv bind_sva.sv",
+      "errors": [],
+      "status": "PASS",
+      "version": "Verilator 5.055 devel rev v5.054-582-g3b026d650 (mod)"
+    }
+  },
+  "schema": "lemma-gate/commercial-kit/v1",
+  "status": "ready for client-hosted verification; statically dual-parser verified"
+}

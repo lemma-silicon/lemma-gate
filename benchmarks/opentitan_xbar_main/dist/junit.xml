@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="lemma-gate xbar_main" tests="173" failures="0" errors="0">
+  <testsuite name="xbar_main.static" tests="3" failures="0" errors="0" skipped="0">
+    <properties>
+      <property name="verdict" value="PASS" />
+      <property name="attestation_sha256" value="cf0050fd0657078612b909b29a89517f90a0c6d1f7419a7869897030c89b5292" />
+      <property name="bitwuzla" value="0.9.1" />
+      <property name="lemma-gate" value="0.6.0" />
+      <property name="sby" value="SBY v0.71-7-gb21f778" />
+      <property name="verilator" value="Verilator 5.055 devel rev v5.054-582-g3b026d650 (mod)" />
+      <property name="yosys" value="Yosys 0.71+220 (git sha1 0717fcbab, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)" />
+    </properties>
+    <testcase name="lint and elaboration" classname="xbar_main.static">
+      <system-out>opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv:13: warning WIDTHEXPAND: Operator VAR 'ReqDepth' expects 32 bits on the Initial value, but Initial value's CONST '4'h0' generates 4 bits.
+opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv:14: warning WIDTHEXPAND: Operator VAR 'RspDepth' expects 32 bits on the Initial value, but Initial value's CONST '4'h0' generates 4 bits.
+opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv:13: warning WIDTHEXPAND: Operator VAR 'ReqDepth' expects 32 bits on the Initial value, but Initial value's CONST '4'h1' generates 4 bits.
+opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv:14: warning WIDTHEXPAND: Operator VAR 'RspDepth' expects 32 bits on the Initial value, but Initial value's CONST '4'h1' generates 4 bits.
+opentitan/hw/ip/prim/rtl/prim_leading_one_ppc.sv:25: warning ALWCOMBORDER: always_comb reads 'ppc_out' before assigning it later in the same block; behavior may imply latch/state-like behavior and is not purely combinational</system-out>
+    </testcase>
+    <testcase name="SVA portability" classname="xbar_main.static" />
+    <testcase name="port-only SVA" classname="xbar_main.static" />
+  </testsuite>
+  <testsuite name="xbar_main.assertions" tests="68" failures="0" errors="0" skipped="0">
+    <testcase name="a_addr_async" classname="xbar_main.assertions" />
+    <testcase name="a_addr_cfg" classname="xbar_main.assertions" />
+    <testcase name="a_addr_mem" classname="xbar_main.assertions" />
+    <testcase name="a_addr_sec" classname="xbar_main.assertions" />
+    <testcase name="a_connect_corei" classname="xbar_main.assertions" />
+    <testcase name="a_connect_tbre" classname="xbar_main.assertions" />
+    <testcase name="a_err_answer_direct" classname="xbar_main.assertions" />
+    <testcase name="a_err_bounded_direct" classname="xbar_main.assertions" />
+    <testcase name="a_err_bounded_sba" classname="xbar_main.assertions" />
+    <testcase name="a_err_rsp_direct" classname="xbar_main.assertions" />
+    <testcase name="a_err_rsp_sba" classname="xbar_main.assertions" />
+    <testcase name="a_fwd_bounded_async" classname="xbar_main.assertions" />
+    <testcase name="a_fwd_bounded_direct" classname="xbar_main.assertions" />
+    <testcase name="a_fwd_bounded_sba" classname="xbar_main.assertions" />
+    <testcase name="a_no_false_err" classname="xbar_main.assertions" />
+    <testcase name="a_no_spurious_req_async_dev" classname="xbar_main.assertions" />
+    <testcase name="a_no_spurious_req_main_dev" classname="xbar_main.assertions" />
+    <testcase name="a_no_spurious_req_rom" classname="xbar_main.assertions" />
+    <testcase name="a_no_spurious_req_sram" classname="xbar_main.assertions" />
+    <testcase name="a_no_spurious_rsp" classname="xbar_main.assertions" />
+    <testcase name="a_order_one_device_sba" classname="xbar_main.assertions" />
+    <testcase name="a_order_stall_cored" classname="xbar_main.assertions" />
+    <testcase name="a_order_stall_corei" classname="xbar_main.assertions" />
+    <testcase name="a_order_stall_tbre" classname="xbar_main.assertions" />
+    <testcase name="a_req_accept_idle" classname="xbar_main.assertions" />
+    <testcase name="a_req_hold_async_dev" classname="xbar_main.assertions" />
+    <testcase name="a_req_hold_main_dev" classname="xbar_main.assertions" />
+    <testcase name="a_req_hold_rom" classname="xbar_main.assertions" />
+    <testcase name="a_req_hold_sram_main" classname="xbar_main.assertions" />
+    <testcase name="a_req_hold_sram_sec" classname="xbar_main.assertions" />
+    <testcase name="a_req_payload_async" classname="xbar_main.assertions" />
+    <testcase name="a_req_payload_direct" classname="xbar_main.assertions" />
+    <testcase name="a_req_payload_first_sba" classname="xbar_main.assertions" />
+    <testcase name="a_req_payload_rom_pass" classname="xbar_main.assertions" />
+    <testcase name="a_req_payload_sram_cored" classname="xbar_main.assertions" />
+    <testcase name="a_req_payload_sram_corei" classname="xbar_main.assertions" />
+    <testcase name="a_req_payload_sram_tbre" classname="xbar_main.assertions" />
+    <testcase name="a_req_registered_sba" classname="xbar_main.assertions" />
+    <testcase name="a_rr_sram_main" classname="xbar_main.assertions" />
+    <testcase name="a_rr_sram_sec" classname="xbar_main.assertions" />
+    <testcase name="a_rsp_accept_idle" classname="xbar_main.assertions" />
+    <testcase name="a_rsp_bounded_async" classname="xbar_main.assertions" />
+    <testcase name="a_rsp_bounded_direct" classname="xbar_main.assertions" />
+    <testcase name="a_rsp_bounded_sba" classname="xbar_main.assertions" />
+    <testcase name="a_rsp_hold_sba" classname="xbar_main.assertions" />
+    <testcase name="a_rsp_once" classname="xbar_main.assertions" />
+    <testcase name="a_rsp_payload_async" classname="xbar_main.assertions" />
+    <testcase name="a_rsp_payload_direct" classname="xbar_main.assertions" />
+    <testcase name="a_rsp_payload_sram_cored" classname="xbar_main.assertions" />
+    <testcase name="a_rsp_payload_sram_corei" classname="xbar_main.assertions" />
+    <testcase name="a_rsp_payload_sram_tbre" classname="xbar_main.assertions" />
+    <testcase name="a_rsp_registered_sba" classname="xbar_main.assertions" />
+    <testcase name="a_rst_async_dev_idle" classname="xbar_main.assertions" />
+    <testcase name="a_rst_clears_outstanding" classname="xbar_main.assertions" />
+    <testcase name="a_rst_host_rsp_idle" classname="xbar_main.assertions" />
+    <testcase name="a_rst_main_dev_idle" classname="xbar_main.assertions" />
+    <testcase name="a_rst_pass_dev_idle" classname="xbar_main.assertions" />
+    <testcase name="a_rst_sba_rsp_idle" classname="xbar_main.assertions" />
+    <testcase name="a_sram_main_accept" classname="xbar_main.assertions" />
+    <testcase name="a_sram_req_same_cycle_cored" classname="xbar_main.assertions" />
+    <testcase name="a_sram_req_same_cycle_corei" classname="xbar_main.assertions" />
+    <testcase name="a_sram_req_same_cycle_tbre" classname="xbar_main.assertions" />
+    <testcase name="a_sram_sec_accept" classname="xbar_main.assertions" />
+    <testcase name="a_src_unique" classname="xbar_main.assertions" />
+    <testcase name="a_subsrc_range_rom" classname="xbar_main.assertions" />
+    <testcase name="a_subsrc_range_rv_dm_mem" classname="xbar_main.assertions" />
+    <testcase name="a_subsrc_unique_sram_main" classname="xbar_main.assertions" />
+    <testcase name="a_subsrc_unique_sram_sec" classname="xbar_main.assertions" />
+  </testsuite>
+  <testsuite name="xbar_main.non_vacuity" tests="92" failures="0" errors="0" skipped="0">
+    <testcase name="cover c_contend_sram_main" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_dev_error_async" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_dev_error_sram" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_dev_stalls_req" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_err_after_revbm" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_err_after_rom" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_err_corei_unconnected" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_err_rsp_waits" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_host_stalls_rsp" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_order_stall_released" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_peri_high_range" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_revbm_last_word" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_rom_last_word" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_rom_req_same_cycle" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_rst_with_outstanding" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_sba_write_sram_main" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_sba_write_sram_sec" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_trip_cored_hmac" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_trip_cored_spi_host0" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_trip_corei_rom" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_trip_corei_sram_main" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_trip_sba_rv_dm_regs" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_trip_tbre_rram_host" classname="xbar_main.non_vacuity" />
+    <testcase name="cover c_two_outstanding" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_addr_async" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_addr_cfg" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_addr_mem" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_addr_sec" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_connect_corei" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_connect_tbre" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_err_answer_direct" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_err_bounded_direct" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_err_bounded_sba" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_err_rsp_direct" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_err_rsp_sba" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_fwd_bounded_async" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_fwd_bounded_direct" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_fwd_bounded_sba" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_no_false_err" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_no_spurious_req_async_dev" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_no_spurious_req_main_dev" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_no_spurious_req_rom" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_no_spurious_req_sram" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_no_spurious_rsp" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_order_one_device_sba" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_order_stall_cored" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_order_stall_corei" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_order_stall_tbre" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_req_accept_idle" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_req_hold_async_dev" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_req_hold_main_dev" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_req_hold_rom" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_req_hold_sram_main" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_req_hold_sram_sec" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_req_payload_async" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_req_payload_direct" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_req_payload_first_sba" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_req_payload_rom_pass" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_req_payload_sram_cored" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_req_payload_sram_corei" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_req_payload_sram_tbre" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_req_registered_sba" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rr_sram_main" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rr_sram_sec" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rsp_accept_idle" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rsp_bounded_async" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rsp_bounded_direct" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rsp_bounded_sba" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rsp_hold_sba" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rsp_once" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rsp_payload_async" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rsp_payload_direct" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rsp_payload_sram_cored" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rsp_payload_sram_corei" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rsp_payload_sram_tbre" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rsp_registered_sba" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rst_async_dev_idle" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rst_clears_outstanding" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rst_host_rsp_idle" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rst_main_dev_idle" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rst_pass_dev_idle" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_rst_sba_rsp_idle" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_sram_main_accept" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_sram_req_same_cycle_cored" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_sram_req_same_cycle_corei" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_sram_req_same_cycle_tbre" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_sram_sec_accept" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_src_unique" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_subsrc_range_rom" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_subsrc_range_rv_dm_mem" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_subsrc_unique_sram_main" classname="xbar_main.non_vacuity" />
+    <testcase name="trigger of a_subsrc_unique_sram_sec" classname="xbar_main.non_vacuity" />
+  </testsuite>
+  <testsuite name="xbar_main.mutation" tests="10" failures="0" errors="0" skipped="0">
+    <testcase name="tuning threshold" classname="xbar_main.mutation">
+      <system-out>killed 57 of 60, proven equivalent 3, raw 95.00%, effective 100.00%, threshold 85.00% on effective, 95 % interval effective [93.69%, 100.00%], 95 % interval raw [86.30%, 98.28%]</system-out>
+    </testcase>
+    <testcase name="tuning cwe_1271_reset_leak" classname="xbar_main.mutation">
+      <system-out>killed 2 of 3, proven equivalent 1, raw 66.67%, effective 100.00%</system-out>
+    </testcase>
+    <testcase name="tuning cwe_1280_access_guard" classname="xbar_main.mutation">
+      <system-out>killed 2 of 3, proven equivalent 1, raw 66.67%, effective 100.00%</system-out>
+    </testcase>
+    <testcase name="tuning operator" classname="xbar_main.mutation">
+      <system-out>killed 51 of 51, proven equivalent 0, raw 100.00%, effective 100.00%</system-out>
+    </testcase>
+    <testcase name="tuning temporal" classname="xbar_main.mutation">
+      <system-out>killed 2 of 3, proven equivalent 1, raw 66.67%, effective 100.00%</system-out>
+    </testcase>
+    <testcase name="held_out threshold" classname="xbar_main.mutation">
+      <system-out>killed 50 of 60, proven equivalent 7, raw 83.33%, effective 94.34%, threshold 85.00% on effective, 95 % interval effective [84.63%, 98.06%], 95 % interval raw [71.97%, 90.69%]</system-out>
+    </testcase>
+    <testcase name="held_out cwe_1271_reset_leak" classname="xbar_main.mutation">
+      <system-out>killed 1 of 2, proven equivalent 0, raw 50.00%, effective 50.00%
+SURVIVED_REAL 1cd75d8a3bfb opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv:118:7 dev_select_outstanding &lt;= '0 -&gt; dev_select_outstanding is not reset</system-out>
+    </testcase>
+    <testcase name="held_out cwe_1280_access_guard" classname="xbar_main.mutation">
+      <system-out>killed 4 of 4, proven equivalent 0, raw 100.00%, effective 100.00%</system-out>
+    </testcase>
+    <testcase name="held_out operator" classname="xbar_main.mutation">
+      <system-out>killed 43 of 50, proven equivalent 5, raw 86.00%, effective 95.56%
+SURVIVED_REAL 0ac2df4aba7f opentitan/hw/ip/prim/rtl/prim_fifo_async.sv:210:33 1'b1 -&gt; 1'b0
+SURVIVED_REAL ea97e2c92231 opentitan/hw/ip/prim/rtl/prim_fifo_async.sv:211:49 '0 -&gt; '1</system-out>
+    </testcase>
+    <testcase name="held_out temporal" classname="xbar_main.mutation">
+      <system-out>killed 2 of 4, proven equivalent 2, raw 50.00%, effective 100.00%</system-out>
+    </testcase>
+  </testsuite>
+</testsuites>

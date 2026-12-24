@@ -1,0 +1,1958 @@
+{
+  "schema": "lemma-gate/ucis-bridge/v1",
+  "notice": "UCIS-aligned export of lemma-gate. It follows the XML interchange format of UCIS 1.0. It was not read by a commercial tool. A mutation bin is a fault that lemma-gate made, not a covergroup of the design.",
+  "ucis_version": "1.0",
+  "design": "xbar_main",
+  "verdict": "PASS",
+  "attestation_sha256": "cf0050fd0657078612b909b29a89517f90a0c6d1f7419a7869897030c89b5292",
+  "tool": {
+    "name": "lemma-gate",
+    "version": "0.6.0"
+  },
+  "assertions": [
+    {
+      "name": "a_addr_async",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 784,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_addr_cfg",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 786,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_addr_mem",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 783,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_addr_sec",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 785,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_connect_corei",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 787,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_connect_tbre",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 788,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_err_answer_direct",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 818,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_err_bounded_direct",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 832,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_err_bounded_sba",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 833,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_err_rsp_direct",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 814,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_err_rsp_sba",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 815,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_fwd_bounded_async",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 827,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_fwd_bounded_direct",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 826,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_fwd_bounded_sba",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 828,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_no_false_err",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 816,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_no_spurious_req_async_dev",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 772,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_no_spurious_req_main_dev",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 771,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_no_spurious_req_rom",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 773,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_no_spurious_req_sram",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 774,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_no_spurious_rsp",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 760,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_order_one_device_sba",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 766,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_order_stall_cored",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 764,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_order_stall_corei",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 763,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_order_stall_tbre",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 765,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_req_accept_idle",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 824,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_req_hold_async_dev",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 745,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_req_hold_main_dev",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 744,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_req_hold_rom",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 746,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_req_hold_sram_main",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 748,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_req_hold_sram_sec",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 749,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_req_payload_async",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 795,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_req_payload_direct",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 794,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_req_payload_first_sba",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 796,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_req_payload_rom_pass",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 793,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_req_payload_sram_cored",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 791,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_req_payload_sram_corei",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 790,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_req_payload_sram_tbre",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 792,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_req_registered_sba",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 758,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rr_sram_main",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 768,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rr_sram_sec",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 769,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rsp_accept_idle",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 825,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rsp_bounded_async",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 830,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rsp_bounded_direct",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 829,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rsp_bounded_sba",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 831,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rsp_hold_sba",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 750,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rsp_once",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 778,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rsp_payload_async",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 807,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rsp_payload_direct",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 806,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rsp_payload_sram_cored",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 804,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rsp_payload_sram_corei",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 803,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rsp_payload_sram_tbre",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 805,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rsp_registered_sba",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 761,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rst_async_dev_idle",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 732,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rst_clears_outstanding",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 736,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rst_host_rsp_idle",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 735,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rst_main_dev_idle",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 731,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rst_pass_dev_idle",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 733,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_rst_sba_rsp_idle",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 734,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_sram_main_accept",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 752,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_sram_req_same_cycle_cored",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 755,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_sram_req_same_cycle_corei",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 754,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_sram_req_same_cycle_tbre",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 756,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_sram_sec_accept",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 753,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_src_unique",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 776,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_subsrc_range_rom",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 798,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_subsrc_range_rv_dm_mem",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 799,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_subsrc_unique_sram_main",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 800,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "a_subsrc_unique_sram_sec",
+      "kind": "assert",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 801,
+      "failed": false,
+      "proven": true,
+      "trigger_reached": true
+    },
+    {
+      "name": "c_contend_sram_main",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 855,
+      "reached": true
+    },
+    {
+      "name": "c_dev_error_async",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 861,
+      "reached": true
+    },
+    {
+      "name": "c_dev_error_sram",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 860,
+      "reached": true
+    },
+    {
+      "name": "c_dev_stalls_req",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 856,
+      "reached": true
+    },
+    {
+      "name": "c_err_after_revbm",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 850,
+      "reached": true
+    },
+    {
+      "name": "c_err_after_rom",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 849,
+      "reached": true
+    },
+    {
+      "name": "c_err_corei_unconnected",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 851,
+      "reached": true
+    },
+    {
+      "name": "c_err_rsp_waits",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 853,
+      "reached": true
+    },
+    {
+      "name": "c_host_stalls_rsp",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 857,
+      "reached": true
+    },
+    {
+      "name": "c_order_stall_released",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 859,
+      "reached": true
+    },
+    {
+      "name": "c_peri_high_range",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 846,
+      "reached": true
+    },
+    {
+      "name": "c_revbm_last_word",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 848,
+      "reached": true
+    },
+    {
+      "name": "c_rom_last_word",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 847,
+      "reached": true
+    },
+    {
+      "name": "c_rom_req_same_cycle",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 854,
+      "reached": true
+    },
+    {
+      "name": "c_rst_with_outstanding",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 737,
+      "reached": true
+    },
+    {
+      "name": "c_sba_write_sram_main",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 844,
+      "reached": true
+    },
+    {
+      "name": "c_sba_write_sram_sec",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 845,
+      "reached": true
+    },
+    {
+      "name": "c_trip_cored_hmac",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 840,
+      "reached": true
+    },
+    {
+      "name": "c_trip_cored_spi_host0",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 841,
+      "reached": true
+    },
+    {
+      "name": "c_trip_corei_rom",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 838,
+      "reached": true
+    },
+    {
+      "name": "c_trip_corei_sram_main",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 839,
+      "reached": true
+    },
+    {
+      "name": "c_trip_sba_rv_dm_regs",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 843,
+      "reached": true
+    },
+    {
+      "name": "c_trip_tbre_rram_host",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 842,
+      "reached": true
+    },
+    {
+      "name": "c_two_outstanding",
+      "kind": "cover",
+      "file": "benchmarks/opentitan_xbar_main/lemma_proposal.sv",
+      "line": 858,
+      "reached": true
+    }
+  ],
+  "covergroups": [
+    {
+      "name": "mutation_tuning",
+      "raw_kill_rate": 0.95,
+      "effective_kill_rate": 1.0,
+      "confidence_intervals": {
+        "effective": {
+          "wilson_ci_95_high": 1.0,
+          "wilson_ci_95_low": 0.936861
+        },
+        "raw": {
+          "wilson_ci_95_high": 0.98285,
+          "wilson_ci_95_low": 0.862995
+        }
+      },
+      "coverpoints": [
+        {
+          "name": "cwe_1271_reset_leak",
+          "bins": [
+            {
+              "name": "ada6b24c0756",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv",
+              "line": 42,
+              "hit": false,
+              "ignored": true,
+              "class": "PROVEN_EQUIVALENT",
+              "change": "'0 -> '1"
+            },
+            {
+              "name": "49e57efb4f50",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv",
+              "line": 117,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "num_req_outstanding <= '0 -> num_req_outstanding is not reset"
+            },
+            {
+              "name": "a116c727be9b",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv",
+              "line": 117,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "'0 -> '1"
+            }
+          ],
+          "coverage": 1.0
+        },
+        {
+          "name": "cwe_1280_access_guard",
+          "bins": [
+            {
+              "name": "f1f44169dc0a",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv",
+              "line": 111,
+              "hit": false,
+              "ignored": true,
+              "class": "PROVEN_EQUIVALENT",
+              "change": "1'b0 -> 1'b1"
+            },
+            {
+              "name": "d05287fcf51b",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv",
+              "line": 55,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "err_rsp_pending -> 1'b0"
+            },
+            {
+              "name": "792ffa2e5967",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 892,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": ">= -> >"
+            }
+          ],
+          "coverage": 1.0
+        },
+        {
+          "name": "operator",
+          "bins": [
+            {
+              "name": "6ae4d7742cce",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_arbiter_ppc.sv",
+              "line": 88,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "1'b0 -> 1'b1"
+            },
+            {
+              "name": "8a1a8b747022",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv",
+              "line": 83,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "! -> "
+            },
+            {
+              "name": "295de14d54e2",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_leading_one_ppc.sv",
+              "line": 25,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "| -> &"
+            },
+            {
+              "name": "fc0882b43947",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv",
+              "line": 42,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "1'b0 -> 1'b1"
+            },
+            {
+              "name": "7cce970d37dd",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv",
+              "line": 121,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "+ -> -"
+            },
+            {
+              "name": "8d157f323270",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv",
+              "line": 133,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "'0 -> '1"
+            },
+            {
+              "name": "7e2954fda851",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 561,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "0 -> 1"
+            },
+            {
+              "name": "44d48d4e4855",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 572,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "1 -> 2"
+            },
+            {
+              "name": "15fa6af254fd",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 582,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "1 -> 2"
+            },
+            {
+              "name": "9dd9258dfbb2",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 606,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "0 -> 1"
+            },
+            {
+              "name": "208622397353",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 633,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "0 -> 1"
+            },
+            {
+              "name": "ec72fcc4533f",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 639,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "0 -> 1"
+            },
+            {
+              "name": "eba36354ce38",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 651,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "0 -> 1"
+            },
+            {
+              "name": "9c541f3674fc",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 889,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "3'd5 -> 3'd4"
+            },
+            {
+              "name": "6b2f0b78af2d",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 893,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "3'd0 -> 3'd1"
+            },
+            {
+              "name": "c2c554521af7",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 901,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "3'd2 -> 3'd3"
+            },
+            {
+              "name": "8c1b7e7236ce",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 947,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "(tl_s1n_41_us_h2d.a_address & ~(ADDR_MASK_SPI_HOST0)) == ADDR_SPACE_SPI_HOST0 -> 1'b1"
+            },
+            {
+              "name": "1ee3d9c95b70",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 991,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "& -> |"
+            },
+            {
+              "name": "1a58a6c66c2d",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 999,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "(tl_s1n_41_us_h2d.a_address & ~(ADDR_MASK_HMAC)) == ADDR_SPACE_HMAC -> 1'b1"
+            },
+            {
+              "name": "6dd819b8f33d",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1013,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "5'd23 -> 5'd22"
+            },
+            {
+              "name": "15ec645b2f94",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1019,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "& -> |"
+            },
+            {
+              "name": "b05b32932fb3",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1021,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "5'd25 -> 5'd24"
+            },
+            {
+              "name": "9020e0eb283f",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1023,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "& -> |"
+            },
+            {
+              "name": "4ac97a657d93",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1025,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "5'd26 -> 5'd27"
+            },
+            {
+              "name": "9f8102c6fe88",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1027,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "(tl_s1n_41_us_h2d.a_address & ~(ADDR_MASK_SRAM_CTRL_META__REGS)) == ADDR_SPACE_SRAM_CTRL_META__REGS -> 1'b1"
+            },
+            {
+              "name": "67361fea95b8",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1027,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "& -> |"
+            },
+            {
+              "name": "2339c3eac2c0",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1043,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "5'd30 -> 5'd31"
+            },
+            {
+              "name": "0da531e4e24f",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1050,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "& -> |"
+            },
+            {
+              "name": "1f1eb090e73c",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1056,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "2'd1 -> 2'd0"
+            },
+            {
+              "name": "b7aa53ad341f",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1058,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "& -> |"
+            },
+            {
+              "name": "84068b1c8674",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1068,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "&& -> ||"
+            },
+            {
+              "name": "207c16023695",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1084,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "(tl_s1n_75_us_h2d.a_address & ~(ADDR_MASK_SRAM_CTRL_MAIN__RAM)) == ADDR_SPACE_SRAM_CTRL_MAIN__RAM -> 1'b1"
+            },
+            {
+              "name": "0eb76db2cc93",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1089,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "~ -> "
+            },
+            {
+              "name": "e6812fe57e55",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1093,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "((tl_s1n_75_us_h2d.a_address & ~(ADDR_MASK_PERI[0])) == ADDR_SPACE_PERI[0]) || ((tl_s1n_75_us_h2d.a_address & ~(ADDR_MASK_PERI[1])) == ADDR_SPACE_PERI[1]) -> 1'b1"
+            },
+            {
+              "name": "79a75838a3a7",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1098,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "& -> |"
+            },
+            {
+              "name": "71b6a5c18b58",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1103,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "== -> !="
+            },
+            {
+              "name": "639ee1018082",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1111,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "== -> !="
+            },
+            {
+              "name": "3c1f403698c5",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1126,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "(tl_s1n_75_us_h2d.a_address & ~(ADDR_MASK_RRAM_MACRO__PRIM)) == ADDR_SPACE_RRAM_MACRO__PRIM -> 1'b1"
+            },
+            {
+              "name": "a443761e4393",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1135,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "== -> !="
+            },
+            {
+              "name": "66a3f383199a",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1144,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "5'd18 -> 5'd19"
+            },
+            {
+              "name": "3efcb95ee52a",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1147,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "== -> !="
+            },
+            {
+              "name": "9be4c93ad207",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1150,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "& -> |"
+            },
+            {
+              "name": "c869c95fca6a",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1159,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "~ -> "
+            },
+            {
+              "name": "a7dfee5e4393",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1167,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "~ -> "
+            },
+            {
+              "name": "a63724e1125c",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1168,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "5'd24 -> 5'd25"
+            },
+            {
+              "name": "6c911402f3ef",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1171,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "== -> !="
+            },
+            {
+              "name": "344380077781",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1174,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "& -> |"
+            },
+            {
+              "name": "6ed0f93ccb64",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1183,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "== -> !="
+            },
+            {
+              "name": "67721d4c7ec1",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1184,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "5'd28 -> 5'd29"
+            },
+            {
+              "name": "1e011086582a",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1187,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "== -> !="
+            },
+            {
+              "name": "cb86aa0d78b0",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1194,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "5'd30 -> 5'd31"
+            }
+          ],
+          "coverage": 1.0
+        },
+        {
+          "name": "temporal",
+          "bins": [
+            {
+              "name": "839cdabb86e7",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv",
+              "line": 29,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "rdata_o -> rdata_o is one cycle late"
+            },
+            {
+              "name": "c759dbb7a211",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv",
+              "line": 37,
+              "hit": false,
+              "ignored": true,
+              "class": "PROVEN_EQUIVALENT",
+              "change": "full_o -> full_o is one cycle late"
+            },
+            {
+              "name": "0499b71c8727",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv",
+              "line": 33,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "rvalid_o -> rvalid_o keeps the first cycle of a pulse only"
+            }
+          ],
+          "coverage": 1.0
+        }
+      ]
+    },
+    {
+      "name": "mutation_held_out",
+      "raw_kill_rate": 0.8333,
+      "effective_kill_rate": 0.9434,
+      "confidence_intervals": {
+        "effective": {
+          "wilson_ci_95_high": 0.980563,
+          "wilson_ci_95_low": 0.846298
+        },
+        "raw": {
+          "wilson_ci_95_high": 0.906868,
+          "wilson_ci_95_low": 0.719684
+        }
+      },
+      "coverpoints": [
+        {
+          "name": "cwe_1271_reset_leak",
+          "bins": [
+            {
+              "name": "75ee670af709",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv",
+              "line": 39,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "1'b0 -> 1'b1"
+            },
+            {
+              "name": "1cd75d8a3bfb",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv",
+              "line": 118,
+              "hit": false,
+              "ignored": false,
+              "class": "SURVIVED_REAL",
+              "change": "dev_select_outstanding <= '0 -> dev_select_outstanding is not reset"
+            }
+          ],
+          "coverage": 0.5
+        },
+        {
+          "name": "cwe_1280_access_guard",
+          "bins": [
+            {
+              "name": "50670c3b872a",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv",
+              "line": 69,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "~ -> "
+            },
+            {
+              "name": "32e053373489",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv",
+              "line": 89,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "buf_reqfifo_intg_out -> 1'b0"
+            },
+            {
+              "name": "a3f531e45d66",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv",
+              "line": 168,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "buf_rspfifo_intg_out -> 1'b0"
+            },
+            {
+              "name": "8fc660cfffc9",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1068,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "< -> <="
+            }
+          ],
+          "coverage": 1.0
+        },
+        {
+          "name": "operator",
+          "bins": [
+            {
+              "name": "5d9cabaf9d45",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_arbiter_ppc.sv",
+              "line": 95,
+              "hit": false,
+              "ignored": true,
+              "class": "PROVEN_EQUIVALENT",
+              "change": "!ready_i -> 1'b1"
+            },
+            {
+              "name": "ae1b4364c9ea",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_arbiter_ppc.sv",
+              "line": 101,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "1 -> 2"
+            },
+            {
+              "name": "ef1ccbce3a77",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv",
+              "line": 129,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "1 -> 2"
+            },
+            {
+              "name": "5b2a40b76517",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv",
+              "line": 202,
+              "hit": false,
+              "ignored": true,
+              "class": "PROVEN_EQUIVALENT",
+              "change": "1'b1 -> 1'b0"
+            },
+            {
+              "name": "0ac2df4aba7f",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv",
+              "line": 210,
+              "hit": false,
+              "ignored": false,
+              "class": "SURVIVED_REAL",
+              "change": "1'b1 -> 1'b0"
+            },
+            {
+              "name": "ea97e2c92231",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv",
+              "line": 211,
+              "hit": false,
+              "ignored": false,
+              "class": "SURVIVED_REAL",
+              "change": "'0 -> '1"
+            },
+            {
+              "name": "6934dc09e316",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv",
+              "line": 55,
+              "hit": false,
+              "ignored": true,
+              "class": "PROVEN_EQUIVALENT",
+              "change": "1'b1 -> 1'b0"
+            },
+            {
+              "name": "2ffd696ff173",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv",
+              "line": 101,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "!rvalid_o -> 1'b1"
+            },
+            {
+              "name": "aa6b52d7f517",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_leading_one_ppc.sv",
+              "line": 23,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "0 -> 1"
+            },
+            {
+              "name": "284883e445f2",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv",
+              "line": 46,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "tl_h_i.a_valid -> 1'b1"
+            },
+            {
+              "name": "170d03a06bf2",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv",
+              "line": 121,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "1'b1 -> 1'b0"
+            },
+            {
+              "name": "0c013228269f",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv",
+              "line": 125,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "- -> +"
+            },
+            {
+              "name": "81f4936f7e18",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv",
+              "line": 139,
+              "hit": false,
+              "ignored": true,
+              "class": "PROVEN_EQUIVALENT",
+              "change": "1 -> 2"
+            },
+            {
+              "name": "f21140596e65",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_m1.sv",
+              "line": 157,
+              "hit": false,
+              "ignored": true,
+              "class": "PROVEN_EQUIVALENT",
+              "change": "1'b0 -> 1'b1"
+            },
+            {
+              "name": "a68170b86553",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/tlul/rtl/tlul_socket_m1.sv",
+              "line": 241,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "& -> |"
+            },
+            {
+              "name": "dad6e208144b",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 579,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "0 -> 1"
+            },
+            {
+              "name": "43d636f1149a",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 620,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "17 -> 18"
+            },
+            {
+              "name": "0f4a30112d87",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 626,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "19 -> 20"
+            },
+            {
+              "name": "1362db15740f",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 647,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "26 -> 27"
+            },
+            {
+              "name": "0352d4fc237c",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 663,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "2 -> 3"
+            },
+            {
+              "name": "1b99df6c237e",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 669,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "2 -> 3"
+            },
+            {
+              "name": "7637c0922c1a",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 677,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "2 -> 3"
+            },
+            {
+              "name": "b3ea69c38564",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 698,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "9 -> 10"
+            },
+            {
+              "name": "858a34a82db3",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 918,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "(tl_s1n_41_us_h2d.a_address >= ADDR_SPACE_ROM_CTRL__ROM) -> 1'b1"
+            },
+            {
+              "name": "b0e0cec85e55",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 923,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "5'd1 -> 5'd0"
+            },
+            {
+              "name": "9f98c5225d55",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 930,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "== -> !="
+            },
+            {
+              "name": "0d15befd822b",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 933,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "& -> |"
+            },
+            {
+              "name": "b13ab1ea6640",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 942,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "((tl_s1n_41_us_h2d.a_address & ~(ADDR_MASK_PERI[0])) == ADDR_SPACE_PERI[0]) || ((tl_s1n_41_us_h2d.a_address & ~(ADDR_MASK_PERI[1])) == ADDR_SPACE_PERI[1]) -> 1'b1"
+            },
+            {
+              "name": "d48a66648695",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 942,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "~ -> "
+            },
+            {
+              "name": "dadeec8f4cce",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 943,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "& -> |"
+            },
+            {
+              "name": "1241da08b695",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 945,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "5'd6 -> 5'd7"
+            },
+            {
+              "name": "26628e97a31f",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 948,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "== -> !="
+            },
+            {
+              "name": "ccc0e478e724",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 951,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "(tl_s1n_41_us_h2d.a_address & ~(ADDR_MASK_SPI_HOST1)) == ADDR_SPACE_SPI_HOST1 -> 1'b1"
+            },
+            {
+              "name": "5057ba18cf34",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 972,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "~ -> "
+            },
+            {
+              "name": "839068e7ff94",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 980,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "== -> !="
+            },
+            {
+              "name": "d87ac23af0f2",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 984,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "~ -> "
+            },
+            {
+              "name": "1303ae262af8",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 988,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "~ -> "
+            },
+            {
+              "name": "5d9f3b1cdd20",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1000,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "~ -> "
+            },
+            {
+              "name": "3bf81cca4829",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1016,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "~ -> "
+            },
+            {
+              "name": "5758d9bf0669",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1016,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "== -> !="
+            },
+            {
+              "name": "bb5092bed4cb",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1020,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "== -> !="
+            },
+            {
+              "name": "9991dc3cf0e6",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1031,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "& -> |"
+            },
+            {
+              "name": "9a3ee04e3264",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1085,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "== -> !="
+            },
+            {
+              "name": "9a88ab5e3bbe",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1093,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "0 -> 1"
+            },
+            {
+              "name": "fc94cc26158f",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1111,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "~ -> "
+            },
+            {
+              "name": "20ce8679f219",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1140,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "5'd17 -> 5'd16"
+            },
+            {
+              "name": "7cea833c82e1",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1171,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "~ -> "
+            },
+            {
+              "name": "3aa92af5acfd",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1182,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "(tl_s1n_75_us_h2d.a_address & ~(ADDR_MASK_RV_CORE_IBEX__CFG)) == ADDR_SPACE_RV_CORE_IBEX__CFG -> 1'b1"
+            },
+            {
+              "name": "52e680ee6777",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1182,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "& -> |"
+            },
+            {
+              "name": "5bdbe99a2fb2",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv",
+              "line": 1192,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "&& -> ||"
+            }
+          ],
+          "coverage": 0.9556
+        },
+        {
+          "name": "temporal",
+          "bins": [
+            {
+              "name": "6677fb21fc9b",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv",
+              "line": 30,
+              "hit": false,
+              "ignored": true,
+              "class": "PROVEN_EQUIVALENT",
+              "change": "rdepth_o -> rdepth_o is one cycle late"
+            },
+            {
+              "name": "79f7d064ff0d",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_async.sv",
+              "line": 20,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "wready_o -> wready_o loses the first cycle of each pulse"
+            },
+            {
+              "name": "bcd443946a1d",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv",
+              "line": 38,
+              "hit": false,
+              "ignored": true,
+              "class": "PROVEN_EQUIVALENT",
+              "change": "depth_o -> depth_o is one cycle late"
+            },
+            {
+              "name": "f32ec82412a9",
+              "file": "benchmarks/opentitan_xbar_main/opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv",
+              "line": 30,
+              "hit": true,
+              "ignored": false,
+              "class": "KILLED",
+              "change": "wready_o -> wready_o keeps the first cycle of a pulse only"
+            }
+          ],
+          "coverage": 1.0
+        }
+      ]
+    }
+  ]
+}

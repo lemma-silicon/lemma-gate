@@ -232,7 +232,7 @@ mutation:
 
 The attestation then also has `design_scale`: modules, instances, word-level Yosys cells, wires, flip-flop bits. These cells are not gates. And it has `telemetry`: the largest memory of one tool process, the p50, p95 and longest solver time, and mutants per minute. Telemetry is measured, so it is never the same twice. It stands in `attestation.json` outside every digest.
 
-We have not tried designs of a million gates, and make no claim about them. Grade such a chip block by block.
+The largest design that we have graded is the main crossbar of OpenTitan Earlgrey, see below. We have not tried designs of a million gates, and make no claim about them. Grade such a chip block by block.
 
 ## Hand-over to other tools
 
@@ -346,6 +346,34 @@ lemma-agent run --config lemma.yaml --spec spec.md --out agent-out --preregistra
 ```
 
 The file fixes the model, the thresholds, the number of rounds, and the SHA-256 of the config, of every input, of both sets of mutants, of the salt and of lemma-gate itself. The run does not start if the file is not committed or if one of these is different.
+
+## Benchmark: a clean-room run on the OpenTitan crossbar `xbar_main`
+
+[`benchmarks/opentitan_xbar_main`](benchmarks/opentitan_xbar_main/REPORT.md): the main crossbar of
+OpenTitan Earlgrey, unmodified, with 17 modules, 1,433 instances, 3,245 word-level Yosys cells and
+4,553 flip-flop bits. `claude-opus-5-6` started with no assertion and got the documents, the port
+list and the packages with the types of the ports, and no other RTL. The rules were [committed
+before round
+1](https://github.com/lemma-silicon/lemma-gate/commit/ce7e94edd1ca810be7a423d0ceb0ae38f6bbb8d9).
+**The gate verdict is PASS.**
+
+| Step | Assertions proven | Rejected by lemma-gate | Kill rate, raw | Kill rate, effective |
+| --- | ---: | --- | ---: | ---: |
+| Round 0 | 0 | - | 0 / 60 (0.0 %) | 0 / 57 (0.0 %) |
+| Round 1 | 0 | all 156: the bounded check did not end in time | not graded | not graded |
+| Round 2 | 64 | 4 false | 56 / 60 (93.3 %) | 56 / 57 (98.2 %) |
+| Round 3 | 68 | 1 not proven in time | 57 / 60 (95.0 %) | 57 / 57 (100.0 %) |
+| **Sealed suite, held-out** | 68 | - | 50 / 60 (83.3 %) | **50 / 53 (94.3 %)** |
+
+**Two limits belong beside that verdict.** The raw held-out rate is 83.3 %, below the threshold of
+85 %; the registered basis is the effective rate. And the sample is small: the 95 % Wilson interval
+of the effective held-out rate is 84.6 % to 98.1 %.
+
+The sample has 120 of 1,281 mutants. The largest tool process took 902 MB, and the sealed grade 56
+minutes on a laptop with 8 GB. The three real gaps change only response fields that mean nothing
+while `d_valid` is low. The run models one clock, and OpenTitan is public, so the model may have
+seen its RTL in training: [METHODOLOGY.md](benchmarks/opentitan_xbar_main/METHODOLOGY.md) lists what
+the run does not show.
 
 ## Benchmark: a blind run on RTL that is in no training data
 
