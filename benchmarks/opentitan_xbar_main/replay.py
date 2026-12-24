@@ -17,26 +17,57 @@ release of lemma-gate than the recorded one, its version is set to the recorded 
 comparison, and the script says so.
 
 Two solvers run at once, as in the recorded run. Each needs up to 1 GB of memory.
+
+The recorded run took 56 minutes on an Apple M2, and some checks there came close to their time
+limit. A slower machine can need more. --time-scale 3 gives every solver job three times its limit.
+That can turn "no result in time" into a result, and never one result into another. Nothing else
+changes, and the comparison is the same.
 """
 
 import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from fetch import fetch
 
 from lemma_agent.engine import replay, stage_inputs
+from lemma_gate import equivalence, formal
 from lemma_gate.agent_api import PROPOSAL
 from lemma_gate.config import load
 from lemma_gate.report import TELEMETRY, as_version, cross_host_digest, text, without_telemetry
 from lemma_gate.tools import default_jobs
 
 HERE = Path(__file__).resolve().parent
+
+
+def watch_jobs(scale: int, progress: bool) -> None:
+    """Multiply the time limit in each job file by ``scale``, and print each job that ends."""
+
+    def scaled(run_sby):
+        def run(job: str, cwd: Path):
+            path = cwd / f"{job}.sby"
+            text = path.read_text("utf-8")
+            text = re.sub(r"(?m)^timeout (\d+)$", lambda m: f"timeout {int(m[1]) * scale}", text)
+            path.write_text(text, "utf-8")
+            began = time.monotonic()
+            result = run_sby(job, cwd)
+            if progress:
+                limit = re.search(r"(?m)^timeout (\d+)$", text)
+                seconds = f"{time.monotonic() - began:.0f} of {limit[1] if limit else '-'} s"
+                print(f"job       {job}: {result.status}, {seconds}", flush=True)
+            return result
+
+        return run
+
+    for module in (formal, equivalence):
+        module.run_sby = scaled(module.run_sby)
 
 
 def grade(out: Path, jobs: int, exact: Path | None) -> int:
@@ -87,10 +118,14 @@ def main() -> int:
     parser.add_argument("--out", type=Path, help="keep the result in this new directory")
     parser.add_argument("--exact", type=Path, help="a recorded file that must be met exactly")
     parser.add_argument("--jobs", "--max-workers", type=int, default=min(2, default_jobs()))
+    parser.add_argument("--time-scale", type=int, default=1, help="for a slower machine")
+    parser.add_argument("--progress", action="store_true", help="print each solver job")
     args = parser.parse_args()
     if args.out and args.out.exists() and any(args.out.iterdir()):
         parser.error(f"{args.out} is not empty")
     fetch(HERE / "opentitan")
+    if args.time_scale != 1 or args.progress:
+        watch_jobs(args.time_scale, args.progress)
     with tempfile.TemporaryDirectory() as scratch:
         return grade(args.out or Path(scratch) / "out", args.jobs, args.exact)
 

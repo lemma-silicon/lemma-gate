@@ -6,15 +6,18 @@ Nothing is fetched and no EDA tool is needed. CI repeats the grade itself.
 from __future__ import annotations
 
 import hashlib
+import importlib
 import json
 import re
+import sys
 import tarfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from lemma_agent import engine, prompts, sva
-from lemma_gate import report, scaling
+from lemma_gate import equivalence, formal, report, scaling
 from lemma_gate.interop import kit
 
 BENCHMARK = Path(__file__).parent.parent / "benchmarks" / "opentitan_xbar_main"
@@ -220,6 +223,30 @@ def test_the_report_states_the_recorded_numbers():
     for row in evidence["rounds"]:
         if row["tuning"]:
             assert f"{row['tuning']['killed']} / {row['tuning']['total']}" in text
+
+
+def test_a_slower_machine_gets_more_time_and_nothing_else(tmp_path, monkeypatch, capsys):
+    monkeypatch.syspath_prepend(str(BENCHMARK))
+    for name in ("fetch", "replay"):  # the other benchmarks have files with these names too
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    replay = importlib.import_module("replay")
+    seen = []
+
+    def run_sby(job, cwd):
+        seen.append((cwd / f"{job}.sby").read_text())
+        return SimpleNamespace(status="PASS")
+
+    monkeypatch.setattr(formal, "run_sby", run_sby)
+    monkeypatch.setattr(equivalence, "run_sby", run_sby)
+    replay.watch_jobs(3, progress=True)
+    job = "[options]\nmode bmc\ndepth 10\ntimeout {}\n[engines]\nsmtbmc bitwuzla\n"
+    for module, name in ((formal, "a"), (equivalence, "b")):
+        (tmp_path / f"{name}.sby").write_text(job.format(150))
+        assert module.run_sby(name, tmp_path).status == "PASS"
+    assert seen == [job.format(450)] * 2
+    assert "job       a: PASS, 0 of 450 s" in capsys.readouterr().out
+    for name in ("fetch", "replay"):
+        monkeypatch.delitem(sys.modules, name, raising=False)
 
 
 def test_the_committed_exports_are_those_of_the_attestation():

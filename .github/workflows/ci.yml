@@ -110,7 +110,7 @@ jobs:
   clean-room:
     name: clean-room (${{ matrix.check }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 300 # the crossbar takes about 2 hours on this kind of runner
     strategy:
       fail-fast: false
       matrix:
@@ -120,7 +120,7 @@ jobs:
             command: replay.py --out /out --exact attestation_x64_linux.json
           - check: xbar_main
             folder: opentitan_xbar_main
-            command: replay.py --out /out
+            command: replay.py --out /out --time-scale 3 --progress
           - check: cleanroom_secure_ctrl
             folder: cleanroom_secure_ctrl
             command: replay.py --out /out --exact attestation_x64_linux.json

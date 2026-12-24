@@ -151,6 +151,10 @@ It downloads the pinned files, runs the full gate in a new directory and compare
 `attestation.json`. It needs no model. The CI of this repository does the same on x64 Linux, in the
 image that the action uses, and fails if a verdict, a count or the outcome of one mutant differs.
 
+Some checks of the recorded run came close to their time limit, and the CI machine is slower than the
+laptop. So CI gives each solver job three times its limit, with `--time-scale 3`. That can turn "no
+result in time" into a result, and never one result into another.
+
 | | SHA-256 |
 | --- | --- |
 | Sealed attestation, macOS (`attestation_sha256`) | `cf0050fd0657078612b909b29a89517f90a0c6d1f7419a7869897030c89b5292` |
