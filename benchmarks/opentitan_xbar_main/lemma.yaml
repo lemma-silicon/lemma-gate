@@ -1,0 +1,131 @@
+# OpenTitan Earlgrey main crossbar, commit e73a27bade715c15bfb8e867dfc06d23c85257b4.
+# Run fetch.py first. The RTL is used as it is: no change and no stub.
+# PREREGISTRATION.json holds the SHA-256 of this file. It was committed before round 1.
+version: 1
+top: xbar_main
+clock: clk_main_i
+reset: {signal: rst_main_ni, active: low}
+frontend: slang
+port_only_sva: true
+witness_mode: port_miter_only
+defines: {SYNTHESIS: ""}   # turns the assertion macros inside the RTL off
+
+sva: [xbar_main_env.sv]    # one assumption about the four resets, and no assertion
+
+agent:
+  provider: claude-cli
+  model: claude-opus-5-6
+  effort: xhigh
+  max_rounds: 4
+  allow_model_fallback: false
+
+headers:
+  - opentitan/hw/ip/prim/rtl/prim_assert.sv
+  - opentitan/hw/ip/prim/rtl/prim_assert_dummy_macros.svh
+  - opentitan/hw/ip/prim/rtl/prim_assert_sec_cm.svh
+  - opentitan/hw/ip/prim/rtl/prim_fifo_assert.svh
+  - opentitan/hw/ip/prim/rtl/prim_flop_macros.sv
+rtl:
+  - opentitan/hw/ip/prim/rtl/prim_util_pkg.sv
+  - opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv
+  - opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv
+  - opentitan/hw/ip/prim/rtl/prim_count_pkg.sv
+  - opentitan/hw/top_earlgrey/rtl/top_pkg.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_pkg.sv
+  - opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/tl_main_pkg.sv
+  - opentitan/hw/ip/prim/rtl/prim_count.sv
+  - opentitan/hw/ip/prim/rtl/prim_fifo_sync_cnt.sv
+  - opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv
+  - opentitan/hw/ip/prim/rtl/prim_fifo_async.sv
+  - opentitan/hw/ip/prim/rtl/prim_arbiter_ppc.sv
+  - opentitan/hw/ip/prim/rtl/prim_leading_one_ppc.sv
+  - opentitan/hw/ip/prim/rtl/prim_cdc_rand_delay.sv
+  - opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv
+  - opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv
+  - opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv
+  - opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv
+  - opentitan/hw/ip/prim_generic/rtl/prim_flop.sv
+  - opentitan/hw/ip/prim_generic/rtl/prim_flop_2sync.sv
+  - opentitan/hw/ip/prim_generic/rtl/prim_buf.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_gen.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_fifo_async.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv
+  - opentitan/hw/ip/tlul/rtl/tlul_socket_m1.sv
+  - opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv
+
+lint:
+  waive: [ALWCOMBORDER, PINCONNECTEMPTY, UNUSEDPARAM, UNUSEDSIGNAL, WIDTHEXPAND]
+formal:
+  depth: 10
+  timeout: 600
+  prove_engine: abc scorr -F 2; pdr
+  cover_engine: smtbmc bitwuzla
+mutation:
+  seed: 20261224
+  held_out_fraction: 0.5
+  sampling: stratified
+  max_mutants_per_split: 60
+  cone_slicing: true
+  threshold_basis: effective
+  tuning_threshold: 0.85
+  held_out_threshold: 0.85
+  timeout: 300
+  equivalence_timeout: 240
+  equivalence_engine: abc scorr; pdr
+  # cwe_1262_lock_bypass finds nothing to change here: a crossbar has no lock.
+  fault_classes:
+    - operator
+    - temporal
+    - cwe_1262_lock_bypass
+    - cwe_1280_access_guard
+    - cwe_1271_reset_leak
+  # Every output except the six behind an asynchronous FIFO (peri, spi_host0, spi_host1, usbdev,
+  # i3c0, i3c1). Those run on other clocks in the chip, and this run models one clock.
+  coi_targets:
+    - tl_rv_core_ibex__corei_o
+    - tl_cheriot_mem_sys__cored_o
+    - tl_cheriot_mem_sys__tbre_o
+    - tl_rv_dm__sba_o
+    - tl_rv_dm__regs_o
+    - tl_rv_dm__mem_o
+    - tl_rom_ctrl__rom_o
+    - tl_rom_ctrl__regs_o
+    - tl_rram_ctrl__core_o
+    - tl_rram_macro__prim_o
+    - tl_rram_ctrl__host_o
+    - tl_hmac_o
+    - tl_kmac_o
+    - tl_aes_o
+    - tl_entropy_src_o
+    - tl_csrng_o
+    - tl_edn0_o
+    - tl_edn1_o
+    - tl_rv_plic_o
+    - tl_otbn_o
+    - tl_keymgr_dpe_o
+    - tl_rv_core_ibex__cfg_o
+    - tl_sram_ctrl_main__regs_o
+    - tl_sram_ctrl_main__ram_o
+    - tl_sram_ctrl_sec__regs_o
+    - tl_sram_ctrl_meta__regs_o
+    - tl_sram_ctrl_sec__ram_o
+    - tl_cheriot_mem_sys__regs_o
+    - tl_cheriot_mem_sys__revbm_o
+  targets:
+    - opentitan/hw/ip/prim/rtl/prim_fifo_sync_cnt.sv
+    - opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv
+    - opentitan/hw/ip/prim/rtl/prim_fifo_async.sv
+    - opentitan/hw/ip/prim/rtl/prim_arbiter_ppc.sv
+    - opentitan/hw/ip/prim/rtl/prim_leading_one_ppc.sv
+    - opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv
+    - opentitan/hw/ip/tlul/rtl/tlul_fifo_async.sv
+    - opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv
+    - opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv
+    - opentitan/hw/ip/tlul/rtl/tlul_socket_m1.sv
+    - opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv

@@ -1,6 +1,7 @@
 """The settings for large designs: cones, stratified samples, intervals and telemetry."""
 
 import json
+import sys
 from fractions import Fraction
 
 import pytest
@@ -10,6 +11,7 @@ from test_equivalence import ONE_GAP, REDUNDANT, change
 from lemma_gate import equivalence, formal, merge, meter, mutate, pipeline, report, scaling
 from lemma_gate.cli import main
 from lemma_gate.config import ConfigError, load
+from lemma_gate.tools import run
 
 SCALED = {"sampling": "stratified", "max_mutants_per_split": 8, "cone_slicing": True}
 FAULTS = ["operator", "temporal", "cwe_1271_reset_leak"]
@@ -113,6 +115,14 @@ def test_an_unknown_target_stops_the_run_before_any_work(project, tmp_path, caps
 def test_percentiles_are_measured_values():
     values = [5.0, 1.0, 4.0, 2.0, 3.0]
     assert [meter.percentile(sorted(values), q) for q in (50, 95, 100)] == [3.0, 5.0, 5.0]
+
+
+def test_the_memory_is_that_of_the_largest_process_below_the_command(tmp_path):
+    """SBY needs little memory itself. Its children, Yosys and the solvers, need the most."""
+    meter.METER.start()
+    child = f"{sys.executable} -c 'x = bytearray(150 << 20); x[::4096] = x[::4096]'"
+    assert run(["sh", "-c", f"{child}; exit 0"], tmp_path, timeout=60)[0] == 0
+    assert 150 < meter.METER.summary(1)["peak_rss_mb"] < 400
 
 
 def test_telemetry_is_in_no_digest():
