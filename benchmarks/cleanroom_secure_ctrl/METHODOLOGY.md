@@ -1,6 +1,6 @@
 # How this benchmark was made
 
-The question: how many faults can a model find in a block that nobody has published before, if it
+The question: how many faults can a model find in a block that is in no training data, if it
 starts with no assertion and gets a specification and the port list, but no RTL?
 
 The benchmark on [OpenTitan `rv_timer`](../opentitan_rv_timer/METHODOLOGY.md) has a limit that no

@@ -293,7 +293,7 @@ lemma-agent run --config lemma.yaml --spec spec.md --out agent-out --preregistra
 
 The file fixes the model, the thresholds, the number of rounds, and the SHA-256 of the config, of every input, of both sets of mutants, of the salt and of lemma-gate itself. The run does not start if the file is not committed or if one of these is different.
 
-## Benchmark: a blind run on RTL that nobody had seen
+## Benchmark: a blind run on RTL that is in no training data
 
 [`benchmarks/cleanroom_secure_ctrl`](benchmarks/cleanroom_secure_ctrl/REPORT.md): the RTL of
 `secure_reg_alert_ctrl` was written for this benchmark on the day of the run, so it cannot be in the

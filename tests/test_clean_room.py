@@ -158,6 +158,13 @@ def test_the_attestation_and_the_exports_are_intact():
         assert report.cross_host_digest(other) == report.cross_host_digest(attestation)
 
 
+def test_the_html_report_shows_this_result():
+    page = (BENCHMARK / "report.html").read_text()
+    assert "://" not in page
+    for name in ("attestation.json", "attestation_x64_linux.json"):
+        assert read(name)[report.DIGEST] in page
+
+
 def test_the_report_states_the_recorded_numbers():
     text, attestation = (BENCHMARK / "REPORT.md").read_text(), read("attestation.json")
     evidence = read("evidence.json")

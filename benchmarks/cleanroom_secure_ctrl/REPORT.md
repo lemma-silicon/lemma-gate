@@ -1,4 +1,4 @@
-# `secure_reg_alert_ctrl`: a blind run on RTL that nobody had seen
+# `secure_reg_alert_ctrl`: a blind run on RTL that is in no training data
 
 **Verdict of the gate: PASS.** 91 assertions are proven without a bound, and every cover is reached.
 On mutants that the model had not seen, the sealed suite killed 75 of 77. The other 2 are
