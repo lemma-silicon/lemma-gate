@@ -17,6 +17,10 @@ from typing import Any, Protocol
 
 ANTHROPIC_MODEL = "claude-opus-5-6"
 MAX_TOKENS = 64000
+# An overloaded server or a rate limit. A lost connection is treated in the same way.
+BUSY = {429, 500, 502, 503, 504}
+# The waits, in seconds, before a request is repeated.
+WAITS = (5, 15, 30, 60, 120, 300, 300, 300)
 
 
 class ProviderError(RuntimeError):
@@ -85,14 +89,22 @@ class OpenAICompatible:
             headers["Authorization"] = f"Bearer {self._key}"
         body = json.dumps({"model": self.model, "messages": self._messages}).encode()
         request = urllib.request.Request(self._url, body, headers)
-        try:
-            with urllib.request.urlopen(request, timeout=1800) as reply:
-                choice = json.load(reply)["choices"][0]
-            text, reason = choice["message"]["content"], choice.get("finish_reason")
-        except urllib.error.HTTPError as error:
-            raise ProviderError(f"HTTP {error.code} from {self._url}") from error
-        except (OSError, ValueError, LookupError, TypeError) as error:
-            raise ProviderError(f"no usable answer from {self._url}: {error}") from error
+        for wait in (*WAITS, None):
+            try:
+                with urllib.request.urlopen(request, timeout=1800) as reply:
+                    choice = json.load(reply)["choices"][0]
+                text, reason = choice["message"]["content"], choice.get("finish_reason")
+                break
+            except urllib.error.HTTPError as error:
+                if error.code not in BUSY or wait is None:
+                    raise ProviderError(f"HTTP {error.code} from {self._url}") from error
+                time.sleep(wait)
+            except (ConnectionError, TimeoutError) as error:
+                if wait is None:
+                    raise ProviderError(f"no answer from {self._url}: {error}") from error
+                time.sleep(wait)
+            except (OSError, ValueError, LookupError, TypeError) as error:
+                raise ProviderError(f"no usable answer from {self._url}: {error}") from error
         if reason not in ("stop", None) or not text:
             raise ProviderError(f"{self.model} stopped with '{reason}'")
         self._messages.append({"role": "assistant", "content": text})

@@ -65,11 +65,11 @@ def test_attestation_is_intact_and_its_inputs_are_pinned(name):
     assert report.digest(data) == data[report.DIGEST]
     pinned = read("manifest.json")["files_sha256"]
     own = {sha(p.read_bytes()) for p in BENCHMARK.rglob("*") if p.is_file()}
-    # The baseline ran with one line more in lemma.yaml. replay.py --baseline adds it.
-    line = "  - env/sram_env.sv\n"
+    # The baseline names another checker in lemma.yaml. replay.py --baseline does the same.
+    line = "  - base_suite.sv "
     config = (BENCHMARK / "lemma.yaml").read_text()
     assert config.count(line) == 1
-    own.add(sha(config.replace(line, f"{line}  - baseline.sv\n").encode()))
+    own.add(sha(config.replace(line, "  - baseline.sv ").encode()))
     for path, digest in data["source"]["files_sha256"].items():
         if path.startswith("opentitan/"):
             assert pinned[path.removeprefix("opentitan/")] == digest
@@ -107,24 +107,32 @@ def test_salt_was_in_no_prompt():
     salt = (BENCHMARK / "revealed_salt.txt").read_bytes().strip()
     with tarfile.open(BENCHMARK / "transcript" / "prompts.tar.gz") as archive:
         prompts = [archive.extractfile(member).read() for member in archive.getmembers()]
-    assert len(prompts) == 5 and not any(salt in prompt for prompt in prompts)
+    assert len(prompts) == len(read("evidence.json")["turns"]) and not any(
+        salt in prompt for prompt in prompts
+    )
 
 
 def test_report_states_the_recorded_numbers():
     text = (BENCHMARK / "REPORT.md").read_text()
-    attestation, equivalence = read("attestation.json"), read("equivalence.json")
-    mutation = attestation["stages"]["mutation"]
-    assert attestation["verdict"] == "FAIL" and "**Verdict of the gate: FAIL.**" in text
-    assert equivalence["attestation_sha256"] == attestation[report.DIGEST]
+    attestation, baseline = read("attestation.json"), read("baseline_attestation.json")
+    assert f"**Verdict of the gate: {attestation['verdict']}.**" in text
     assert report.cross_host_digest(attestation) in text
-    assert report.cross_host_digest(read("baseline_attestation.json")) in text
+    assert report.cross_host_digest(baseline) in text
     assert read("attestation_x64_linux.json")[report.DIGEST] in text
-    for split in ("tuning", "held_out"):
-        killed, total = mutation[split]["killed"], mutation[split]["total"]
-        assert f"{killed} / {total} ({killed / total:.1%}".replace("%", " %") in text
-        verdicts = [s["verdict"] for s in equivalence["survivors"] if s["split"] == split]
-        assert len(verdicts) == total - killed
-        possible = total - verdicts.count("equivalent")
-        assert f"{killed} / {possible} ({killed / possible:.1%}".replace("%", " %") in text
+    for data in (attestation, baseline):
+        for split in ("tuning", "held_out"):
+            s = data["stages"]["mutation"][split]
+            assert s["killed"] + s["proven_equivalent"] + s["survived_real"] == s["total"]
+            for total in (s["total"], s["total"] - s["proven_equivalent"]):
+                rate = f"{s['killed']} / {total} ({s['killed'] / total:.1%})"
+                assert rate.replace("%", " %") in text
     covers = attestation["stages"]["non_vacuity"]["covers"]
     assert f"{sum(covers.values())} / {len(covers)}" in text
+
+
+def test_every_equivalence_verdict_was_controlled():
+    for name in ("attestation.json", "baseline_attestation.json"):
+        for split in ("tuning", "held_out"):
+            controls = read(name)["stages"]["mutation"][split]["equivalence_controls"]
+            assert set(controls) == {"design_against_itself", "killed_mutant"}
+            assert all(c["found"] == c["expected"] for c in controls.values())

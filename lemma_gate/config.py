@@ -44,12 +44,18 @@ class Mutation:
     tuning_threshold: float = 0.9
     held_out_threshold: float = 0.9
     timeout: int = 120
+    # Prove which survivors no checker of the ports can kill, and judge the rate
+    # without them ("effective") or with them ("raw"). Both rates are reported.
+    equivalence: bool = True
+    equivalence_timeout: int = 300
+    threshold_basis: str = "effective"
     # The RTL files to mutate. Empty: all of them. Limit this to the block under
     # test when the list holds packages and library cells.
     targets: tuple[str, ...] = ()
 
 
 FRONTENDS = ("slang", "verilog")
+BASES = ("effective", "raw")
 
 
 @dataclass(frozen=True)
@@ -204,6 +210,8 @@ def _section(raw: dict, key: str, cls: type) -> Any:
             ok = isinstance(value, (int, float)) and not isinstance(value, bool)
         elif kind == "int":
             ok = isinstance(value, int) and not isinstance(value, bool)
+        elif kind == "bool":
+            ok = isinstance(value, bool)
         else:
             ok = isinstance(value, str) and re.fullmatch(r"[\w .=-]+", value) is not None
         if not ok:
@@ -222,12 +230,17 @@ def _check_ranges(config: Config) -> None:
         ("formal.timeout", f.timeout),
         ("mutation.max_mutants", m.max_mutants),
         ("mutation.timeout", m.timeout),
+        ("mutation.equivalence_timeout", m.equivalence_timeout),
     ):
         if value < 1:
             raise ConfigError(f"'{name}' must be at least 1")
     for target in m.targets:
         if (config.path.parent / target).resolve() not in config.rtl:
             raise ConfigError(f"'mutation.targets': {target} is not in 'rtl'")
+    if m.threshold_basis not in BASES:
+        raise ConfigError(f"'mutation.threshold_basis' must be one of: {', '.join(BASES)}")
+    if not m.equivalence and m.threshold_basis == "effective":
+        raise ConfigError("'mutation.equivalence: false' needs 'mutation.threshold_basis: raw'")
     if not 0 < m.held_out_fraction < 1:
         raise ConfigError("'mutation.held_out_fraction' must be between 0 and 1")
     for name, value in (

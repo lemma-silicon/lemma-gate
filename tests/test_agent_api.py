@@ -8,8 +8,11 @@ from conftest import AT, GOOD, checker
 
 from lemma_gate import agent_api
 from lemma_gate.agent_api import SCHEMAS, AgentSession, ProtocolError
+from lemma_gate.tools import proven_outputs
 
 pytestmark = pytest.mark.eda
+
+GIVEN = ("hold", "load", "done", "idle", "ready", "reset")  # in GOOD
 
 BASE = f"c_full: cover property ({AT} out_valid && !out_ready);"
 STRONG = checker(GOOD.replace("c_full", "c_again"), name="proposal")
@@ -112,3 +115,32 @@ def test_wrong_order_and_wrong_params_are_errors(session):
     call(session, "propose_sva", sva=WEAK)
     with pytest.raises(ProtocolError, match="evaluate_tuning first"):
         call(session, "counterexample_feedback")
+
+
+def test_given_assertions_are_proven_once_and_again_for_the_seal(project, tmp_path):
+    session = AgentSession(project(GOOD), tmp_path / "session", jobs=2)
+    proposal = checker(f"a_new: assert property ({AT} in_ready |-> !out_valid);", name="proposal")
+    tuning, sealed = tmp_path / "session" / "tuning", tmp_path / "session" / "sealed"
+    for first in (True, False):
+        assert call(session, "propose_sva", sva=proposal)["accepted"]
+        assert call(session, "evaluate_tuning")["sound"]
+        assert proven_outputs(tuning / "golden_prove") == {f"a_{n}" for n in GIVEN}
+        assert proven_outputs(tuning / "golden_prove_1") == {"a_new"}
+        if first:  # a second run would write it again
+            (tuning / "golden_prove" / "status").unlink()
+        assert not (tuning / "golden_prove" / "status").exists()
+    call(session, "seal_held_out_grade")
+    assert (sealed / "golden_prove/status").read_text().startswith("PASS")
+    assert (sealed / "golden_prove_1/status").read_text().startswith("PASS")
+
+
+def test_a_false_proposal_that_bmc_misses_is_shown_with_its_own_trace(session):
+    deep = """
+      logic [4:0] n;
+      always_ff @(posedge clk or negedge rst_n) if (!rst_n) n <= '0; else n <= n + 5'd1;
+      a_deep: assert property (@(posedge clk) n != 5'd9);
+    """
+    assert call(session, "propose_sva", sva=checker(deep, name="more"))["accepted"]
+    assert not call(session, "evaluate_tuning")["sound"]
+    (failure,) = call(session, "counterexample_feedback")["failed_assertions"]
+    assert failure["assertion"] == "a_deep" and failure["signals"]["u_more.n"][-1] == "01001"

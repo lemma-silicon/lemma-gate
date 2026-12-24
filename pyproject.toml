@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "lemma-gate"
-version = "0.2.0"
+version = "0.3.0"
 description = "Deterministic RTL formal verification gate with anti-vacuity checks and held-out mutation grading"
 readme = "README.md"
 license = "MIT"

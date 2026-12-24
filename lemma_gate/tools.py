@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import subprocess
@@ -127,6 +128,7 @@ def run_sby(job: str, cwd: Path) -> SbyResult:
 
 
 _FAILED = re.compile(r"summary:\s+failed assertion (\S+) at (\S+) step (\d+)")
+_PROVED = re.compile(r"^Proved output +(\d+) in frame", re.MULTILINE)
 _ERROR = re.compile(r"(?:ERROR|error): .*")
 
 
@@ -154,6 +156,19 @@ def read_sby(workdir: Path, output: str) -> SbyResult:
         covers=dict(sorted(covers.items())),
         message=error.group().strip() if error else "",
     )
+
+
+def proven_outputs(workdir: Path) -> set[str]:
+    """The assertions that abc pdr proved in a job, also if the job ended without a result.
+
+    An assertion that is in the design more than once is proven only if every copy is.
+    """
+    log, witness = workdir / "engine_0" / "logfile.txt", workdir / "model" / "design_aiger.ywa"
+    if not (log.is_file() and witness.is_file()):
+        return set()
+    done = {int(m[1]) for m in _PROVED.finditer(log.read_text(encoding="utf-8"))}
+    names = [leaf(path[-1]) for path in json.loads(witness.read_text("utf-8"))["asserts"]]
+    return set(names) - {name for number, name in enumerate(names) if number not in done}
 
 
 def leaf(name: str) -> str:

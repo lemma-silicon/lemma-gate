@@ -176,8 +176,8 @@ def run(
 
 def _round(session: AgentSession, text: str, turn: int, record: Record) -> tuple[dict, str]:
     """Judge one proposal. Remove what the tools reject, then grade the rest."""
-    feedback: dict = {"rejected_text": [], "unsound": [], "vacuous": [], "reasons": [],
-                      "tuning": None, "surviving_mutants": []}  # fmt: skip
+    feedback: dict = {"rejected_text": [], "unsound": [], "unproven": [], "vacuous": [],
+                      "reasons": [], "tuning": None, "surviving_mutants": []}  # fmt: skip
     if not text:
         feedback["rejected_text"] = ["the answer has no ```systemverilog block"]
         record.reject(turn, "no_sva", "", feedback["rejected_text"][0])
@@ -207,9 +207,13 @@ def _round(session: AgentSession, text: str, turn: int, record: Record) -> tuple
         for name in sorted(dead):
             feedback["vacuous"].append(name)
             record.reject(turn, "vacuous", name, "it can never be reached")
-        if not unsound | dead:
-            return feedback, text  # for example a timeout, which names no property
-        text = sva.remove(text, unsound | dead)
+        hard = set(detail["unproven"]) & own - unsound - dead
+        for name in sorted(hard):
+            feedback["unproven"].append(name)
+            record.reject(turn, "unproven", name, "no unbounded proof in the time limit")
+        if not unsound | dead | hard:
+            return feedback, text  # for example a timeout of the covers
+        text = sva.remove(text, unsound | dead | hard)
     feedback["reasons"].append(f"more than {MAX_PRUNING} passes were needed to remove properties")
     return feedback, text
 

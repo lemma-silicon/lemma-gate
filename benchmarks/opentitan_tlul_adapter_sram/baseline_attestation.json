@@ -1,7 +1,7 @@
 {
-  "attestation_sha256": "c478e2f1892bb08d7a9415aaa9f835a6b5d10c10edc6aa36088765488ebe4645",
+  "attestation_sha256": "24d179924cf8dcaf3019c87fa564f751435dfa1e09aece62357828fcdd8036cc",
   "exports_sha256": {
-    "bind_sva.sv": "92869dbd1101d2374743e7fffb01c0f499f67d8720f899d2eac99cac6d04c515",
+    "bind_sva.sv": "a1ee098d147dae7d84634a3be01a7ed7c320177a64e3453265ede99c738019f3",
     "jasper_import.tcl": "4f6564dd15aa7b5f291bda25f2631b809457c0a614645d82738026203c9e9e48",
     "questa_formal_import.tcl": "d7f0acaaa0771c058426d5a9812ceb1022a7ec504e7a754e29553f89fa2691a6"
   },
@@ -10,7 +10,7 @@
   ],
   "limits": [
     "BMC and mutant grading are bounded by formal.depth. A mutant that fails only later counts as survived.",
-    "Equivalent mutants are not detected. They count as survived, so they can only lower a kill rate.",
+    "PROVEN_EQUIVALENT rests on an unbounded proof under the assumptions listed with it. The effective kill rate leaves these mutants out and the raw kill rate counts them. A mutant that is undecided counts as a gap in both.",
     "A kill rate measures these operators on this RTL. It is not a proof that the assertions are complete.",
     "Asynchronous resets are modelled as synchronous (the SBY default), with one clock.",
     "The portability check reads the source against IEEE 1800. No commercial tool was run.",
@@ -54,7 +54,7 @@
       "step": "one mutant"
     }
   ],
-  "schema": "lemma-gate/attestation/v1",
+  "schema": "lemma-gate/attestation/v2",
   "settings": {
     "depth": 12,
     "engines": {
@@ -89,8 +89,8 @@
   "source": {
     "files_sha256": {
       "baseline.sv": "1da1b85f4a4dd5cdb64d6be936107b2639f174c8e9761fcf7fe40147655d4a72",
-      "env/sram_env.sv": "33abc29c5771ab36eec7ed5c3ef713d427c7b59be2d9292ad9d0d306613a6074",
-      "lemma.yaml": "9bd032c5406f032edd7a5b7eb6c618ee9e4abc8823ea4a02bfc53b0b4b1507ec",
+      "env/sram_env.sv": "e1e07b00ac64c616bcded8c4f8d62dd7efff719a6418133dd3ff3a72a2e51e04",
+      "lemma.yaml": "5d92e1fd07fe85260d2a5ea38060d0b5a0bdfcb8b63e61d86565290656008bd7",
       "opentitan/hw/ip/prim/rtl/prim_assert.sv": "d717d5dbcba3b5aa8a731ef9f8af18b036b49edef282f0a43a51f5ad2dd9bb40",
       "opentitan/hw/ip/prim/rtl/prim_assert_dummy_macros.svh": "cac4a930105da662547de873f0b80246074fb22df9a398663e1c8ac3e7998218",
       "opentitan/hw/ip/prim/rtl/prim_assert_sec_cm.svh": "25db89fe5f250c1bcbd808d0b4808206b9e85ac337b26e4ebb23f2ad569e1a13",
@@ -146,16 +146,89 @@
     },
     "mutation": {
       "commitments": {
-        "held_out_sha256": "eb43e863af048269d206096ae0561d3b00b6fd3b9a5b8ca5d8a4c47b67e315a9",
-        "tuning_sha256": "5701c958f9437d6afa3ba32f1578a3093e176b8f4290772f5b97851cf7e3f7d0"
+        "held_out_sha256": "354afa2853a272bcedc2bcbaf7e9643286140d139aa4a4b9cf93c21d490561ca",
+        "tuning_sha256": "1c788dea080d59e8fc89cea394bba15b05327ab43790a39213c8c2c1b058ded2"
       },
       "drawn": 260,
+      "equivalence": {
+        "assumptions": [
+          "the assume properties of the SVA files, on the design side only",
+          "reset is active in the first cycle, if the config names a reset",
+          "both circuits power up in the same, arbitrary state"
+        ],
+        "method": "miter of all outputs, unbounded proof with abc pdr",
+        "timeout": 300
+      },
       "generated": 449,
       "held_out": {
-        "kill_rate": 0.0556,
-        "killed": 4,
+        "effective_kill_rate": 0.1633,
+        "equiv_undecided": 0,
+        "equivalence_controls": {
+          "design_against_itself": {
+            "expected": "PASS",
+            "found": "PASS"
+          },
+          "killed_mutant": {
+            "expected": "FAIL",
+            "found": "FAIL"
+          }
+        },
+        "killed": 8,
         "mutants": [
           {
+            "class": "SURVIVED_REAL",
+            "column": 29,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "eb91405c9c2c",
+            "killed_by": [],
+            "line": 172,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 23,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "82ce3a83fbeb",
+            "killed_by": [],
+            "line": 252,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 26,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "c3254867a352",
+            "killed_by": [],
+            "line": 265,
+            "operator": "guard",
+            "original": "(ByteAccess == 0)",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 38,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "9473fe6e362c",
+            "killed_by": [],
+            "line": 265,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "survived",
+            "replacement": "!="
+          },
+          {
+            "class": "SURVIVED_REAL",
             "column": 92,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -168,30 +241,7 @@
             "replacement": "||"
           },
           {
-            "column": 7,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "ce062fddccdf",
-            "killed_by": [],
-            "line": 275,
-            "operator": "guard",
-            "original": "ErrOnWrite == 1",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
-            "column": 18,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "273685a7177d",
-            "killed_by": [],
-            "line": 275,
-            "operator": "relational",
-            "original": "==",
-            "outcome": "survived",
-            "replacement": "!="
-          },
-          {
+            "class": "SURVIVED_REAL",
             "column": 27,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -204,6 +254,7 @@
             "replacement": "1'b1"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 7,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -216,18 +267,89 @@
             "replacement": "1'b1"
           },
           {
-            "column": 39,
+            "class": "SURVIVED_REAL",
+            "column": 36,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "5381d0e1ef9c",
+            "id": "82930f0fce47",
             "killed_by": [],
-            "line": 444,
+            "line": 307,
             "operator": "bitwise",
             "original": "|",
             "outcome": "survived",
             "replacement": "&"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 7,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "aa16ec203e56",
+            "killed_by": [],
+            "line": 399,
+            "operator": "guard",
+            "original": "DataXorAddr",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 38,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "c15523c211df",
+            "killed_by": [
+              "a_base_d_valid_hold"
+            ],
+            "line": 413,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 34,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "b510e041418a",
+            "killed_by": [],
+            "line": 415,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "survived",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 9,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "a14eb35866f0",
+            "killed_by": [
+              "a_base_reset"
+            ],
+            "line": 422,
+            "operator": "guard",
+            "original": "reqfifo_rvalid",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 19,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "cf37e307f2c7",
+            "killed_by": [],
+            "line": 430,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "SURVIVED_REAL",
             "column": 31,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -240,18 +362,33 @@
             "replacement": "|"
           },
           {
-            "column": 63,
+            "class": "SURVIVED_REAL",
+            "column": 36,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "3d36ffab29a3",
+            "id": "4029811c4e2f",
             "killed_by": [],
-            "line": 498,
+            "line": 487,
             "operator": "bitwise",
-            "original": "&",
+            "original": "~",
             "outcome": "survived",
-            "replacement": "|"
+            "replacement": ""
           },
           {
+            "class": "SURVIVED_REAL",
+            "column": 27,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "31d070563702",
+            "killed_by": [],
+            "line": 510,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "survived",
+            "replacement": "||"
+          },
+          {
+            "class": "SURVIVED_REAL",
             "column": 53,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -264,46 +401,11 @@
             "replacement": "'1"
           },
           {
-            "column": 18,
+            "class": "SURVIVED_REAL",
+            "column": 45,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "f8ebedb8e793",
-            "killed_by": [],
-            "line": 517,
-            "operator": "guard",
-            "original": "d_valid",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
-            "column": 26,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "9d25a8f90f22",
-            "killed_by": [],
-            "line": 517,
-            "operator": "guard",
-            "original": "&&",
-            "outcome": "survived",
-            "replacement": "||"
-          },
-          {
-            "column": 29,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "610026b05882",
-            "killed_by": [],
-            "line": 517,
-            "operator": "guard",
-            "original": "d_error",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
-            "column": 62,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "76bca86ad648",
+            "id": "ab3c0e603e80",
             "killed_by": [],
             "line": 518,
             "operator": "bitwise",
@@ -312,66 +414,46 @@
             "replacement": "|"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 41,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "d940e7695075",
+            "id": "0eb6c9a7425f",
             "killed_by": [],
-            "line": 530,
+            "line": 532,
             "operator": "bitwise",
             "original": "&",
             "outcome": "survived",
             "replacement": "|"
           },
           {
-            "column": 58,
+            "class": "SURVIVED_REAL",
+            "column": 19,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "f722c89f5496",
+            "id": "54a265fa2cb4",
             "killed_by": [],
-            "line": 530,
-            "operator": "bitwise",
-            "original": "&",
-            "outcome": "survived",
-            "replacement": "|"
-          },
-          {
-            "column": 22,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "a8b1a26ac015",
-            "killed_by": [],
-            "line": 543,
+            "line": 576,
             "operator": "constant",
             "original": "'0",
             "outcome": "survived",
             "replacement": "'1"
           },
           {
-            "column": 28,
+            "class": "SURVIVED_REAL",
+            "column": 9,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "4e2fed653b6a",
+            "id": "6c8831a970cb",
             "killed_by": [],
-            "line": 614,
-            "operator": "bitwise",
-            "original": "|",
+            "line": 579,
+            "operator": "guard",
+            "original": "tl_i_int.a_valid",
             "outcome": "survived",
-            "replacement": "&"
+            "replacement": "1'b1"
           },
           {
-            "column": 40,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "52d71351deb9",
-            "killed_by": [],
-            "line": 626,
-            "operator": "bitwise",
-            "original": "&",
-            "outcome": "survived",
-            "replacement": "|"
-          },
-          {
+            "class": "SURVIVED_REAL",
             "column": 36,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -384,6 +466,20 @@
             "replacement": "|"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 13,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "6bf7707ab2cf",
+            "killed_by": [],
+            "line": 656,
+            "operator": "guard",
+            "original": "DataXorAddr",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 35,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -396,30 +492,72 @@
             "replacement": "1"
           },
           {
-            "column": 7,
+            "class": "SURVIVED_REAL",
+            "column": 17,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "ca6970ab7a93",
+            "id": "8b424e02a8ec",
             "killed_by": [],
-            "line": 797,
-            "operator": "guard",
-            "original": "!",
+            "line": 735,
+            "operator": "constant",
+            "original": "1'b0",
             "outcome": "survived",
-            "replacement": ""
+            "replacement": "1'b1"
           },
           {
-            "column": 25,
+            "class": "SURVIVED_REAL",
+            "column": 31,
             "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
-            "id": "84937d3814ec",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv",
+            "id": "8d2375cde6bf",
             "killed_by": [],
             "line": 44,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "survived",
+            "replacement": "|"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 34,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "3d9517c26d9b",
+            "killed_by": [],
+            "line": 33,
             "operator": "bitwise",
             "original": "|",
             "outcome": "survived",
             "replacement": "&"
           },
           {
+            "class": "SURVIVED_REAL",
+            "column": 70,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "742bac0b82b6",
+            "killed_by": [],
+            "line": 39,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "survived",
+            "replacement": "&"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 25,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "c8e3843f3e70",
+            "killed_by": [],
+            "line": 43,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "survived",
+            "replacement": "&"
+          },
+          {
+            "class": "SURVIVED_REAL",
             "column": 42,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
@@ -432,54 +570,20 @@
             "replacement": "!="
           },
           {
-            "column": 20,
+            "class": "SURVIVED_REAL",
+            "column": 41,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
-            "id": "43eb37041e8c",
+            "id": "31c7233fa442",
             "killed_by": [],
-            "line": 57,
-            "operator": "constant",
-            "original": "1'b0",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
-            "column": 20,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
-            "id": "6e0f876d3cb0",
-            "killed_by": [],
-            "line": 58,
-            "operator": "constant",
-            "original": "1'b0",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
-            "column": 26,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
-            "id": "cf9758a2b484",
-            "killed_by": [],
-            "line": 64,
-            "operator": "constant",
-            "original": "1'b1",
-            "outcome": "survived",
-            "replacement": "1'b0"
-          },
-          {
-            "column": 63,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
-            "id": "71a9ad2c3d57",
-            "killed_by": [],
-            "line": 72,
+            "line": 65,
             "operator": "bitwise",
             "original": "&",
             "outcome": "survived",
             "replacement": "|"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 65,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
@@ -492,6 +596,20 @@
             "replacement": "4'b0010"
           },
           {
+            "class": "SURVIVED_REAL",
+            "column": 42,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "05df6a0f7ea1",
+            "killed_by": [],
+            "line": 74,
+            "operator": "constant",
+            "original": "1",
+            "outcome": "survived",
+            "replacement": "2"
+          },
+          {
+            "class": "SURVIVED_REAL",
             "column": 9,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
@@ -504,6 +622,20 @@
             "replacement": "'h3"
           },
           {
+            "class": "SURVIVED_REAL",
+            "column": 27,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "47ad258bc9c3",
+            "killed_by": [],
+            "line": 93,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "survived",
+            "replacement": "|"
+          },
+          {
+            "class": "SURVIVED_REAL",
             "column": 27,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
@@ -516,18 +648,20 @@
             "replacement": "|"
           },
           {
-            "column": 33,
+            "class": "SURVIVED_REAL",
+            "column": 50,
             "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "a874cf3e6e54",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "2964b1afb4e8",
             "killed_by": [],
-            "line": 159,
+            "line": 94,
             "operator": "bitwise",
-            "original": "&",
+            "original": "|",
             "outcome": "survived",
-            "replacement": "|"
+            "replacement": "&"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 69,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -540,32 +674,20 @@
             "replacement": "!="
           },
           {
-            "column": 47,
-            "engine_status": "FAIL",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "2d86b728c87d",
-            "killed_by": [
-              "a_base_d_valid_hold"
-            ],
-            "line": 165,
-            "operator": "bitwise",
-            "original": "&",
-            "outcome": "killed",
-            "replacement": "|"
-          },
-          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 39,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "52ddd73b6046",
+            "id": "036ff01a6c49",
             "killed_by": [],
-            "line": 166,
-            "operator": "bitwise",
-            "original": "&",
+            "line": 239,
+            "operator": "constant",
+            "original": "1'b0",
             "outcome": "survived",
-            "replacement": "|"
+            "replacement": "1'b1"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 17,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -578,6 +700,7 @@
             "replacement": "1'b1"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 20,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -590,56 +713,22 @@
             "replacement": "1'b1"
           },
           {
-            "column": 18,
+            "class": "KILLED",
+            "column": 33,
             "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "c29b39a7a8f8",
+            "id": "e57236768613",
             "killed_by": [
               "a_base_d_valid_hold"
             ],
-            "line": 285,
+            "line": 288,
             "operator": "constant",
             "original": "1'b0",
             "outcome": "killed",
             "replacement": "1'b1"
           },
           {
-            "column": 18,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "bfce2d78ac1a",
-            "killed_by": [],
-            "line": 286,
-            "operator": "constant",
-            "original": "1'b0",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
-            "column": 22,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "707f4bd77704",
-            "killed_by": [],
-            "line": 292,
-            "operator": "constant",
-            "original": "1'b0",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
-            "column": 27,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "1609a761c220",
-            "killed_by": [],
-            "line": 297,
-            "operator": "constant",
-            "original": "1'b0",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 30,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -652,58 +741,20 @@
             "replacement": "1'b0"
           },
           {
-            "column": 17,
+            "class": "PROVEN_EQUIVALENT",
+            "column": 71,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "92159b585b60",
+            "id": "c197cc2f4e99",
             "killed_by": [],
-            "line": 310,
+            "line": 320,
             "operator": "guard",
             "original": "!",
             "outcome": "survived",
             "replacement": ""
           },
           {
-            "column": 17,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "c080f77cf138",
-            "killed_by": [],
-            "line": 310,
-            "operator": "guard",
-            "original": "!rdback_chk_ok",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
-            "column": 30,
-            "engine_status": "FAIL",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "84cad91d4a79",
-            "killed_by": [
-              "a_base_d_stable"
-            ],
-            "line": 320,
-            "operator": "guard",
-            "original": "&&",
-            "outcome": "killed",
-            "replacement": "||"
-          },
-          {
-            "column": 33,
-            "engine_status": "FAIL",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "46245ab178ae",
-            "killed_by": [
-              "a_base_d_valid_hold"
-            ],
-            "line": 320,
-            "operator": "guard",
-            "original": "mubi4_test_true_loose(rdback_en_q)",
-            "outcome": "killed",
-            "replacement": "1'b1"
-          },
-          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 71,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -716,30 +767,7 @@
             "replacement": "1'b1"
           },
           {
-            "column": 28,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "0bbe4628084f",
-            "killed_by": [],
-            "line": 324,
-            "operator": "constant",
-            "original": "1'b1",
-            "outcome": "survived",
-            "replacement": "1'b0"
-          },
-          {
-            "column": 15,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "aad036237c54",
-            "killed_by": [],
-            "line": 328,
-            "operator": "guard",
-            "original": "!",
-            "outcome": "survived",
-            "replacement": ""
-          },
-          {
+            "class": "SURVIVED_REAL",
             "column": 37,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -752,18 +780,37 @@
             "replacement": ""
           },
           {
-            "column": 24,
-            "engine_status": "PASS",
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "53f7ea32d0a6",
-            "killed_by": [],
-            "line": 373,
+            "id": "9b08d2da9dd3",
+            "killed_by": [
+              "a_base_d_valid_hold"
+            ],
+            "line": 341,
             "operator": "constant",
             "original": "1'b1",
-            "outcome": "survived",
+            "outcome": "killed",
             "replacement": "1'b0"
           },
           {
+            "class": "KILLED",
+            "column": 56,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "9902da774e56",
+            "killed_by": [
+              "a_base_d_valid_hold"
+            ],
+            "line": 343,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 15,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -776,6 +823,7 @@
             "replacement": "1'b1"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
             "column": 17,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -788,6 +836,20 @@
             "replacement": "1'b1"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 28,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "b27dd70495f6",
+            "killed_by": [],
+            "line": 398,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 30,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -800,6 +862,7 @@
             "replacement": "!="
           },
           {
+            "class": "PROVEN_EQUIVALENT",
             "column": 33,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -812,30 +875,46 @@
             "replacement": "1"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
             "column": 28,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "6933392c7d47",
+            "id": "b6466d332b93",
             "killed_by": [],
-            "line": 433,
+            "line": 462,
             "operator": "constant",
             "original": "1'b1",
             "outcome": "survived",
             "replacement": "1'b0"
           },
           {
-            "column": 30,
+            "class": "PROVEN_EQUIVALENT",
+            "column": 28,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "dff7c0b1e78c",
+            "id": "ba973b66ce95",
             "killed_by": [],
-            "line": 473,
-            "operator": "relational",
-            "original": "==",
+            "line": 475,
+            "operator": "constant",
+            "original": "1'b1",
             "outcome": "survived",
-            "replacement": "!="
+            "replacement": "1'b0"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 15,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "d8f816b0509d",
+            "killed_by": [],
+            "line": 483,
+            "operator": "guard",
+            "original": "d_ack",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 28,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -848,6 +927,7 @@
             "replacement": "1'b0"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
             "column": 24,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -860,6 +940,33 @@
             "replacement": "1'b0"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 15,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "39134ccc34c7",
+            "killed_by": [],
+            "line": 502,
+            "operator": "guard",
+            "original": "sync_fifo_a_size_outputs.pending_txn_cnt == PendingTxnCntW'(1)",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 28,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "ed8c09586a21",
+            "killed_by": [],
+            "line": 503,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 17,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -872,30 +979,7 @@
             "replacement": "1'b1"
           },
           {
-            "column": 24,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "7efb567c813f",
-            "killed_by": [],
-            "line": 523,
-            "operator": "constant",
-            "original": "1'b1",
-            "outcome": "survived",
-            "replacement": "1'b0"
-          },
-          {
-            "column": 26,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "1bb779968c1b",
-            "killed_by": [],
-            "line": 536,
-            "operator": "constant",
-            "original": "1'b1",
-            "outcome": "survived",
-            "replacement": "1'b0"
-          },
-          {
+            "class": "SURVIVED_REAL",
             "column": 44,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -908,30 +992,33 @@
             "replacement": "&"
           },
           {
-            "column": 17,
+            "class": "PROVEN_EQUIVALENT",
+            "column": 14,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "38934d440552",
+            "id": "7f7d4f662f33",
             "killed_by": [],
-            "line": 660,
+            "line": 577,
             "operator": "constant",
-            "original": "1'b1",
-            "outcome": "survived",
-            "replacement": "1'b0"
-          },
-          {
-            "column": 11,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "e8f12bdc14c6",
-            "killed_by": [],
-            "line": 686,
-            "operator": "guard",
-            "original": "sram_d_ack",
+            "original": "1'b0",
             "outcome": "survived",
             "replacement": "1'b1"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 22,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "1bff1f58940e",
+            "killed_by": [],
+            "line": 686,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "survived",
+            "replacement": "||"
+          },
+          {
+            "class": "SURVIVED_REAL",
             "column": 20,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -944,78 +1031,91 @@
             "replacement": "&"
           },
           {
-            "column": 23,
+            "class": "SURVIVED_REAL",
+            "column": 31,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "43237ad53a8c",
+            "id": "ff1f19fc9fc3",
             "killed_by": [],
-            "line": 743,
-            "operator": "bitwise",
-            "original": "|",
+            "line": 737,
+            "operator": "constant",
+            "original": "1'b1",
             "outcome": "survived",
-            "replacement": "&"
+            "replacement": "1'b0"
           },
           {
-            "column": 23,
+            "class": "SURVIVED_REAL",
+            "column": 20,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "d6e8726f9c5e",
+            "id": "aa0081911fe1",
             "killed_by": [],
-            "line": 750,
-            "operator": "bitwise",
-            "original": "|",
-            "outcome": "survived",
-            "replacement": "&"
-          },
-          {
-            "column": 13,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "2cd1f51f3769",
-            "killed_by": [],
-            "line": 760,
+            "line": 756,
             "operator": "guard",
-            "original": "!error_i || stall_host",
+            "original": "rd_phase",
             "outcome": "survived",
             "replacement": "1'b1"
           },
           {
-            "column": 44,
-            "engine_status": "PASS",
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "b32de7ba8bb4",
-            "killed_by": [],
-            "line": 764,
-            "operator": "constant",
-            "original": "'1",
-            "outcome": "survived",
-            "replacement": "'0"
+            "id": "f740956c6c50",
+            "killed_by": [
+              "a_base_d_valid_hold"
+            ],
+            "line": 760,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
           },
           {
-            "column": 54,
+            "class": "SURVIVED_REAL",
+            "column": 32,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "ebc2b3c9eb30",
+            "id": "4387f2097d30",
             "killed_by": [],
-            "line": 863,
+            "line": 779,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "survived",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "f6749bf7368f",
+            "killed_by": [
+              "a_base_reset"
+            ],
+            "line": 868,
             "operator": "bitwise",
             "original": "&",
-            "outcome": "survived",
+            "outcome": "killed",
             "replacement": "|"
           },
           {
-            "column": 70,
-            "engine_status": "PASS",
+            "class": "KILLED",
+            "column": 51,
+            "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "673cdb0ef21e",
-            "killed_by": [],
-            "line": 863,
+            "id": "3ca13f8efa77",
+            "killed_by": [
+              "a_base_reset"
+            ],
+            "line": 868,
             "operator": "bitwise",
             "original": "&",
-            "outcome": "survived",
+            "outcome": "killed",
             "replacement": "|"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
             "column": 65,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -1028,6 +1128,9 @@
             "replacement": "&"
           }
         ],
+        "proven_equivalent": 23,
+        "raw_kill_rate": 0.1111,
+        "survived_real": 41,
         "threshold": 0.8,
         "total": 72
       },
@@ -1106,8 +1209,8 @@
         "957d34fefadc"
       ],
       "reasons": [
-        "tuning kill rate 19.27% is below 80.00%",
-        "held_out kill rate 5.56% is below 80.00%"
+        "tuning effective kill rate 22.37% is below 80.00%",
+        "held_out effective kill rate 16.33% is below 80.00%"
       ],
       "salted": true,
       "seed": 20261223,
@@ -1121,23 +1224,24 @@
         "eab6c8806a1a",
         "c9cf743c5306"
       ],
+      "threshold_basis": "effective",
       "tuning": {
-        "kill_rate": 0.1927,
-        "killed": 21,
+        "effective_kill_rate": 0.2237,
+        "equiv_undecided": 0,
+        "equivalence_controls": {
+          "design_against_itself": {
+            "expected": "PASS",
+            "found": "PASS"
+          },
+          "killed_mutant": {
+            "expected": "FAIL",
+            "found": "FAIL"
+          }
+        },
+        "killed": 17,
         "mutants": [
           {
-            "column": 29,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "eb91405c9c2c",
-            "killed_by": [],
-            "line": 172,
-            "operator": "constant",
-            "original": "1'b0",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
+            "class": "SURVIVED_REAL",
             "column": 20,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1150,6 +1254,7 @@
             "replacement": "1'b1"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 29,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1162,18 +1267,7 @@
             "replacement": "1'b0"
           },
           {
-            "column": 23,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "82ce3a83fbeb",
-            "killed_by": [],
-            "line": 252,
-            "operator": "constant",
-            "original": "'0",
-            "outcome": "survived",
-            "replacement": "'1"
-          },
-          {
+            "class": "SURVIVED_REAL",
             "column": 29,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1186,6 +1280,7 @@
             "replacement": "&&"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 36,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1198,30 +1293,33 @@
             "replacement": "&"
           },
           {
-            "column": 26,
+            "class": "SURVIVED_REAL",
+            "column": 7,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "c3254867a352",
+            "id": "ce062fddccdf",
             "killed_by": [],
-            "line": 265,
+            "line": 275,
             "operator": "guard",
-            "original": "(ByteAccess == 0)",
+            "original": "ErrOnWrite == 1",
             "outcome": "survived",
             "replacement": "1'b1"
           },
           {
-            "column": 38,
+            "class": "SURVIVED_REAL",
+            "column": 18,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "9473fe6e362c",
+            "id": "273685a7177d",
             "killed_by": [],
-            "line": 265,
+            "line": 275,
             "operator": "relational",
             "original": "==",
             "outcome": "survived",
             "replacement": "!="
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 17,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1234,82 +1332,7 @@
             "replacement": "!="
           },
           {
-            "column": 36,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "82930f0fce47",
-            "killed_by": [],
-            "line": 307,
-            "operator": "bitwise",
-            "original": "|",
-            "outcome": "survived",
-            "replacement": "&"
-          },
-          {
-            "column": 7,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "aa16ec203e56",
-            "killed_by": [],
-            "line": 399,
-            "operator": "guard",
-            "original": "DataXorAddr",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
-            "column": 38,
-            "engine_status": "FAIL",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "c15523c211df",
-            "killed_by": [
-              "a_base_d_valid_hold"
-            ],
-            "line": 413,
-            "operator": "bitwise",
-            "original": "&",
-            "outcome": "killed",
-            "replacement": "|"
-          },
-          {
-            "column": 34,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "b510e041418a",
-            "killed_by": [],
-            "line": 415,
-            "operator": "bitwise",
-            "original": "&",
-            "outcome": "survived",
-            "replacement": "|"
-          },
-          {
-            "column": 9,
-            "engine_status": "FAIL",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "a14eb35866f0",
-            "killed_by": [
-              "a_base_reset"
-            ],
-            "line": 422,
-            "operator": "guard",
-            "original": "reqfifo_rvalid",
-            "outcome": "killed",
-            "replacement": "1'b1"
-          },
-          {
-            "column": 19,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "cf37e307f2c7",
-            "killed_by": [],
-            "line": 430,
-            "operator": "constant",
-            "original": "1'b1",
-            "outcome": "survived",
-            "replacement": "1'b0"
-          },
-          {
+            "class": "KILLED",
             "column": 17,
             "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1324,6 +1347,7 @@
             "replacement": "1'b1"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 11,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1336,6 +1360,20 @@
             "replacement": "1'b1"
           },
           {
+            "class": "SURVIVED_REAL",
+            "column": 39,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "5381d0e1ef9c",
+            "killed_by": [],
+            "line": 444,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "survived",
+            "replacement": "&"
+          },
+          {
+            "class": "SURVIVED_REAL",
             "column": 48,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1348,6 +1386,7 @@
             "replacement": "|"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 34,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1360,18 +1399,7 @@
             "replacement": "|"
           },
           {
-            "column": 36,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "4029811c4e2f",
-            "killed_by": [],
-            "line": 487,
-            "operator": "bitwise",
-            "original": "~",
-            "outcome": "survived",
-            "replacement": ""
-          },
-          {
+            "class": "SURVIVED_REAL",
             "column": 44,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1384,18 +1412,20 @@
             "replacement": "|"
           },
           {
-            "column": 27,
+            "class": "SURVIVED_REAL",
+            "column": 63,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "31d070563702",
+            "id": "3d36ffab29a3",
             "killed_by": [],
-            "line": 510,
-            "operator": "guard",
-            "original": "&&",
+            "line": 498,
+            "operator": "bitwise",
+            "original": "&",
             "outcome": "survived",
-            "replacement": "||"
+            "replacement": "|"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
             "column": 29,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1408,6 +1438,46 @@
             "replacement": "'1"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 18,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "f8ebedb8e793",
+            "killed_by": [],
+            "line": 517,
+            "operator": "guard",
+            "original": "d_valid",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 26,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "9d25a8f90f22",
+            "killed_by": [],
+            "line": 517,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "survived",
+            "replacement": "||"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 29,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "610026b05882",
+            "killed_by": [],
+            "line": 517,
+            "operator": "guard",
+            "original": "d_error",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
             "column": 25,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1420,10 +1490,11 @@
             "replacement": "&"
           },
           {
-            "column": 45,
+            "class": "SURVIVED_REAL",
+            "column": 62,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "ab3c0e603e80",
+            "id": "76bca86ad648",
             "killed_by": [],
             "line": 518,
             "operator": "bitwise",
@@ -1432,18 +1503,46 @@
             "replacement": "|"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 41,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "0eb6c9a7425f",
+            "id": "d940e7695075",
             "killed_by": [],
-            "line": 532,
+            "line": 530,
             "operator": "bitwise",
             "original": "&",
             "outcome": "survived",
             "replacement": "|"
           },
           {
+            "class": "SURVIVED_REAL",
+            "column": 58,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "f722c89f5496",
+            "killed_by": [],
+            "line": 530,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "survived",
+            "replacement": "|"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 22,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "a8b1a26ac015",
+            "killed_by": [],
+            "line": 543,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "class": "SURVIVED_REAL",
             "column": 17,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1456,6 +1555,7 @@
             "replacement": "'1"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 60,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1468,6 +1568,7 @@
             "replacement": "||"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 97,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1480,30 +1581,7 @@
             "replacement": "'1"
           },
           {
-            "column": 19,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "54a265fa2cb4",
-            "killed_by": [],
-            "line": 576,
-            "operator": "constant",
-            "original": "'0",
-            "outcome": "survived",
-            "replacement": "'1"
-          },
-          {
-            "column": 9,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "6c8831a970cb",
-            "killed_by": [],
-            "line": 579,
-            "operator": "guard",
-            "original": "tl_i_int.a_valid",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
+            "class": "SURVIVED_REAL",
             "column": 44,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1516,6 +1594,20 @@
             "replacement": "1'b0"
           },
           {
+            "class": "SURVIVED_REAL",
+            "column": 28,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "4e2fed653b6a",
+            "killed_by": [],
+            "line": 614,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "survived",
+            "replacement": "&"
+          },
+          {
+            "class": "SURVIVED_REAL",
             "column": 38,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1528,6 +1620,20 @@
             "replacement": "|"
           },
           {
+            "class": "SURVIVED_REAL",
+            "column": 40,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "52d71351deb9",
+            "killed_by": [],
+            "line": 626,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "survived",
+            "replacement": "|"
+          },
+          {
+            "class": "SURVIVED_REAL",
             "column": 42,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1540,18 +1646,7 @@
             "replacement": ""
           },
           {
-            "column": 13,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "6bf7707ab2cf",
-            "killed_by": [],
-            "line": 656,
-            "operator": "guard",
-            "original": "DataXorAddr",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
+            "class": "KILLED",
             "column": 49,
             "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1566,6 +1661,7 @@
             "replacement": "|"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 51,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1578,18 +1674,7 @@
             "replacement": ""
           },
           {
-            "column": 17,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
-            "id": "8b424e02a8ec",
-            "killed_by": [],
-            "line": 735,
-            "operator": "constant",
-            "original": "1'b0",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
+            "class": "SURVIVED_REAL",
             "column": 17,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1602,6 +1687,20 @@
             "replacement": "1'b1"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 7,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
+            "id": "ca6970ab7a93",
+            "killed_by": [],
+            "line": 797,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "survived",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
             "column": 17,
             "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_adapter_sram.sv",
@@ -1616,18 +1715,7 @@
             "replacement": "1'b1"
           },
           {
-            "column": 31,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv",
-            "id": "8d2375cde6bf",
-            "killed_by": [],
-            "line": 44,
-            "operator": "bitwise",
-            "original": "&",
-            "outcome": "survived",
-            "replacement": "|"
-          },
-          {
+            "class": "SURVIVED_REAL",
             "column": 38,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
@@ -1640,6 +1728,7 @@
             "replacement": "!="
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 38,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
@@ -1652,6 +1741,7 @@
             "replacement": "!="
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 38,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
@@ -1664,42 +1754,46 @@
             "replacement": "!="
           },
           {
-            "column": 34,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
-            "id": "3d9517c26d9b",
-            "killed_by": [],
-            "line": 33,
-            "operator": "bitwise",
-            "original": "|",
-            "outcome": "survived",
-            "replacement": "&"
-          },
-          {
-            "column": 70,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
-            "id": "742bac0b82b6",
-            "killed_by": [],
-            "line": 39,
-            "operator": "bitwise",
-            "original": "|",
-            "outcome": "survived",
-            "replacement": "&"
-          },
-          {
+            "class": "SURVIVED_REAL",
             "column": 25,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
-            "id": "c8e3843f3e70",
+            "id": "84937d3814ec",
             "killed_by": [],
-            "line": 43,
+            "line": 44,
             "operator": "bitwise",
             "original": "|",
             "outcome": "survived",
             "replacement": "&"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 20,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "43eb37041e8c",
+            "killed_by": [],
+            "line": 57,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 20,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "6e0f876d3cb0",
+            "killed_by": [],
+            "line": 58,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 20,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
@@ -1712,18 +1806,20 @@
             "replacement": "1'b1"
           },
           {
-            "column": 41,
+            "class": "SURVIVED_REAL",
+            "column": 26,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
-            "id": "31c7233fa442",
+            "id": "cf9758a2b484",
             "killed_by": [],
-            "line": 65,
-            "operator": "bitwise",
-            "original": "&",
+            "line": 64,
+            "operator": "constant",
+            "original": "1'b1",
             "outcome": "survived",
-            "replacement": "|"
+            "replacement": "1'b0"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 9,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
@@ -1736,6 +1832,20 @@
             "replacement": "'h0"
           },
           {
+            "class": "SURVIVED_REAL",
+            "column": 63,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
+            "id": "71a9ad2c3d57",
+            "killed_by": [],
+            "line": 72,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "survived",
+            "replacement": "|"
+          },
+          {
+            "class": "SURVIVED_REAL",
             "column": 41,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
@@ -1748,18 +1858,7 @@
             "replacement": "|"
           },
           {
-            "column": 42,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
-            "id": "05df6a0f7ea1",
-            "killed_by": [],
-            "line": 74,
-            "operator": "constant",
-            "original": "1",
-            "outcome": "survived",
-            "replacement": "2"
-          },
-          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 26,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
@@ -1772,18 +1871,7 @@
             "replacement": "1'b1"
           },
           {
-            "column": 27,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
-            "id": "47ad258bc9c3",
-            "killed_by": [],
-            "line": 93,
-            "operator": "bitwise",
-            "original": "&",
-            "outcome": "survived",
-            "replacement": "|"
-          },
-          {
+            "class": "SURVIVED_REAL",
             "column": 37,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
@@ -1796,18 +1884,7 @@
             "replacement": "&"
           },
           {
-            "column": 50,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_err.sv",
-            "id": "2964b1afb4e8",
-            "killed_by": [],
-            "line": 94,
-            "operator": "bitwise",
-            "original": "|",
-            "outcome": "survived",
-            "replacement": "&"
-          },
-          {
+            "class": "SURVIVED_REAL",
             "column": 16,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv",
@@ -1820,6 +1897,20 @@
             "replacement": "1'b1"
           },
           {
+            "class": "SURVIVED_REAL",
+            "column": 33,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "a874cf3e6e54",
+            "killed_by": [],
+            "line": 159,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "survived",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
             "column": 33,
             "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -1834,6 +1925,7 @@
             "replacement": "|"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 43,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -1846,6 +1938,7 @@
             "replacement": "|"
           },
           {
+            "class": "KILLED",
             "column": 43,
             "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -1860,6 +1953,7 @@
             "replacement": "|"
           },
           {
+            "class": "KILLED",
             "column": 39,
             "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -1874,6 +1968,22 @@
             "replacement": "|"
           },
           {
+            "class": "KILLED",
+            "column": 47,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "2d86b728c87d",
+            "killed_by": [
+              "a_base_d_valid_hold"
+            ],
+            "line": 165,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "SURVIVED_REAL",
             "column": 49,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -1886,6 +1996,20 @@
             "replacement": ""
           },
           {
+            "class": "SURVIVED_REAL",
+            "column": 39,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "52ddd73b6046",
+            "killed_by": [],
+            "line": 166,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "survived",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
             "column": 9,
             "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -1900,18 +2024,35 @@
             "replacement": "1'b1"
           },
           {
-            "column": 39,
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "c29b39a7a8f8",
+            "killed_by": [
+              "a_base_d_valid_hold"
+            ],
+            "line": 285,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 18,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "036ff01a6c49",
+            "id": "bfce2d78ac1a",
             "killed_by": [],
-            "line": 239,
+            "line": 286,
             "operator": "constant",
             "original": "1'b0",
             "outcome": "survived",
             "replacement": "1'b1"
           },
           {
+            "class": "KILLED",
             "column": 22,
             "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -1926,20 +2067,7 @@
             "replacement": "1'b1"
           },
           {
-            "column": 33,
-            "engine_status": "FAIL",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "e57236768613",
-            "killed_by": [
-              "a_base_d_valid_hold"
-            ],
-            "line": 288,
-            "operator": "constant",
-            "original": "1'b0",
-            "outcome": "killed",
-            "replacement": "1'b1"
-          },
-          {
+            "class": "SURVIVED_REAL",
             "column": 21,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -1952,6 +2080,7 @@
             "replacement": "1'b1"
           },
           {
+            "class": "KILLED",
             "column": 22,
             "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -1966,6 +2095,33 @@
             "replacement": "1'b1"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 22,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "707f4bd77704",
+            "killed_by": [],
+            "line": 292,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 27,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "1609a761c220",
+            "killed_by": [],
+            "line": 297,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 15,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -1978,6 +2134,33 @@
             "replacement": "1'b1"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 17,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "92159b585b60",
+            "killed_by": [],
+            "line": 310,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "survived",
+            "replacement": ""
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 17,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "c080f77cf138",
+            "killed_by": [],
+            "line": 310,
+            "operator": "guard",
+            "original": "!rdback_chk_ok",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 30,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -1990,6 +2173,37 @@
             "replacement": "1'b0"
           },
           {
+            "class": "KILLED",
+            "column": 30,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "84cad91d4a79",
+            "killed_by": [
+              "a_base_d_stable"
+            ],
+            "line": 320,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 33,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "46245ab178ae",
+            "killed_by": [
+              "a_base_d_valid_hold"
+            ],
+            "line": 320,
+            "operator": "guard",
+            "original": "mubi4_test_true_loose(rdback_en_q)",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
             "column": 68,
             "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2004,18 +2218,33 @@
             "replacement": "||"
           },
           {
-            "column": 71,
+            "class": "PROVEN_EQUIVALENT",
+            "column": 28,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "c197cc2f4e99",
+            "id": "0bbe4628084f",
             "killed_by": [],
-            "line": 320,
+            "line": 324,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 15,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "aad036237c54",
+            "killed_by": [],
+            "line": 328,
             "operator": "guard",
             "original": "!",
             "outcome": "survived",
             "replacement": ""
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 15,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2028,6 +2257,7 @@
             "replacement": "1'b1"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 37,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2040,20 +2270,7 @@
             "replacement": "1'b1"
           },
           {
-            "column": 22,
-            "engine_status": "FAIL",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "9b08d2da9dd3",
-            "killed_by": [
-              "a_base_d_valid_hold"
-            ],
-            "line": 341,
-            "operator": "constant",
-            "original": "1'b1",
-            "outcome": "killed",
-            "replacement": "1'b0"
-          },
-          {
+            "class": "KILLED",
             "column": 15,
             "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2068,20 +2285,7 @@
             "replacement": "1'b1"
           },
           {
-            "column": 56,
-            "engine_status": "FAIL",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "9902da774e56",
-            "killed_by": [
-              "a_base_d_valid_hold"
-            ],
-            "line": 343,
-            "operator": "relational",
-            "original": "==",
-            "outcome": "killed",
-            "replacement": "!="
-          },
-          {
+            "class": "KILLED",
             "column": 75,
             "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2096,6 +2300,7 @@
             "replacement": "2"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 15,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2108,18 +2313,20 @@
             "replacement": "1'b1"
           },
           {
-            "column": 28,
+            "class": "PROVEN_EQUIVALENT",
+            "column": 24,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "b27dd70495f6",
+            "id": "53f7ea32d0a6",
             "killed_by": [],
-            "line": 398,
+            "line": 373,
             "operator": "constant",
             "original": "1'b1",
             "outcome": "survived",
             "replacement": "1'b0"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
             "column": 33,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2132,6 +2339,7 @@
             "replacement": "1"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
             "column": 30,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2144,6 +2352,20 @@
             "replacement": "!="
           },
           {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 28,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "6933392c7d47",
+            "killed_by": [],
+            "line": 433,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 24,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2156,6 +2378,7 @@
             "replacement": "1'b0"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
             "column": 15,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2168,6 +2391,7 @@
             "replacement": "1'b1"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
             "column": 33,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2180,30 +2404,20 @@
             "replacement": "1"
           },
           {
-            "column": 28,
+            "class": "PROVEN_EQUIVALENT",
+            "column": 30,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "b6466d332b93",
+            "id": "dff7c0b1e78c",
             "killed_by": [],
-            "line": 462,
-            "operator": "constant",
-            "original": "1'b1",
+            "line": 473,
+            "operator": "relational",
+            "original": "==",
             "outcome": "survived",
-            "replacement": "1'b0"
+            "replacement": "!="
           },
           {
-            "column": 28,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "ba973b66ce95",
-            "killed_by": [],
-            "line": 475,
-            "operator": "constant",
-            "original": "1'b1",
-            "outcome": "survived",
-            "replacement": "1'b0"
-          },
-          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 24,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2216,30 +2430,7 @@
             "replacement": "1'b0"
           },
           {
-            "column": 15,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "d8f816b0509d",
-            "killed_by": [],
-            "line": 483,
-            "operator": "guard",
-            "original": "d_ack",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
-            "column": 15,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "39134ccc34c7",
-            "killed_by": [],
-            "line": 502,
-            "operator": "guard",
-            "original": "sync_fifo_a_size_outputs.pending_txn_cnt == PendingTxnCntW'(1)",
-            "outcome": "survived",
-            "replacement": "1'b1"
-          },
-          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 75,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2252,30 +2443,46 @@
             "replacement": "2"
           },
           {
-            "column": 28,
+            "class": "PROVEN_EQUIVALENT",
+            "column": 24,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "ed8c09586a21",
+            "id": "7efb567c813f",
             "killed_by": [],
-            "line": 503,
+            "line": 523,
             "operator": "constant",
             "original": "1'b1",
             "outcome": "survived",
             "replacement": "1'b0"
           },
           {
-            "column": 14,
+            "class": "PROVEN_EQUIVALENT",
+            "column": 26,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "7f7d4f662f33",
+            "id": "1bb779968c1b",
             "killed_by": [],
-            "line": 577,
+            "line": 536,
             "operator": "constant",
-            "original": "1'b0",
+            "original": "1'b1",
             "outcome": "survived",
-            "replacement": "1'b1"
+            "replacement": "1'b0"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 17,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "38934d440552",
+            "killed_by": [],
+            "line": 660,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 20,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2288,18 +2495,20 @@
             "replacement": "1'b1"
           },
           {
-            "column": 22,
+            "class": "PROVEN_EQUIVALENT",
+            "column": 11,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "1bff1f58940e",
+            "id": "e8f12bdc14c6",
             "killed_by": [],
             "line": 686,
             "operator": "guard",
-            "original": "&&",
+            "original": "sram_d_ack",
             "outcome": "survived",
-            "replacement": "||"
+            "replacement": "1'b1"
           },
           {
+            "class": "KILLED",
             "column": 11,
             "engine_status": "FAIL",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2314,18 +2523,20 @@
             "replacement": "1'b1"
           },
           {
-            "column": 31,
+            "class": "PROVEN_EQUIVALENT",
+            "column": 23,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "ff1f19fc9fc3",
+            "id": "43237ad53a8c",
             "killed_by": [],
-            "line": 737,
-            "operator": "constant",
-            "original": "1'b1",
+            "line": 743,
+            "operator": "bitwise",
+            "original": "|",
             "outcome": "survived",
-            "replacement": "1'b0"
+            "replacement": "&"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 63,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2338,6 +2549,20 @@
             "replacement": "'0"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 23,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
+            "id": "d6e8726f9c5e",
+            "killed_by": [],
+            "line": 750,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "survived",
+            "replacement": "&"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
             "column": 58,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2350,6 +2575,7 @@
             "replacement": "'1"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
             "column": 58,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2362,32 +2588,33 @@
             "replacement": "'1"
           },
           {
-            "column": 20,
+            "class": "SURVIVED_REAL",
+            "column": 13,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "aa0081911fe1",
+            "id": "2cd1f51f3769",
             "killed_by": [],
-            "line": 756,
+            "line": 760,
             "operator": "guard",
-            "original": "rd_phase",
+            "original": "!error_i || stall_host",
             "outcome": "survived",
             "replacement": "1'b1"
           },
           {
-            "column": 22,
-            "engine_status": "FAIL",
+            "class": "SURVIVED_REAL",
+            "column": 44,
+            "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "f740956c6c50",
-            "killed_by": [
-              "a_base_d_valid_hold"
-            ],
-            "line": 760,
-            "operator": "guard",
-            "original": "||",
-            "outcome": "killed",
-            "replacement": "&&"
+            "id": "b32de7ba8bb4",
+            "killed_by": [],
+            "line": 764,
+            "operator": "constant",
+            "original": "'1",
+            "outcome": "survived",
+            "replacement": "'0"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 20,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2400,6 +2627,7 @@
             "replacement": "1'b1"
           },
           {
+            "class": "PROVEN_EQUIVALENT",
             "column": 29,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2412,6 +2640,7 @@
             "replacement": "1'b1"
           },
           {
+            "class": "SURVIVED_REAL",
             "column": 30,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2424,18 +2653,7 @@
             "replacement": "|"
           },
           {
-            "column": 32,
-            "engine_status": "PASS",
-            "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "4387f2097d30",
-            "killed_by": [],
-            "line": 779,
-            "operator": "bitwise",
-            "original": "~",
-            "outcome": "survived",
-            "replacement": ""
-          },
-          {
+            "class": "SURVIVED_REAL",
             "column": 14,
             "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
@@ -2448,34 +2666,35 @@
             "replacement": "1'b1"
           },
           {
-            "column": 40,
-            "engine_status": "FAIL",
+            "class": "SURVIVED_REAL",
+            "column": 54,
+            "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "f6749bf7368f",
-            "killed_by": [
-              "a_base_reset"
-            ],
-            "line": 868,
+            "id": "ebc2b3c9eb30",
+            "killed_by": [],
+            "line": 863,
             "operator": "bitwise",
             "original": "&",
-            "outcome": "killed",
+            "outcome": "survived",
             "replacement": "|"
           },
           {
-            "column": 51,
-            "engine_status": "FAIL",
+            "class": "SURVIVED_REAL",
+            "column": 70,
+            "engine_status": "PASS",
             "file": "opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv",
-            "id": "3ca13f8efa77",
-            "killed_by": [
-              "a_base_reset"
-            ],
-            "line": 868,
+            "id": "673cdb0ef21e",
+            "killed_by": [],
+            "line": 863,
             "operator": "bitwise",
             "original": "&",
-            "outcome": "killed",
+            "outcome": "survived",
             "replacement": "|"
           }
         ],
+        "proven_equivalent": 33,
+        "raw_kill_rate": 0.156,
+        "survived_real": 59,
         "threshold": 0.8,
         "total": 109
       }
@@ -2518,14 +2737,18 @@
       ],
       "bmc": "PASS",
       "failures": [],
+      "proof_jobs": [
+        "golden_prove"
+      ],
       "prove": "PASS",
       "reasons": [],
-      "status": "PASS"
+      "status": "PASS",
+      "unproven": []
     }
   },
   "tools": {
     "bitwuzla": "0.9.1",
-    "lemma-gate": "0.2.0",
+    "lemma-gate": "0.3.0",
     "sby": "SBY v0.71-7-gb21f778",
     "verilator": "Verilator 5.055 devel rev v5.054-582-g3b026d650 (mod)",
     "yosys": "Yosys 0.71+220 (git sha1 0717fcbab, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",

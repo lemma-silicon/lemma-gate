@@ -50,8 +50,9 @@ jobs:
             python3.12 -m venv /tmp/venv && /tmp/venv/bin/pip install -q ".[dev]"
             /tmp/venv/bin/pytest -m eda -n 4 -rs'
 
-  # The OpenTitan benchmark on x64 Linux: the sealed grade, the baseline, the proofs
-  # about the survivors, and the findings. The jobs do not depend on each other.
+  # The OpenTitan benchmark on x64 Linux: the sealed grade, the baseline, which
+  # behaviour OpenTitan can reach, and the assertion for the gap that the suite leaves
+  # open. The jobs do not depend on each other.
   opentitan:
     name: opentitan (${{ matrix.check }})
     runs-on: ubuntu-24.04
@@ -64,10 +65,10 @@ jobs:
             command: replay.py --out /out
           - check: baseline
             command: replay.py --baseline --out /out
-          - check: survivors
-            command: replay.py --survivors --out /out
-          - check: findings
-            command: findings/check.py /out
+          - check: reachability
+            command: reachability/check.py /out
+          - check: gap-closure
+            command: gap_closure/check.py /out
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: docker build -t lemma-gate .
@@ -91,4 +92,3 @@ jobs:
             log.txt
             out/attestation.json
             out/REPORT.md
-            out/equivalence.json

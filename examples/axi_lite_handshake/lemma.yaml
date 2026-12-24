@@ -24,6 +24,6 @@ formal:
 mutation:
   seed: 20261223
   held_out_fraction: 0.4
-  # Not 1.0: five mutants are equivalent to the design. README.md lists them.
+  # Not 1.0: one mutant changes data that has no meaning. README.md explains it.
   tuning_threshold: 0.85
   held_out_threshold: 0.85

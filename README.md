@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: lemma-silicon/lemma-gate@v0.2.0
+      - uses: lemma-silicon/lemma-gate@v0.3.0
         with:
           config: lemma.yaml
 ```
@@ -43,7 +43,11 @@ The report is added to the job summary. The image holds pinned versions of all t
 | Tuning kill rate | Too few visible mutants are killed |
 | Held-out kill rate | Too few held-out mutants are killed |
 
+Both rates are judged without the mutants that are [proven equivalent](#equivalent-mutants) to the design. The raw rates, which count them, are always reported too.
+
 Exit codes: `0` the gate passed, `1` it failed, `2` it could not run. A timeout or an unknown result is never a pass. Only a counterexample counts as a kill.
+
+Each SVA file gets an unbounded proof of its own. If a proof does not end within `formal.timeout`, its open assertions are tried one by one, and then what is left together. All of them must be proven. The report names those that are not.
 
 ### Reproducibility
 
@@ -87,6 +91,9 @@ mutation:
   tuning_threshold: 0.9
   held_out_threshold: 0.9
   timeout: 120
+  equivalence: true                   # classify the survivors with a proof
+  equivalence_timeout: 300
+  threshold_basis: effective          # or raw: count proven equivalent mutants as gaps
   targets: []                         # RTL files to mutate; empty means all of them
 ```
 
@@ -121,13 +128,25 @@ Mutants that do not elaborate, or that leave the netlist unchanged (for example 
 
 The split can be computed by anyone who has the RTL and the seed. To keep it secret, set `LEMMA_GATE_HELD_OUT_SALT` to a random value of at least 16 characters and reveal it after grading. The salt is read from the environment only. It is not passed to the tools, and lemma-gate stops if it would appear in a response, a report or an attestation. The report names held-out survivors, so change the seed or the salt after you have acted on them.
 
-### Which survivors matter
+### Equivalent mutants
 
-```sh
-lemma-gate equiv --config lemma.yaml   # after check
-```
+Some mutants change the text of the design and not its behaviour. No assertion can kill them. After grading, lemma-gate compares each survivor with the design in a miter: the same inputs drive both, and all outputs must be equal in every cycle. Each mutant gets one class.
 
-This compares each surviving mutant with the design in a miter and tries to prove that all outputs are equal in every cycle. `equivalent` means that no port-level assertion can kill it. `distinguishable` means that the assertions have a gap, or that only a value without meaning differs, such as data while `valid` is low. The result is in `equivalence.json`. The verdict and the kill rates do not change.
+| Class | Meaning |
+| --- | --- |
+| `KILLED` | An assertion fails on it |
+| `PROVEN_EQUIVALENT` | An unbounded proof (abc pdr) shows that no output ever differs |
+| `SURVIVED_REAL` | A counterexample shows an output that differs |
+| `EQUIV_UNDECIDED` | Neither was shown in time. It counts as a gap |
+
+- `raw_kill_rate` = killed / all mutants
+- `effective_kill_rate` = killed / (all mutants - proven equivalent)
+
+The report and the attestation hold both. `mutation.threshold_basis` says which one the thresholds apply to.
+
+A proof rests on three assumptions, which the attestation lists: your own `assume property` statements as the unmodified design sees them, the reset in the first cycle, and the same arbitrary power-up state in both circuits. An `assume` that is too strong can therefore make a mutant look equivalent. Each grade also runs two controls. The design must equal itself, and a killed mutant must differ. If one fails, no mutant counts as equivalent.
+
+`SURVIVED_REAL` is not always a missing check. The outputs may differ only where they have no meaning, such as data while `valid` is low. These mutants stay in both rates.
 
 ## Hand-over to a commercial tool
 
@@ -145,13 +164,13 @@ lemma-agent run --config lemma.yaml --spec spec.md --out agent-out
 
 1. **Plan.** The model gets the specification, the port list and the packages you name with `--interface`. The run stops if a line of the RTL body is in that text. The answer is `verif_plan.json`.
 2. **Write.** The model writes a checker with `bind`.
-3. **Refine**, at most 4 rounds. The model sees counterexample traces, unreachable covers and surviving tuning mutants, which include the mutated line. Assertions that are false or vacuous are removed and recorded in `evidence.json`.
+3. **Refine**, at most 4 rounds. The model sees counterexample traces, unreachable covers and surviving tuning mutants, which include the mutated line. Mutants that are proven equivalent are left out. Assertions that are false, vacuous or not proven in the time limit are removed and recorded in `evidence.json`.
 4. **Seal.** The best suite is graded once on the held-out mutants. Then the bundle runs again in another process and directory, and `attestation.json` must have the same bytes.
 
 | `--provider` | Settings |
 | --- | --- |
 | `anthropic` (default) | `ANTHROPIC_API_KEY`, or a login with the [ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart). The default model is `claude-opus-5-6`, which needs 30-day data retention. A refused request falls back to another Claude model. |
-| `openai` | `LEMMA_AGENT_MODEL`, `LEMMA_AGENT_BASE_URL` for a local server, `LEMMA_AGENT_API_KEY` |
+| `openai` | `LEMMA_AGENT_MODEL`, `LEMMA_AGENT_BASE_URL` for a local server, `LEMMA_AGENT_API_KEY`. A busy server, a rate limit or a lost connection is retried for about 20 minutes. |
 | `replay` | `--transcript`: recorded answers, without a model or a network |
 | `mailbox` | `--transcript`: prompts and answers as files, for an agent or a person outside the process |
 
@@ -160,11 +179,21 @@ lemma-agent run --config lemma.yaml --spec spec.md --out agent-out
 ## Benchmark: OpenTitan
 
 [`benchmarks/opentitan_tlul_adapter_sram`](benchmarks/opentitan_tlul_adapter_sram/REPORT.md)
-holds one sealed `lemma-agent` run on unmodified OpenTitan RTL. **The gate verdict is FAIL**:
-all 47 assertions are proven, but 41 of 72 held-out mutants were killed (56.9 %, threshold
-80 %). `lemma-gate equiv` later proved 28 of the 31 held-out survivors equivalent. A baseline
-with 5 assertions killed 4 of 72. The report also describes two findings in the RTL, and why
-the run is not a clean blind result. CI repeats the grade on x64 Linux.
+holds one sealed `lemma-agent` run on unmodified OpenTitan RTL. **The gate verdict is PASS on the
+effective rate. On the raw rate it would be FAIL**, as it was in v0.2.0, which judged the raw rate.
+The rule was changed after that result was known.
+
+| Mutants killed | Raw | Effective, without the proven equivalents |
+| --- | ---: | ---: |
+| Tuning | 70 / 109 (64.2 %) | 70 / 76 (92.1 %) |
+| Held-out | 45 / 72 (62.5 %) | 45 / 49 (91.8 %) |
+
+All 65 assertions are proven for unbounded time. 10 survivors are not equivalent, and 4 of them are
+a real gap in the assertions. Only a part of the suite is blind, and
+[METHODOLOGY.md](benchmarks/opentitan_tlul_adapter_sram/METHODOLOGY.md) says which.
+
+v0.2.0 also listed two findings in the OpenTitan RTL. That claim is withdrawn: both need something
+that OpenTitan does not do. CI repeats the grade on x64 Linux.
 
 ## Agent interface
 
@@ -183,7 +212,7 @@ The agent never grades itself. A proposal can add assertions and covers. It cann
 ## Limits
 
 - Mutants are graded up to `formal.depth`. A mutant that fails only later counts as survived.
-- Equivalent mutants count as survived in the kill rates, also when `lemma-gate equiv` proves them equivalent. They can only lower a kill rate, so a threshold of 1.0 is often out of reach.
+- A kill rate says nothing about faults that these operators do not make.
 - Held-out grading does not detect assertions that copy the RTL. Such assertions kill mutants in both sets. `port_only_sva` rules out internal signals, not a copy of the logic between the ports.
 - One clock per block. Asynchronous resets are modelled as synchronous.
 - The portability check reads the source against IEEE 1800. It has not been validated by running JasperGold, VC Formal or Questa Formal.

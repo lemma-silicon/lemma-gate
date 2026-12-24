@@ -1,6 +1,7 @@
 """lemma-agent with recorded answers: no network and no model."""
 
 import hashlib
+import http.client
 import io
 import json
 import threading
@@ -165,12 +166,33 @@ def test_openai_compatible_request_and_errors(monkeypatch):
     with pytest.raises(providers.ProviderError, match="length"):
         provider.send("three")
 
+    codes, waits = [], []
+
     def refuse(request, timeout):
-        raise urllib.error.HTTPError(request.full_url, 429, "slow down", {}, None)
+        if not codes:
+            return urlopen(request, timeout)
+        code = codes.pop(0)
+        if code == "lost":
+            raise http.client.RemoteDisconnected("no response")
+        raise urllib.error.HTTPError(request.full_url, code, "no", {}, None)
 
     monkeypatch.setattr(providers.urllib.request, "urlopen", refuse)
+    monkeypatch.setattr(providers.time, "sleep", waits.append)
+    reply["choices"][0]["finish_reason"] = "stop"
+    codes += [503, 429]
+    assert provider.send("four") == "ok" and waits == list(providers.WAITS[:2])
+    codes += [429] * (len(providers.WAITS) + 1)
     with pytest.raises(providers.ProviderError, match="429"):
-        provider.send("four")
+        provider.send("five")
+    codes += [401]
+    with pytest.raises(providers.ProviderError, match="401"):
+        provider.send("six")
+    assert not codes and len(waits) == 2 + len(providers.WAITS)
+    codes += ["lost"]
+    assert provider.send("seven") == "ok" and waits[-1] == providers.WAITS[0]
+    codes += ["lost"] * (len(providers.WAITS) + 1)
+    with pytest.raises(providers.ProviderError, match="no response"):
+        provider.send("eight")
     with pytest.raises(providers.ProviderError, match="LEMMA_AGENT_MODEL"):
         providers.OpenAICompatible("rules", "", "http://localhost")
 

@@ -11,13 +11,13 @@ import hashlib
 import json
 from pathlib import Path
 
-from . import __version__
+from . import __version__, equivalence
 from .config import Config
 from .formal import RESET_ENVIRONMENT
 from .salt import guard
 from .tools import ToolError, run, slang_reader, without_build_host
 
-SCHEMA = "lemma-gate/attestation/v1"
+SCHEMA = "lemma-gate/attestation/v2"
 DIGEST = "attestation_sha256"
 # Written by the Dockerfile. It names the pinned inputs of the image.
 IMAGE_RECORD = Path("/etc/lemma-gate/image.json")
@@ -25,8 +25,9 @@ IMAGE_RECORD = Path("/etc/lemma-gate/image.json")
 LIMITS = [
     "BMC and mutant grading are bounded by formal.depth. A mutant that fails only later "
     "counts as survived.",
-    "Equivalent mutants are not detected. They count as survived, so they can only lower "
-    "a kill rate.",
+    "PROVEN_EQUIVALENT rests on an unbounded proof under the assumptions listed with it. The "
+    "effective kill rate leaves these mutants out and the raw kill rate counts them. A mutant "
+    "that is undecided counts as a gap in both.",
     "A kill rate measures these operators on this RTL. It is not a proof that the "
     "assertions are complete.",
     "Asynchronous resets are modelled as synchronous (the SBY default), with one clock.",
@@ -141,9 +142,9 @@ def _replay(config: Config, stages: dict) -> list[dict]:
     ]  # fmt: skip
     if stages["soundness"]["status"] != "NOT_RUN":
         steps += [
-            {"step": f"golden {mode}", "cwd": "output directory",
-             "command": f"sby -f golden_{mode}.sby"}
-            for mode in ("bmc", "prove", "cover")
+            {"step": job.replace("_", " "), "cwd": "output directory",
+             "command": f"sby -f {job}.sby"}
+            for job in ("golden_bmc", *stages["soundness"]["proof_jobs"], "golden_cover")
         ]  # fmt: skip
     if stages["mutation"]["status"] != "NOT_RUN":
         steps.append(
@@ -184,15 +185,28 @@ def render(attestation: dict) -> str:
     mutation = stages["mutation"]
     if mutation["status"] != "NOT_RUN":
         lines += ["", "## Mutants that were not killed", ""]
+        lines += [
+            *_table(
+                ("Split", "Mutants", *equivalence.CLASSES, "Raw kill rate", "Effective kill rate"),
+                [
+                    (name.replace("_", "-"), s["total"], s["killed"], s["proven_equivalent"],
+                     s["survived_real"], s["equiv_undecided"], f"{s['raw_kill_rate']:.2%}",
+                     f"{s['effective_kill_rate']:.2%}")
+                    for name in ("tuning", "held_out")
+                    for s in [mutation[name]]
+                ],
+            ),
+            "",
+        ]  # fmt: skip
         rows = [
             (name.replace("_", "-"), f"`{m['id']}`", f"{m['file']}:{m['line']}:{m['column']}",
              m["operator"], _code(m["original"]), _code(m["replacement"] or "(removed)"),
-             m["outcome"])
+             m["class"])
             for name in ("tuning", "held_out")
             for m in mutation[name]["mutants"]
             if m["outcome"] != "killed"
         ]  # fmt: skip
-        header = ("Split", "Id", "Location", "Operator", "Original", "Mutant", "Outcome")
+        header = ("Split", "Id", "Location", "Operator", "Original", "Mutant", "Class")
         lines += _table(header, rows) if rows else ["None."]
         salted = "seed and a secret salt" if mutation["salted"] else "public seed"
         lines += [
@@ -204,6 +218,9 @@ def render(attestation: dict) -> str:
             "",
             f"- Tuning bank: `{mutation['commitments']['tuning_sha256']}`",
             f"- Held-out bank: `{mutation['commitments']['held_out_sha256']}`",
+            "",
+            f"Equivalence check: {mutation['equivalence']['method']}.",
+            *(f"- Assumes: {a}." for a in mutation["equivalence"]["assumptions"]),
         ]
 
     lines += ["", "## Assumptions", ""]
@@ -268,8 +285,10 @@ def _stage_rows(stages: dict) -> list[tuple[str, str, str]]:
         ok = not any(name in reason for reason in mutation["reasons"])
         rows.append(
             (title, "PASS" if ok else "FAIL",
-             f"{split['killed']}/{split['total']} = {split['kill_rate']:.2%} "
-             f"(threshold {split['threshold']:.2%})")
+             f"raw {split['killed']}/{split['total']} = {split['raw_kill_rate']:.2%}; "
+             f"effective {split['killed']}/{split['total'] - split['proven_equivalent']} = "
+             f"{split['effective_kill_rate']:.2%} "
+             f"(threshold {split['threshold']:.2%} on {mutation['threshold_basis']})")
         )  # fmt: skip
     return rows
 

@@ -26,7 +26,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-from . import formal, lint, pipeline, portability, ports, report
+from . import equivalence, formal, lint, pipeline, portability, ports, report
 from .config import Config, load
 from .lexer import LexError, tokenize
 from .lowering import UnsupportedSVA, lower
@@ -58,7 +58,11 @@ def _list(items: dict) -> dict:
 _TEXT, _COUNT, _FLAG = {"type": "string"}, {"type": "integer", "minimum": 0}, {"type": "boolean"}
 _RATE = {"type": "number", "minimum": 0, "maximum": 1}
 _SHA = {"type": "string", "pattern": "^[0-9a-f]{64}$"}
-_SCORE = _object(total=_COUNT, killed=_COUNT, kill_rate=_RATE, threshold=_RATE, met=_FLAG)
+_SCORE = _object(
+    total=_COUNT, killed=_COUNT, proven_equivalent=_COUNT, survived_real=_COUNT,
+    equiv_undecided=_COUNT, raw_kill_rate=_RATE, effective_kill_rate=_RATE,
+    threshold=_RATE, threshold_basis={"enum": ["effective", "raw"]}, met=_FLAG,
+)  # fmt: skip
 
 SCHEMAS: dict[str, dict[str, dict]] = {
     "propose_sva": {
@@ -94,6 +98,7 @@ SCHEMAS: dict[str, dict[str, dict]] = {
                     signals={"type": "object", "additionalProperties": _list(_TEXT)},
                 )
             ),
+            unproven=_list(_TEXT),
             surviving_mutants=_list(
                 _object(
                     id=_TEXT, file=_TEXT, line=_COUNT, column=_COUNT, operator=_TEXT,
@@ -129,6 +134,7 @@ class AgentSession:
         self._jobs = jobs or os.cpu_count() or 1
         self._workspace = formal.Workspace(self._config, self._out / "tuning")
         self._bank = pipeline.build_bank(self._workspace, self._jobs)
+        self._prover = equivalence.Prover(self._workspace)
         self._proposal: str | None = None
         self._golden: dict | None = None
         self._tuning: dict | None = None
@@ -180,12 +186,15 @@ class AgentSession:
         """Check the proposal on the golden RTL, then grade it on the tuning mutants."""
         self._require_open()
         proposal = self._require_proposal()
-        self._golden = formal.check_golden(self._workspace, self._jobs)
+        # The sealed grade has a workspace of its own and proves everything again.
+        self._golden = formal.check_golden(self._workspace, self._jobs, PROPOSAL)
         sound = self._golden["soundness"]["status"] == "PASS"
         live = self._golden["non_vacuity"]["status"] == "PASS"
         self._tuning = None
         if sound and live:
-            self._tuning = formal.grade(self._workspace, self._bank.tuning, self._jobs)
+            self._tuning = pipeline.grade_split(
+                self._prover, self._workspace, self._bank.tuning, self._jobs
+            )
         return {
             "proposal_sha256": _sha(proposal),
             "sound": sound,
@@ -197,7 +206,9 @@ class AgentSession:
         """Explain the last evaluation: failing traces, dead covers, surviving mutants.
 
         ``step`` is SBY's number. The last value of each signal is from the cycle
-        in which the assertion was violated.
+        in which the assertion was violated. A mutant that is proven equivalent is not
+        listed, because no assertion on the ports can kill it. ``unproven`` names the
+        assertions without a counterexample and without an unbounded proof in time.
         """
         self._require_open()
         proposal = self._require_proposal()
@@ -210,10 +221,11 @@ class AgentSession:
             "proposal_sha256": _sha(proposal),
             "reasons": [r for stage in self._golden.values() for r in stage["reasons"]],
             "failed_assertions": [self._explain(f) for f in failures.values()],
+            "unproven": self._golden["soundness"]["unproven"],
             "surviving_mutants": [
                 self._describe(m)
                 for m in (self._tuning or {"mutants": []})["mutants"]
-                if m["outcome"] != "killed"
+                if m["class"] not in (equivalence.KILLED, equivalence.EQUIVALENT)
             ],
         }
 
@@ -284,13 +296,20 @@ class AgentSession:
     def _score(self, graded: dict | None, threshold: float) -> dict | None:
         if graded is None:
             return None
-        score = {key: graded[key] for key in ("total", "killed", "kill_rate")}
-        met = pipeline.meets(graded["killed"], graded["total"], threshold)
-        return {**score, "threshold": threshold, "met": met}
+        basis = self._config.mutation.threshold_basis
+        given = ("threshold", "threshold_basis", "met")
+        score = {key: graded[key] for key in _SCORE["properties"] if key not in given}
+        met = pipeline.meets(graded["killed"], pipeline.denominator(graded, basis), threshold)
+        return {**score, "threshold": threshold, "threshold_basis": basis, "met": met}
 
     def _explain(self, failure: dict) -> dict:
-        job = self._workspace.path / f"golden_{failure['mode']}"
-        traces = sorted(job.glob("engine_*/trace*.vcd"))
+        shown = f"failed assertion .*{re.escape(failure['assertion'])} at "
+        traces = [
+            trace
+            for log in sorted(self._workspace.path.glob(f"golden_{failure['mode']}*/logfile.txt"))
+            if re.search(shown, log.read_text(encoding="utf-8"))
+            for trace in sorted(log.parent.glob("engine_*/trace*.vcd"))
+        ]
         trace = (
             read_vcd(traces[0], failure["step"]) if traces else {"first_cycle": 0, "signals": {}}
         )

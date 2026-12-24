@@ -18,6 +18,8 @@ Write the verification plan for {top}. Answer with one ```json block:
 - category is one of: {categories}. Each of these needs at least one obligation: {required}.
 - requirement is one checkable statement. source says where the specification makes it.
 - properties are the labels you will use: a_... for assertions, c_... for covers.
+- A given checker with assertions stays in the suite. Plan first what it leaves open, then
+  what you would state in another way. Do not plan a copy of its properties.
 """
 
 WRITE = """\
@@ -46,6 +48,8 @@ Round {round} of {rounds} is done. This is what the tools found:
 - rejected_text: problems that stopped the whole proposal.
 - unsound: assertions that the design violates, with a trace. The last value of each
   signal is from the cycle of the violation. They were removed.
+- unproven: assertions without a counterexample and without an unbounded proof in the time
+  limit. They were removed. State the same requirement with less logic or less history.
 - vacuous: covers and assertion triggers that cannot be reached. They were removed.
 - surviving_mutants: small faults in the design that no remaining assertion noticed.
 

@@ -1,4 +1,4 @@
-"""New in 0.2: front ends, port-only SVA, salt isolation, exports, equivalence."""
+"""New in 0.2: front ends, port-only SVA, salt isolation, exports."""
 
 import hashlib
 import json
@@ -38,10 +38,9 @@ STRUCT_RTL = (
 )
 
 
-def gate(config, out, command="check") -> tuple[int, dict]:
-    code = main([command, "--config", str(config), "--out", str(out), "--jobs", "2"])
-    name = "attestation.json" if command == "check" else "equivalence.json"
-    path = out / name
+def gate(config, out) -> tuple[int, dict]:
+    code = main(["check", "--config", str(config), "--out", str(out), "--jobs", "2"])
+    path = out / "attestation.json"
     return code, json.loads(path.read_text()) if path.is_file() else {}
 
 
@@ -340,7 +339,7 @@ def test_salt_is_in_no_response_and_no_file(project, tmp_path, monkeypatch):
         )
 
 
-# ------------------------------------------------------------ Exports, equivalence
+# ------------------------------------------------------------------------- Exports
 
 
 def test_export_names_every_input_and_says_that_it_was_not_run(project):
@@ -358,25 +357,8 @@ def test_export_names_every_input_and_says_that_it_was_not_run(project):
 
 
 @pytest.mark.eda
-def test_exports_are_attested_and_survivors_are_classified(project, tmp_path):
-    # Without a_idle one real gap is open. The redundant guard gives an equivalent mutant.
-    body = "\n".join(line for line in GOOD.splitlines() if "a_done" not in line)
-    design = RTL.replace("else if (out_ready)", "else if (out_valid && out_ready)")
+def test_exports_are_attested(project, tmp_path):
     out = tmp_path / "out"
-    _, result = gate(project(body, design), out)
+    _, result = gate(project(), out)
     for name, digest in result["exports_sha256"].items():
         assert hashlib.sha256((out / "export" / name).read_bytes()).hexdigest() == digest
-
-    before = (out / "attestation.json").read_bytes()
-    code, answer = gate(project(body, design), out, "equiv")
-    assert code == 0
-    assert (out / "attestation.json").read_bytes() == before
-    assert answer["controls"] == {"design_against_itself": "PASS", "killed_mutant": "FAIL"}
-    verdicts = {(m["original"], m["replacement"]): m["verdict"] for m in answer["survivors"]}
-    assert verdicts[("out_valid", "1'b1")] == "equivalent"
-    assert "distinguishable" in verdicts.values()
-
-
-def test_equivalence_needs_a_gate_run(project, tmp_path, capsys):
-    assert main(["equiv", "--config", str(project()), "--out", str(tmp_path / "none")]) == 2
-    assert "run the gate first" in capsys.readouterr().err

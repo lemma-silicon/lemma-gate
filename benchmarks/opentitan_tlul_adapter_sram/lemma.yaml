@@ -54,6 +54,7 @@ rtl:
   - opentitan/hw/ip/tlul/rtl/tlul_sram_byte.sv
 sva:
   - env/sram_env.sv
+  - base_suite.sv          # the suite of v0.2.0; lemma-agent adds to it
 
 lint:
   waive: [PINCONNECTEMPTY, UNUSEDPARAM, UNUSEDSIGNAL]   # normal in this code base

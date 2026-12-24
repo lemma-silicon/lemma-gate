@@ -3,6 +3,10 @@
 // The memory side of tlul_adapter_sram, as assumptions. Written by hand from the
 // interface table in hw/ip/tlul/README.md. The TL-UL host side has no assumption:
 // opcodes, sizes, masks, integrity bits and the timing of the host are all free.
+//
+// This is wider than OpenTitan. There a host holds a refused request or withdraws it, and
+// rerror_i[1] stays low, because every top uses EccCorrection = 0 in sram_ctrl.sv. A
+// behaviour that needs more than that is not a defect of OpenTitan. See reachability/.
 
 module sram_env (
     input logic clk_i,

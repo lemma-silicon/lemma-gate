@@ -7,6 +7,7 @@
   "stubs": [],
   "files_sha256": {
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "hw/ip/prim/rtl/prim_arbiter_ppc.sv": "20c831d4b8b8d7d9ef87bcd24f1b6dd0c5a4db95acc8ce1feb0ac75505016e99",
     "hw/ip/prim/rtl/prim_assert.sv": "d717d5dbcba3b5aa8a731ef9f8af18b036b49edef282f0a43a51f5ad2dd9bb40",
     "hw/ip/prim/rtl/prim_assert_dummy_macros.svh": "cac4a930105da662547de873f0b80246074fb22df9a398663e1c8ac3e7998218",
     "hw/ip/prim/rtl/prim_assert_sec_cm.svh": "25db89fe5f250c1bcbd808d0b4808206b9e85ac337b26e4ebb23f2ad569e1a13",
@@ -17,6 +18,7 @@
     "hw/ip/prim/rtl/prim_fifo_sync_cnt.sv": "33b87939c31a6d71ccd2fe005e5a5dcaaeb343990f9425568cb8686def9f4fb7",
     "hw/ip/prim/rtl/prim_fifo_sync_redundant.sv": "82bbc2bb3a0cc101114c7894f4c8c4ccc2a28e40f77a567d99188060ea41557e",
     "hw/ip/prim/rtl/prim_flop_macros.sv": "2e8e6c2ee484899ae5d0020eaf0c9732c31537c60c30cb2a0a0acd2e92baee03",
+    "hw/ip/prim/rtl/prim_leading_one_ppc.sv": "5fd9c8bc227da9d599e6f7cdf7acf75214c7e0e776e0e30892be6fc9d71106c9",
     "hw/ip/prim/rtl/prim_mubi_pkg.sv": "11a2f1a16ddaf750d859c95e07fc48c54743fe6ad3b5c5eabe2e14a51d9fb1af",
     "hw/ip/prim/rtl/prim_sec_anchor_buf.sv": "c413cad04e3ce83cb8e3987d026b4776ed6537e123751fe20beccfd87241daf0",
     "hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv": "04359a3170300c16bd8da489025f8bf9e9a47057097154bad4a58b0c3dc95ce3",
@@ -28,6 +30,7 @@
     "hw/ip/prim/rtl/prim_util_pkg.sv": "12ec73502dc8115cf1e6051f10cba6fc73259f066581722d9d895d1e634676b2",
     "hw/ip/prim_generic/rtl/prim_buf.sv": "4eab11951a0016aa912b65f74c37334ad106a72b768cd6df37374c2fd5c83e9e",
     "hw/ip/prim_generic/rtl/prim_flop.sv": "fb37474bc9fd82e648f7fda5f935d83f0f9269fe9193e82a8d47e458151460a8",
+    "hw/ip/sram_ctrl/doc/theory_of_operation.md": "cd612dc5962ff2d6a8d35fb3410c15be55910d7cada435a45fe644b23cafced5",
     "hw/ip/tlul/README.md": "eb7166756b7d260c23dcdb97793ae1aa039c7d7e64abcb49ab2276899417670a",
     "hw/ip/tlul/doc/TlulProtocolChecker.md": "c5d25ff05783a548f05d7a40084ee7d951625f757191cdcb8402199d1524ecbb",
     "hw/ip/tlul/rtl/tlul_adapter_sram.sv": "0750fd1495da66ade853c62d8815e5d378f928db24dac9a0b0344195227d40a0",
@@ -35,8 +38,10 @@
     "hw/ip/tlul/rtl/tlul_data_integ_dec.sv": "0df25d94c03bef617e6ef309375c2d40cbc27719a0696fb1119ca53c3a68d2cb",
     "hw/ip/tlul/rtl/tlul_data_integ_enc.sv": "28567bc5483eddcf20b51890bc82497f32728b6a46b134a43c01f7180a14c7a9",
     "hw/ip/tlul/rtl/tlul_err.sv": "850cefc36e1a5c6f78161b8bf04786dc72138336a48edaf5ca92242690294462",
+    "hw/ip/tlul/rtl/tlul_fifo_sync.sv": "a3895f40bbbe0247cab57b22d52cf122b6e500a9e73d31a326cc89c8ccf4fafe",
     "hw/ip/tlul/rtl/tlul_pkg.sv": "a26274dd17824645eedac5160e01ed2ab422e04daefcde2306b167ee65c9833c",
     "hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv": "673bce2f23ef8e60f95f96f14bb3a71de6e88d788e12f0b3e89bc7125ed7e145",
+    "hw/ip/tlul/rtl/tlul_socket_m1.sv": "2d1d8d5c55b7a6a733a78dfcd099f671b23ff5570bc37a754a29b919a9818c52",
     "hw/ip/tlul/rtl/tlul_sram_byte.sv": "2342f6daade7bd959468e72320e589f9d5c71463c2290cdb3f699b475d5d565a",
     "hw/top_earlgrey/rtl/top_pkg.sv": "5f8a0e366b9e6f300dc58552e693342173b4e0a716221b583a2a55550785b55f"
   }

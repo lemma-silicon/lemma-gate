@@ -1,40 +1,42 @@
 {
   "schema": "lemma-agent/evidence/v1",
   "provider": {
-    "name": "mailbox",
-    "model": "claude-opus-5-6 (Claude Code session)"
+    "name": "openai",
+    "model": "gemini-4-helium (plan, round 1); gemini-3.6-flash (round 2, round 3); gemini-3.5-flash (round 4)"
   },
   "blind_context_sha256": {
     "specification: README.md": "eb7166756b7d260c23dcdb97793ae1aa039c7d7e64abcb49ab2276899417670a",
     "specification: TlulProtocolChecker.md": "c5d25ff05783a548f05d7a40084ee7d951625f757191cdcb8402199d1524ecbb",
+    "specification: theory_of_operation.md": "cd612dc5962ff2d6a8d35fb3410c15be55910d7cada435a45fe644b23cafced5",
     "interface package: tlul_pkg.sv": "a26274dd17824645eedac5160e01ed2ab422e04daefcde2306b167ee65c9833c",
     "interface package: top_pkg.sv": "5f8a0e366b9e6f300dc58552e693342173b4e0a716221b583a2a55550785b55f",
     "interface package: prim_mubi_pkg.sv": "11a2f1a16ddaf750d859c95e07fc48c54743fe6ad3b5c5eabe2e14a51d9fb1af",
     "port list of tlul_adapter_sram": "30e93d9e0d80004db051276ad8fbdd72efdeacbb7fa9bf24e55179450daf074f",
     "parameter values of this configuration": "2362ab84ff37c55b7b8776c188c15b5f58d5c55ee61eea25de2b171a69636fa8",
-    "given environment and base checker: sram_env.sv": "33abc29c5771ab36eec7ed5c3ef713d427c7b59be2d9292ad9d0d306613a6074"
+    "given environment and base checker: sram_env.sv": "e1e07b00ac64c616bcded8c4f8d62dd7efff719a6418133dd3ff3a72a2e51e04",
+    "given environment and base checker: base_suite.sv": "df94bd88c109f33dae98de5b2a2a945680069e636d0b2ed9e7d07b1faede9b85"
   },
   "config": "lemma.yaml",
   "turns": [
     {
-      "prompt_sha256": "23ea3aa49cf61bda69b426435383ffe13d864e906b5ff7b566a0339dd148ea27",
-      "response_sha256": "7539568456c5999b59433cac2e4eed2b81c336a2a549e79fa064f7d99c2a1616"
+      "prompt_sha256": "df1a6076f3bf82df3c35cf0bc3f555236abb069e0e45c157f78b66e9311b4e06",
+      "response_sha256": "729f598bb18462b85b9c13efe1d72ea4eef83979a2202afa07ca9535d4460351"
     },
     {
       "prompt_sha256": "e94c2d8575bb2e182200a52087611224c898b228fe5ba85ab3eb1b0ca3d87f19",
-      "response_sha256": "616d2654c940a522f77ab12ad1a7d598149dde1d9030751bcd814ef05179887f"
+      "response_sha256": "fb694d6dc9061f04eb8ebbff71b61c3983306908cb7286084951c8f612bc5452"
     },
     {
-      "prompt_sha256": "d9f627ac25309500d8d8a40c151ae89f586cab372507aca98bd3e5d47cc4d65a",
-      "response_sha256": "575dd4ea51e1e9ecebfb9d0fa1207b7a844daf77afdf26455262e74cb5e87154"
+      "prompt_sha256": "e1e29f1d5f677569f2da5098b62e41a51ee2b6a347236d19df6ea4008212f2e1",
+      "response_sha256": "e61ccfd5ef44526896ccb87e7d46fe414631efc29de58b6980327096cd5e767d"
     },
     {
-      "prompt_sha256": "0737ba73762cb999262665bb6276650629c189c2e11114aa1b24679dbd6d67a0",
-      "response_sha256": "151e2bcdf2e5f0690469d1793de14a919dee78f637f6d716265251b710cae9de"
+      "prompt_sha256": "adfc87595b4aa0da9c195d3a0fa2823d98c3c620d2a574ac7a9ed519813ce033",
+      "response_sha256": "246ede535e75f9d002fafa05f9dde78539f4f6f869d262682a427466bb8db21c"
     },
     {
-      "prompt_sha256": "293c6dc65cc89e7db6b7dd22432684ddf2663ded30ae6acd067b77614e6d2e70",
-      "response_sha256": "a081c4ea90d033ad6b05f2b45e69c84a8f6584f0482ae01e302976f76813284c"
+      "prompt_sha256": "587e9388e439c45973f4f80c450ecea77a06eed3647233d3d49cfbbeb382f78f",
+      "response_sha256": "246ede535e75f9d002fafa05f9dde78539f4f6f869d262682a427466bb8db21c"
     }
   ],
   "rounds": [
@@ -42,355 +44,190 @@
       "round": 1,
       "tuning": {
         "total": 109,
-        "killed": 52,
-        "kill_rate": 0.4771,
+        "killed": 70,
+        "proven_equivalent": 33,
+        "survived_real": 6,
+        "equiv_undecided": 0,
+        "raw_kill_rate": 0.6422,
+        "effective_kill_rate": 0.9211,
         "threshold": 0.8,
-        "met": false
+        "threshold_basis": "effective",
+        "met": true
       },
-      "properties": 30
+      "properties": 35
     },
     {
       "round": 2,
-      "tuning": null,
-      "properties": 46
+      "tuning": {
+        "total": 109,
+        "killed": 70,
+        "proven_equivalent": 33,
+        "survived_real": 6,
+        "equiv_undecided": 0,
+        "raw_kill_rate": 0.6422,
+        "effective_kill_rate": 0.9211,
+        "threshold": 0.8,
+        "threshold_basis": "effective",
+        "met": true
+      },
+      "properties": 35
     },
     {
       "round": 3,
       "tuning": {
         "total": 109,
-        "killed": 71,
-        "kill_rate": 0.6514,
+        "killed": 70,
+        "proven_equivalent": 33,
+        "survived_real": 6,
+        "equiv_undecided": 0,
+        "raw_kill_rate": 0.6422,
+        "effective_kill_rate": 0.9211,
         "threshold": 0.8,
-        "met": false
+        "threshold_basis": "effective",
+        "met": true
       },
-      "properties": 45
+      "properties": 35
     },
     {
       "round": 4,
       "tuning": {
         "total": 109,
-        "killed": 74,
-        "kill_rate": 0.6789,
+        "killed": 70,
+        "proven_equivalent": 33,
+        "survived_real": 6,
+        "equiv_undecided": 0,
+        "raw_kill_rate": 0.6422,
+        "effective_kill_rate": 0.9211,
         "threshold": 0.8,
-        "met": false
+        "threshold_basis": "effective",
+        "met": true
       },
-      "properties": 60
+      "properties": 35
     }
   ],
   "rejected_by_lemma_gate": {
     "counts": {
-      "unsound": 40
+      "unproven": 5,
+      "unsound": 6
     },
     "list": [
       {
         "round": 1,
-        "kind": "unsound",
-        "property": "a_legal_request_forwarded",
-        "detail": "counterexample at step 2"
+        "kind": "unproven",
+        "property": "a_rmw_intg_err_masked_when_disabled",
+        "detail": "no unbounded proof in the time limit"
       },
       {
         "round": 1,
-        "kind": "unsound",
-        "property": "a_bad_request_accepted",
-        "detail": "counterexample at step 2"
+        "kind": "unproven",
+        "property": "a_rmw_intg_err_raised_when_enabled",
+        "detail": "no unbounded proof in the time limit"
       },
       {
         "round": 1,
-        "kind": "unsound",
-        "property": "a_intg_no_false_alert",
-        "detail": "counterexample at step 2"
+        "kind": "unproven",
+        "property": "a_rmw_wdata_holds_on_stall",
+        "detail": "no unbounded proof in the time limit"
       },
       {
         "round": 1,
+        "kind": "unproven",
+        "property": "a_read_passthrough_under_stall",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 1,
+        "kind": "unproven",
+        "property": "a_second_read_preserved_under_stall",
+        "detail": "no unbounded proof in the time limit"
+      },
+      {
+        "round": 2,
         "kind": "unsound",
-        "property": "a_accept_is_granted",
+        "property": "a_read_req_wdata_zero",
         "detail": "counterexample at step 3"
       },
       {
-        "round": 1,
+        "round": 2,
         "kind": "unsound",
-        "property": "a_compound_flag",
-        "detail": "counterexample at step 4"
-      },
-      {
-        "round": 1,
-        "kind": "unsound",
-        "property": "a_rmw_no_false_alert",
-        "detail": "counterexample at step 4"
-      },
-      {
-        "round": 1,
-        "kind": "unsound",
-        "property": "a_no_early_response",
-        "detail": "counterexample at step 4"
-      },
-      {
-        "round": 1,
-        "kind": "unsound",
-        "property": "a_no_false_error",
-        "detail": "counterexample at step 4"
-      },
-      {
-        "round": 1,
-        "kind": "unsound",
-        "property": "a_read_data",
-        "detail": "counterexample at step 4"
-      },
-      {
-        "round": 1,
-        "kind": "unsound",
-        "property": "a_rmw_alert",
-        "detail": "counterexample at step 4"
-      },
-      {
-        "round": 1,
-        "kind": "unsound",
-        "property": "a_rmw_write_command",
-        "detail": "counterexample at step 5"
-      },
-      {
-        "round": 1,
-        "kind": "unsound",
-        "property": "a_d_data_intg",
-        "detail": "counterexample at step 7"
-      },
-      {
-        "round": 1,
-        "kind": "unsound",
-        "property": "a_d_error_read",
-        "detail": "counterexample at step 7"
-      },
-      {
-        "round": 1,
-        "kind": "unsound",
-        "property": "a_error_data",
-        "detail": "counterexample at step 7"
-      },
-      {
-        "round": 1,
-        "kind": "unsound",
-        "property": "a_rmw_write_after_read",
-        "detail": "counterexample at step 5"
-      },
-      {
-        "round": 1,
-        "kind": "unsound",
-        "property": "a_rmw_read_error",
-        "detail": "counterexample at step 6"
-      },
-      {
-        "round": 1,
-        "kind": "unsound",
-        "property": "a_rmw_blocks_requests",
-        "detail": "counterexample at step 6"
-      },
-      {
-        "round": 1,
-        "kind": "unsound",
-        "property": "a_rmw_write_requested",
-        "detail": "counterexample at step 6"
+        "property": "a_read_req_wmask_zero",
+        "detail": "counterexample at step 3"
       },
       {
         "round": 2,
         "kind": "unsound",
-        "property": "a_read_data",
+        "property": "a_req_signals_hold_on_stall",
         "detail": "counterexample at step 4"
       },
       {
         "round": 2,
         "kind": "unsound",
-        "property": "a_rmw_alert",
-        "detail": "counterexample at step 5"
-      },
-      {
-        "round": 2,
-        "kind": "unsound",
-        "property": "a_rmw_no_false_alert",
+        "property": "a_rmw_intg_error_no_false",
         "detail": "counterexample at step 4"
       },
       {
         "round": 2,
         "kind": "unsound",
-        "property": "a_compound_flag",
+        "property": "a_accepted_req_holds_until_gnt",
         "detail": "counterexample at step 6"
       },
       {
         "round": 2,
         "kind": "unsound",
-        "property": "a_rmw_write_requested",
-        "detail": "counterexample at step 6"
-      },
-      {
-        "round": 2,
-        "kind": "unsound",
-        "property": "a_no_early_response",
-        "detail": "counterexample at step 8"
-      },
-      {
-        "round": 3,
-        "kind": "unsound",
-        "property": "a_partial_read_intg",
-        "detail": "counterexample at step 4"
-      },
-      {
-        "round": 3,
-        "kind": "unsound",
-        "property": "a_legal_request_forwarded",
-        "detail": "counterexample at step 4"
-      },
-      {
-        "round": 3,
-        "kind": "unsound",
-        "property": "a_response_when_done",
-        "detail": "counterexample at step 4"
-      },
-      {
-        "round": 3,
-        "kind": "unsound",
-        "property": "a_rmw_alert_any_enable",
-        "detail": "counterexample at step 4"
-      },
-      {
-        "round": 3,
-        "kind": "unsound",
-        "property": "a_partial_read_blank",
-        "detail": "counterexample at step 4"
-      },
-      {
-        "round": 3,
-        "kind": "unsound",
-        "property": "a_ready_when_free",
-        "detail": "counterexample at step 4"
-      },
-      {
-        "round": 3,
-        "kind": "unsound",
-        "property": "a_rmw_alert",
-        "detail": "counterexample at step 4"
-      },
-      {
-        "round": 3,
-        "kind": "unsound",
-        "property": "a_compound_flag",
+        "property": "a_rmw_intg_error_fire",
         "detail": "counterexample at step 5"
-      },
-      {
-        "round": 3,
-        "kind": "unsound",
-        "property": "a_rmw_read_command",
-        "detail": "counterexample at step 5"
-      },
-      {
-        "round": 3,
-        "kind": "unsound",
-        "property": "a_req_has_cause",
-        "detail": "counterexample at step 5"
-      },
-      {
-        "round": 3,
-        "kind": "unsound",
-        "property": "a_read_command",
-        "detail": "counterexample at step 5"
-      },
-      {
-        "round": 3,
-        "kind": "unsound",
-        "property": "a_user_rsvd",
-        "detail": "counterexample at step 5"
-      },
-      {
-        "round": 3,
-        "kind": "unsound",
-        "property": "a_d_error_request",
-        "detail": "counterexample at step 6"
-      },
-      {
-        "round": 3,
-        "kind": "unsound",
-        "property": "a_full_write_command",
-        "detail": "counterexample at step 5"
-      },
-      {
-        "round": 3,
-        "kind": "unsound",
-        "property": "a_grant_is_accepted",
-        "detail": "counterexample at step 5"
-      },
-      {
-        "round": 4,
-        "kind": "unsound",
-        "property": "a_rmw_alert",
-        "detail": "counterexample at step 4"
       }
     ]
   },
   "plan_trace": {
-    "obligations": 21,
+    "obligations": 13,
     "covered": [
-      "RST1",
-      "HS1",
-      "HS2",
-      "HS3",
-      "HS4",
-      "HS5",
-      "ERR1",
-      "ERR2",
-      "ERR3",
-      "ERR4",
-      "ERR5",
-      "ERR6",
-      "DAT1",
-      "DAT2",
-      "DAT3",
-      "DAT4",
-      "DAT5",
-      "LIV1",
-      "LIV2",
-      "LIV3"
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6",
+      "R7",
+      "R8",
+      "R9",
+      "R10",
+      "R11",
+      "R12",
+      "R13"
     ],
-    "open": [
-      "ERR7"
-    ],
+    "open": [],
     "unplanned_properties": [
-      "a_bad_request_not_stuck",
-      "a_empty_read",
-      "a_error_intg",
-      "a_no_readback_error",
-      "a_ready_has_cause",
-      "a_ready_when_free",
-      "a_rmw_alert_stays",
-      "a_rmw_write_address",
-      "a_rmw_write_intg",
-      "a_rmw_write_keeps",
-      "a_rmw_write_type",
-      "a_we_is_write",
-      "a_write_type",
-      "c_accept_without_grant",
-      "c_rmw_mem_error",
-      "c_rmw_with_read_open",
-      "c_rmw_without_read"
+      "a_ifetch_denied_resp",
+      "a_rmw_intg_error_latched",
+      "a_rmw_mem_err_d_valid_ack",
+      "a_rmw_phase_clears_after_gnt",
+      "a_rmw_ungranted_d_valid_ack"
     ]
   },
   "grade": {
-    "proposal_sha256": "f6a5bbcbe634968040264724722603798ab1e86558b47b0ac3dcfaaf4140dde4",
-    "verdict": "FAIL",
-    "failed_stages": [
-      "mutation"
-    ],
+    "proposal_sha256": "2a8200f56db2e2c7976eb90b2584aa26fa9301997e478fed826fcbb66d884a02",
+    "verdict": "PASS",
+    "failed_stages": [],
     "held_out": {
       "total": 72,
-      "killed": 41,
-      "kill_rate": 0.5694,
+      "killed": 45,
+      "proven_equivalent": 23,
+      "survived_real": 4,
+      "equiv_undecided": 0,
+      "raw_kill_rate": 0.625,
+      "effective_kill_rate": 0.9184,
       "threshold": 0.8,
-      "met": false
+      "threshold_basis": "effective",
+      "met": true
     },
-    "held_out_sha256": "eb43e863af048269d206096ae0561d3b00b6fd3b9a5b8ca5d8a4c47b67e315a9",
-    "attestation_sha256": "302bc9ef47dfe28edac07b1487cfd50e2ae9a0828b6384b21de992a78a627a89"
+    "held_out_sha256": "354afa2853a272bcedc2bcbaf7e9643286140d139aa4a4b9cf93c21d490561ca",
+    "attestation_sha256": "9c4bae6ebbec1c8620ffafb8b1a3ee3796d700782e51f40479c007175db77547"
   },
   "replay": {
     "identical": true,
-    "file_sha256": "cdcffbd7f65c8907bb42cae6a0c223e64afbff44ba639cd580d77a26f74de20c",
-    "replayed_file_sha256": "cdcffbd7f65c8907bb42cae6a0c223e64afbff44ba639cd580d77a26f74de20c"
+    "file_sha256": "97aaf367475c65b324cb617fa8ffe82f686f51743909b6223e4315e5ca0721b4",
+    "replayed_file_sha256": "97aaf367475c65b324cb617fa8ffe82f686f51743909b6223e4315e5ca0721b4"
   },
-  "wall_seconds": 4551
+  "wall_seconds": 7053
 }

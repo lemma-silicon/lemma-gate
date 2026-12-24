@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
-from . import export, formal, lint, mutate, portability, ports, report, salt, tools
+from . import equivalence, export, formal, lint, mutate, portability, ports, report, salt, tools
 from .config import Config
 
 NOT_RUN = {"status": "NOT_RUN"}
@@ -107,6 +107,7 @@ def run_check(
 def _grade(workspace: formal.Workspace, jobs: int, progress: Callable[[str], None]) -> dict:
     settings = workspace.config.mutation
     bank = build_bank(workspace, jobs)
+    prover = equivalence.Prover(workspace)
     result: dict = {
         "seed": settings.seed,
         "salted": bank.salted,
@@ -115,22 +116,61 @@ def _grade(workspace: formal.Workspace, jobs: int, progress: Callable[[str], Non
         "stillborn": [m.id for m in bank.stillborn],
         "inactive": [m.id for m in bank.inactive],
         "commitments": bank.commitments,
+        "threshold_basis": settings.threshold_basis,
+        "equivalence": describe_equivalence(workspace.config),
     }
     reasons = []
     for name, mutants, threshold in (
         ("tuning", bank.tuning, settings.tuning_threshold),
         ("held_out", bank.held_out, settings.held_out_threshold),
     ):
-        graded = formal.grade(workspace, mutants, jobs)
+        graded = grade_split(prover, workspace, mutants, jobs)
         graded["threshold"] = threshold
+        basis = settings.threshold_basis
         if not mutants:
             reasons.append(f"the {name} split is empty")
-        elif not meets(graded["killed"], graded["total"], threshold):
-            reasons.append(f"{name} kill rate {graded['kill_rate']:.2%} is below {threshold:.2%}")
+        elif not denominator(graded, basis):
+            reasons.append(f"every mutant of the {name} split is equivalent, so nothing was graded")
+        elif not meets(graded["killed"], denominator(graded, basis), threshold):
+            found = graded[f"{basis}_kill_rate"]
+            reasons.append(f"{name} {basis} kill rate {found:.2%} is below {threshold:.2%}")
         result[name] = graded
         label = name.replace("_", "-")
-        progress(f"{label:<12} {graded['killed']}/{graded['total']} killed")
+        progress(
+            f"{label:<12} {graded['killed']}/{graded['total']} killed, "
+            f"{graded['proven_equivalent']} proven equivalent, "
+            f"raw {graded['raw_kill_rate']:.2%}, effective {graded['effective_kill_rate']:.2%}"
+        )
     return {"status": "FAIL" if reasons else "PASS", "reasons": reasons, **result}
+
+
+def grade_split(
+    prover: equivalence.Prover, workspace: formal.Workspace, mutants: list[mutate.Mutant], jobs: int
+) -> dict:
+    """Grade one set of mutants, then classify the survivors if the config asks for it."""
+    graded = formal.grade(workspace, mutants, jobs)
+    if workspace.config.mutation.equivalence:
+        return prover.classify(graded, mutants, jobs)
+    rows = [
+        {**m, "class": equivalence.KILLED if m["outcome"] == "killed" else equivalence.UNDECIDED}
+        for m in graded["mutants"]
+    ]
+    return {**equivalence.summarize(rows), "equivalence_controls": {}, "mutants": rows}
+
+
+def describe_equivalence(config: Config) -> dict:
+    if not config.mutation.equivalence:
+        return {"method": "not run", "assumptions": []}
+    return {
+        "method": equivalence.METHOD,
+        "timeout": config.mutation.equivalence_timeout,
+        "assumptions": equivalence.ASSUMPTIONS,
+    }
+
+
+def denominator(graded: dict, basis: str) -> int:
+    """How many mutants the rate counts. Only a proven equivalent one is ever left out."""
+    return graded["total"] - (graded["proven_equivalent"] if basis == "effective" else 0)
 
 
 def meets(killed: int, total: int, threshold: float) -> bool:

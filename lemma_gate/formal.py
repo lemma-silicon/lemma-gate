@@ -6,15 +6,17 @@ import hashlib
 import shutil
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from pathlib import Path
 
 from . import lowering, ports
 from .config import Config, ConfigError
 from .mutate import Mutant
-from .tools import SbyResult, ToolError, read_slang, run, run_sby
+from .tools import SbyResult, ToolError, proven_outputs, read_slang, run, run_sby
 
 MARKER = ".lemma-gate"
 RESET_ENVIRONMENT = "lemma_reset_env"
+_NO_RESULT = ("TIMEOUT", "UNKNOWN")
 CONVERTED = "lemma_rtl.v"  # the RTL after sv2v, with frontend: verilog
 
 
@@ -30,6 +32,8 @@ class Workspace:
         self.path = path.resolve()
         self.expected_assertions: set[str] = set()
         self.triggers: set[str] = set()
+        self.proven: set[str] = set()  # groups with an unbounded proof, see check_golden
+        self._assertions: dict[str, set[str]] = {}  # of each SVA file
         self._sva: dict[str, str] = {}
         self._create()
         for source in (*config.rtl, *config.headers):
@@ -82,7 +86,8 @@ class Workspace:
         """Lower one SVA file and stage it, replacing a file with the same name."""
         self._sva[name] = text
         lowered = [(n, lowering.lower(t, n)) for n, t in self._sva.items()]
-        self.expected_assertions = {a for _, item in lowered for a in item.assertions}
+        self._assertions = {n: set(item.assertions) for n, item in lowered}
+        self.expected_assertions = set().union(*self._assertions.values())
         self.triggers = {t for _, item in lowered for t in item.triggers}
         for staged, item in lowered:
             self._write(f"src/{staged}", item.text)
@@ -93,6 +98,32 @@ class Workspace:
         self._write(f"proposal/{name}", text)
         return self.path / "proposal" / name
 
+    # ----------------------------------------------------------- Unbounded proofs
+
+    def proof_groups(self) -> dict[str, str]:
+        """{job: SVA file}. Each SVA file gets a proof, so that one cannot slow down another.
+
+        The first job also holds every assertion that is in no SVA file, but in the RTL.
+        """
+        files = [n for n, names in self._assertions.items() if names] or [""]
+        return {"golden_prove" + f"_{k}" * (k > 0): name for k, name in enumerate(files)}
+
+    def in_group(self, job: str, checked: set[str]) -> set[str]:
+        """The assertions of a job, out of all those that BMC has ``checked``."""
+        groups = self.proof_groups()
+        if job != "golden_prove":
+            return self._assertions[groups[job]]
+        others = [self._assertions[f] for j, f in groups.items() if j != job]
+        return (checked | self.expected_assertions) - set().union(*others)
+
+    def proof_scope(self, job: str) -> list[str]:
+        """The commands that leave the assertions of a job, and no other."""
+        groups = self.proof_groups()
+        if job != "golden_prove":
+            return only(self._assertions[groups[job]])
+        others = sorted(set().union(*(self._assertions[f] for j, f in groups.items() if j != job)))
+        return [f"chformal -assert -remove {select(others)}"] if others else []
+
     # ------------------------------------------------------------------- Jobs
 
     def _script(self) -> list[str]:
@@ -101,8 +132,10 @@ class Workspace:
         words += self.job_sources()
         return [*" ".join(words).split("; "), f"prep -top {config.top}"]
 
-    def job_sources(self) -> list[str]:
+    def job_sources(self, sva: bool = True) -> list[str]:
         """The sources of a job, in the order in which they are read."""
+        if not sva:
+            return list(self._rtl)
         reset = [f"{RESET_ENVIRONMENT}.sv"] if self.config.reset else []
         return [*self._rtl, *self._sva, *reset]
 
@@ -118,16 +151,25 @@ class Workspace:
             files[mutant.file] = f"mutants/{mutant.id}.sv"
         return list(files.items())
 
-    def write_job(self, job: str, mode: str, engine: str, mutant: Mutant | None = None) -> None:
+    def write_job(
+        self,
+        job: str,
+        mode: str,
+        engine: str,
+        mutant: Mutant | None = None,
+        extra: Iterable[str] = (),
+        timeout: int = 0,
+    ) -> None:
         config = self.config
+        timeout = timeout or (config.mutation if mutant else config.formal).timeout
         options = [f"mode {mode}"]
         if mode != "prove" or "smtbmc" in engine:
             options.append(f"depth {config.formal.depth}")
-        options.append(f"timeout {config.mutation.timeout if mutant else config.formal.timeout}")
+        options.append(f"timeout {timeout}")
         sections = {
             "options": options,
             "engines": [engine],
-            "script": self._script(),
+            "script": [*self._script(), *extra],
             "files": [f"{name} {path}" for name, path in self.job_files(mutant)],
         }
         self.write_sections(job, sections)
@@ -203,30 +245,108 @@ bind {config.top} {RESET_ENVIRONMENT} u_{RESET_ENVIRONMENT} (
 # -------------------------------------------------------------------- Golden RTL
 
 
-def check_golden(workspace: Workspace, jobs: int) -> dict:
-    """Soundness (BMC and an unbounded proof) and non-vacuity of the golden RTL."""
+def check_golden(workspace: Workspace, jobs: int, proposal: str = "") -> dict:
+    """Soundness (BMC and an unbounded proof) and non-vacuity of the golden RTL.
+
+    ``proposal`` is for an agent session: the SVA file that changes from call to call. It
+    gets less time, so that a hard assertion is found early. The proofs of the other
+    files are kept, because a proposal can neither assume nor drive anything.
+    """
     formal = workspace.config.formal
-    engines = {
-        "bmc": formal.bmc_engine,
-        "prove": formal.prove_engine,
-        "cover": formal.cover_engine,
-    }
-    for mode, engine in engines.items():
-        workspace.write_job(f"golden_{mode}", mode, engine)
+    groups = workspace.proof_groups()
+    if proposal:
+        groups = {job: file for job, file in groups.items() if job not in workspace.proven}
+    short = {job for job, file in groups.items() if proposal and file == proposal}
+    workspace.write_job("golden_bmc", "bmc", formal.bmc_engine)
+    workspace.write_job("golden_cover", "cover", formal.cover_engine)
+    for job in groups:
+        limit = first_limit(formal.timeout) if job in short else 0
+        workspace.write_job(
+            job, "prove", formal.prove_engine, extra=workspace.proof_scope(job), timeout=limit
+        )
+    names = ["golden_bmc", "golden_cover", *groups]
     with ThreadPoolExecutor(jobs) as pool:
-        runs = pool.map(lambda mode: run_sby(f"golden_{mode}", workspace.path), engines)
-        results = dict(zip(engines, runs, strict=True))
+        runs = pool.map(lambda job: run_sby(job, workspace.path), names)
+        bmc, cover, *proofs = runs
+    results = dict(zip(groups, proofs, strict=True))
+    unproven: list[str] = []
+    if bmc.status == "PASS" and {r.status for r in proofs} <= {"PASS", *_NO_RESULT}:
+        for job, result in results.items():
+            if result.status == "PASS":
+                continue
+            left = prove_open(workspace, job, set(bmc.assertions), jobs, job not in short)
+            unproven += left
+            if not left:
+                results[job] = replace(result, status="PASS", message="")
+    workspace.proven |= {job for job, r in results.items() if r.status == "PASS"} - short
+    soundness = judge_soundness(
+        bmc, merge(list(results.values())), workspace.expected_assertions, sorted(unproven)
+    )
     return {
-        "soundness": judge_soundness(
-            results["bmc"], results["prove"], workspace.expected_assertions
-        ),
-        "non_vacuity": judge_vacuity(
-            results["cover"], workspace.triggers, set(formal.required_covers)
-        ),
+        "soundness": {**soundness, "proof_jobs": list(groups)},
+        "non_vacuity": judge_vacuity(cover, workspace.triggers, set(formal.required_covers)),
     }
 
 
-def judge_soundness(bmc: SbyResult, prove: SbyResult, expected: set[str]) -> dict:
+def merge(proofs: list[SbyResult]) -> SbyResult:
+    """One result for proofs that cover the assertions together. It is the worst of them."""
+    order = ("ERROR", "FAIL", *_NO_RESULT, "PASS")
+    worst = min(proofs, key=lambda r: order.index(r.status) if r.status in order else -1)
+    return replace(worst, failures=tuple(f for r in proofs for f in r.failures))
+
+
+def prove_open(
+    workspace: Workspace, group: str, checked: set[str], jobs: int, thorough: bool
+) -> list[str]:
+    """Go on after the proof of a group that did not end. Return what stays open.
+
+    One hard assertion stops the proof of all of them. The group is the conjunction of
+    its assertions, so separate unbounded proofs show the same. An assertion that the
+    first proof settled is done. Each other one is tried alone for a short time. If
+    ``thorough``, those that are left are tried together, as some are easier that way.
+    """
+    formal = workspace.config.formal
+
+    def prove(job: str, some: list[str], limit: int) -> set[str]:
+        workspace.write_job(job, "prove", formal.prove_engine, extra=only(some), timeout=limit)
+        if run_sby(job, workspace.path).status == "PASS":
+            return set(some)
+        return proven_outputs(workspace.path / job) & set(some)
+
+    left = sorted(workspace.in_group(group, checked) - proven_outputs(workspace.path / group))
+    with ThreadPoolExecutor(jobs) as pool:
+        found = pool.map(
+            lambda k: prove(f"{group}_alone_{k}", [left[k]], first_limit(formal.timeout)),
+            range(len(left)),
+        )
+        left = sorted(set(left) - set().union(*found))
+    if len(left) > 1 and thorough:
+        left = sorted(set(left) - prove(f"{group}_rest", left, formal.timeout))
+    return left
+
+
+def only(names: Iterable[str]) -> list[str]:
+    """Remove every other assertion. These must be there: a proof of nothing passes."""
+    names = sorted(names)
+    own = select(names)
+    return [
+        f"select -assert-min {len(names)} {own}",
+        f"chformal -assert -remove */t:$check {own} %d",
+    ]
+
+
+def select(names: list[str]) -> str:
+    """The Yosys selection of these properties, in the top module or in an instance."""
+    return " ".join(f"*/c:{n} */c:*.{n} %u" + " %u" * (k > 0) for k, n in enumerate(names))
+
+
+def first_limit(timeout: int) -> int:
+    return max(30, timeout // 4)
+
+
+def judge_soundness(
+    bmc: SbyResult, prove: SbyResult, expected: set[str], unproven: Iterable[str] = ()
+) -> dict:
     """PASS only if every written assertion was elaborated, checked and proven."""
     missing = sorted(expected - set(bmc.assertions))
     reasons = []
@@ -238,12 +358,15 @@ def judge_soundness(bmc: SbyResult, prove: SbyResult, expected: set[str]) -> dic
         if result.status != "PASS":
             detail = ", ".join(f"{f.assertion} at step {f.step}" for f in result.failures)
             reasons.append(f"{mode}: {result.status} {detail or result.message}".strip())
+    if unproven:
+        reasons.append("no unbounded proof: " + ", ".join(unproven))
     return {
         "status": "FAIL" if reasons else "PASS",
         "reasons": reasons,
         "bmc": bmc.status,
         "prove": prove.status,
         "assertions": list(bmc.assertions),
+        "unproven": list(unproven),
         "failures": [
             {"mode": mode, "assertion": f.assertion, "location": f.location, "step": f.step}
             for mode, result in (("bmc", bmc), ("prove", prove))
@@ -348,10 +471,4 @@ def grade(workspace: Workspace, mutants: Iterable[Mutant], jobs: int) -> dict:
         results = list(pool.map(one, mutants))
     if results and all(r["engine_status"] == "ERROR" for r in results):
         raise ToolError("every mutant run ended in a tool error; see mutants/*/logfile.txt")
-    killed = sum(r["outcome"] == "killed" for r in results)
-    return {
-        "total": len(results),
-        "killed": killed,
-        "kill_rate": round(killed / len(results), 4) if results else 0.0,
-        "mutants": results,
-    }
+    return {"mutants": results}
