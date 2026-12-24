@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 from . import __version__, equivalence
@@ -63,6 +64,21 @@ def cross_host_digest(attestation: dict) -> str:
             del mutant["killed_by"]
     body["tools"] = {k: without_build_host(v) for k, v in attestation["tools"].items()}
     return digest(body)
+
+
+def text(attestation: dict) -> str:
+    """The content of attestation.json."""
+    return json.dumps(attestation, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def as_version(attestation: dict, version: str) -> dict:
+    """The attestation as an earlier or later lemma-gate with the same result writes it.
+
+    For a comparison with a recorded attestation. Only the version of lemma-gate itself and
+    the digest over the file are replaced.
+    """
+    body = {**attestation, "tools": {**attestation["tools"], "lemma-gate": version}}
+    return {**body, DIGEST: digest(body)}
 
 
 def describe_source(config: Config, extra_sva: dict[str, str]) -> dict:
@@ -124,6 +140,10 @@ def build(
         "limits": LIMITS,
         "replay": _replay(config, stages),
     }
+    if config.formal.history_registers:
+        attestation["settings"]["history_registers"] = True
+    if config.agent:
+        attestation["agent"] = {**asdict(config.agent), "witness_mode": config.witness_mode}
     if IMAGE_RECORD.is_file():
         attestation["container"] = json.loads(IMAGE_RECORD.read_text(encoding="utf-8"))
     attestation[DIGEST] = digest(attestation)
@@ -155,8 +175,8 @@ def _replay(config: Config, stages: dict) -> list[dict]:
 
 
 def write(directory: Path, attestation: dict) -> None:
-    text = json.dumps(attestation, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-    for name, content in (("attestation.json", text), ("REPORT.md", render(attestation))):
+    files = {"attestation.json": text(attestation), "REPORT.md": render(attestation)}
+    for name, content in files.items():
         (directory / name).write_text(guard(content, name), encoding="utf-8")
 
 
@@ -223,6 +243,9 @@ def render(attestation: dict) -> str:
             *(f"- Assumes: {a}." for a in mutation["equivalence"]["assumptions"]),
         ]
 
+    if agent := attestation.get("agent"):
+        lines += ["", "## Author of the assertions, as named in the config", ""]
+        lines += _table(("Setting", "Value"), sorted(agent.items()))
     lines += ["", "## Assumptions", ""]
     lines += [f"- {a}" for a in attestation["settings"]["generated_assumptions"]] or [
         "- None added by lemma-gate."

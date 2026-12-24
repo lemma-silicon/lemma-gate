@@ -18,6 +18,7 @@ from lemma_gate.config import load
 from lemma_gate.salt import SALT_VARIABLE, SaltError
 
 SECRET = "0123456789abcdef-secret"
+PINNED = "claude-opus-5-6"
 SPEC = "# Slot\nA one-entry buffer. in_ready is high exactly when the slot is empty.\n"
 BASE = f"c_base: cover property ({AT} out_valid);"
 PLAN = {
@@ -135,21 +136,22 @@ def test_anthropic_keeps_whole_answers_and_refuses_partial_ones():
         def get_final_message(self):
             content = [SimpleNamespace(type="thinking"), SimpleNamespace(type="text", text="hi")]
             reason = "end_turn" if len(calls) < 3 else "max_tokens"
-            return SimpleNamespace(content=content, stop_reason=reason)
+            return SimpleNamespace(content=content, stop_reason=reason, model=PINNED)
 
-    messages = SimpleNamespace(stream=Stream)
-    client = SimpleNamespace(beta=SimpleNamespace(messages=messages))
+    client = SimpleNamespace(messages=SimpleNamespace(stream=Stream))
     provider = providers.Anthropic("system", client=client)
     assert provider.send("one") == "hi" and provider.send("two") == "hi"
     assert [m["role"] for m in calls[1]["messages"]] == ["user", "assistant", "user"]
     assert [b.type for b in calls[1]["messages"][1]["content"]] == ["thinking", "text"]
+    assert "fallbacks" not in calls[0] and calls[0]["model"] == PINNED
     with pytest.raises(providers.ProviderError, match="max_tokens"):
         provider.send("three")
 
 
 def test_openai_compatible_request_and_errors(monkeypatch):
     sent = []
-    reply = {"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]}
+    choice = {"message": {"content": "ok"}, "finish_reason": "stop"}
+    reply = {"model": "local", "choices": [choice]}
 
     def urlopen(request, timeout):
         sent.append((request.full_url, request.headers, json.loads(request.data)))

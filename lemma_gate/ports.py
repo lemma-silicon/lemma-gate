@@ -128,6 +128,20 @@ def stub(source: str, top: str) -> str:
     return "`default_nettype none\n" + "".join(out) + ";\nendmodule\n`default_nettype wire\n"
 
 
+def write_stub(config: Config, directory: Path) -> str:
+    """Write the stub of the top module. Return its path from ``directory``/src."""
+    target = directory / "ports" / f"{config.top}_ports.sv"
+    target.parent.mkdir(exist_ok=True)
+    source = top_source(config).read_text(encoding="utf-8")
+    target.write_text(stub(source, config.top), encoding="utf-8")
+    return f"../ports/{target.name}"
+
+
+def packages(config: Config) -> list[str]:
+    """The names of the RTL files that hold only packages."""
+    return [config.name(p) for p in config.rtl if is_package_file(p.read_text(encoding="utf-8"))]
+
+
 def screen(sva: dict[str, str], top: str, rtl_modules: set[str]) -> list[str]:
     """Find what the stub cannot show: hidden text, other targets, copies of the RTL."""
     problems = []
@@ -165,15 +179,11 @@ def check(config: Config, sva: dict[str, str], directory: Path) -> dict:
 
     ``directory`` is a workspace whose ``src`` holds the staged sources.
     """
-    texts = {p: p.read_text(encoding="utf-8") for p in config.rtl}
-    modules = {name for text in texts.values() for name in declared_modules(text)}
+    texts = [p.read_text(encoding="utf-8") for p in config.rtl]
+    modules = {name for text in texts for name in declared_modules(text)}
     problems = screen(sva, config.top, modules)
-    packages = [config.name(p) for p, text in texts.items() if is_package_file(text)]
-    name = f"{config.top}_ports.sv"
-    target = directory / "ports" / name
-    target.parent.mkdir(exist_ok=True)
-    target.write_text(stub(texts[top_source(config)], config.top), encoding="utf-8")
-    script = [*read_slang(), "--top", config.top, *arguments(config), *packages, f"../ports/{name}"]
+    script = [*read_slang(), "--top", config.top, *arguments(config)]
+    script += [*packages(config), write_stub(config, directory)]
     code, output = run(
         ["yosys", "-q", "-p", " ".join([*script, *sva])], directory / "src", timeout=120
     )

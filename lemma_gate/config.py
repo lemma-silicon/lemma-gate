@@ -34,6 +34,9 @@ class Formal:
     prove_engine: str = "abc pdr"
     cover_engine: str = "smtbmc z3"
     required_covers: tuple[str, ...] = ()
+    # Add a one-cycle history register for each register to the copy that is proven. See
+    # history.py. It helps with checkers that follow the design one cycle later.
+    history_registers: bool = False
 
 
 @dataclass(frozen=True)
@@ -48,13 +51,30 @@ class Mutation:
     # without them ("effective") or with them ("raw"). Both rates are reported.
     equivalence: bool = True
     equivalence_timeout: int = 300
+    equivalence_engine: str = "abc pdr"
     threshold_basis: str = "effective"
     # The RTL files to mutate. Empty: all of them. Limit this to the block under
     # test when the list holds packages and library cells.
     targets: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class Agent:
+    """Who may write the assertions: one model, named here before the run."""
+
+    provider: str = ""
+    model: str = ""
+    effort: str = "high"
+    max_rounds: int = 4
+    # There is no fallback to another model. The setting exists so that a config can say so.
+    allow_model_fallback: bool = False
+
+
 FRONTENDS = ("slang", "verilog")
+PROVIDERS = ("anthropic", "openai", "claude-cli")
+EFFORTS = ("high", "xhigh", "max")
+# What an agent is shown of a surviving mutant: how the ports differ, and nothing else.
+WITNESS_MODES = ("port_miter_only",)
 BASES = ("effective", "raw")
 
 
@@ -71,9 +91,11 @@ class Config:
     parameters: dict[str, str] = field(default_factory=dict)
     frontend: str = "slang"
     port_only_sva: bool = False
+    witness_mode: str = WITNESS_MODES[0]
     lint: Lint = Lint()
     formal: Formal = Formal()
     mutation: Mutation = Mutation()
+    agent: Agent | None = None
 
     @property
     def inputs(self) -> tuple[Path, ...]:
@@ -126,6 +148,9 @@ def load(path: str | Path) -> Config:
     port_only = raw.get("port_only_sva", False)
     if not isinstance(port_only, bool):
         raise ConfigError("'port_only_sva' must be true or false")
+    witness_mode = raw.get("witness_mode", WITNESS_MODES[0])
+    if witness_mode not in WITNESS_MODES:
+        raise ConfigError(f"'witness_mode' must be one of: {', '.join(WITNESS_MODES)}")
 
     config = Config(
         path=path,
@@ -133,15 +158,17 @@ def load(path: str | Path) -> Config:
         clock=clock,
         reset=reset,
         rtl=_files(raw, "rtl", path.parent, required=True),
-        sva=_files(raw, "sva", path.parent, required=True),
+        sva=_files(raw, "sva", path.parent, required="sva" not in raw),
         headers=_files(raw, "headers", path.parent, required=False),
         defines=_names(raw, "defines", r"[\w']*"),
         parameters=_names(raw, "parameters", r"[\w']+"),
         frontend=frontend,
         port_only_sva=port_only,
+        witness_mode=witness_mode,
         lint=_section(raw, "lint", Lint),
         formal=_section(raw, "formal", Formal),
         mutation=_section(raw, "mutation", Mutation),
+        agent=_section(raw, "agent", Agent) if raw.get("agent") is not None else None,
     )
     _check_ranges(config)
     return config
@@ -213,7 +240,9 @@ def _section(raw: dict, key: str, cls: type) -> Any:
         elif kind == "bool":
             ok = isinstance(value, bool)
         else:
-            ok = isinstance(value, str) and re.fullmatch(r"[\w .=-]+", value) is not None
+            # An engine can be a list of ABC commands. A model name can hold a slash or a colon.
+            pattern = r"[\w./:-]+" if cls is Agent else r"[\w .=;-]+"
+            ok = isinstance(value, str) and re.fullmatch(pattern, value) is not None
         if not ok:
             raise ConfigError(f"'{key}.{f.name}' has an invalid value: {value!r}")
         clean[f.name] = value
@@ -234,6 +263,8 @@ def _check_ranges(config: Config) -> None:
     ):
         if value < 1:
             raise ConfigError(f"'{name}' must be at least 1")
+    if config.agent:
+        _check_agent(config.agent)
     for target in m.targets:
         if (config.path.parent / target).resolve() not in config.rtl:
             raise ConfigError(f"'mutation.targets': {target} is not in 'rtl'")
@@ -249,3 +280,16 @@ def _check_ranges(config: Config) -> None:
     ):
         if not 0 <= value <= 1:
             raise ConfigError(f"'{name}' must be from 0 to 1")
+
+
+def _check_agent(agent: Agent) -> None:
+    if agent.allow_model_fallback:
+        raise ConfigError("'agent.allow_model_fallback' must be false: a run has one model")
+    if agent.provider not in PROVIDERS:
+        raise ConfigError(f"'agent.provider' must be one of: {', '.join(PROVIDERS)}")
+    if not agent.model:
+        raise ConfigError("'agent.model' must name the model exactly")
+    if agent.effort not in EFFORTS:
+        raise ConfigError(f"'agent.effort' must be one of: {', '.join(EFFORTS)}")
+    if not 1 <= agent.max_rounds <= 4:
+        raise ConfigError("'agent.max_rounds' must be from 1 to 4")

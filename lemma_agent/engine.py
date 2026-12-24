@@ -1,9 +1,12 @@
 """Plan, write, refine, seal, replay.
 
 The model only writes text. Every judgement is made by lemma-gate. During
-refinement the model sees traces, dead covers and surviving tuning mutants. The
-held-out mutants are graded once, after the last round, and the result is not
-sent back.
+refinement the model sees traces of the ports, dead covers, and how each surviving
+tuning mutant differs from the design at the ports. The held-out mutants are graded
+once, after the last round, and the result is not sent back.
+
+A run has one model. If it cannot answer, or if memory runs out, the run stops with
+its state in checkpoint.json and goes on later with the same model.
 """
 
 from __future__ import annotations
@@ -25,12 +28,14 @@ from lemma_gate.agent_api import PROPOSAL, AgentSession
 from lemma_gate.config import Config, load
 from lemma_gate.lowering import TRIGGER_PREFIX
 from lemma_gate.salt import SALT_VARIABLE, guard
+from lemma_gate.witness import LeakGuard
 
-from . import context, plan, prompts, sva
-from .providers import Provider, sha
+from . import checkpoint, context, plan, preregistration, prompts, sva
+from .providers import Provider, ProviderUnavailable, sha
 
 MAX_ROUNDS = 4
 MAX_PRUNING = 12
+PLAN_CORRECTIONS = 2
 KINDS = (
     ("not_port_only", ("seen from the ports only", "reaches into", "instantiates",
                        "does not attach", "port list")),
@@ -44,12 +49,32 @@ class AgentError(RuntimeError):
     """The loop ended without a suite that can be sealed."""
 
 
+class Interrupted(RuntimeError):
+    """The model or the memory was not there. The run can go on from its checkpoint."""
+
+
 @dataclass
 class Record:
     """What happened, for evidence.json."""
 
     rejections: list[dict] = field(default_factory=list)
     rounds: list[dict] = field(default_factory=list)
+    registered: dict[str, str] | None = None
+
+    def finish(self, turn: int, feedback: dict, written: str, kept: str) -> dict:
+        """One row of the progression. ``kept`` is what the tools left of ``written``."""
+        kinds = [r["kind"] for r in self.rejections if r["round"] == turn]
+        score, left = feedback["tuning"], sva.kinds(kept) if feedback["tuning"] else {}
+        self.rounds.append({
+            "round": turn,
+            "properties": len(left),
+            "properties_written": len(sva.labels(written)),
+            "assertions_proven": sum(kind == "assert" for kind in left.values()),
+            "covers_reached": sum(kind == "cover" for kind in left.values()),
+            "rejected": {kind: kinds.count(kind) for kind in sorted(set(kinds))},
+            "tuning": score,
+        })  # fmt: skip
+        return self.rounds[-1]
 
     def reject(self, turn: int, kind: str, name: str, detail: str) -> None:
         self.rejections.append({"round": turn, "kind": kind, "property": name, "detail": detail})
@@ -82,72 +107,168 @@ def run(
     rounds: int = MAX_ROUNDS,
     allow_public_split: bool = False,
     progress: Callable[[str], None] = lambda _: None,
+    registered: Path | None = None,
+    resume: bool = False,
 ) -> dict:
+    """``registered`` is a committed PREREGISTRATION.json that must describe this run."""
     if not 1 <= rounds <= MAX_ROUNDS:
         raise AgentError(f"rounds must be from 1 to {MAX_ROUNDS}")
     if not os.environ.get(SALT_VARIABLE) and not allow_public_split:
         raise AgentError(f"set {SALT_VARIABLE} to a random secret, so that the split is hidden")
     if not config.port_only_sva:
         raise AgentError("the config must set port_only_sva: true")
-    if out.exists() and any(out.iterdir()):
-        raise AgentError(f"{out} is not empty")
+    if out.exists() and any(out.iterdir()) and not resume:
+        raise AgentError(f"{out} is not empty; go on with --resume or name a new directory")
     started = time.monotonic()
+    shown = context.build(config, specs, interfaces)
+    guard(shown.text, "the model")
+    identity = {
+        "provider": provider.name,
+        "model": provider.model,
+        "rounds": rounds,
+        "config_sha256": sha(config.path.read_text(encoding="utf-8")),
+        "context_sha256": sha(shown.text),
+        "preregistration_sha256": sha(registered.read_text("utf-8")) if registered else None,
+    }
+    path = out / checkpoint.NAME
+    if resume:
+        saved = checkpoint.Checkpoint.resume(path, identity)
+        progress(f"resumed      {len(saved.data['rounds'])} rounds are done")
+    else:
+        saved = checkpoint.Checkpoint(path, identity)
     (out / "transcript").mkdir(parents=True, exist_ok=True)
-    turns: list[dict] = []
+    try:
+        return _run(
+            config, specs, interfaces, provider, out, jobs, rounds, progress, registered,
+            saved, shown, started,
+        )  # fmt: skip
+    except (ProviderUnavailable, MemoryError) as error:
+        reason = f"{type(error).__name__}: {error}"
+        saved.data["interruptions"].append({"after_turn": len(saved.data["turns"]),
+                                            "reason": reason})  # fmt: skip
+        saved.save()
+        raise Interrupted(f"{reason}. {path} is saved; run again with --resume") from error
+
+
+def _run(
+    config: Config,
+    specs: list[Path],
+    interfaces: list[Path],
+    provider: Provider,
+    out: Path,
+    jobs: int,
+    rounds: int,
+    progress: Callable[[str], None],
+    registered: Path | None,
+    saved: checkpoint.Checkpoint,
+    shown: context.Context,
+    started: float,
+) -> dict:
+    state, leaks = saved.data, LeakGuard(config)
+    provider.restore([(t["prompt"], t["answer"]) for t in state["turns"]])
+    asked = 0
 
     def ask(prompt: str) -> str:
+        """The answer to a prompt: from the checkpoint if it is there, else from the model."""
+        nonlocal asked
+        turns, number = state["turns"], asked
+        asked += 1
+        if number < len(turns):
+            if turns[number]["prompt"] != prompt:
+                raise AgentError(f"prompt {number} is not the one in {saved.path}")
+            return turns[number]["answer"]
         guard(prompt, "the model")
+        if number:  # The first prompt holds the specification, see context.build.
+            public = " ".join([shown.text, *(t["answer"] for t in turns)])
+            leaks.text(prompt, set(re.findall(r"[A-Za-z_]\w*", public)))
         answer = provider.send(prompt)
-        base = out / "transcript" / f"{len(turns):02d}"
+        turns.append({"prompt": prompt, "answer": answer, "receipt": dict(provider.receipt)})
+        saved.save()
+        base = out / "transcript" / f"{number:02d}"
         base.with_suffix(".prompt.md").write_text(prompt, encoding="utf-8")
         base.with_suffix(".response.md").write_text(answer, encoding="utf-8")
-        turns.append({"prompt_sha256": sha(prompt), "response_sha256": sha(answer)})
+        progress(f"answer {number:02d}    model {provider.receipt.get('model', provider.model)}, "
+                 f"prompt sha256 {sha(prompt)}")  # fmt: skip
         return answer
-
-    # Stage 1. Only the specification and the ports.
-    shown = context.build(config, specs, interfaces)
-    answer = ask(prompts.PLAN.format(
-        context=shown.text, top=config.top, categories=", ".join(plan.CATEGORIES),
-        required=", ".join(sorted(plan.REQUIRED)),
-    ))  # fmt: skip
-    agreed = plan.parse(answer)
-    _write(out / "verif_plan.json", agreed)
-    progress(f"plan         {len(agreed['obligations'])} obligations")
 
     with tempfile.TemporaryDirectory(prefix="lemma-agent-") as scratch:
         staged = load(stage_inputs(config, Path(scratch) / "bundle"))
         session = AgentSession(staged, Path(scratch) / "session", jobs)
+        if state["commitments"] not in (None, session.commitments):
+            raise AgentError("the mutants are not those of the interrupted run; check the salt")
+        state["commitments"] = session.commitments
         record = Record()
+        if registered:
+            current = preregistration.contract(config, specs, interfaces, session.commitments, "")
+            record.registered = preregistration.check(registered, current)
+            progress(f"registered   {registered.name} in commit {record.registered['commit']}")
+
+        # Round 0. The suite is still empty, or it holds the given assertions only.
+        session.recall(state["verdicts"])
+        if state["baseline"] is None:
+            state["baseline"] = session.baseline()
+            state["verdicts"] = session.verdicts
+            saved.save()
+        if state["baseline"]:
+            progress(f"round 0      tuning {_percent(state['baseline'])}, no assertions")
+
+        # Stage 1. Only the specification and the ports.
+        agreed = _plan(ask, shown, config)
+        _write(out / "verif_plan.json", agreed)
+        progress(f"plan         {len(agreed['obligations'])} obligations")
 
         # Stages 2 and 3.
         best: tuple[int, str] | None = None
-        prompt = prompts.WRITE.format(top=config.top, clock=config.clock)
+        prompt = prompts.WRITE.format(
+            top=config.top, clock=config.clock, depth=config.formal.depth,
+            given=prompts.WRITE_GIVEN if config.sva else "",
+        )  # fmt: skip
         for turn in range(1, rounds + 1):
-            text = sva.extract(ask(prompt))
-            feedback, text = _round(session, text, turn, record)
-            score = feedback["tuning"]
-            record.rounds.append({"round": turn, "tuning": score, "properties": len(
-                sva.labels(text))})  # fmt: skip
+            if state["final"] is not None and turn > len(state["rounds"]):
+                break
+            written = sva.extract(ask(prompt))
+            if turn > len(state["rounds"]):
+                before = len(record.rejections)
+                feedback, text = _round(session, written, turn, record)
+                state["rounds"].append({
+                    "feedback": feedback, "text": text,
+                    "rejections": record.rejections[before:],
+                })  # fmt: skip
+                state["verdicts"] = session.verdicts
+                saved.save()
+            else:
+                done = state["rounds"][turn - 1]
+                feedback, text = done["feedback"], done["text"]
+                record.rejections += done["rejections"]
+            row = record.finish(turn, feedback, written, text)
             _write(out / f"round_{turn}.json", feedback)
-            shown_score = f"{score['killed']}/{score['total']}" if score else "not graded"
-            progress(f"round {turn}      tuning {shown_score}, rejected {record.counts()}")
+            score = feedback["tuning"]
+            progress(f"round {turn}      tuning {_percent(score)}, {row['assertions_proven']} "
+                     f"assertions, rejected {row['rejected']}")  # fmt: skip
             if score and (best is None or score["killed"] >= best[0]):
                 best = (score["killed"], text)
-            if score and not feedback["surviving_mutants"]:
+            if (
+                score
+                and score["met"]
+                and score["killed"] + score["proven_equivalent"] == (score["total"])
+            ):
                 break
             prompt = prompts.REVISE.format(
-                round=turn, rounds=rounds, feedback=json.dumps(feedback, indent=1)
+                round=turn, rounds=rounds, feedback=json.dumps(for_prompt(feedback), indent=1)
             )
         if best is None:
             raise AgentError("no round gave a sound and non-vacuous suite; nothing was sealed")
 
-        # Stage 4. One grade, then a replay from the bundle alone.
-        final = best[1]
+        # Stage 4. One grade, then a replay from the bundle alone. The suite is fixed first, so
+        # an interruption cannot give it another round.
+        final = state["final"] = best[1]
+        saved.save()
         session.handle({"method": "propose_sva", "params": {"sva": final}})
         grade = session.handle({"method": "seal_held_out_grade", "params": {}})
-        progress(f"sealed       {grade['verdict']}, held-out {grade['held_out']}")
-        sealed = Path(scratch) / "session" / "sealed"
-        bundle = out / "bundle"
+        progress(f"sealed       {grade['verdict']}, held-out {_percent(grade['held_out'])}")
+        sealed, bundle = Path(scratch) / "session" / "sealed", out / "bundle"
+        for folder in (bundle, out / "export"):
+            shutil.rmtree(folder, ignore_errors=True)  # of an interrupted run
         shutil.copytree(Path(scratch) / "bundle", bundle)
         (bundle / PROPOSAL).write_text(final, encoding="utf-8")
         shutil.copytree(sealed / "export", out / "export")
@@ -158,26 +279,73 @@ def run(
     progress(f"replay       {'identical' if replayed['identical'] else 'DIFFERENT'}")
 
     evidence = {
-        "schema": "lemma-agent/evidence/v1",
-        "provider": {"name": provider.name, "model": provider.model},
+        "schema": "lemma-agent/evidence/v2",
+        "provider": {
+            "name": provider.name, "model": provider.model, "allow_model_fallback": False,
+        },
+        "preregistration": record.registered,
+        "lemma_gate_source_sha256": preregistration.source_sha256(),
         "blind_context_sha256": shown.sources,
         "config": config_name,
-        "turns": turns,
+        "commitments": state["commitments"],
+        "turns": [
+            {**t["receipt"], "prompt_sha256": sha(t["prompt"]), "response_sha256": sha(t["answer"])}
+            for t in state["turns"]
+        ],
+        "interruptions": state["interruptions"],
+        "baseline": state["baseline"],
         "rounds": record.rounds,
         "rejected_by_lemma_gate": {"counts": record.counts(), "list": record.rejections},
         "plan_trace": plan.trace(agreed, sva.labels(final)),
+        "suite_sha256": sha(final),
         "grade": grade,
         "replay": replayed,
         "wall_seconds": round(time.monotonic() - started),
-    }
+    }  # fmt: skip
     _write(out / "evidence.json", evidence)
     return evidence
+
+
+def _plan(ask: Callable[[str], str], shown: context.Context, config: Config) -> dict:
+    """The plan. If it does not have the agreed form, the model may correct it."""
+    answer = ask(prompts.PLAN.format(
+        context=shown.text, top=config.top, categories=", ".join(plan.CATEGORIES),
+        required=", ".join(sorted(plan.REQUIRED)),
+        given=prompts.PLAN_GIVEN if config.sva else prompts.PLAN_EMPTY,
+    ))  # fmt: skip
+    for _ in range(PLAN_CORRECTIONS):
+        try:
+            return plan.parse(answer)
+        except plan.PlanError as error:
+            answer = ask(prompts.PLAN_AGAIN.format(problem=error))
+    return plan.parse(answer)
+
+
+def for_prompt(feedback: dict) -> dict:
+    """The feedback in fewer words: one text for each signal, and no port twice."""
+
+    def signals(shown: dict[str, list[str]]) -> dict[str, str]:
+        ports = {re.split(r"[.\[]", name)[0] for name in shown}
+        # A checker has its own copy of each port that it is bound to: "u_checker.port".
+        copies = {name for name in shown if "." in name and name.split(".", 1)[1] in ports}
+        return {name: " ".join(shown[name]) for name in shown if name not in copies}
+
+    unsound = [{**f, "signals": signals(f["signals"])} for f in feedback["unsound"]]
+    return {key: value for key, value in {**feedback, "unsound": unsound}.items() if value}
+
+
+def _percent(score: dict | None) -> str:
+    if not score:
+        return "not graded"
+    return (f"{score['killed']}/{score['total']}, raw {score['raw_kill_rate']:.1%}, "
+            f"effective {score['effective_kill_rate']:.1%}")  # fmt: skip
 
 
 def _round(session: AgentSession, text: str, turn: int, record: Record) -> tuple[dict, str]:
     """Judge one proposal. Remove what the tools reject, then grade the rest."""
     feedback: dict = {"rejected_text": [], "unsound": [], "unproven": [], "vacuous": [],
-                      "reasons": [], "tuning": None, "surviving_mutants": []}  # fmt: skip
+                      "reasons": [], "tuning": None, "surviving_mutants": [],
+                      "mutants_without_witness": 0}  # fmt: skip
     if not text:
         feedback["rejected_text"] = ["the answer has no ```systemverilog block"]
         record.reject(turn, "no_sva", "", feedback["rejected_text"][0])
@@ -194,7 +362,8 @@ def _round(session: AgentSession, text: str, turn: int, record: Record) -> tuple
         feedback["reasons"] = detail["reasons"]
         if result["sound"] and result["non_vacuous"]:
             feedback["tuning"] = result["tuning"]
-            feedback["surviving_mutants"] = detail["surviving_mutants"]
+            for key in ("surviving_mutants", "mutants_without_witness"):
+                feedback[key] = detail[key]
             return feedback, text
         own = sva.labels(text)
         unsound = {f["assertion"] for f in detail["failed_assertions"]} & own
@@ -212,7 +381,9 @@ def _round(session: AgentSession, text: str, turn: int, record: Record) -> tuple
             feedback["unproven"].append(name)
             record.reject(turn, "unproven", name, "no unbounded proof in the time limit")
         if not unsound | dead | hard:
-            return feedback, text  # for example a timeout of the covers
+            for reason in detail["reasons"]:  # for example a timeout of the covers
+                record.reject(turn, "not_judged", "", reason)
+            return feedback, text
         text = sva.remove(text, unsound | dead | hard)
     feedback["reasons"].append(f"more than {MAX_PRUNING} passes were needed to remove properties")
     return feedback, text
@@ -265,5 +436,4 @@ def replay(bundle: Path, config_name: str, out: Path, jobs: int) -> dict:
 
 
 def _write(path: Path, data: dict) -> None:
-    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-    path.write_text(guard(text, path.name), encoding="utf-8")
+    checkpoint.write_atomically(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")

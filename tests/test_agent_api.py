@@ -143,4 +143,4 @@ def test_a_false_proposal_that_bmc_misses_is_shown_with_its_own_trace(session):
     assert call(session, "propose_sva", sva=checker(deep, name="more"))["accepted"]
     assert not call(session, "evaluate_tuning")["sound"]
     (failure,) = call(session, "counterexample_feedback")["failed_assertions"]
-    assert failure["assertion"] == "a_deep" and failure["signals"]["u_more.n"][-1] == "01001"
+    assert failure["assertion"] == "a_deep" and failure["signals"]["u_more.n"][-1] == "09"

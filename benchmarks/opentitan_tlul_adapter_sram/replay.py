@@ -4,8 +4,12 @@
     python3 benchmarks/opentitan_tlul_adapter_sram/replay.py               # the sealed grade
     python3 benchmarks/opentitan_tlul_adapter_sram/replay.py --baseline    # the baseline
 
-Both fetch the pinned RTL first. They need lemma-gate 0.3 and the tools listed in
-attestation.json. Exit code 0 means that the result is the recorded one.
+Both fetch the pinned RTL first. They need lemma-gate 0.3 or 0.4 and the other tools
+listed in attestation.json. Exit code 0 means that the result is the recorded one.
+
+The recorded files are from lemma-gate 0.3.0. A newer release writes its own version into
+an attestation, so that version is set to the recorded one before the comparison. The
+script says so when it does. --exact FILE also asks for the same bytes as FILE.
 
 The bytes of attestation.json are the same only on the platform that wrote it, because
 the Yosys version line names its compiler. On another platform the cross-host digest is
@@ -28,13 +32,14 @@ from lemma_agent.engine import replay, stage_inputs
 from lemma_gate import pipeline
 from lemma_gate.agent_api import PROPOSAL
 from lemma_gate.config import load
-from lemma_gate.report import cross_host_digest
+from lemma_gate.report import as_version, cross_host_digest, text
+from lemma_gate.tools import default_jobs
 
 HERE = Path(__file__).resolve().parent
 SUITE = "  - base_suite.sv "
 
 
-def grade(out: Path, jobs: int, baseline: bool) -> int:
+def grade(out: Path, jobs: int, baseline: bool, exact: Path | None) -> int:
     # The salt was secret until the grade was sealed. It is published for this replay.
     os.environ["LEMMA_GATE_HELD_OUT_SALT"] = (HERE / "revealed_salt.txt").read_text().strip()
     config = load(HERE / "lemma.yaml")
@@ -54,8 +59,12 @@ def grade(out: Path, jobs: int, baseline: bool) -> int:
             shutil.copyfile(HERE / PROPOSAL, bundle / PROPOSAL)
             result = replay(bundle, staged.name, out, jobs)
     expected = (HERE / ("baseline_" * baseline + "attestation.json")).read_bytes()
-    found = (out / "attestation.json").read_bytes()
     recorded = json.loads(expected)
+    ours, theirs = (r["tools"]["lemma-gate"] for r in (result, recorded))
+    if ours != theirs:
+        print(f"version   this is lemma-gate {ours}; compared as if it were {theirs}")
+        result = as_version(result, theirs)
+    found = text(result).encode()
     for split in ("tuning", "held_out"):
         score = result["stages"]["mutation"][split]
         print(
@@ -85,6 +94,10 @@ def grade(out: Path, jobs: int, baseline: bool) -> int:
             print(f"tools     {result['tools']}")
     print(f"bytes     {'identical' if same_bytes else 'different'}")
     print(f"result    {'identical' if same_result else 'DIFFERENT'}, verdict {result['verdict']}")
+    if exact:
+        same_file = found == exact.read_bytes()
+        print(f"{exact.name}: {'identical, byte for byte' if same_file else 'DIFFERENT'}")
+        return 0 if same_result and same_file else 1
     return 0 if same_result else 1
 
 
@@ -92,13 +105,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--baseline", action="store_true", help="grade baseline.sv instead")
     parser.add_argument("--out", type=Path, help="keep the result in this new directory")
-    parser.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
+    parser.add_argument("--exact", type=Path, help="a recorded file that must be met exactly")
+    parser.add_argument("--jobs", "--max-workers", type=int, default=default_jobs())
     args = parser.parse_args()
     if args.out and args.out.exists() and any(args.out.iterdir()):
         parser.error(f"{args.out} is not empty")
     fetch(HERE / "opentitan")
     with tempfile.TemporaryDirectory() as scratch:
-        return grade(args.out or Path(scratch) / "out", args.jobs, args.baseline)
+        return grade(args.out or Path(scratch) / "out", args.jobs, args.baseline, args.exact)
 
 
 if __name__ == "__main__":

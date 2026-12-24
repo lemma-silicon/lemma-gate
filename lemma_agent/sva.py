@@ -33,6 +33,14 @@ def labels(source: str) -> set[str]:
     return set(_statements(source))
 
 
+def kinds(source: str) -> dict[str, str]:
+    """{label: "assert" or "cover"}."""
+    return {
+        name: "assert" if re.match(r"\w+\s*:\s*assert\b", source[start:end]) else "cover"
+        for name, (start, end) in _statements(source).items()
+    }
+
+
 def remove(source: str, names: set[str]) -> str:
     """Delete the named properties. The other lines keep their numbers."""
     for name, (start, end) in sorted(_statements(source).items(), key=lambda s: -s[1][0]):

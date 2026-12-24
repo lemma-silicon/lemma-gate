@@ -3,10 +3,12 @@
     propose_sva -> evaluate_tuning -> counterexample_feedback -> (repeat)
                                                     -> seal_held_out_grade
 
-The agent only proposes text. Every verdict comes from the tools. The agent
-sees the tuning mutants in full. Of the held-out mutants it sees a commitment
-hash at the start, and one aggregate grade at the end. After that grade the
-session is closed.
+The agent only proposes text. Every verdict comes from the tools. The agent sees
+the design as a black box: of a surviving tuning mutant it gets a trace of the
+ports, in which the outputs of the mutant and of the design differ. It gets no
+line, line number or internal name of the RTL, see witness.py. Of the held-out
+mutants it sees a commitment hash at the start, and one aggregate grade at the
+end. After that grade the session is closed.
 
 Two things this module cannot enforce, and the caller must:
 
@@ -20,17 +22,19 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-from . import equivalence, formal, lint, pipeline, portability, ports, report
+from . import equivalence, formal, lint, pipeline, portability, ports, report, witness
 from .config import Config, load
 from .lexer import LexError, tokenize
 from .lowering import UnsupportedSVA, lower
+from .mutate import Mutant
 from .salt import guard
+from .tools import default_jobs, leaf
 from .trace import read_vcd
 
 PROPOSAL = "lemma_proposal.sv"
@@ -40,6 +44,11 @@ _FORBIDDEN = {
     "assume", "restrict", "defparam", "output", "inout", "ref", "force", "release",
     "`include", "$readmemh", "$readmemb", "$fopen", "$system",
 }  # fmt: skip
+
+
+_TRACE = re.compile(r"summary: counterexample trace: (\S+\.vcd)")
+_FAILED = re.compile(r"summary:\s+failed assertion (\S+) at \S+ step (\d+)")
+_SUGGESTION = re.compile(r";? ?\.*\s*Suggested alternative.*")
 
 
 def _object(**properties: Any) -> dict:
@@ -58,6 +67,7 @@ def _list(items: dict) -> dict:
 _TEXT, _COUNT, _FLAG = {"type": "string"}, {"type": "integer", "minimum": 0}, {"type": "boolean"}
 _RATE = {"type": "number", "minimum": 0, "maximum": 1}
 _SHA = {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+_VALUES = {"type": "object", "additionalProperties": _TEXT}
 _SCORE = _object(
     total=_COUNT, killed=_COUNT, proven_equivalent=_COUNT, survived_real=_COUNT,
     equiv_undecided=_COUNT, raw_kill_rate=_RATE, effective_kill_rate=_RATE,
@@ -101,10 +111,11 @@ SCHEMAS: dict[str, dict[str, dict]] = {
             unproven=_list(_TEXT),
             surviving_mutants=_list(
                 _object(
-                    id=_TEXT, file=_TEXT, line=_COUNT, column=_COUNT, operator=_TEXT,
-                    original=_TEXT, replacement=_TEXT, mutated_line=_TEXT, outcome=_TEXT,
+                    id=_TEXT, first_cycle=_COUNT, differs_in_cycle=_COUNT,
+                    inputs=_VALUES, golden_outputs=_VALUES, mutant_outputs=_VALUES,
                 )
             ),
+            mutants_without_witness=_COUNT,
         ),
     },
     "seal_held_out_grade": {
@@ -131,10 +142,13 @@ class AgentSession:
     def __init__(self, config: str | Path | Config, out: str | Path, jobs: int | None = None):
         self._config = config if isinstance(config, Config) else load(config)
         self._out = Path(out)
-        self._jobs = jobs or os.cpu_count() or 1
+        self._jobs = jobs or default_jobs()
         self._workspace = formal.Workspace(self._config, self._out / "tuning")
         self._bank = pipeline.build_bank(self._workspace, self._jobs)
         self._prover = equivalence.Prover(self._workspace)
+        self._layout = witness.Layout(self._config, self._workspace.path)
+        self._leaks = witness.LeakGuard(self._config)
+        self._witnesses: dict[str, dict | None] = {}
         self._proposal: str | None = None
         self._golden: dict | None = None
         self._tuning: dict | None = None
@@ -153,6 +167,32 @@ class AgentSession:
         guard(json.dumps(response), "the agent")
         return response
 
+    def baseline(self) -> dict | None:
+        """The score of the suite before the first proposal. It is for the record.
+
+        Without assertions no mutant is killed. This also sorts out the equivalent ones.
+        """
+        if self._config.sva:
+            return None
+        graded = pipeline.grade_nothing(self._prover, self._bank.tuning, self._jobs)
+        return self._score(graded, self._config.mutation.tuning_threshold)
+
+    @property
+    def commitments(self) -> dict:
+        """The number of mutants in each split, and a hash of each split."""
+        sizes = {"tuning": len(self._bank.tuning), "held_out": len(self._bank.held_out)}
+        return {**self._bank.commitments, **sizes}
+
+    @property
+    def verdicts(self) -> dict[str, str]:
+        """The equivalence verdicts so far. They depend on the RTL, not on a proposal."""
+        return self._prover.known
+
+    def recall(self, verdicts: dict[str, str]) -> None:
+        """Take over the verdicts of an interrupted session. The seal does not use them."""
+        ours = {m.id for m in self._bank.tuning}
+        self._prover.recall({k: v for k, v in verdicts.items() if k in ours})
+
     def propose_sva(self, sva: str) -> dict:
         """Replace the current proposal. It is added to the SVA files of the config."""
         self._require_open()
@@ -168,19 +208,22 @@ class AgentSession:
             if problems:
                 pass
             elif linted["exit_code"] != 0:
+                # Only what is about the proposal. A message on another file is about the RTL.
                 problems = [
-                    f"{m['file']}:{m['line']}: {m['message']}"
-                    for m in linted["messages"] if m["severity"] == "error"
-                ] or ["Verilator rejected the proposal"]  # fmt: skip
+                    f"{m['file']}:{m['line']}: {_SUGGESTION.sub('', m['message'])}"
+                    for m in linted["messages"]
+                    if m["severity"] == "error" and m["file"].endswith(PROPOSAL)
+                ] or ["Verilator rejected the proposal"]
             else:
                 self._proposal = sva
-        return {
+        response = {
             "accepted": not problems,
             "proposal_sha256": _sha(sva),
             "problems": problems,
             "warnings": warnings,
             "held_out_sha256": self._bank.commitments["held_out_sha256"],
         }
+        return self._leaks.check(response, sva)
 
     def evaluate_tuning(self) -> dict:
         """Check the proposal on the golden RTL, then grade it on the tuning mutants."""
@@ -206,28 +249,40 @@ class AgentSession:
         """Explain the last evaluation: failing traces, dead covers, surviving mutants.
 
         ``step`` is SBY's number. The last value of each signal is from the cycle
-        in which the assertion was violated. A mutant that is proven equivalent is not
-        listed, because no assertion on the ports can kill it. ``unproven`` names the
-        assertions without a counterexample and without an unbounded proof in time.
+        in which the assertion was violated. Signals are the ports, field by field, and the
+        inside of the checkers, in hexadecimal. A mutant is shown as a witness, see
+        witness.py. A mutant that is proven equivalent is not listed, because
+        no assertion on the ports can kill it. ``mutants_without_witness`` counts those that
+        are neither proven equivalent nor told apart. ``unproven`` names the assertions
+        without a counterexample and without an unbounded proof in time.
         """
         self._require_open()
         proposal = self._require_proposal()
         if self._golden is None:
             raise ProtocolError("call evaluate_tuning first")
-        failures = {}
-        for failure in self._golden["soundness"]["failures"]:
-            failures.setdefault(failure["assertion"], failure)
-        return {
+        written = self._workspace.expected_assertions
+        failures: dict[str, dict] = {}
+        for failure in self._golden["soundness"]["failures"] + self._workspace.refuted:
+            if failure["assertion"] in written:
+                failures.setdefault(failure["assertion"], failure)
+        inside = set(self._golden["soundness"]["assertions"]) - written
+        survivors = [
+            m["id"]
+            for m in (self._tuning or {"mutants": []})["mutants"]
+            if m["class"] not in (equivalence.KILLED, equivalence.EQUIVALENT)
+        ]
+        witnesses = self._witness_all(survivors)
+        response = {
             "proposal_sha256": _sha(proposal),
-            "reasons": [r for stage in self._golden.values() for r in stage["reasons"]],
-            "failed_assertions": [self._explain(f) for f in failures.values()],
-            "unproven": self._golden["soundness"]["unproven"],
-            "surviving_mutants": [
-                self._describe(m)
-                for m in (self._tuning or {"mutants": []})["mutants"]
-                if m["class"] not in (equivalence.KILLED, equivalence.EQUIVALENT)
+            "reasons": [
+                _without(r, inside) for stage in self._golden.values() for r in stage["reasons"]
             ],
+            "failed_assertions": [self._explain(f) for f in failures.values()],
+            "unproven": [n for n in self._golden["soundness"]["unproven"] if n in written],
+            "surviving_mutants": witnesses,
+            "mutants_without_witness": len(survivors) - len(witnesses),
         }
+        return self._leaks.check(response, proposal)
 
     def seal_held_out_grade(self) -> dict:
         """Run the full gate once, with the held-out mutants, and close the session."""
@@ -303,38 +358,60 @@ class AgentSession:
         return {**score, "threshold": threshold, "threshold_basis": basis, "met": met}
 
     def _explain(self, failure: dict) -> dict:
-        shown = f"failed assertion .*{re.escape(failure['assertion'])} at "
-        traces = [
-            trace
-            for log in sorted(self._workspace.path.glob(f"golden_{failure['mode']}*/logfile.txt"))
-            if re.search(shown, log.read_text(encoding="utf-8"))
-            for trace in sorted(log.parent.glob("engine_*/trace*.vcd"))
-        ]
-        trace = (
-            read_vcd(traces[0], failure["step"]) if traces else {"first_cycle": 0, "signals": {}}
-        )
-        if self._config.port_only_sva:
-            trace["signals"] = self._visible(trace["signals"])
+        path = self._trace_of(failure)
+        trace = read_vcd(path, failure["step"]) if path else {"first_cycle": 0, "signals": {}}
+        trace["signals"] = self._visible(trace["signals"])
         return {key: failure[key] for key in ("assertion", "location", "step")} | trace
 
+    def _trace_of(self, failure: dict) -> Path | None:
+        """The trace that SBY names for this failure. One job can have several traces."""
+        root = self._workspace.path
+        for log in sorted(root.glob(f"golden_{failure['mode']}*/logfile.txt")):
+            path = Path()
+            for line in log.read_text(encoding="utf-8").splitlines():
+                if match := _TRACE.search(line):
+                    path = root / match[1]
+                match = _FAILED.search(line)
+                found = (leaf(match[1]), int(match[2])) if match else None
+                if found == (failure["assertion"], failure["step"]) and path.is_file():
+                    return path
+        return None
+
     def _visible(self, signals: dict) -> dict:
-        """Keep the ports and the checkers. The trace also holds the inside of the design."""
-        source = ports.top_source(self._config).read_text(encoding="utf-8")
-        names = ports.port_names(source, self._config.top)
+        """Keep the ports, split into fields, and the inside of the checkers. The clock is not
+        shown, because there is one value in each cycle."""
         files = [p.read_text(encoding="utf-8") for p in self._config.sva] + [self._proposal or ""]
         checkers = ports.bound_instances({str(i): text for i, text in enumerate(files)})
-        return {
-            name: values
-            for name, values in signals.items()
-            if (name.split(".")[0] in checkers if "." in name else name.split("[")[0] in names)
-        }
+        shown: dict[str, list[str]] = {}
+        for name, values in signals.items():
+            if name.split(".")[-1] == self._config.clock:
+                continue
+            if name in self._layout.names:
+                rows = [self._layout.split(name, value) for value in values]
+                shown |= {field: [row[field] for row in rows] for field in rows[0]}
+            elif "." in name and name.split(".")[0] in checkers:
+                shown[name] = [witness.hexadecimal(value) for value in values]
+        return dict(sorted(shown.items()))
 
-    def _describe(self, result: dict) -> dict:
-        mutant = next(m for m in self._bank.tuning if m.id == result["id"])
-        path = next(p for p in self._config.rtl if self._config.name(p) == mutant.file)
-        mutated = mutant.apply(path.read_text(encoding="utf-8")).split("\n")[mutant.line - 1]
-        keys = ("id", "file", "line", "column", "operator", "original", "replacement", "outcome")
-        return {key: result[key] for key in keys} | {"mutated_line": re.sub(r"\s+", " ", mutated)}
+    def _witness_all(self, ids: list[str]) -> list[dict]:
+        """The witnesses of these mutants, in the same order. Those without one are left out."""
+        missing = [m for m in self._bank.tuning if m.id in ids and m.id not in self._witnesses]
+        clock = self._config.clock
+
+        def find(mutant: Mutant) -> dict | None:
+            path = self._prover.trace(mutant)
+            return witness.extract(path, self._layout, clock) if path else None
+
+        with ThreadPoolExecutor(self._jobs) as pool:
+            found = pool.map(find, missing)
+            self._witnesses |= dict(zip((m.id for m in missing), found, strict=True))
+        return [{"id": i} | self._witnesses[i] for i in ids if self._witnesses[i]]
+
+
+def _without(reason: str, inside: set[str]) -> str:
+    """A reason that does not name an assertion which stands in the RTL itself."""
+    words = set(re.findall(r"[A-Za-z_][\w$]*", reason))
+    return "an assertion inside the design did not pass" if words & inside else reason
 
 
 def _sha(text: str) -> str:

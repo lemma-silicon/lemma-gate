@@ -195,7 +195,7 @@ def test_a_trace_shows_no_internal_signal(project, tmp_path):
         assert session.propose_sva(false)["accepted"]
         session.evaluate_tuning()
         seen[flag] = set(session.counterexample_feedback()["failed_assertions"][0]["signals"])
-    assert "secret" in seen[False] and "secret" not in seen[True]
+    assert "secret" not in seen[False] | seen[True]
     assert {"in_valid", "out_valid", "u_proposal.in_valid"} <= seen[True]
     assert all("." in name or name in ports.port_names(RTL, "slot") for name in seen[True])
 

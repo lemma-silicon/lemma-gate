@@ -32,6 +32,12 @@ class Bank:
         }
 
 
+def grade_nothing(prover: equivalence.Prover, mutants: list[mutate.Mutant], jobs: int) -> dict:
+    """The score of a suite without assertions: no mutant is killed, and each gets a class."""
+    rows = [{"id": m.id, "outcome": "survived", "killed_by": []} for m in mutants]
+    return prover.classify({"mutants": rows}, mutants, jobs)
+
+
 def build_bank(workspace: formal.Workspace, jobs: int) -> Bank:
     config = workspace.config
     settings = config.mutation
@@ -162,7 +168,7 @@ def describe_equivalence(config: Config) -> dict:
     if not config.mutation.equivalence:
         return {"method": "not run", "assumptions": []}
     return {
-        "method": equivalence.METHOD,
+        "method": equivalence.METHOD.format(engine=config.mutation.equivalence_engine),
         "timeout": config.mutation.equivalence_timeout,
         "assumptions": equivalence.ASSUMPTIONS,
     }

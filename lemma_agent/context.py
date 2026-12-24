@@ -7,15 +7,12 @@ afterwards, against the files themselves.
 from __future__ import annotations
 
 import hashlib
-import re
 from dataclasses import dataclass
 from pathlib import Path
 
 from lemma_gate import ports
 from lemma_gate.config import Config
-
-# "logic [3:0] name;" or "pkg::type_t name;": no operator, call or assignment.
-_DECLARATION = re.compile(r"[\w:]+(?: ?\[[^\]]*\])* ?\w+(?: ?\[[^\]]*\])*;")
+from lemma_gate.witness import logic_lines
 
 
 class BlindnessError(RuntimeError):
@@ -40,7 +37,7 @@ def build(config: Config, specs: list[Path], interfaces: list[Path]) -> Context:
         shown.append((f"interface package: {path.name}", text))
     # The files of the config are not checked here: they are part of the reviewed
     # harness, and port_only_sva keeps internal signals out of them.
-    leaked = body_lines(config) & {line for _, body in shown for line in _lines(body)}
+    leaked = body_lines(config) & {line for _, body in shown for line in logic_lines(body)}
     if leaked:
         raise BlindnessError(f"the context holds a line of the RTL body: {sorted(leaked)[0]!r}")
     top = ports.top_source(config).read_text(encoding="utf-8")
@@ -61,18 +58,6 @@ def body_lines(config: Config) -> set[str]:
     """The distinctive lines of the design under test, without the port list."""
     lines: set[str] = set()
     for path in config.mutated:
-        lines |= _lines(path.read_text(encoding="utf-8"))
+        lines |= logic_lines(path.read_text(encoding="utf-8"))
     top = ports.top_source(config).read_text(encoding="utf-8")
-    return lines - _lines(ports.interface(top, config.top))
-
-
-def _lines(text: str) -> set[str]:
-    """Lines that carry logic. Short lines, imports and bare declarations do not."""
-    code = (re.sub(r"\s+", " ", line.split("//")[0]).strip() for line in text.splitlines())
-    return {
-        line
-        for line in code
-        if len(line) >= 24
-        and not line.startswith(("import ", "`"))
-        and not _DECLARATION.fullmatch(line)
-    }
+    return lines - logic_lines(ports.interface(top, config.top))

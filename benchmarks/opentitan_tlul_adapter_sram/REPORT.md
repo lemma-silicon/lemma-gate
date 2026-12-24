@@ -121,7 +121,9 @@ record of the container, and nothing else.
 
 The CI of this repository repeats all four steps on x64 Linux, in the image that the action uses,
 and fails if a result differs. The grade must also give
-`attestation_x64_linux.json` again, byte for byte.
+`attestation_x64_linux.json` again, byte for byte. That file is from lemma-gate 0.3.0. A newer
+release writes its own version into an attestation, so `replay.py` sets that one line, and the hash
+over the file, to the recorded version before it compares.
 
 For a commercial tool, run `fetch.py`, set `LEMMA_RTL_ROOT` to this directory, and start from
 `jasper_import.tcl` or `questa_formal_import.tcl`.

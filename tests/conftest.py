@@ -53,9 +53,14 @@ def checker(body: str, name: str = "slot_sva", bind: bool = True) -> str:
 def project(tmp_path: Path):
     """Return a function that writes a project and gives the path of its lemma.yaml."""
 
-    def make(body: str = GOOD, design: str = RTL, bind: bool = True, **sections) -> Path:
+    def make(
+        body: str = GOOD, design: str = RTL, bind: bool = True, files: dict | None = None,
+        **sections,
+    ) -> Path:  # fmt: skip
         directory = tmp_path / "project"
         directory.mkdir(exist_ok=True)
+        for name, text in (files or {}).items():
+            (directory / name).write_text(text)
         (directory / "slot.sv").write_text(design)
         (directory / "slot_sva.sv").write_text(checker(body, bind=bind))
         config = {

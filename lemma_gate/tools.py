@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -29,6 +30,24 @@ REQUIRED = ("verilator", "yosys", "sby")
 
 class ToolError(RuntimeError):
     """A tool is missing or did not run. This is never a verdict on the design."""
+
+
+class OutOfMemory(ToolError, MemoryError):
+    """The system or the tool itself stopped a solver for lack of memory."""
+
+
+_NO_MEMORY = re.compile(r"returncode=(?:-9|137)\b|std::bad_alloc|\bMemoryError\b|[Oo]ut of memory")
+JOB_MEMORY = 4 * 2**30  # what one solver may need
+GRACE = 120  # seconds after its own time limit in which SBY has to end
+
+
+def default_jobs() -> int:
+    """How many solvers may run at once: one for each core and for each 4 GB of memory."""
+    try:
+        memory = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
+    except (OSError, ValueError):
+        memory = 2 * JOB_MEMORY
+    return max(1, min(os.cpu_count() or 1, round(memory / JOB_MEMORY)))
 
 
 @dataclass(frozen=True)
@@ -122,8 +141,34 @@ def without_build_host(version_line: str) -> str:
 
 
 def run_sby(job: str, cwd: Path) -> SbyResult:
-    """Run ``<job>.sby`` in ``cwd``. SBY writes its results to the directory ``<job>``."""
-    _, output = run(["sby", "-f", f"{job}.sby"], cwd)
+    """Run ``<job>.sby`` in ``cwd``. SBY writes its results to the directory ``<job>``.
+
+    SBY keeps the time limit in the job. If it does not end by itself, it is stopped here.
+    """
+    limit = re.search(r"^timeout (\d+)$", (cwd / f"{job}.sby").read_text("utf-8"), re.MULTILINE)
+    try:
+        process = subprocess.Popen(
+            ["sby", "-f", f"{job}.sby"], cwd=cwd, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            encoding="utf-8", errors="replace", env=tool_environment(),
+        )  # fmt: skip
+    except FileNotFoundError as error:
+        raise ToolError("'sby' is not on PATH") from error
+    try:
+        output, _ = process.communicate(timeout=int(limit[1]) + GRACE if limit else None)
+    except subprocess.TimeoutExpired:
+        process.terminate()  # SBY then stops the solvers that it started
+        try:
+            process.communicate(timeout=20)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.communicate()
+        return SbyResult("TIMEOUT", (), (), {}, "stopped after the time limit")
+    except BaseException:
+        process.terminate()
+        raise
+    if _NO_MEMORY.search(output):
+        raise OutOfMemory(f"not enough memory for {job}; use fewer workers")
     return read_sby(cwd / job, output)
 
 

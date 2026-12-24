@@ -1,7 +1,10 @@
 """Where the text comes from: a model, a person or program, or a recording.
 
-A provider holds one append-only conversation. ``send`` adds a user turn and
-returns the text of the answer.
+A provider holds one append-only conversation with one model. ``send`` adds a user turn
+and returns the text of the answer. There is no fallback to another model: an answer that
+another model gave is an error (ModelFallbackError). If the model cannot answer now, the
+same model is asked again a few times. After that the run stops with ProviderUnavailable,
+and it can go on later from its checkpoint, see engine.py.
 """
 
 from __future__ import annotations
@@ -9,6 +12,11 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -17,21 +25,44 @@ from typing import Any, Protocol
 
 ANTHROPIC_MODEL = "claude-opus-5-6"
 MAX_TOKENS = 64000
+CLI_MAX_TOKENS = 128000  # the most that current models can write in one answer
 # An overloaded server or a rate limit. A lost connection is treated in the same way.
-BUSY = {429, 500, 502, 503, 504}
-# The waits, in seconds, before a request is repeated.
-WAITS = (5, 15, 30, 60, 120, 300, 300, 300)
+BUSY = {429, 500, 502, 503, 504, 529}
+# The waits, in seconds, before the same request goes to the same model again.
+WAITS = (5, 15, 30, 60)
+ANSWER_TIMEOUT = 3600  # seconds for one answer of the command line provider
 
 
 class ProviderError(RuntimeError):
     """There is no usable answer. This is never a verdict on the design."""
 
 
+class ProviderUnavailable(ProviderError):
+    """The model cannot answer now. The run can be resumed later, with the same model."""
+
+
+class ModelFallbackError(ProviderError):
+    """The answer is not from the model that the run is pinned to."""
+
+
 class Provider(Protocol):
     name: str
     model: str
+    receipt: dict  # about the last answer: which model gave it, and how it was asked
 
     def send(self, prompt: str) -> str: ...
+
+    def restore(self, turns: list[tuple[str, str]]) -> None:
+        """Put (prompt, answer) pairs of an interrupted run into the conversation."""
+
+
+def require_model(pinned: str, reported: str | None) -> str:
+    """Return the reported name if it is the pinned model. A dated release of it is."""
+    if reported == pinned or re.fullmatch(
+        re.escape(pinned) + r"-(\d{8}|\d{4}-\d{2}-\d{2})", reported or ""
+    ):
+        return str(reported)
+    raise ModelFallbackError(f"the answer is from {reported or 'an unnamed model'}, not {pinned}")
 
 
 class Anthropic:
@@ -39,33 +70,52 @@ class Anthropic:
 
     name = "anthropic"
 
-    def __init__(self, system: str, model: str = ANTHROPIC_MODEL, client: Any = None):
+    def __init__(
+        self, system: str, model: str = ANTHROPIC_MODEL, client: Any = None, effort: str = "high"
+    ):
         if client is None:
             try:
                 import anthropic
             except ImportError as error:
                 raise ProviderError("pip install 'lemma-gate[agent]' for this provider") from error
             client = anthropic.Anthropic()
-        self.model, self._system, self._client = model, system, client
+        self.model, self._system, self._client, self._effort = model, system, client, effort
         self._messages: list[dict] = []
+        self.receipt: dict = {}
+
+    def restore(self, turns: list[tuple[str, str]]) -> None:
+        for prompt, answer in turns:
+            self._messages.append({"role": "user", "content": prompt})
+            self._messages.append({"role": "assistant", "content": answer})
 
     def send(self, prompt: str) -> str:
-        self._messages.append({"role": "user", "content": prompt})
-        with self._client.beta.messages.stream(
-            model=self.model,
-            max_tokens=MAX_TOKENS,
-            system=self._system,
-            messages=self._messages,
-            output_config={"effort": "high"},
-            cache_control={"type": "ephemeral"},
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-        ) as stream:
-            answer = stream.get_final_message()
+        messages = [*self._messages, {"role": "user", "content": prompt}]
+        # No "fallbacks" here: with them, a request that this model declines goes to another.
+        try:
+            with self._client.messages.stream(
+                model=self.model,
+                max_tokens=MAX_TOKENS,
+                system=self._system,
+                messages=messages,
+                output_config={"effort": self._effort},
+                cache_control={"type": "ephemeral"},
+            ) as stream:
+                answer = stream.get_final_message()
+        except Exception as error:
+            # The SDK is optional, so its errors are told apart by what they carry. It has
+            # already asked the same model again.
+            code = getattr(error, "status_code", None)
+            if code in BUSY or type(error).__name__ in ("APIConnectionError", "APITimeoutError"):
+                raise ProviderUnavailable(f"{self.model}: {code or 'no connection'}") from error
+            if code is not None:
+                raise ProviderError(f"{self.model}: HTTP {code}") from error
+            raise
+        reported = require_model(self.model, getattr(answer, "model", None))
         if answer.stop_reason != "end_turn":
             raise ProviderError(f"{self.model} stopped with '{answer.stop_reason}'")
         # The whole content goes back, so that thinking blocks stay in place.
-        self._messages.append({"role": "assistant", "content": answer.content})
+        self._messages = [*messages, {"role": "assistant", "content": answer.content}]
+        self.receipt = {"model": reported, "effort": self._effort}
         return "".join(block.text for block in answer.content if block.type == "text")
 
 
@@ -74,41 +124,172 @@ class OpenAICompatible:
 
     name = "openai"
 
-    def __init__(self, system: str, model: str, base_url: str, key: str = ""):
+    def __init__(self, system: str, model: str, base_url: str, key: str = "", effort: str = ""):
         if not model:
             raise ProviderError("set --model or LEMMA_AGENT_MODEL for this provider")
         if not base_url.startswith(("http://", "https://")):
             raise ProviderError("the base URL must start with http:// or https://")
         self.model, self._url, self._key = model, base_url.rstrip("/") + "/chat/completions", key
+        self._options = {"reasoning_effort": effort} if effort else {}
         self._messages = [{"role": "system", "content": system}]
+        self.receipt: dict = {}
+
+    def restore(self, turns: list[tuple[str, str]]) -> None:
+        for prompt, answer in turns:
+            self._messages.append({"role": "user", "content": prompt})
+            self._messages.append({"role": "assistant", "content": answer})
 
     def send(self, prompt: str) -> str:
-        self._messages.append({"role": "user", "content": prompt})
+        messages = [*self._messages, {"role": "user", "content": prompt}]
         headers = {"Content-Type": "application/json"}
         if self._key:
             headers["Authorization"] = f"Bearer {self._key}"
-        body = json.dumps({"model": self.model, "messages": self._messages}).encode()
+        body = json.dumps({"model": self.model, "messages": messages, **self._options}).encode()
         request = urllib.request.Request(self._url, body, headers)
         for wait in (*WAITS, None):
             try:
                 with urllib.request.urlopen(request, timeout=1800) as reply:
-                    choice = json.load(reply)["choices"][0]
+                    data = json.load(reply)
+                choice = data["choices"][0]
                 text, reason = choice["message"]["content"], choice.get("finish_reason")
                 break
             except urllib.error.HTTPError as error:
-                if error.code not in BUSY or wait is None:
+                if error.code not in BUSY:
                     raise ProviderError(f"HTTP {error.code} from {self._url}") from error
+                if wait is None:
+                    raise ProviderUnavailable(f"HTTP {error.code} from {self._url}") from error
                 time.sleep(wait)
             except (ConnectionError, TimeoutError) as error:
                 if wait is None:
-                    raise ProviderError(f"no answer from {self._url}: {error}") from error
+                    raise ProviderUnavailable(f"no answer from {self._url}: {error}") from error
                 time.sleep(wait)
             except (OSError, ValueError, LookupError, TypeError) as error:
                 raise ProviderError(f"no usable answer from {self._url}: {error}") from error
+        reported = require_model(self.model, data.get("model"))
         if reason not in ("stop", None) or not text:
             raise ProviderError(f"{self.model} stopped with '{reason}'")
-        self._messages.append({"role": "assistant", "content": text})
+        self._messages = [*messages, {"role": "assistant", "content": text}]
+        self.receipt = {"model": reported} | self._options
         return text
+
+
+class ClaudeCLI:
+    """``claude -p`` as a plain text model: no tools, no files, no memory, no session.
+
+    Each call is a new process. Its working directory is a new empty directory in /tmp. The
+    whole conversation goes in on stdin. The environment holds only what the program needs to
+    sign in, so neither the salt nor any other setting of the run is in it. On macOS the
+    process also runs in a sandbox that cannot read ``hidden``: the design, the lemma-gate
+    sources and the output of the run. Where there is no sandbox, the receipt says so.
+    """
+
+    name = "claude-cli"
+    FLAGS = (
+        "--tools", "", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "",
+        "--disable-slash-commands", "--safe-mode", "--output-format", "json",
+    )  # fmt: skip
+    KEPT = ("HOME", "PATH", "USER", "LANG", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")
+
+    def __init__(
+        self, system: str, model: str, effort: str = "high", hidden: tuple[Path, ...] = (),
+        program: str = "claude",
+    ):  # fmt: skip
+        if not model:
+            raise ProviderError("set --model or LEMMA_AGENT_MODEL for this provider")
+        self.model, self._system, self._effort, self._program = model, system, effort, program
+        self._hidden = tuple(sorted({p.resolve() for p in hidden}))
+        self._turns: list[tuple[str, str]] = []
+        self.receipt: dict = {}
+
+    def restore(self, turns: list[tuple[str, str]]) -> None:
+        self._turns = list(turns)
+
+    def command(self) -> list[str]:
+        words = [
+            self._program, "-p", "--model", self.model, "--effort", self._effort,
+            "--system-prompt", self._system, *self.FLAGS,
+        ]  # fmt: skip
+        if self.sandboxed:
+            words = ["sandbox-exec", "-p", self.profile(), *words]
+        return words
+
+    @property
+    def sandboxed(self) -> bool:
+        return sys.platform == "darwin" and shutil.which("sandbox-exec") is not None
+
+    def profile(self) -> str:
+        """The sandbox: everything is allowed except the hidden directories."""
+        places = " ".join(f"(subpath {json.dumps(str(p))})" for p in self._hidden)
+        rule = f"(deny file-read* file-write* {places})" if places else ""
+        return f"(version 1)(allow default){rule}"
+
+    def environment(self) -> dict[str, str]:
+        kept = {name: os.environ[name] for name in self.KEPT if name in os.environ}
+        return {**kept, "CLAUDE_CODE_MAX_OUTPUT_TOKENS": str(CLI_MAX_TOKENS)}
+
+    def conversation(self, prompt: str) -> str:
+        """All turns as one text. The program keeps no session, so it is sent whole."""
+        if not self._turns:
+            return prompt
+        parts = ["This is our conversation so far. Answer its last message.\n"]
+        for asked, answered in self._turns:
+            parts += [f"<user>\n{asked}\n</user>\n", f"<assistant>\n{answered}\n</assistant>\n"]
+        return "\n".join([*parts, f"<user>\n{prompt}\n</user>\n"])
+
+    def send(self, prompt: str) -> str:
+        text = self.conversation(prompt)
+        for wait in (*WAITS, None):
+            try:
+                answer, reported = self._ask(text)
+                break
+            except ProviderUnavailable:
+                if wait is None:
+                    raise
+                time.sleep(wait)
+        self._turns.append((prompt, answer))
+        self.receipt = {
+            "model": reported,
+            "effort": self._effort,
+            "stdin_sha256": sha(text),
+            "sandbox": "sandbox-exec" if self.sandboxed else "none",
+        }
+        return answer
+
+    def _ask(self, text: str) -> tuple[str, str]:
+        with tempfile.TemporaryDirectory(prefix="lemma-blind-", dir="/tmp") as empty:
+            try:
+                done = subprocess.run(
+                    self.command(), input=text, cwd=empty, env=self.environment(),
+                    capture_output=True, encoding="utf-8", errors="replace",
+                    timeout=ANSWER_TIMEOUT, check=False,
+                )  # fmt: skip
+            except FileNotFoundError as error:
+                raise ProviderError(f"'{self._program}' is not on PATH") from error
+            except subprocess.TimeoutExpired as error:
+                raise ProviderUnavailable(f"no answer in {ANSWER_TIMEOUT} s") from error
+        try:
+            reply = json.loads(done.stdout)
+        except ValueError:
+            reply = {}
+        if not isinstance(reply, dict) or not reply:
+            raise ProviderUnavailable(f"'{self._program}' ended with {done.returncode}, no answer")
+        if reply.get("is_error") or done.returncode != 0:
+            code, words = reply.get("api_error_status"), str(reply.get("result", ""))[:200]
+            busy = code in BUSY or re.search(r"overloaded|rate limit|usage limit|hit your", words)
+            kind = ProviderUnavailable if busy else ProviderError
+            raise kind(f"{self.model}: {code or ''} {words}".strip())
+        # One request, answered at once: no tool was called or asked for.
+        if reply.get("num_turns") != 1 or reply.get("permission_denials"):
+            raise ProviderError(f"{self.model} did not answer in one turn without tools")
+        used = sorted(reply.get("modelUsage") or {})
+        for name in used or [None]:
+            require_model(self.model, name)
+        if reply.get("stop_reason") != "end_turn":
+            raise ProviderError(f"{self.model} stopped with '{reply.get('stop_reason')}'")
+        answer = reply.get("result")
+        if not isinstance(answer, str) or not answer:
+            raise ProviderError(f"{self.model} gave an empty answer")
+        return answer, used[0]
 
 
 class Replay:
@@ -119,14 +300,18 @@ class Replay:
     def __init__(self, directory: Path):
         self._directory, self._turn = directory, 0
         self.model = "recorded"
+        self.receipt: dict = {"model": self.model}
         self.prompts_match: list[bool] = []
+
+    def restore(self, turns: list[tuple[str, str]]) -> None:
+        self._turn = len(turns)
 
     def send(self, prompt: str) -> str:
         base = self._directory / f"{self._turn:02d}"
-        self._turn += 1
         answer = base.with_suffix(".response.md")
         if not answer.is_file():
             raise ProviderError(f"the transcript has no {answer.name}")
+        self._turn += 1
         recorded = base.with_suffix(".prompt.md")
         if recorded.is_file():
             self.prompts_match.append(recorded.read_text(encoding="utf-8") == prompt)
@@ -145,26 +330,39 @@ class Mailbox:
     def __init__(self, directory: Path, timeout: float = 7200, poll: float = 1):
         self._directory, self._timeout, self._poll, self._turn = directory, timeout, poll, 0
         self.model = os.environ.get("LEMMA_AGENT_MODEL", "external")
+        self.receipt: dict = {"model": self.model}
         directory.mkdir(parents=True, exist_ok=True)
+
+    def restore(self, turns: list[tuple[str, str]]) -> None:
+        self._turn = len(turns)
 
     def send(self, prompt: str) -> str:
         base = self._directory / f"{self._turn:02d}"
-        self._turn += 1
         base.with_suffix(".prompt.md").write_text(prompt, encoding="utf-8")
         answer = base.with_suffix(".response.md")
         deadline = time.monotonic() + self._timeout
         while not answer.is_file():
             if time.monotonic() > deadline:
-                raise ProviderError(f"no {answer.name} within {self._timeout:.0f} s")
+                raise ProviderUnavailable(f"no {answer.name} within {self._timeout:.0f} s")
             time.sleep(self._poll)
+        self._turn += 1
         return answer.read_text(encoding="utf-8")
 
 
-def create(name: str, system: str, model: str, directory: Path | None) -> Provider:
+def create(
+    name: str,
+    system: str,
+    model: str,
+    directory: Path | None,
+    effort: str = "high",
+    hidden: tuple[Path, ...] = (),
+) -> Provider:
     """Build a provider from the command line and the environment."""
     model = model or os.environ.get("LEMMA_AGENT_MODEL", "")
     if name == "anthropic":
-        return Anthropic(system, model or ANTHROPIC_MODEL)
+        return Anthropic(system, model or ANTHROPIC_MODEL, effort=effort)
+    if name == "claude-cli":
+        return ClaudeCLI(system, model or ANTHROPIC_MODEL, effort, hidden)
     if name == "openai":
         base = os.environ.get("LEMMA_AGENT_BASE_URL", "https://api.openai.com/v1")
         key = os.environ.get("LEMMA_AGENT_API_KEY") or os.environ.get("OPENAI_API_KEY", "")

@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import shutil
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
-from . import lowering, ports
+from . import history, lowering, ports
 from .config import Config, ConfigError
 from .mutate import Mutant
 from .tools import SbyResult, ToolError, proven_outputs, read_slang, run, run_sby
@@ -33,6 +34,7 @@ class Workspace:
         self.expected_assertions: set[str] = set()
         self.triggers: set[str] = set()
         self.proven: set[str] = set()  # groups with an unbounded proof, see check_golden
+        self.refuted: list[dict] = []  # found by a proof that check_golden made apart
         self._assertions: dict[str, set[str]] = {}  # of each SVA file
         self._sva: dict[str, str] = {}
         self._create()
@@ -166,13 +168,31 @@ class Workspace:
         if mode != "prove" or "smtbmc" in engine:
             options.append(f"depth {config.formal.depth}")
         options.append(f"timeout {timeout}")
-        sections = {
-            "options": options,
-            "engines": [engine],
-            "script": [*self._script(), *extra],
-            "files": [f"{name} {path}" for name, path in self.job_files(mutant)],
-        }
+        script = [*self._script(), *extra]
+        if mode == "prove":
+            # ABC cannot read an x, for example from a select that is out of range. In a proof
+            # such a bit can have any value in any cycle.
+            script += ["techmap t:$shiftx", "setundef -anyseq"]
+        files = [f"{name} {path}" for name, path in self.job_files(mutant)]
+        if mode == "prove" and config.formal.history_registers:
+            files = [f"history.json {self._with_history(job, script)}"]
+            script = ["read_json history.json", f"prep -top {config.top}"]
+        sections = {"options": options, "engines": [engine], "script": script, "files": files}
         self.write_sections(job, sections)
+
+    def _with_history(self, job: str, script: list[str]) -> str:
+        """Write the design with history registers as JSON. Return its path."""
+        name, top = f"history/{job}.json", self.config.top
+        (self.path / "history").mkdir(exist_ok=True)
+        steps = [*script, "flatten", "opt_clean", f"write_json ../{name}"]
+        command = ["yosys", "-q", "-p", "; ".join(steps)]
+        code, output = run(command, self.path / "src", timeout=self.config.formal.timeout)
+        if code != 0:
+            raise ToolError(f"no netlist for {job}: {output.strip()[-300:]}")
+        netlist = json.loads((self.path / name).read_text(encoding="utf-8"))
+        module = history.add(netlist["modules"][top], self.config)
+        self._write(name, json.dumps({"modules": {top: module}}))
+        return name
 
     def write_sections(self, job: str, sections: dict[str, list[str]]) -> None:
         text = "\n".join(f"[{k}]\n" + "\n".join(v) + "\n" for k, v in sections.items())
@@ -250,24 +270,41 @@ def check_golden(workspace: Workspace, jobs: int, proposal: str = "") -> dict:
 
     ``proposal`` is for an agent session: the SVA file that changes from call to call. It
     gets less time, so that a hard assertion is found early. The proofs of the other
-    files are kept, because a proposal can neither assume nor drive anything.
+    files are kept, because a proposal can neither assume nor drive anything. BMC looks
+    for every false assertion then, and not only for the first one. If there is one, the
+    proposal has to change, so the covers and the proofs are left for the next call.
     """
     formal = workspace.config.formal
+    workspace.refuted = []
     groups = workspace.proof_groups()
     if proposal:
         groups = {job: file for job, file in groups.items() if job not in workspace.proven}
     short = {job for job, file in groups.items() if proposal and file == proposal}
-    workspace.write_job("golden_bmc", "bmc", formal.bmc_engine)
+    engine = formal.bmc_engine
+    if proposal and engine.startswith("smtbmc ") and "--keep-going" not in engine:
+        engine = engine.replace("smtbmc ", "smtbmc --keep-going ", 1)
+    workspace.write_job("golden_bmc", "bmc", engine)
+    if proposal:
+        early = run_sby("golden_bmc", workspace.path)
+        if early.failures:
+            skipped = replace(early, status="NOT_RUN", failures=(), covers={}, message="")
+            return {
+                "soundness": {
+                    **judge_soundness(early, skipped, workspace.expected_assertions),
+                    "proof_jobs": [],
+                },
+                "non_vacuity": judge_vacuity(skipped, set(), set()),
+            }
     workspace.write_job("golden_cover", "cover", formal.cover_engine)
     for job in groups:
         limit = first_limit(formal.timeout) if job in short else 0
         workspace.write_job(
             job, "prove", formal.prove_engine, extra=workspace.proof_scope(job), timeout=limit
         )
-    names = ["golden_bmc", "golden_cover", *groups]
+    names = ["golden_cover", *groups] if proposal else ["golden_bmc", "golden_cover", *groups]
     with ThreadPoolExecutor(jobs) as pool:
-        runs = pool.map(lambda job: run_sby(job, workspace.path), names)
-        bmc, cover, *proofs = runs
+        runs = list(pool.map(lambda job: run_sby(job, workspace.path), names))
+    bmc, cover, *proofs = [early, *runs] if proposal else runs
     results = dict(zip(groups, proofs, strict=True))
     unproven: list[str] = []
     if bmc.status == "PASS" and {r.status for r in proofs} <= {"PASS", *_NO_RESULT}:
@@ -309,8 +346,14 @@ def prove_open(
 
     def prove(job: str, some: list[str], limit: int) -> set[str]:
         workspace.write_job(job, "prove", formal.prove_engine, extra=only(some), timeout=limit)
-        if run_sby(job, workspace.path).status == "PASS":
+        result = run_sby(job, workspace.path)
+        if result.status == "PASS":
             return set(some)
+        workspace.refuted += [
+            {"mode": "prove", "assertion": f.assertion, "location": f.location, "step": f.step}
+            for f in result.failures
+            if f.assertion in some
+        ]
         return proven_outputs(workspace.path / job) & set(some)
 
     left = sorted(workspace.in_group(group, checked) - proven_outputs(workspace.path / group))

@@ -69,7 +69,7 @@ top: my_block
 clock: clk
 reset: {signal: rst_n, active: low}   # assumed active in the first cycle, then free
 rtl: [rtl/my_block.sv]
-sva: [sva/my_block_sva.sv]            # checker modules and their bind statements
+sva: [sva/my_block_sva.sv]            # checker modules and their bind statements; [] for lemma-agent
 headers: []                           # `include files
 defines: {}
 parameters: {}                        # of the top module
@@ -84,6 +84,7 @@ formal:                               # the values below are the defaults
   prove_engine: abc pdr
   cover_engine: smtbmc z3
   required_covers: []
+  history_registers: false            # true: for checkers that follow the design one cycle late
 mutation:
   seed: 1
   max_mutants: 100
@@ -93,9 +94,22 @@ mutation:
   timeout: 120
   equivalence: true                   # classify the survivors with a proof
   equivalence_timeout: 300
+  equivalence_engine: abc pdr
   threshold_basis: effective          # or raw: count proven equivalent mutants as gaps
   targets: []                         # RTL files to mutate; empty means all of them
 ```
+
+`--max-workers` (or `--jobs`) limits how many solvers run at once. The default is one for each core
+and each 4 GB of memory, so 2 on a machine with 8 GB. Every check has a time limit, and a solver
+that runs out of memory stops the gate with an error, not with a verdict.
+
+### History registers
+
+A checker that sees only the ports often learns one cycle late what the design did. Its model of a
+register then lags behind, and an unbounded proof can run forever. With
+`formal.history_registers: true`, the proof runs on a copy of the design in which each register
+with a reset also has a register that holds its last value. They drive nothing in the design or in
+a checker, so a proof on the copy holds for the design. Bounded checks and mutants are not affected.
 
 ### Front ends
 
@@ -135,7 +149,7 @@ Some mutants change the text of the design and not its behaviour. No assertion c
 | Class | Meaning |
 | --- | --- |
 | `KILLED` | An assertion fails on it |
-| `PROVEN_EQUIVALENT` | An unbounded proof (abc pdr) shows that no output ever differs |
+| `PROVEN_EQUIVALENT` | An unbounded proof shows that no output ever differs |
 | `SURVIVED_REAL` | A counterexample shows an output that differs |
 | `EQUIV_UNDECIDED` | Neither was shown in time. It counts as a gap |
 
@@ -154,7 +168,8 @@ Every run writes `export/`: `bind_sva.sv` with your SVA as you wrote it, and the
 
 ## lemma-agent
 
-`lemma-agent` writes the assertions, and lemma-gate judges them.
+`lemma-agent` writes the assertions, and lemma-gate judges them. The model works blind: it gets the
+specification and the ports, and it sees the design only as a black box.
 
 ```sh
 pip install '.[agent]'
@@ -164,17 +179,56 @@ lemma-agent run --config lemma.yaml --spec spec.md --out agent-out
 
 1. **Plan.** The model gets the specification, the port list and the packages you name with `--interface`. The run stops if a line of the RTL body is in that text. The answer is `verif_plan.json`.
 2. **Write.** The model writes a checker with `bind`.
-3. **Refine**, at most 4 rounds. The model sees counterexample traces, unreachable covers and surviving tuning mutants, which include the mutated line. Mutants that are proven equivalent are left out. Assertions that are false, vacuous or not proven in the time limit are removed and recorded in `evidence.json`.
+3. **Refine**, at most 4 rounds. The model sees counterexample traces, unreachable covers, and a port-level witness for each surviving tuning mutant that is not proven equivalent. Assertions that are false, vacuous or not proven in the time limit are removed and recorded in `evidence.json`.
 4. **Seal.** The best suite is graded once on the held-out mutants. Then the bundle runs again in another process and directory, and `attestation.json` must have the same bytes.
+
+`port_only_sva: true` and a salt are required. The specification and the port list go to the provider that you choose.
+
+### Witnesses: no RTL in the feedback
+
+A miter of the design and the mutant gives an input that tells them apart. The model gets this trace and nothing else about the mutant:
+
+```json
+{"id": "94e65949a50a", "first_cycle": 0, "differs_in_cycle": 2,
+ "inputs":         {"rst_n": "0 1 1", "in_valid": "0 1 0", "in_data": "0 5 0"},
+ "golden_outputs": {"out_valid": "0 0 1", "out_data": "0 0 5"},
+ "mutant_outputs": {"out_data": "0 0 4"}}
+```
+
+Struct ports are shown field by field. Before a response leaves lemma-gate, a guard compares it with the RTL. It stops the run if there is a line, a file name or an internal name of the RTL in it.
+
+### One pinned model
+
+```yaml
+agent:
+  provider: claude-cli          # or anthropic, openai
+  model: claude-opus-5-6
+  effort: high                  # or xhigh, max
+  max_rounds: 4
+  allow_model_fallback: false   # true is an error
+```
+
+A run has one model. The command line cannot overrule the config, and an answer from any other model stops the run. `evidence.json` holds the model that each answer names and the SHA-256 of each prompt.
 
 | `--provider` | Settings |
 | --- | --- |
-| `anthropic` (default) | `ANTHROPIC_API_KEY`, or a login with the [ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart). The default model is `claude-opus-5-6`, which needs 30-day data retention. A refused request falls back to another Claude model. |
-| `openai` | `LEMMA_AGENT_MODEL`, `LEMMA_AGENT_BASE_URL` for a local server, `LEMMA_AGENT_API_KEY`. A busy server, a rate limit or a lost connection is retried for about 20 minutes. |
+| `anthropic` (default) | `ANTHROPIC_API_KEY`, or a login with the [ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart). The default model is `claude-opus-5-6`, which needs 30-day data retention. A refused request is an error. |
+| `openai` | `LEMMA_AGENT_MODEL`, `LEMMA_AGENT_BASE_URL` for a local server, `LEMMA_AGENT_API_KEY` |
+| `claude-cli` | A login of [Claude Code](https://code.claude.com/docs). Each prompt starts a new `claude -p` without tools, settings, memory or session, in an empty directory in `/tmp`. The salt is not in its environment. On macOS it also runs in a sandbox that cannot read the project, lemma-gate or the output; on other systems there is no such sandbox. |
 | `replay` | `--transcript`: recorded answers, without a model or a network |
 | `mailbox` | `--transcript`: prompts and answers as files, for an agent or a person outside the process |
 
-`port_only_sva: true` and a salt are required. The specification and the port list go to the provider that you choose.
+If the model is busy, the same model is asked again for about two minutes. If it still does not answer, or if memory runs out, the run ends with exit code 3. Its state is in `checkpoint.json`, which is replaced in one step after each answer and each round. The same command with `--resume` goes on from there.
+
+### Pre-registration
+
+```sh
+lemma-agent preregister --config lemma.yaml --spec spec.md --design "my_block at 1a2b3c" --out PREREGISTRATION.json
+git add PREREGISTRATION.json && git commit -m "Register the run"
+lemma-agent run --config lemma.yaml --spec spec.md --out agent-out --preregistration PREREGISTRATION.json
+```
+
+The file fixes the model, the thresholds, the number of rounds, and the SHA-256 of the config, of every input, of both sets of mutants, of the salt and of lemma-gate itself. The run does not start if the file is not committed or if one of these is different.
 
 ## Benchmark: OpenTitan
 
@@ -207,7 +261,7 @@ session.handle({"method": "counterexample_feedback", "params": {}})  # repeat fr
 session.handle({"method": "seal_held_out_grade", "params": {}})  # once, then closed
 ```
 
-The agent never grades itself. A proposal can add assertions and covers. It cannot add assumptions, drive the design or read files. Before the final grade the agent sees only the hash of the held-out set. Run the agent without access to the output directory or to the environment of this process.
+The agent never grades itself. A proposal can add assertions and covers. It cannot add assumptions, drive the design or read files. A surviving tuning mutant is shown as a trace of the ports, never as a line of the RTL. Before the final grade the agent sees only the hash of the held-out set. Run the agent without access to the output directory or to the environment of this process.
 
 ## Limits
 

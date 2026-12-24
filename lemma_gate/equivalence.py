@@ -2,9 +2,9 @@
 
 Each mutant that the assertions did not kill is compared with the design in a
 miter: the same inputs drive both, and every output must be equal in every cycle.
-Only an unbounded proof (abc pdr) counts as equivalent. A counterexample means that
+Only an unbounded proof counts as equivalent. A counterexample means that
 the mutant can be seen at the ports. Anything else is undecided, and an undecided
-mutant counts as a gap.
+mutant counts as a gap. Most counterexamples are short, so a bounded search comes first.
 
 What such a proof rests on, all of it written into the attestation:
 
@@ -19,25 +19,31 @@ What such a proof rests on, all of it written into the attestation:
 from __future__ import annotations
 
 import json
+import threading
 from collections import defaultdict
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import formal, ports
+from .history import without_generated_names
 from .mutate import Mutant
-from .tools import ToolError, read_slang, run, run_sby
+from .tools import OutOfMemory, ToolError, read_slang, run, run_sby
 
 KILLED, EQUIVALENT = "KILLED", "PROVEN_EQUIVALENT"
 REAL, UNDECIDED = "SURVIVED_REAL", "EQUIV_UNDECIDED"
 CLASSES = (KILLED, EQUIVALENT, REAL, UNDECIDED)
-METHOD = "miter of all outputs, unbounded proof with abc pdr"
+METHOD = "miter of all outputs, unbounded proof with {engine}"
 ASSUMPTIONS = [
     "the assume properties of the SVA files, on the design side only",
     "reset is active in the first cycle, if the config names a reset",
     "both circuits power up in the same, arbitrary state",
 ]
 _VERDICTS = {"PASS": EQUIVALENT, "FAIL": REAL}
+# The bounded search that comes before the proof. What it does not find is left to the proof.
+# SBY checks what ABC finds in a second model. If the two disagree, there is no result, and the
+# next engine searches in the second model itself.
+SEARCH_ENGINES, SEARCH_DEPTH, SEARCH_TIMEOUT = ("abc bmc3", "smtbmc bitwuzla"), 16, 20
 _FLIP_FLOPS = ("$_DFF_P_", "$_DFF_N_")
 
 
@@ -51,7 +57,17 @@ class Prover:
     def __init__(self, workspace: formal.Workspace):
         self._workspace = workspace
         self._design: dict | None = None
+        self._lock = threading.Lock()
         self._known: dict[str, str] = {}
+
+    @property
+    def known(self) -> dict[str, str]:
+        """{mutant id: PASS, FAIL or the reason why there is no result}."""
+        return dict(self._known)
+
+    def recall(self, known: dict[str, str]) -> None:
+        """Take over the verdicts of an earlier session on the same mutants."""
+        self._known |= known
 
     def classify(self, graded: dict, mutants: Iterable[Mutant], jobs: int) -> dict:
         """Add a class to every mutant of ``formal.grade``, and the counts and both rates."""
@@ -62,7 +78,7 @@ class Prover:
         if all(c["found"] == c["expected"] for c in controls.values()):
             missing = [i for i in open_ if i not in self._known]
             with ThreadPoolExecutor(jobs) as pool:
-                found = pool.map(lambda i: self._prove(f"miter_{i}", by_id[i]), missing)
+                found = pool.map(lambda i: self._compare(by_id[i]), missing)
                 self._known |= dict(zip(missing, found, strict=True))
             verdicts = {i: _VERDICTS.get(self._known[i], UNDECIDED) for i in open_}
         else:  # A check that fails its own controls proves nothing.
@@ -80,14 +96,53 @@ class Prover:
             for name, (mutant, expected) in cases.items()
         }
 
-    def _prove(self, job: str, mutant: Mutant | None) -> str:
+    def trace(self, mutant: Mutant) -> Path | None:
+        """The VCD file of a counterexample, with the ports of both sides, or None."""
+        found = self._trace_of(f"search_{mutant.id}")
+        if found is None and self._known.get(mutant.id) == "FAIL":
+            # Too deep for the search, or a resumed session that has the verdict only.
+            if self._search(mutant) != "FAIL":
+                self._prove(f"search_{mutant.id}", mutant, "-make_outputs ")
+            found = self._trace_of(f"search_{mutant.id}")
+        return found
+
+    def _trace_of(self, job: str) -> Path | None:
+        directory = self._workspace.path / "equivalence" / job
+        return next(iter(sorted(directory.glob("engine_*/trace*.vcd"))), None)
+
+    def _compare(self, mutant: Mutant) -> str:
+        if self._search(mutant) == "FAIL":
+            return "FAIL"
+        return self._prove(f"miter_{mutant.id}", mutant)
+
+    def _search(self, mutant: Mutant) -> str:
+        limit = min(SEARCH_TIMEOUT, self._workspace.config.mutation.equivalence_timeout)
+        options = ["mode bmc", f"depth {SEARCH_DEPTH}", f"timeout {limit}"]
+        status = "ERROR"
+        for engine in SEARCH_ENGINES:
+            status = self._run(f"search_{mutant.id}", mutant, options, engine, "-make_outputs ")
+            if status != "ERROR":
+                break
+        return status
+
+    def _prove(self, job: str, mutant: Mutant | None, outputs: str = "") -> str:
+        settings = self._workspace.config.mutation
+        options = ["mode prove", f"timeout {settings.equivalence_timeout}"]
+        return self._run(job, mutant, options, settings.equivalence_engine, outputs)
+
+    def _run(
+        self, job: str, mutant: Mutant | None, options: list[str], engine: str, outputs: str
+    ) -> str:
         directory = self._workspace.path / "equivalence"
         directory.mkdir(exist_ok=True)
         try:
-            if self._design is None:
-                self._design = self._netlist("design", None)
+            with self._lock:
+                if self._design is None:
+                    self._design = self._netlist("design", None)
             gate = self._netlist(job, mutant) if mutant else self._design
             pair = share_start_state(self._design, gate)
+        except OutOfMemory:
+            raise
         except ToolError:
             return "ERROR"
         files = []
@@ -96,15 +151,12 @@ class Prover:
             (directory / name).write_text(json.dumps(netlist), encoding="utf-8")
             files.append(f"{side}.json equivalence/{name}")
         sections = {
-            "options": [
-                "mode prove",
-                f"timeout {self._workspace.config.mutation.equivalence_timeout}",
-            ],
-            "engines": ["abc pdr"],
+            "options": options,
+            "engines": [engine],
             "script": [
                 "read_json gold.json",
                 "read_json gate.json",
-                "miter -equiv -make_assert -flatten gold gate miter",
+                f"miter -equiv -make_assert {outputs}-flatten gold gate miter",
                 "prep -top miter",
             ],
             "files": files,
@@ -153,7 +205,7 @@ class Prover:
         path = workspace.path / "src" / output
         netlist = json.loads(path.read_text(encoding="utf-8"))
         path.unlink()
-        return {"modules": {side: netlist["modules"][side]}}
+        return {"modules": {side: without_generated_names(netlist["modules"][side])}}
 
 
 def summarize(rows: list[dict]) -> dict:
