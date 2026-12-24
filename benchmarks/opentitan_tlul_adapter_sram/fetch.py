@@ -19,12 +19,13 @@ HERE = Path(__file__).resolve().parent
 
 def download(url: str) -> bytes:
     """The file. A server that is busy for a moment is asked again."""
-    for wait in (5, 15, 45, 0):
+    for wait in (5, 20, 60, 120, 0):
         try:
             with urllib.request.urlopen(url, timeout=60) as reply:
                 return reply.read()
         except (urllib.error.URLError, TimeoutError) as error:
-            if not wait or getattr(error, "code", 500) < 500:
+            code = getattr(error, "code", 500)
+            if not wait or (code < 500 and code != 429):
                 raise
             time.sleep(wait)
     raise AssertionError("not reached")
