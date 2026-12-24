@@ -1,0 +1,69 @@
+{
+  "schema": "lemma-agent/preregistration/v1",
+  "design": "secure_reg_alert_ctrl, written for this benchmark, lemma-silicon/lemma-gate at 3341ee5e19e57a60019e0037f9baa7361de3c702",
+  "top": "secure_reg_alert_ctrl",
+  "agent": {
+    "provider": "claude-cli",
+    "model": "claude-opus-5-6",
+    "effort": "xhigh",
+    "max_rounds": 4,
+    "allow_model_fallback": false
+  },
+  "witness_mode": "port_miter_only",
+  "port_only_sva": true,
+  "base_suite": "EMPTY (0 assertions)",
+  "threshold_basis": "effective",
+  "tuning_threshold": 0.85,
+  "held_out_threshold": 0.85,
+  "mutants": {
+    "seed": 20261225,
+    "fault_classes": [
+      "operator",
+      "temporal",
+      "cwe_1262_lock_bypass",
+      "cwe_1280_access_guard",
+      "cwe_1271_reset_leak"
+    ],
+    "tuning_sha256": "ef313adb68bbc86ec7db585d49938696c743a6caabaff97d590b9db9cc6fa79e",
+    "held_out_sha256": "a506e14f89f4107117dc20436cc03dd0f48351df865f5c59bfa08e8fb894916e",
+    "tuning": 117,
+    "held_out": 77,
+    "by_fault_class": {
+      "tuning": {
+        "cwe_1262_lock_bypass": 15,
+        "cwe_1271_reset_leak": 21,
+        "cwe_1280_access_guard": 26,
+        "operator": 43,
+        "temporal": 12
+      },
+      "held_out": {
+        "cwe_1262_lock_bypass": 10,
+        "cwe_1271_reset_leak": 13,
+        "cwe_1280_access_guard": 17,
+        "operator": 30,
+        "temporal": 7
+      }
+    }
+  },
+  "salt_sha256": "ddbc14251ec212bb54cf9f2f2849673cfc9f0b5e6ad8409ddf64365cc52a303e",
+  "config_sha256": "e3a3f3e12a82d988fe0309de594ad09882e7772c3086dfe1cca28584d55f6612",
+  "inputs_sha256": {
+    "rtl/secure_reg_alert_ctrl.sv": "67f26eb1feaf67ffd55d34be20ff84506b8e57562377ca523d4c0ca88b790787"
+  },
+  "shown_to_the_model_sha256": {
+    "specification: SPEC.md": "ee8daa74b740925d11295e75b8d95b2a7e35c0ad724392c99a2da06667d98c39",
+    "port list of secure_reg_alert_ctrl": "b571f60d20f6cec7ada55bfa24eb3e3a962b6e5b8892917c0dabbbba1daec850"
+  },
+  "lemma_gate": {
+    "version": "0.5.0",
+    "source_sha256": "318526df467279abadc32e3dae56617e87913347164d3c33a022fe1a7e9a3d72"
+  },
+  "rules": [
+    "The first run that ends under this file is the result, PASS or FAIL.",
+    "One model writes every assertion. There is no fallback to another model.",
+    "After the first prompt, no person changes a setting, a threshold, a prompt or an assertion.",
+    "lemma-gate removes a property that it rejects, and records it. Nobody else edits the suite.",
+    "The model sees the listed documents, the port list, and traces of the ports. It never sees a line, a line number or an internal name of the RTL.",
+    "The held-out mutants are graded once, after the last round. The model does not see the grade."
+  ]
+}
