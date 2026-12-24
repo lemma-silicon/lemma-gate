@@ -1,0 +1,139 @@
+{
+ "schema": "lemma-gate/bug-hunt/v1",
+ "suite_sha256": "15cce3f445bc492621cf4d826da66d870b76c3f2e93c7f7ed1508083409377ec",
+ "clock": "clk_i",
+ "bugs": [
+  {
+   "id": "bug_01_late_alert",
+   "title": "The fatal alert comes one cycle late",
+   "rtl_sha256": "a30fde5c0b488c4c0f5154f4b2aa5504a9250963a27fa9a389d8a4d34c4ccddd",
+   "detected": true,
+   "failed_assertions": [
+    "a_fatal_no_spurious",
+    "a_fatal_parity",
+    "a_fatal_read_data",
+    "a_rd_ctrl",
+    "a_rd_regwen",
+    "a_rd_scratch",
+    "a_refused_keeps_regs"
+   ],
+   "assertion": "a_fatal_parity",
+   "cycle": 2,
+   "trace": {
+    "first_cycle": 0,
+    "differs_in_cycle": 2,
+    "inputs": {
+     "req_addr_i": "00 10 00",
+     "req_parity_i": "0 0 0",
+     "req_valid_i": "0 1 0",
+     "req_wdata_i": "00000000 7ffffffd 00000000",
+     "req_write_i": "0 0 0",
+     "rsp_ready_i": "0 0 0",
+     "rst_ni": "0 1 1",
+     "sample_i": "0000 0000 0000",
+     "sample_valid_i": "0 0 0"
+    },
+    "golden_outputs": {
+     "fatal_alert_o": "0 0 1",
+     "irq_o": "0 0 0",
+     "recov_alert_o": "0 0 0",
+     "req_ready_o": "1 1 0",
+     "rsp_error_o": "0 0 1",
+     "rsp_rdata_o": "00000000 00000000 00000000",
+     "rsp_valid_o": "0 0 1"
+    },
+    "mutant_outputs": {
+     "fatal_alert_o": "0 0 0"
+    }
+   }
+  },
+  {
+   "id": "bug_02_lock_bypass",
+   "title": "A locked register can still be written",
+   "rtl_sha256": "4a4e866ce6bbaa7c9a61a1c7d0bfdcaa6fa97a6fdabfd4ab55f50b0765ae20c2",
+   "detected": true,
+   "failed_assertions": [
+    "a_fatal_recov_still_works",
+    "a_intr_event_wins",
+    "a_intr_set_on_event",
+    "a_irq_def",
+    "a_rd_intr_state",
+    "a_rd_thresh_hi",
+    "a_recov_above_hi",
+    "a_refused_keeps_regs"
+   ],
+   "assertion": "a_rd_thresh_hi",
+   "cycle": 4,
+   "trace": {
+    "first_cycle": 0,
+    "differs_in_cycle": 4,
+    "inputs": {
+     "req_addr_i": "00 0c 08 08 00",
+     "req_parity_i": "0 1 1 1 0",
+     "req_valid_i": "0 1 1 1 0",
+     "req_wdata_i": "00000000 ffff17fc e001ff80 ffffffff 00000000",
+     "req_write_i": "0 1 1 0 0",
+     "rsp_ready_i": "0 0 1 1 0",
+     "rst_ni": "0 1 1 1 1",
+     "sample_i": "0000 0000 ffff 2f40 0000",
+     "sample_valid_i": "0 0 1 0 0"
+    },
+    "golden_outputs": {
+     "fatal_alert_o": "0 0 0 0 0",
+     "irq_o": "0 0 0 0 0",
+     "recov_alert_o": "0 0 0 0 0",
+     "req_ready_o": "1 1 1 1 0",
+     "rsp_error_o": "0 0 0 1 0",
+     "rsp_rdata_o": "00000000 00000000 00000000 00000000 0000ffff",
+     "rsp_valid_o": "0 0 1 1 1"
+    },
+    "mutant_outputs": {
+     "rsp_rdata_o": "00000000 00000000 00000000 00000000 0000ff80"
+    }
+   }
+  },
+  {
+   "id": "bug_03_silent_error_drop",
+   "title": "The error of a refused access is lost",
+   "rtl_sha256": "653105a824c13643eea4812aa777c7fa820fdcb1d9a8d12ce4bb0fa0c1824792",
+   "detected": true,
+   "failed_assertions": [
+    "a_err_misaligned",
+    "a_err_out_of_range",
+    "a_err_parity_read",
+    "a_err_parity_write",
+    "a_err_write_event_count",
+    "a_err_write_fault_cause"
+   ],
+   "assertion": "a_err_misaligned",
+   "cycle": 3,
+   "trace": {
+    "first_cycle": 0,
+    "differs_in_cycle": 3,
+    "inputs": {
+     "req_addr_i": "00 18 01 00",
+     "req_parity_i": "0 1 0 0",
+     "req_valid_i": "0 1 1 0",
+     "req_wdata_i": "00000000 9ffffff3 9ffffffd 00000000",
+     "req_write_i": "0 1 1 0",
+     "rsp_ready_i": "0 0 1 0",
+     "rst_ni": "0 1 1 1",
+     "sample_i": "0000 0000 ffff 0000",
+     "sample_valid_i": "0 0 1 0"
+    },
+    "golden_outputs": {
+     "fatal_alert_o": "0 0 0 1",
+     "irq_o": "0 0 0 0",
+     "recov_alert_o": "0 0 0 0",
+     "req_ready_o": "1 1 1 0",
+     "rsp_error_o": "0 0 1 1",
+     "rsp_rdata_o": "00000000 00000000 00000000 00000000",
+     "rsp_valid_o": "0 0 1 1"
+    },
+    "mutant_outputs": {
+     "rsp_error_o": "0 0 1 0"
+    }
+   }
+  }
+ ]
+}

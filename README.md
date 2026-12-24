@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: lemma-silicon/lemma-gate@v0.4.0
+      - uses: lemma-silicon/lemma-gate@v0.5.0
         with:
           config: lemma.yaml
 ```
@@ -97,6 +97,7 @@ mutation:
   equivalence_engine: abc pdr
   threshold_basis: effective          # or raw: count proven equivalent mutants as gaps
   targets: []                         # RTL files to mutate; empty means all of them
+  fault_classes: [operator]           # more classes: see "Fault classes"
 ```
 
 `--max-workers` (or `--jobs`) limits how many solvers run at once. The default is one for each core
@@ -125,9 +126,25 @@ This shows that the assertions use the ports only. It cannot show that their aut
 
 ### Which SVA you can write
 
-Write standard clocked assertions in a checker module and attach it with `bind`. The body is a boolean expression, or one top-level `|->` or `|=>` between two boolean expressions. `disable iff`, `$past`, `$stable`, `$rose` and `$fell` work.
+Write standard clocked assertions in a checker module and attach it with `bind`. The body is a boolean expression, or one top-level `|->` or `|=>`. `disable iff`, `$past`, `$stable`, `$rose` and `$fell` work.
 
-Yosys cannot read an implication, so lemma-gate rewrites it to an equivalent boolean property for the engine. The test suite compares that rewrite with Verilator's own implication operators on random stimulus. Your file is not changed. Sequences (`##1`, `[*n]`), liveness operators and named properties stop the gate with an error; they are never skipped.
+Delays work on both sides of an implication, and in covers:
+
+```systemverilog
+a_alert: assert property (@(posedge clk) disable iff (!rst_n) bad |-> ##1 alert);
+a_ack:   assert property (@(posedge clk) disable iff (!rst_n) req ##1 gnt |-> ##[1:3] ack);
+a_data:  assert property (@(posedge clk) disable iff (!rst_n) done |-> q == $past(d, 4));
+```
+
+| Form | Limits |
+| --- | --- |
+| `##k` | `k` from 0 to 16. All delays of a property together: at most 32 cycles |
+| `##[m:n]` | only as the last delay of the right side, or of a cover |
+| `$past(x, k)` | `k` from 1 to 8 |
+
+Yosys cannot read an implication or a sequence, so lemma-gate rewrites it for the engine: to a boolean property, and for delays to a shift register that follows each attempt. Your file is not changed, and the export holds it as you wrote it. The test suite compares each of these forms with Verilator's own implementation on random stimulus, over 50,000 cycles for each property, with resets in the middle of an attempt, overlapping attempts, and attempts that are never triggered.
+
+Everything else stops the gate with an error and is never skipped: repetition (`[*n]`), `throughout`, liveness operators, named properties, unbounded delays, and a range on the left side. For such a range, write one assertion for each delay. On that form, Verilator 5.055 did not give the results that we read from IEEE 1800, so there was no reference to compare the rewrite with.
 
 ## Mutation grading
 
@@ -135,6 +152,22 @@ Each mutant changes one operator: a relational, arithmetic or bitwise operator, 
 
 - **Tuning:** visible. Use the survivors to improve the assertions.
 - **Held-out:** used only for the final grade. Its SHA-256 is fixed before grading.
+
+### Fault classes
+
+`mutation.fault_classes` adds faults that a wrong operator does not make. Each mutant has its class in `attestation.json`, both sets get a proportional share of each class, and `REPORT.md` shows the kill rates by class.
+
+| Class | Faults |
+| --- | --- |
+| `operator` | the default: one wrong operator, guard or constant |
+| `temporal` | an output is one cycle late, loses the first cycle of each pulse, or keeps only that one |
+| `cwe_1262_lock_bypass` | a register lock or a write enable is ignored or weakened |
+| `cwe_1280_access_guard` | an error, privilege or address check is ignored, weakened, or one cycle late |
+| `cwe_1271_reset_leak` | a register is not reset, or gets a wrong value from reset |
+
+The numbers are those of the [Common Weakness Enumeration](https://cwe.mitre.org/). The faults are examples of these weaknesses, not a complete test for them. lemma-gate finds locks, enables and checks by their names, such as `regwen`, `lock`, `we`, `err` or `parity`. If your design uses other names, it makes no such mutant, and the report shows the class as empty.
+
+### The two sets
 
 A high tuning rate with a low held-out rate means that the assertions were fitted to the mutants that were visible.
 
@@ -165,6 +198,16 @@ A proof rests on three assumptions, which the attestation lists: your own `assum
 ## Hand-over to a commercial tool
 
 Every run writes `export/`: `bind_sva.sv` with your SVA as you wrote it, and the start scripts `jasper_import.tcl` and `questa_formal_import.tcl`. The SVA is checked as source text. **Neither the SVA nor the scripts were run in a commercial tool.** Expect to adapt the commands to your version.
+
+## HTML report
+
+```sh
+lemma-gate report --attestation lemma-out/attestation.json --out report.html
+```
+
+This writes one HTML file without any external resource, so it also works offline and prints cleanly. It shows the verdict, the rounds of an agent run, the fault classes, and the waveforms of surviving mutants at the ports, with the cycle in which they differ. It reads the files that lie beside the attestation, for example `evidence.json` and `witnesses.json`, and stops if one of them belongs to another result.
+
+Two examples: [`secure_reg_alert_ctrl`](https://lemmasilicon.dev/demos/cleanroom-secure-ctrl-report.html) and [OpenTitan `rv_timer`](https://lemmasilicon.dev/demos/opentitan-rv-timer-report.html).
 
 ## lemma-agent
 
@@ -201,7 +244,7 @@ Struct ports are shown field by field. Before a response leaves lemma-gate, a gu
 
 ```yaml
 agent:
-  provider: claude-cli          # or anthropic, openai
+  provider: claude-cli          # or anthropic, openai, cli_exec
   model: claude-opus-5-6
   effort: high                  # or xhigh, max
   max_rounds: 4
@@ -215,10 +258,30 @@ A run has one model. The command line cannot overrule the config, and an answer 
 | `anthropic` (default) | `ANTHROPIC_API_KEY`, or a login with the [ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart). The default model is `claude-opus-5-6`, which needs 30-day data retention. A refused request is an error. |
 | `openai` | `LEMMA_AGENT_MODEL`, `LEMMA_AGENT_BASE_URL` for a local server, `LEMMA_AGENT_API_KEY` |
 | `claude-cli` | A login of [Claude Code](https://code.claude.com/docs). Each prompt starts a new `claude -p` without tools, settings, memory or session, in an empty directory in `/tmp`. The salt is not in its environment. On macOS it also runs in a sandbox that cannot read the project, lemma-gate or the output; on other systems there is no such sandbox. |
+| `cli_exec` | Any program that reads a prompt on stdin and writes the answer to stdout, see below |
 | `replay` | `--transcript`: recorded answers, without a model or a network |
 | `mailbox` | `--transcript`: prompts and answers as files, for an agent or a person outside the process |
 
-If the model is busy, the same model is asked again for about two minutes. If it still does not answer, or if memory runs out, the run ends with exit code 3. Its state is in `checkpoint.json`, which is replaced in one step after each answer and each round. The same command with `--resume` goes on from there.
+#### Your own command line model
+
+`cli_exec` runs a program of your choice, for example a wrapper for a local vLLM or Ollama server, `codex exec`, or a tool inside an air-gapped network:
+
+```yaml
+agent:
+  provider: cli_exec
+  model: my-model-2026-10
+  command: [my-llm, --model, "{model}", --effort, "{effort}", --json]
+  answer: json                  # or text (the default): all of stdout is the answer
+  answer_field: choices.0.message.content
+  model_field: model            # an answer of another model stops the run
+  pass_env: [MY_LLM_TOKEN]      # names only; nothing else of your environment is passed on
+```
+
+`command` is a list of arguments, not a shell line. `{system}` puts the rules of the task into an argument. Without it, they come first on stdin. Each prompt starts a new process in an empty directory in `/tmp`, with the same sandbox on macOS as `claude-cli`. **On other systems there is no sandbox**, so use a program that cannot read files, or an account that cannot read the RTL. The receipt of each answer says whether there was one.
+
+With `answer: text`, nothing shows which model answered. The receipt then has `model_confirmed: false`. The tests use small stand-in programs. No run with Codex, vLLM or Ollama has been made here.
+
+If the model is busy, the same model is asked again for about two minutes. If it still does not answer, or if memory runs out, the run ends with exit code 3. Its state is in `checkpoint.json`, which is replaced in one step after each answer and each round. The same command with `--resume` goes on from there. A run that was killed can be resumed in the same way, and `evidence.json` lists every interruption.
 
 ### Pre-registration
 
@@ -229,6 +292,43 @@ lemma-agent run --config lemma.yaml --spec spec.md --out agent-out --preregistra
 ```
 
 The file fixes the model, the thresholds, the number of rounds, and the SHA-256 of the config, of every input, of both sets of mutants, of the salt and of lemma-gate itself. The run does not start if the file is not committed or if one of these is different.
+
+## Benchmark: a blind run on RTL that nobody had seen
+
+[`benchmarks/cleanroom_secure_ctrl`](benchmarks/cleanroom_secure_ctrl/REPORT.md): the RTL of
+`secure_reg_alert_ctrl` was written for this benchmark on the day of the run, so it cannot be in the
+training data of a model. `claude-opus-5-6` started with no assertion and got a specification and
+the port list. The design, the bugs and the rules were
+[committed before round 1](https://github.com/lemma-silicon/lemma-gate/commit/c6c3412c8b407d46cc3aadafbb7a33edbf2e4b70).
+**The gate verdict is PASS.**
+
+| Step | Assertions proven | Rejected by lemma-gate | Kill rate, raw | Kill rate, effective |
+| --- | ---: | --- | ---: | ---: |
+| Round 0 | 0 | - | 0 / 117 (0.0 %) | 0 / 114 (0.0 %) |
+| Round 1 | 91 | none | 114 / 117 (97.4 %) | 114 / 114 (100.0 %) |
+| **Sealed suite, held-out** | 91 | - | 75 / 77 (97.4 %) | **75 / 75 (100.0 %)** |
+
+| Fault class | Tuning: killed | proven equivalent | real | undecided | Held-out: killed | proven equivalent | real | undecided |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Operator | 42 / 43 | 1 | 0 | 0 | 28 / 30 | 2 | 0 | 0 |
+| Temporal | 12 / 12 | 0 | 0 | 0 | 7 / 7 | 0 | 0 | 0 |
+| CWE-1262, lock bypass | 15 / 15 | 0 | 0 | 0 | 10 / 10 | 0 | 0 | 0 |
+| CWE-1280, access guard | 26 / 26 | 0 | 0 | 0 | 17 / 17 | 0 | 0 | 0 |
+| CWE-1271, reset | 19 / 21 | 2 | 0 | 0 | 13 / 13 | 0 | 0 | 0 |
+| **All** | 114 / 117 | 3 | 0 | 0 | 75 / 77 | 2 | 0 | 0 |
+
+The same suite, unchanged, then ran on three designs with one planted bug each:
+
+| Defective design | What is wrong | Found | First failing assertion | Cycle | Failing assertions |
+| --- | --- | --- | --- | ---: | ---: |
+| `bug_01_late_alert` | The fatal alert comes one cycle late | yes | `a_fatal_parity` | 2 | 7 |
+| `bug_02_lock_bypass` | A locked register can still be written | yes | `a_rd_thresh_hi` | 4 | 8 |
+| `bug_03_silent_error_drop` | The error of a refused access is lost | yes | `a_err_misaligned` | 3 | 6 |
+
+This is a favourable case. The specification is short, complete and exact to the cycle, and the same
+model wrote it and the RTL in another session.
+[METHODOLOGY.md](benchmarks/cleanroom_secure_ctrl/METHODOLOGY.md) lists what the run does not show.
+CI repeats the grade and the bug hunt on x64 Linux.
 
 ## Benchmark: a clean-room run on OpenTitan `rv_timer`
 
@@ -289,7 +389,7 @@ The agent never grades itself. A proposal can add assertions and covers. It cann
 ## Limits
 
 - Mutants are graded up to `formal.depth`. A mutant that fails only later counts as survived.
-- A kill rate says nothing about faults that these operators do not make.
+- A kill rate says nothing about faults that these mutants do not contain.
 - Held-out grading does not detect assertions that copy the RTL. Such assertions kill mutants in both sets. `port_only_sva` rules out internal signals, not a copy of the logic between the ports.
 - One clock per block. Asynchronous resets are modelled as synchronous.
 - The portability check reads the source against IEEE 1800. It has not been validated by running JasperGold, VC Formal or Questa Formal.

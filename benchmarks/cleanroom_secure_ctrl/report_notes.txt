@@ -1,0 +1,3 @@
+The specification is a best case: short, complete and exact to the cycle. Real documents have gaps.
+The same model wrote the RTL, the specification and the planted bugs, in another session with tools.
+This is one run on one small design of our own. Nothing was run on commercial tools.

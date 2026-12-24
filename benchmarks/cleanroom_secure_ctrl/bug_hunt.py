@@ -26,7 +26,7 @@ from lemma_gate import formal, witness
 from lemma_gate.agent_api import PROPOSAL
 from lemma_gate.config import Config, load
 from lemma_gate.ports import port_names
-from lemma_gate.tools import run_sby
+from lemma_gate.tools import read_slang, run_sby
 from lemma_gate.trace import read_trace
 
 HERE = Path(__file__).resolve().parent
@@ -131,12 +131,13 @@ def side_by_side(config: Config, workspace: formal.Workspace, path: Path, step: 
     defective = config.rtl[0].read_text().replace(f"module {config.top}", "module defective")
     for name, content in (("both", text), ("golden", golden), ("defective", defective)):
         (workspace.path / f"{name}.sv").write_text(content)
+    files = ["golden.sv", "defective.sv", "both.sv"]
     workspace.write_sections("both", {
         "options": ["mode cover", f"depth {step + 2}", "timeout 120"],
         "engines": ["smtbmc bitwuzla"],
-        "script": ["plugin -i slang", "read_slang --formal --top both golden.sv defective.sv "
-                   "both.sv", "prep -top both"],
-        "files": ["golden.sv", "defective.sv", "both.sv"],
+        "script": [*" ".join([*read_slang(), "--top", "both", *files]).split("; "),
+                   "prep -top both"],
+        "files": files,
     })  # fmt: skip
     result = run_sby("both", workspace.path)
     if result.status != "PASS":

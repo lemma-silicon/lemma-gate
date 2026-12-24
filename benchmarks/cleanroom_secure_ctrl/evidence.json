@@ -1,0 +1,183 @@
+{
+  "schema": "lemma-agent/evidence/v2",
+  "provider": {
+    "name": "claude-cli",
+    "model": "claude-opus-5-6",
+    "allow_model_fallback": false
+  },
+  "preregistration": {
+    "sha256": "b116eb2d37f6062cf3cd5155f39ccd0856dbfa3e68e9bedeea3a1d987b535d2d",
+    "commit": "c6c3412c8b407d46cc3aadafbb7a33edbf2e4b70"
+  },
+  "lemma_gate_source_sha256": "318526df467279abadc32e3dae56617e87913347164d3c33a022fe1a7e9a3d72",
+  "blind_context_sha256": {
+    "specification: SPEC.md": "ee8daa74b740925d11295e75b8d95b2a7e35c0ad724392c99a2da06667d98c39",
+    "port list of secure_reg_alert_ctrl": "b571f60d20f6cec7ada55bfa24eb3e3a962b6e5b8892917c0dabbbba1daec850"
+  },
+  "config": "lemma.yaml",
+  "commitments": {
+    "tuning_sha256": "ef313adb68bbc86ec7db585d49938696c743a6caabaff97d590b9db9cc6fa79e",
+    "held_out_sha256": "a506e14f89f4107117dc20436cc03dd0f48351df865f5c59bfa08e8fb894916e",
+    "tuning": 117,
+    "held_out": 77,
+    "by_fault_class": {
+      "tuning": {
+        "cwe_1262_lock_bypass": 15,
+        "cwe_1271_reset_leak": 21,
+        "cwe_1280_access_guard": 26,
+        "operator": 43,
+        "temporal": 12
+      },
+      "held_out": {
+        "cwe_1262_lock_bypass": 10,
+        "cwe_1271_reset_leak": 13,
+        "cwe_1280_access_guard": 17,
+        "operator": 30,
+        "temporal": 7
+      }
+    }
+  },
+  "turns": [
+    {
+      "model": "claude-opus-5-6",
+      "effort": "xhigh",
+      "stdin_sha256": "adfb2dcbb654e8dfdfab839cfc430faea4b9fade7f58ce3f68812b6eeabc00de",
+      "sandbox": "sandbox-exec",
+      "prompt_sha256": "adfb2dcbb654e8dfdfab839cfc430faea4b9fade7f58ce3f68812b6eeabc00de",
+      "response_sha256": "2f3cde11473095fe30da3d582514a5e1969741bd5e0ed83d20c500c79d8726cf"
+    },
+    {
+      "model": "claude-opus-5-6",
+      "effort": "xhigh",
+      "stdin_sha256": "5a8a67b7073887755b55501c81d94c1acfd4c8b4e938b01935e7f3249dd104eb",
+      "sandbox": "sandbox-exec",
+      "prompt_sha256": "da6385d0bf8e6b012b72d71edf27f898e4fffa2027c3a044c17d2e9d882328c6",
+      "response_sha256": "aba2079db3a4701f0a26245e28b4935e48de8a7785f0f930650ab8f557bc21b7"
+    }
+  ],
+  "interruptions": [],
+  "baseline": {
+    "total": 117,
+    "killed": 0,
+    "proven_equivalent": 3,
+    "survived_real": 114,
+    "equiv_undecided": 0,
+    "raw_kill_rate": 0.0,
+    "effective_kill_rate": 0.0,
+    "threshold": 0.85,
+    "threshold_basis": "effective",
+    "met": false
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "properties": 125,
+      "properties_written": 125,
+      "assertions_proven": 91,
+      "covers_reached": 34,
+      "rejected": {},
+      "tuning": {
+        "total": 117,
+        "killed": 114,
+        "proven_equivalent": 3,
+        "survived_real": 0,
+        "equiv_undecided": 0,
+        "raw_kill_rate": 0.9744,
+        "effective_kill_rate": 1.0,
+        "threshold": 0.85,
+        "threshold_basis": "effective",
+        "met": true
+      }
+    }
+  ],
+  "rejected_by_lemma_gate": {
+    "counts": {},
+    "list": []
+  },
+  "plan_trace": {
+    "obligations": 53,
+    "covered": [
+      "R1",
+      "R2",
+      "R3",
+      "R4",
+      "R5",
+      "R6",
+      "R7",
+      "R8",
+      "R9",
+      "R10",
+      "R11",
+      "R12",
+      "R13",
+      "R14",
+      "R15",
+      "R16",
+      "R17",
+      "R18",
+      "R19",
+      "R20",
+      "R21",
+      "R22",
+      "R23",
+      "R24",
+      "R25",
+      "R26",
+      "R27",
+      "R28",
+      "R29",
+      "R30",
+      "R31",
+      "R32",
+      "R33",
+      "R34",
+      "R35",
+      "R36",
+      "R37",
+      "R38",
+      "R39",
+      "R40",
+      "R41",
+      "R42",
+      "R43",
+      "R44",
+      "R45",
+      "R46",
+      "R47",
+      "R48",
+      "R49",
+      "R50",
+      "R51",
+      "R52",
+      "R53"
+    ],
+    "open": [],
+    "unplanned_properties": []
+  },
+  "suite_sha256": "15cce3f445bc492621cf4d826da66d870b76c3f2e93c7f7ed1508083409377ec",
+  "grade": {
+    "proposal_sha256": "15cce3f445bc492621cf4d826da66d870b76c3f2e93c7f7ed1508083409377ec",
+    "verdict": "PASS",
+    "failed_stages": [],
+    "held_out": {
+      "total": 77,
+      "killed": 75,
+      "proven_equivalent": 2,
+      "survived_real": 0,
+      "equiv_undecided": 0,
+      "raw_kill_rate": 0.974,
+      "effective_kill_rate": 1.0,
+      "threshold": 0.85,
+      "threshold_basis": "effective",
+      "met": true
+    },
+    "held_out_sha256": "a506e14f89f4107117dc20436cc03dd0f48351df865f5c59bfa08e8fb894916e",
+    "attestation_sha256": "8455d15e08f21eb3b7ce829766c08fba7d3d5440a904e15a19408dcd942d3a7c"
+  },
+  "replay": {
+    "identical": true,
+    "file_sha256": "12c0556728fa876d4b28604471e824140a429003cc41e55581e034db5a206652",
+    "replayed_file_sha256": "12c0556728fa876d4b28604471e824140a429003cc41e55581e034db5a206652"
+  },
+  "wall_seconds": 865
+}

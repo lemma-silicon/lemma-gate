@@ -3,9 +3,8 @@
 
     python3 benchmarks/cleanroom_secure_ctrl/replay.py
 
-It needs lemma-gate and the tools listed in
-attestation.json, and no model. Exit code 0 means that the result is the recorded one,
-also if the recorded verdict is FAIL.
+It needs lemma-gate and the tools listed in attestation.json, and no model. Exit code 0 means
+that the result is the recorded one, also if the recorded verdict is FAIL.
 
 The bytes of attestation.json are the same only on the platform that wrote it, because
 the Yosys version line names its compiler. On another platform the cross-host digest is

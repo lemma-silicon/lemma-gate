@@ -195,6 +195,8 @@ th small { display: block; color: var(--label); line-height: 1.4; }
   section, figure, tr { break-inside: avoid; }
   #verdict, figure { padding: 0; }
   .scroll, .chart, .table { overflow: visible; }
+  table { font-size: 10px; }
+  th, td { padding-left: 5px !important; padding-right: 5px !important; }
   .w-cursor { display: none; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

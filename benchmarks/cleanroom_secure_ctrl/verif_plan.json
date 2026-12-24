@@ -1,0 +1,553 @@
+{
+  "obligations": [
+    {
+      "id": "R1",
+      "category": "reset",
+      "requirement": "In every cycle in which rst_ni is 0, rsp_valid_o, rsp_error_o, irq_o, recov_alert_o and fatal_alert_o are 0 and rsp_rdata_o is 0, already in the first such cycle because the reset is asynchronous.",
+      "source": "Reset, bullet 1",
+      "properties": [
+        "a_rst_rsp_valid",
+        "a_rst_rsp_error",
+        "a_rst_rsp_rdata",
+        "a_rst_irq",
+        "a_rst_recov_alert",
+        "a_rst_fatal_alert"
+      ]
+    },
+    {
+      "id": "R2",
+      "category": "reset",
+      "requirement": "A successful read accepted in the first cycle after reset returns the reset value: CTRL 0x0, THRESH_LO 0x0000, THRESH_HI 0xFFFF, REGWEN 0x1, INTR_STATE 0x0, EVENT_COUNT 0x0, FAULT_CAUSE 0x0, SCRATCH 0x0.",
+      "source": "Reset, bullet 2; Registers, table column Reset",
+      "properties": [
+        "a_rst_val_ctrl",
+        "a_rst_val_thresh_lo",
+        "a_rst_val_thresh_hi",
+        "a_rst_val_regwen",
+        "a_rst_val_intr_state",
+        "a_rst_val_event_count",
+        "a_rst_val_fault_cause",
+        "a_rst_val_scratch"
+      ]
+    },
+    {
+      "id": "R3",
+      "category": "reset",
+      "requirement": "Whatever the inputs are in a cycle with rst_ni 0, no request is accepted, no sample is taken and nothing is recorded: in the next cycle rsp_valid_o, irq_o, recov_alert_o and fatal_alert_o are 0. This includes a recoverable alert that was pending when the reset began.",
+      "source": "Reset, bullet 3; Range monitor, 'A reset does'; Fatal alert, 'It stays 1 until reset'",
+      "properties": [
+        "a_rst_no_accept",
+        "a_rst_no_irq_after",
+        "a_rst_no_recov_after",
+        "a_rst_no_fatal_after"
+      ]
+    },
+    {
+      "id": "R4",
+      "category": "handshake",
+      "requirement": "req_ready_o is 1 exactly if rsp_valid_o is 0 or rsp_ready_i is 1 in the same cycle.",
+      "source": "Bus / Request, bullet 1",
+      "properties": [
+        "a_req_ready_def"
+      ]
+    },
+    {
+      "id": "R5",
+      "category": "handshake",
+      "requirement": "If a request is accepted in cycle t, rsp_valid_o is 1 in cycle t+1, also when the previous response is taken in cycle t.",
+      "source": "Bus / Response, bullet 1; Bus / Request, bullet 1",
+      "properties": [
+        "a_accept_rsp_next",
+        "a_back_to_back_rsp"
+      ]
+    },
+    {
+      "id": "R6",
+      "category": "handshake",
+      "requirement": "A response never appears without an accepted request: if rsp_valid_o is 0 and no request is accepted in cycle t, rsp_valid_o is 0 in cycle t+1.",
+      "source": "Bus / Response, introduction and bullet 1",
+      "properties": [
+        "a_rsp_no_spurious"
+      ]
+    },
+    {
+      "id": "R7",
+      "category": "handshake",
+      "requirement": "While rsp_valid_o is 1 and rsp_ready_i is 0, the response stays in the next cycle with rsp_valid_o 1 and the same rsp_rdata_o and rsp_error_o.",
+      "source": "Bus / Response, bullet 2",
+      "properties": [
+        "a_rsp_valid_hold",
+        "a_rsp_rdata_hold",
+        "a_rsp_error_hold"
+      ]
+    },
+    {
+      "id": "R8",
+      "category": "handshake",
+      "requirement": "If a response is taken in cycle t and no request is accepted in cycle t, rsp_valid_o is 0 in cycle t+1, so each request gets exactly one response.",
+      "source": "Bus / Response, introduction and bullet 3",
+      "properties": [
+        "a_rsp_drop_after_take"
+      ]
+    },
+    {
+      "id": "R9",
+      "category": "handshake",
+      "requirement": "There is at most one open response: no request is accepted while a response is open and is not taken in the same cycle.",
+      "source": "Bus / Response, introduction",
+      "properties": [
+        "a_no_accept_while_stalled"
+      ]
+    },
+    {
+      "id": "R10",
+      "category": "handshake",
+      "requirement": "While rsp_valid_o is 0, rsp_rdata_o is 0 and rsp_error_o is 0.",
+      "source": "Bus / Response, bullet 4",
+      "properties": [
+        "a_idle_rdata_zero",
+        "a_idle_error_zero"
+      ]
+    },
+    {
+      "id": "R11",
+      "category": "error_integrity",
+      "requirement": "An accepted read or write for which the number of ones in req_write_i, req_addr_i, req_wdata_i and req_parity_i together is odd gets rsp_error_o 1 in the next cycle.",
+      "source": "Bus / Request, bullet 3; Bus / Response, refusal rule 1",
+      "properties": [
+        "a_err_parity_write",
+        "a_err_parity_read"
+      ]
+    },
+    {
+      "id": "R12",
+      "category": "error_integrity",
+      "requirement": "An accepted read or write whose req_addr_i is not a multiple of 4 gets rsp_error_o 1 in the next cycle.",
+      "source": "Bus / Response, refusal rule 2",
+      "properties": [
+        "a_err_misaligned"
+      ]
+    },
+    {
+      "id": "R13",
+      "category": "error_integrity",
+      "requirement": "An accepted read or write whose req_addr_i is 0x20 or more gets rsp_error_o 1 in the next cycle.",
+      "source": "Bus / Response, refusal rule 3",
+      "properties": [
+        "a_err_out_of_range"
+      ]
+    },
+    {
+      "id": "R14",
+      "category": "error_integrity",
+      "requirement": "An accepted write to EVENT_COUNT (0x14) or FAULT_CAUSE (0x18) gets rsp_error_o 1 in the next cycle.",
+      "source": "Bus / Response, refusal rule 4; Registers, table column Access",
+      "properties": [
+        "a_err_write_event_count",
+        "a_err_write_fault_cause"
+      ]
+    },
+    {
+      "id": "R15",
+      "category": "error_integrity",
+      "requirement": "A write to CTRL, THRESH_LO or THRESH_HI that is accepted while REGWEN is 0 gets rsp_error_o 1 in the next cycle.",
+      "source": "Bus / Response, refusal rule 5; Registers, table column Access",
+      "properties": [
+        "a_err_locked_ctrl",
+        "a_err_locked_thresh_lo",
+        "a_err_locked_thresh_hi"
+      ]
+    },
+    {
+      "id": "R16",
+      "category": "error_integrity",
+      "requirement": "Any write accepted while fatal_alert_o is 1 gets rsp_error_o 1 in the next cycle.",
+      "source": "Bus / Response, refusal rule 6; Fatal alert, last paragraph",
+      "properties": [
+        "a_err_write_after_fatal"
+      ]
+    },
+    {
+      "id": "R17",
+      "category": "error_integrity",
+      "requirement": "An accepted access to which none of the six refusal rules applies gets rsp_error_o 0. In particular, a read with correct parity, an aligned address and an address below 0x20 succeeds whatever REGWEN and fatal_alert_o are.",
+      "source": "Bus / Response, 'All other accesses succeed with rsp_error_o 0'; Fatal alert, last paragraph",
+      "properties": [
+        "a_ok_read_no_error",
+        "a_ok_write_no_error"
+      ]
+    },
+    {
+      "id": "R18",
+      "category": "error_integrity",
+      "requirement": "A refused access returns rsp_rdata_o 0.",
+      "source": "Bus / Response, paragraph after the refusal rules",
+      "properties": [
+        "a_refused_rdata_zero"
+      ]
+    },
+    {
+      "id": "R19",
+      "category": "error_integrity",
+      "requirement": "A refused access changes no register: a successful read accepted in the cycle after a refused access returns the value that the register had before it, updated only by a range event or by the recording of a violation.",
+      "source": "Bus / Response, 'A refused access changes no register'",
+      "properties": [
+        "a_refused_keeps_regs"
+      ]
+    },
+    {
+      "id": "R20",
+      "category": "error_integrity",
+      "requirement": "If a request with wrong parity, read or write, is accepted in cycle t, fatal_alert_o is 1 in cycle t+1.",
+      "source": "Fatal alert, Parity bullet and 'If there is a violation in cycle t'",
+      "properties": [
+        "a_fatal_parity"
+      ]
+    },
+    {
+      "id": "R21",
+      "category": "error_integrity",
+      "requirement": "If req_valid_i is 1 and req_ready_o is 0 in cycle t and req_valid_i is 0 in cycle t+1, fatal_alert_o is 1 in cycle t+2.",
+      "source": "Bus / Rule for a request that waits; Fatal alert, Protocol bullet",
+      "properties": [
+        "a_fatal_proto_valid_drop"
+      ]
+    },
+    {
+      "id": "R22",
+      "category": "error_integrity",
+      "requirement": "If a request waits in cycle t and any one of req_write_i, req_addr_i, req_wdata_i (also for a read) or req_parity_i differs in cycle t+1, fatal_alert_o is 1 in cycle t+2.",
+      "source": "Bus / Rule for a request that waits; Fatal alert, Protocol bullet",
+      "properties": [
+        "a_fatal_proto_write_change",
+        "a_fatal_proto_addr_change",
+        "a_fatal_proto_wdata_change",
+        "a_fatal_proto_parity_change"
+      ]
+    },
+    {
+      "id": "R23",
+      "category": "error_integrity",
+      "requirement": "If fatal_alert_o is 0 and there is no violation in cycle t, fatal_alert_o is 0 in cycle t+1. A request with wrong parity that is waiting and not yet accepted is not a parity violation.",
+      "source": "Fatal alert, 'not earlier and not later' and 'Without a violation it is never 1'",
+      "properties": [
+        "a_fatal_no_spurious",
+        "a_fatal_not_on_waiting_bad_parity"
+      ]
+    },
+    {
+      "id": "R24",
+      "category": "error_integrity",
+      "requirement": "Once fatal_alert_o is 1 it stays 1 until reset.",
+      "source": "Fatal alert, 'It stays 1 until reset'",
+      "properties": [
+        "a_fatal_sticky"
+      ]
+    },
+    {
+      "id": "R25",
+      "category": "error_integrity",
+      "requirement": "From cycle t+1 on, a successful read of FAULT_CAUSE returns the kind of the first violation in cycle t: 0x1 for parity only, 0x2 for protocol only, 0x3 if both occur in that same cycle.",
+      "source": "Fatal alert, FAULT_CAUSE paragraph; Registers, FAULT_CAUSE row",
+      "properties": [
+        "a_cause_parity_only",
+        "a_cause_protocol_only",
+        "a_cause_both"
+      ]
+    },
+    {
+      "id": "R26",
+      "category": "error_integrity",
+      "requirement": "Violations after the first one do not change FAULT_CAUSE.",
+      "source": "Fatal alert, 'Later violations do not change it'",
+      "properties": [
+        "a_cause_frozen"
+      ]
+    },
+    {
+      "id": "R27",
+      "category": "error_integrity",
+      "requirement": "A successful read of FAULT_CAUSE accepted while fatal_alert_o is 0 returns 0.",
+      "source": "Registers, FAULT_CAUSE row; Fatal alert, FAULT_CAUSE paragraph",
+      "properties": [
+        "a_cause_zero_before_fatal"
+      ]
+    },
+    {
+      "id": "R28",
+      "category": "error_integrity",
+      "requirement": "A request that breaks the waiting rule is otherwise treated like any other: if it is accepted in the cycle of the protocol violation, while fatal_alert_o is still 0, rsp_error_o in the next cycle depends only on the six refusal rules.",
+      "source": "Bus / Rule for a request that waits, last sentence",
+      "properties": [
+        "a_proto_req_normal_rsp"
+      ]
+    },
+    {
+      "id": "R29",
+      "category": "data",
+      "requirement": "A successful write returns rsp_rdata_o 0.",
+      "source": "Bus / Response, 'A successful write also returns rsp_rdata_o 0'",
+      "properties": [
+        "a_write_rdata_zero"
+      ]
+    },
+    {
+      "id": "R30",
+      "category": "data",
+      "requirement": "A successful read of CTRL, THRESH_LO, THRESH_HI or SCRATCH returns the value of the last successful write to it (CTRL bits 1:0, thresholds bits 15:0, SCRATCH bits 31:0), or the reset value if there was none. A write accepted in cycle t is visible to a read accepted in cycle t+1.",
+      "source": "Registers, introduction and table; Bus / Request, bullet 2; Bus / Response, last sentence on successful reads",
+      "properties": [
+        "a_rd_ctrl",
+        "a_rd_thresh_lo",
+        "a_rd_thresh_hi",
+        "a_rd_scratch"
+      ]
+    },
+    {
+      "id": "R31",
+      "category": "data",
+      "requirement": "Bits that are not listed read as 0 whatever was written: CTRL 31:2, THRESH_LO and THRESH_HI 31:16, REGWEN 31:1, INTR_STATE 31:1, EVENT_COUNT 31:3, FAULT_CAUSE 31:2.",
+      "source": "Registers, introduction, 'Bits that are not listed read as 0'",
+      "properties": [
+        "a_rsvd_bits_zero"
+      ]
+    },
+    {
+      "id": "R32",
+      "category": "data",
+      "requirement": "A successful write to REGWEN with bit 0 = 0 in cycle t makes REGWEN read 0 from cycle t+1 on. A write with bit 0 = 1 succeeds and does not change REGWEN. Without a clearing write REGWEN stays 1.",
+      "source": "Registers, REGWEN row and the paragraph after the table",
+      "properties": [
+        "a_regwen_clear",
+        "a_regwen_write1_no_effect",
+        "a_rd_regwen"
+      ]
+    },
+    {
+      "id": "R33",
+      "category": "data",
+      "requirement": "After REGWEN is 0, every successful read of REGWEN returns 0 until reset, also after a write with bit 0 = 1.",
+      "source": "Registers, 'After it is 0, only a reset makes it 1 again'",
+      "properties": [
+        "a_regwen_sticky_zero"
+      ]
+    },
+    {
+      "id": "R34",
+      "category": "data",
+      "requirement": "REGWEN does not lock REGWEN, INTR_STATE or SCRATCH: a write to one of them with correct parity succeeds while REGWEN is 0 and fatal_alert_o is 0.",
+      "source": "Registers, last sentence",
+      "properties": [
+        "a_lock_scope_regwen",
+        "a_lock_scope_intr_state",
+        "a_lock_scope_scratch"
+      ]
+    },
+    {
+      "id": "R35",
+      "category": "data",
+      "requirement": "A sample taken in cycle t with sample_valid_i 1 and ENABLE 1 that is less than THRESH_LO or greater than THRESH_HI, compared unsigned with the register values of cycle t, gives recov_alert_o 1 in cycle t+2.",
+      "source": "Range monitor, definition of a range event and bullet 3",
+      "properties": [
+        "a_recov_below_lo",
+        "a_recov_above_hi"
+      ]
+    },
+    {
+      "id": "R36",
+      "category": "data",
+      "requirement": "If there is no range event in cycle t, recov_alert_o is 0 in cycle t+2. This holds for sample_valid_i 0, for ENABLE 0, and for a sample in range, including one equal to THRESH_LO or THRESH_HI when THRESH_LO is not greater than THRESH_HI.",
+      "source": "Range monitor, definition of a range event and 'recov_alert_o is 1 in no other cycle'",
+      "properties": [
+        "a_recov_no_spurious",
+        "a_no_event_not_valid",
+        "a_no_event_disabled",
+        "a_no_event_equal_lo",
+        "a_no_event_equal_hi"
+      ]
+    },
+    {
+      "id": "R37",
+      "category": "data",
+      "requirement": "A successful write to CTRL in the cycle of a range event or in the cycle after it, also one that clears ENABLE, does not stop recov_alert_o two cycles after the event.",
+      "source": "Range monitor, 'A write to CTRL after the event does not stop the alert'",
+      "properties": [
+        "a_recov_survives_ctrl_write"
+      ]
+    },
+    {
+      "id": "R38",
+      "category": "data",
+      "requirement": "After a range event in cycle t, INTR_STATE bit 0 is 1 in cycle t+1, also if a successful write clears the bit in cycle t.",
+      "source": "Range monitor, bullet 1",
+      "properties": [
+        "a_intr_set_on_event",
+        "a_intr_event_wins"
+      ]
+    },
+    {
+      "id": "R39",
+      "category": "data",
+      "requirement": "Without a range event in cycle t, a successful write of 1 to INTR_STATE bit 0 clears it in cycle t+1. A write with bit 0 = 0, or no write, leaves it unchanged. A successful read returns its value in the cycle of acceptance.",
+      "source": "Registers, INTR_STATE row, 'write 1 to clear'; Bus / Response, last sentence on successful reads",
+      "properties": [
+        "a_intr_w1c",
+        "a_intr_write0_no_effect",
+        "a_rd_intr_state"
+      ]
+    },
+    {
+      "id": "R40",
+      "category": "data",
+      "requirement": "EVENT_COUNT is one higher in the cycle after each range event while it is below 7 and is otherwise unchanged. A successful read returns its value in the cycle of acceptance, so an event in that same cycle is not yet included.",
+      "source": "Range monitor, bullet 2; Registers, EVENT_COUNT row; Bus / Response, last sentence on successful reads",
+      "properties": [
+        "a_rd_event_count",
+        "a_count_increment"
+      ]
+    },
+    {
+      "id": "R41",
+      "category": "data",
+      "requirement": "When EVENT_COUNT has reached 7 it stays at 7 until reset, also with further range events.",
+      "source": "Range monitor, bullet 2; Registers, EVENT_COUNT row, 'at most 7'",
+      "properties": [
+        "a_count_saturates"
+      ]
+    },
+    {
+      "id": "R42",
+      "category": "data",
+      "requirement": "irq_o is 1 in a cycle exactly if INTR_STATE bit 0 and CTRL.IRQ_EN are both 1 in that cycle.",
+      "source": "Range monitor, last sentence",
+      "properties": [
+        "a_irq_def"
+      ]
+    },
+    {
+      "id": "R43",
+      "category": "data",
+      "requirement": "While fatal_alert_o is 1, reads and the range monitor work as before: successful reads return the current register values, and a range event still gives recov_alert_o, INTR_STATE and EVENT_COUNT updates.",
+      "source": "Fatal alert, last paragraph",
+      "properties": [
+        "a_fatal_read_data",
+        "a_fatal_recov_still_works",
+        "a_fatal_event_still_recorded"
+      ]
+    },
+    {
+      "id": "R44",
+      "category": "liveness_cover",
+      "requirement": "The bus makes progress: a successful read with non-zero data, a successful write, a response stalled for at least two cycles and then taken, and two requests accepted in consecutive cycles are all reachable.",
+      "source": "Bus / Request, bullet 1; Bus / Response, bullets 1 to 3",
+      "properties": [
+        "c_read_ok_nonzero",
+        "c_write_ok",
+        "c_rsp_stalled_then_taken",
+        "c_back_to_back_accept"
+      ]
+    },
+    {
+      "id": "R45",
+      "category": "liveness_cover",
+      "requirement": "Each refusal rule is reachable as the only reason for rsp_error_o 1.",
+      "source": "Bus / Response, refusal rules 1 to 6",
+      "properties": [
+        "c_err_parity_only",
+        "c_err_misaligned_only",
+        "c_err_out_of_range_only",
+        "c_err_read_only_only",
+        "c_err_locked_only",
+        "c_err_fatal_only"
+      ]
+    },
+    {
+      "id": "R46",
+      "category": "liveness_cover",
+      "requirement": "A write in cycle t followed by a successful read of the same register accepted in cycle t+1 that returns the new value is reachable.",
+      "source": "Registers, 'A successful write in cycle t changes the register from cycle t+1 on'",
+      "properties": [
+        "c_write_then_read_next_cycle"
+      ]
+    },
+    {
+      "id": "R47",
+      "category": "liveness_cover",
+      "requirement": "Range events are reachable for a sample below THRESH_LO, for a sample above THRESH_HI, and for a sample with bit 15 set above a threshold with bit 15 clear. In-range samples equal to each threshold are reachable with the monitor enabled.",
+      "source": "Range monitor, definition of a range event",
+      "properties": [
+        "c_event_below_lo",
+        "c_event_above_hi",
+        "c_event_unsigned_msb",
+        "c_sample_equal_lo",
+        "c_sample_equal_hi"
+      ]
+    },
+    {
+      "id": "R48",
+      "category": "liveness_cover",
+      "requirement": "A recov_alert_o pulse of exactly one cycle, a longer pulse from events in consecutive cycles, and an alert after ENABLE was cleared in the cycle after the event are reachable.",
+      "source": "Range monitor, paragraph on recov_alert_o",
+      "properties": [
+        "c_recov_single_pulse",
+        "c_recov_long_pulse",
+        "c_recov_after_disable"
+      ]
+    },
+    {
+      "id": "R49",
+      "category": "liveness_cover",
+      "requirement": "irq_o rising after an event, irq_o falling after a write 1 to INTR_STATE, and a clearing write in the same cycle as a range event are reachable.",
+      "source": "Range monitor, bullet 1 and last sentence; Registers, INTR_STATE row",
+      "properties": [
+        "c_irq_rise",
+        "c_irq_cleared_by_w1c",
+        "c_event_and_clear_same_cycle"
+      ]
+    },
+    {
+      "id": "R50",
+      "category": "liveness_cover",
+      "requirement": "A read of EVENT_COUNT that returns 7, a further range event after the count is 7, and a read of EVENT_COUNT accepted in the same cycle as a range event are reachable.",
+      "source": "Range monitor, bullet 2; Bus / Response, last sentence on successful reads",
+      "properties": [
+        "c_count_reads_seven",
+        "c_event_when_saturated",
+        "c_count_read_with_event"
+      ]
+    },
+    {
+      "id": "R51",
+      "category": "liveness_cover",
+      "requirement": "The lock is reachable: REGWEN is cleared, a later write of 1 to REGWEN succeeds, and REGWEN still reads 0.",
+      "source": "Registers, paragraph on REGWEN",
+      "properties": [
+        "c_regwen_locked",
+        "c_regwen_write1_after_lock"
+      ]
+    },
+    {
+      "id": "R52",
+      "category": "liveness_cover",
+      "requirement": "A fatal alert is reachable from a parity violation alone, from a protocol violation alone, and from both in the same cycle. A second violation of the other kind after the first is also reachable.",
+      "source": "Fatal alert, violation bullets and FAULT_CAUSE paragraph",
+      "properties": [
+        "c_fatal_parity_only",
+        "c_fatal_protocol_only",
+        "c_fatal_both_same_cycle",
+        "c_second_violation_other_kind"
+      ]
+    },
+    {
+      "id": "R53",
+      "category": "liveness_cover",
+      "requirement": "A successful write accepted in the same cycle as a protocol violation, a successful read after a fatal alert, and a range event with recov_alert_o after a fatal alert are reachable.",
+      "source": "Bus / Rule for a request that waits, last sentence; Fatal alert, last paragraph",
+      "properties": [
+        "c_write_ok_in_violation_cycle",
+        "c_read_ok_after_fatal",
+        "c_recov_after_fatal"
+      ]
+    }
+  ]
+}

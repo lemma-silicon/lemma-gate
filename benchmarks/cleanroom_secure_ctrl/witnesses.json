@@ -1,0 +1,26 @@
+{
+ "schema": "lemma-gate/witnesses/v1",
+ "top": "secure_reg_alert_ctrl",
+ "clock": "clk_i",
+ "attestation_sha256": "8455d15e08f21eb3b7ce829766c08fba7d3d5440a904e15a19408dcd942d3a7c",
+ "widths": {
+  "clk_i": 1,
+  "rst_ni": 1,
+  "req_valid_i": 1,
+  "req_ready_o": 1,
+  "req_write_i": 1,
+  "req_addr_i": 8,
+  "req_wdata_i": 32,
+  "req_parity_i": 1,
+  "rsp_valid_o": 1,
+  "rsp_ready_i": 1,
+  "rsp_rdata_o": 32,
+  "rsp_error_o": 1,
+  "sample_valid_i": 1,
+  "sample_i": 16,
+  "irq_o": 1,
+  "recov_alert_o": 1,
+  "fatal_alert_o": 1
+ },
+ "witnesses": []
+}
