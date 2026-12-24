@@ -13,6 +13,10 @@ compared. It leaves out that compiler, the container record, and which of severa
 assertions the solver shows for a killed mutant. --exact FILE also asks for the same
 bytes as FILE. If this is another release of lemma-gate than the recorded one, its version
 is set to the recorded one before the comparison, and the script says so.
+
+Two solvers run at once, as in the recorded run. The check of some equivalent mutants takes
+about a minute then, and the limit in lemma.yaml is 120 seconds. With more solvers than real
+cores it can run out. That changes no rate, but the script reports a different result.
 """
 
 import argparse
@@ -72,7 +76,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, help="keep the result in this new directory")
     parser.add_argument("--exact", type=Path, help="a recorded file that must be met exactly")
-    parser.add_argument("--jobs", "--max-workers", type=int, default=default_jobs())
+    parser.add_argument("--jobs", "--max-workers", type=int, default=min(2, default_jobs()))
     args = parser.parse_args()
     if args.out and args.out.exists() and any(args.out.iterdir()):
         parser.error(f"{args.out} is not empty")

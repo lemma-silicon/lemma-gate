@@ -82,8 +82,10 @@ python3 benchmarks/opentitan_rv_timer/replay.py
 ```
 
 It downloads the pinned files, runs the full gate in a new directory and compares the result with
-`attestation.json`. It needs no model. The CI of this repository does the same on x64 Linux, in the
-image that the action uses, and fails if a verdict, a count or the outcome of one mutant differs.
+`attestation.json`. It needs no model. Two solvers run at once: with more of them than real cores,
+the check of a few equivalent mutants can reach its time limit, and the replay then reports a
+difference. The CI of this repository does the same on x64 Linux, in the image that the action uses,
+and fails if a verdict, a count or the outcome of one mutant differs.
 
 | | SHA-256 |
 | --- | --- |

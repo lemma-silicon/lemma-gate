@@ -40,7 +40,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker build -t lemma-gate .
+      - name: Build the image, again if the registry refuses once
+        run: |
+          for wait in 20 60 0; do
+            docker build -t lemma-gate . && exit 0
+            sleep "$wait"
+          done
+          exit 1
       - name: Run the EDA tests
         run: |
           docker run --rm -v "$PWD:/repo:ro" --entrypoint sh lemma-gate -c '
@@ -71,7 +77,13 @@ jobs:
             command: gap_closure/check.py /out
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker build -t lemma-gate .
+      - name: Build the image, again if the registry refuses once
+        run: |
+          for wait in 20 60 0; do
+            docker build -t lemma-gate . && exit 0
+            sleep "$wait"
+          done
+          exit 1
       - name: Run ${{ matrix.command }}
         run: |
           mkdir out
@@ -98,7 +110,13 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker build -t lemma-gate .
+      - name: Build the image, again if the registry refuses once
+        run: |
+          for wait in 20 60 0; do
+            docker build -t lemma-gate . && exit 0
+            sleep "$wait"
+          done
+          exit 1
       - name: Repeat the sealed grade
         run: |
           mkdir out
