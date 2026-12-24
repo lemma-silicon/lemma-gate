@@ -1,0 +1,3878 @@
+{
+  "agent": {
+    "allow_model_fallback": false,
+    "effort": "xhigh",
+    "max_rounds": 4,
+    "model": "claude-opus-5-6",
+    "provider": "claude-cli",
+    "witness_mode": "port_miter_only"
+  },
+  "attestation_sha256": "cdb8a911a5b8535ed117a976dc0082cd5f70e8033c320696bc66697d08903148",
+  "container": {
+    "base_image": "ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09",
+    "oss_cad_suite": "2026-12-09",
+    "oss_cad_suite_sha256": "47d45d058469b7b6b7ca0cdbaa2c9c8ce4f381b3b08271f6b2df91c77ec8b964",
+    "platform": "linux-x64"
+  },
+  "exports_sha256": {
+    "bind_sva.sv": "cc121756a1ebc037cd1e7f3bef06d70765f87231f989e3a90831549f5deac259",
+    "jasper_import.tcl": "9916a8423d2d133cfb51ee5804b04753e4a6479d620cffd7a0afa29ac4a73ba5",
+    "questa_formal_import.tcl": "b28996f561a285b4fb4953263de763e4444301cfef680b395e78f367c293bb90"
+  },
+  "failed_stages": [],
+  "limits": [
+    "BMC and mutant grading are bounded by formal.depth. A mutant that fails only later counts as survived.",
+    "PROVEN_EQUIVALENT rests on an unbounded proof under the assumptions listed with it. The effective kill rate leaves these mutants out and the raw kill rate counts them. A mutant that is undecided counts as a gap in both.",
+    "A kill rate measures these operators on this RTL. It is not a proof that the assertions are complete.",
+    "Asynchronous resets are modelled as synchronous (the SBY default), with one clock.",
+    "The portability check reads the source against IEEE 1800. No commercial tool was run.",
+    "A port-only check shows that the SVA uses no internal signal. It does not show that its author did not read the RTL.",
+    "The digest shows that the content is unchanged. It is not a signature and does not show who made it."
+  ],
+  "replay": [
+    {
+      "command": "lemma-gate check --config lemma.yaml",
+      "cwd": "config directory",
+      "step": "full gate"
+    },
+    {
+      "command": "verilator --lint-only --quiet --top-module rv_timer -DSYNTHESIS -Iopentitan/hw/ip/prim/rtl -Wall -Wno-PINCONNECTEMPTY -Wno-UNUSEDPARAM -Wno-UNUSEDSIGNAL -Wno-WIDTHEXPAND opentitan/hw/ip/prim/rtl/prim_util_pkg.sv opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv opentitan/hw/ip/prim/rtl/prim_alert_pkg.sv opentitan/hw/ip/prim/rtl/prim_subreg_pkg.sv opentitan/hw/top_earlgrey/rtl/top_pkg.sv opentitan/hw/ip/tlul/rtl/tlul_pkg.sv opentitan/hw/top_earlgrey/rtl/autogen/top_racl_pkg.sv opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_pkg.sv opentitan/hw/ip/prim/rtl/prim_alert_sender.sv opentitan/hw/ip/prim/rtl/prim_diff_decode.sv opentitan/hw/ip/prim/rtl/prim_cdc_rand_delay.sv opentitan/hw/ip/prim/rtl/prim_intr_hw.sv opentitan/hw/ip/prim/rtl/prim_onehot_check.sv opentitan/hw/ip/prim/rtl/prim_onehot_enc.sv opentitan/hw/ip/prim/rtl/prim_reg_we_check.sv opentitan/hw/ip/prim/rtl/prim_sec_anchor_buf.sv opentitan/hw/ip/prim/rtl/prim_sec_anchor_flop.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv opentitan/hw/ip/prim/rtl/prim_subreg.sv opentitan/hw/ip/prim/rtl/prim_subreg_arb.sv opentitan/hw/ip/prim/rtl/prim_subreg_ext.sv opentitan/hw/ip/prim_generic/rtl/prim_buf.sv opentitan/hw/ip/prim_generic/rtl/prim_flop.sv opentitan/hw/ip/prim_generic/rtl/prim_flop_2sync.sv opentitan/hw/ip/prim_generic/rtl/prim_xnor2.sv opentitan/hw/ip/tlul/rtl/tlul_adapter_reg.sv opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv opentitan/hw/ip/tlul/rtl/tlul_err.sv opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv opentitan/hw/ip/rv_timer/rtl/timer_core.sv opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv opentitan/hw/ip/rv_timer/rtl/rv_timer.sv",
+      "cwd": "config directory",
+      "step": "lint, RTL only"
+    },
+    {
+      "command": "verilator --lint-only --quiet --top-module rv_timer -DSYNTHESIS -Iopentitan/hw/ip/prim/rtl --assert -Wno-fatal opentitan/hw/ip/prim/rtl/prim_util_pkg.sv opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv opentitan/hw/ip/prim/rtl/prim_alert_pkg.sv opentitan/hw/ip/prim/rtl/prim_subreg_pkg.sv opentitan/hw/top_earlgrey/rtl/top_pkg.sv opentitan/hw/ip/tlul/rtl/tlul_pkg.sv opentitan/hw/top_earlgrey/rtl/autogen/top_racl_pkg.sv opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_pkg.sv opentitan/hw/ip/prim/rtl/prim_alert_sender.sv opentitan/hw/ip/prim/rtl/prim_diff_decode.sv opentitan/hw/ip/prim/rtl/prim_cdc_rand_delay.sv opentitan/hw/ip/prim/rtl/prim_intr_hw.sv opentitan/hw/ip/prim/rtl/prim_onehot_check.sv opentitan/hw/ip/prim/rtl/prim_onehot_enc.sv opentitan/hw/ip/prim/rtl/prim_reg_we_check.sv opentitan/hw/ip/prim/rtl/prim_sec_anchor_buf.sv opentitan/hw/ip/prim/rtl/prim_sec_anchor_flop.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv opentitan/hw/ip/prim/rtl/prim_subreg.sv opentitan/hw/ip/prim/rtl/prim_subreg_arb.sv opentitan/hw/ip/prim/rtl/prim_subreg_ext.sv opentitan/hw/ip/prim_generic/rtl/prim_buf.sv opentitan/hw/ip/prim_generic/rtl/prim_flop.sv opentitan/hw/ip/prim_generic/rtl/prim_flop_2sync.sv opentitan/hw/ip/prim_generic/rtl/prim_xnor2.sv opentitan/hw/ip/tlul/rtl/tlul_adapter_reg.sv opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv opentitan/hw/ip/tlul/rtl/tlul_err.sv opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv opentitan/hw/ip/rv_timer/rtl/timer_core.sv opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv opentitan/hw/ip/rv_timer/rtl/rv_timer.sv <output directory>/proposal/lemma_proposal.sv",
+      "cwd": "config directory",
+      "step": "lint, RTL with SVA"
+    },
+    {
+      "command": "sby -f golden_bmc.sby",
+      "cwd": "output directory",
+      "step": "golden bmc"
+    },
+    {
+      "command": "sby -f golden_prove.sby",
+      "cwd": "output directory",
+      "step": "golden prove"
+    },
+    {
+      "command": "sby -f golden_cover.sby",
+      "cwd": "output directory",
+      "step": "golden cover"
+    },
+    {
+      "command": "sby -f mutants/<id>.sby",
+      "cwd": "output directory",
+      "step": "one mutant"
+    }
+  ],
+  "schema": "lemma-gate/attestation/v2",
+  "settings": {
+    "depth": 12,
+    "engines": {
+      "bmc": "smtbmc bitwuzla",
+      "cover": "smtbmc z3",
+      "prove": "abc scorr -F 2; pdr"
+    },
+    "frontend": "slang",
+    "generated_assumptions": [
+      "rst_ni is active (low) in the first cycle (generated: src/lemma_reset_env.sv)"
+    ],
+    "history_registers": true,
+    "mutated_files": [
+      "opentitan/hw/ip/rv_timer/rtl/timer_core.sv",
+      "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+      "opentitan/hw/ip/rv_timer/rtl/rv_timer.sv"
+    ],
+    "parameters": {},
+    "read_slang": "plugin"
+  },
+  "source": {
+    "files_sha256": {
+      "lemma.yaml": "0c646df1d6294e0a18de2acf927e58ea5cec2703cd573556c030a90cbf87f3ea",
+      "lemma_proposal.sv": "779672d6adfc1b87b66d890d0c89cb73d0b757ef3d8f750e01a65e456cbaf483",
+      "opentitan/hw/ip/prim/rtl/prim_alert_pkg.sv": "32d9e1647d61bab570c41c5d61b7464c29925c9d38f03d0648b626e8ce42c1f4",
+      "opentitan/hw/ip/prim/rtl/prim_alert_sender.sv": "36f398022f5a34799e358408de59c6ec1f3f54193f20469d44996f7a27c5d4d5",
+      "opentitan/hw/ip/prim/rtl/prim_assert.sv": "d717d5dbcba3b5aa8a731ef9f8af18b036b49edef282f0a43a51f5ad2dd9bb40",
+      "opentitan/hw/ip/prim/rtl/prim_assert_dummy_macros.svh": "cac4a930105da662547de873f0b80246074fb22df9a398663e1c8ac3e7998218",
+      "opentitan/hw/ip/prim/rtl/prim_assert_sec_cm.svh": "25db89fe5f250c1bcbd808d0b4808206b9e85ac337b26e4ebb23f2ad569e1a13",
+      "opentitan/hw/ip/prim/rtl/prim_cdc_rand_delay.sv": "6b0f9f46a5559a354c9770e6eb7a4721b50b09d40d34b4efb62218c7a777829c",
+      "opentitan/hw/ip/prim/rtl/prim_diff_decode.sv": "e3ed6f83329589eed061c893d8b9ad1e00e975e23e9347ed31f68b50f0822d6d",
+      "opentitan/hw/ip/prim/rtl/prim_fifo_assert.svh": "4d695096c6582de1e723474e06ca002d3aa2cc87f85e9ffd25bb8c8275ff6118",
+      "opentitan/hw/ip/prim/rtl/prim_flop_macros.sv": "2e8e6c2ee484899ae5d0020eaf0c9732c31537c60c30cb2a0a0acd2e92baee03",
+      "opentitan/hw/ip/prim/rtl/prim_intr_hw.sv": "2fb312f9db786982dd4c2bb656f9ba7862637b045dd704ea128a4ce6a4a1f8bc",
+      "opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv": "11a2f1a16ddaf750d859c95e07fc48c54743fe6ad3b5c5eabe2e14a51d9fb1af",
+      "opentitan/hw/ip/prim/rtl/prim_onehot_check.sv": "97aefa2e7ebd26e12ea9fc691908a62315e2135bdbb127f3c3d640eeb15096ca",
+      "opentitan/hw/ip/prim/rtl/prim_onehot_enc.sv": "e9a65c74e4478063ea00fc3d80eaff214fdbacfe07e91f13f28ceb725e5ad362",
+      "opentitan/hw/ip/prim/rtl/prim_reg_we_check.sv": "efd2fb4ee003e1715df236726f50f4237a743cb0057d28a5ea8e3745f5aeb405",
+      "opentitan/hw/ip/prim/rtl/prim_sec_anchor_buf.sv": "c413cad04e3ce83cb8e3987d026b4776ed6537e123751fe20beccfd87241daf0",
+      "opentitan/hw/ip/prim/rtl/prim_sec_anchor_flop.sv": "4adde6e6048b3f7e739c0e8c0156eb9a2004b65e0632b74528a967728f666f47",
+      "opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv": "04359a3170300c16bd8da489025f8bf9e9a47057097154bad4a58b0c3dc95ce3",
+      "opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv": "e509c07a2bff0940e9472c9d81662e5bb5d2bd38e1f1eb085333669cc6fce88c",
+      "opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv": "620150185cf885b5b9fe990e07d8ec963d604b8fef13144514ef97d88811d44a",
+      "opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv": "161e803ff13c84ce5ceedfe020491481f7f37dd4c65e5de98f68c78d1f1d59bf",
+      "opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv": "150ef0ca05e835a1b46ba96f4eeacf315395e018869f7a44d1f506ecba546e57",
+      "opentitan/hw/ip/prim/rtl/prim_subreg.sv": "200e9213932ab3ac02015dfbd620b878eebaaf81d9861f0d2390c9c2ea4fc498",
+      "opentitan/hw/ip/prim/rtl/prim_subreg_arb.sv": "16530c91931e97b25e33334bfc5942fd254324189115f942585f26f56d8ae758",
+      "opentitan/hw/ip/prim/rtl/prim_subreg_ext.sv": "dc22ea14c164661970db2a76060fc54cbbe1d432534eaadce0caa8a3a2935ce5",
+      "opentitan/hw/ip/prim/rtl/prim_subreg_pkg.sv": "a38c3243535348fb4b0e5d233c0baa89eea3588b976d8bb050c7de4a2fd09bf0",
+      "opentitan/hw/ip/prim/rtl/prim_util_pkg.sv": "12ec73502dc8115cf1e6051f10cba6fc73259f066581722d9d895d1e634676b2",
+      "opentitan/hw/ip/prim_generic/rtl/prim_buf.sv": "4eab11951a0016aa912b65f74c37334ad106a72b768cd6df37374c2fd5c83e9e",
+      "opentitan/hw/ip/prim_generic/rtl/prim_flop.sv": "fb37474bc9fd82e648f7fda5f935d83f0f9269fe9193e82a8d47e458151460a8",
+      "opentitan/hw/ip/prim_generic/rtl/prim_flop_2sync.sv": "5780aef67607c161eb8a4b3326757af5b416eb5337aef0afc457fdebf2891c53",
+      "opentitan/hw/ip/prim_generic/rtl/prim_xnor2.sv": "4b912dc805fb592cae5e9ebce94e21046ddbdce4ea06e210ebc3b609172959be",
+      "opentitan/hw/ip/rv_timer/rtl/rv_timer.sv": "24b5d04b0528290b3d36a1b6050b13c1d9769a8f01306450e4c4de6a2ad78404",
+      "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_pkg.sv": "68423ea3148d096638ea815d7077929f82ca019cdaa8b0fc2eeb75fe499ed453",
+      "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv": "505e6a69a90712a3d31e0af89e279070832f0884f4e3c7e1c882b383a99eea14",
+      "opentitan/hw/ip/rv_timer/rtl/timer_core.sv": "9ebebe1c5517edbba276c25e7594a43ae11588a5627c0e070fe6b927c6944644",
+      "opentitan/hw/ip/tlul/rtl/tlul_adapter_reg.sv": "6993b14697bc826c619793697ffaea382d4bba3775c23af3add25ad3914ef531",
+      "opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv": "1b56b9fca7e0b8643110622f6e9d5e6d8bb263bec923a5836748ba3b6f7f76ad",
+      "opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv": "0df25d94c03bef617e6ef309375c2d40cbc27719a0696fb1119ca53c3a68d2cb",
+      "opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv": "28567bc5483eddcf20b51890bc82497f32728b6a46b134a43c01f7180a14c7a9",
+      "opentitan/hw/ip/tlul/rtl/tlul_err.sv": "850cefc36e1a5c6f78161b8bf04786dc72138336a48edaf5ca92242690294462",
+      "opentitan/hw/ip/tlul/rtl/tlul_pkg.sv": "a26274dd17824645eedac5160e01ed2ab422e04daefcde2306b167ee65c9833c",
+      "opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv": "673bce2f23ef8e60f95f96f14bb3a71de6e88d788e12f0b3e89bc7125ed7e145",
+      "opentitan/hw/top_earlgrey/rtl/autogen/top_racl_pkg.sv": "fd932f944025a1ab8f064fc03afeaafdae4fce3f3c69d40083b3ef206bebaf7f",
+      "opentitan/hw/top_earlgrey/rtl/top_pkg.sv": "5f8a0e366b9e6f300dc58552e693342173b4e0a716221b583a2a55550785b55f"
+    },
+    "git_commit": null,
+    "git_dirty": null
+  },
+  "stages": {
+    "lint": {
+      "rtl_strict": {
+        "command": "verilator --lint-only --quiet --top-module rv_timer -DSYNTHESIS -Iopentitan/hw/ip/prim/rtl -Wall -Wno-PINCONNECTEMPTY -Wno-UNUSEDPARAM -Wno-UNUSEDSIGNAL -Wno-WIDTHEXPAND opentitan/hw/ip/prim/rtl/prim_util_pkg.sv opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv opentitan/hw/ip/prim/rtl/prim_alert_pkg.sv opentitan/hw/ip/prim/rtl/prim_subreg_pkg.sv opentitan/hw/top_earlgrey/rtl/top_pkg.sv opentitan/hw/ip/tlul/rtl/tlul_pkg.sv opentitan/hw/top_earlgrey/rtl/autogen/top_racl_pkg.sv opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_pkg.sv opentitan/hw/ip/prim/rtl/prim_alert_sender.sv opentitan/hw/ip/prim/rtl/prim_diff_decode.sv opentitan/hw/ip/prim/rtl/prim_cdc_rand_delay.sv opentitan/hw/ip/prim/rtl/prim_intr_hw.sv opentitan/hw/ip/prim/rtl/prim_onehot_check.sv opentitan/hw/ip/prim/rtl/prim_onehot_enc.sv opentitan/hw/ip/prim/rtl/prim_reg_we_check.sv opentitan/hw/ip/prim/rtl/prim_sec_anchor_buf.sv opentitan/hw/ip/prim/rtl/prim_sec_anchor_flop.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv opentitan/hw/ip/prim/rtl/prim_subreg.sv opentitan/hw/ip/prim/rtl/prim_subreg_arb.sv opentitan/hw/ip/prim/rtl/prim_subreg_ext.sv opentitan/hw/ip/prim_generic/rtl/prim_buf.sv opentitan/hw/ip/prim_generic/rtl/prim_flop.sv opentitan/hw/ip/prim_generic/rtl/prim_flop_2sync.sv opentitan/hw/ip/prim_generic/rtl/prim_xnor2.sv opentitan/hw/ip/tlul/rtl/tlul_adapter_reg.sv opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv opentitan/hw/ip/tlul/rtl/tlul_err.sv opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv opentitan/hw/ip/rv_timer/rtl/timer_core.sv opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv opentitan/hw/ip/rv_timer/rtl/rv_timer.sv",
+        "exit_code": 0,
+        "messages": []
+      },
+      "rtl_with_sva": {
+        "command": "verilator --lint-only --quiet --top-module rv_timer -DSYNTHESIS -Iopentitan/hw/ip/prim/rtl --assert -Wno-fatal opentitan/hw/ip/prim/rtl/prim_util_pkg.sv opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv opentitan/hw/ip/prim/rtl/prim_alert_pkg.sv opentitan/hw/ip/prim/rtl/prim_subreg_pkg.sv opentitan/hw/top_earlgrey/rtl/top_pkg.sv opentitan/hw/ip/tlul/rtl/tlul_pkg.sv opentitan/hw/top_earlgrey/rtl/autogen/top_racl_pkg.sv opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_pkg.sv opentitan/hw/ip/prim/rtl/prim_alert_sender.sv opentitan/hw/ip/prim/rtl/prim_diff_decode.sv opentitan/hw/ip/prim/rtl/prim_cdc_rand_delay.sv opentitan/hw/ip/prim/rtl/prim_intr_hw.sv opentitan/hw/ip/prim/rtl/prim_onehot_check.sv opentitan/hw/ip/prim/rtl/prim_onehot_enc.sv opentitan/hw/ip/prim/rtl/prim_reg_we_check.sv opentitan/hw/ip/prim/rtl/prim_sec_anchor_buf.sv opentitan/hw/ip/prim/rtl/prim_sec_anchor_flop.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv opentitan/hw/ip/prim/rtl/prim_subreg.sv opentitan/hw/ip/prim/rtl/prim_subreg_arb.sv opentitan/hw/ip/prim/rtl/prim_subreg_ext.sv opentitan/hw/ip/prim_generic/rtl/prim_buf.sv opentitan/hw/ip/prim_generic/rtl/prim_flop.sv opentitan/hw/ip/prim_generic/rtl/prim_flop_2sync.sv opentitan/hw/ip/prim_generic/rtl/prim_xnor2.sv opentitan/hw/ip/tlul/rtl/tlul_adapter_reg.sv opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv opentitan/hw/ip/tlul/rtl/tlul_err.sv opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv opentitan/hw/ip/rv_timer/rtl/timer_core.sv opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv opentitan/hw/ip/rv_timer/rtl/rv_timer.sv <output directory>/proposal/lemma_proposal.sv",
+        "exit_code": 0,
+        "messages": [
+          {
+            "file": "opentitan/hw/ip/prim/rtl/prim_diff_decode.sv",
+            "line": 162,
+            "message": "Operator LT expects 32 bits on the LHS, but LHS's VARREF 'skew_cnt_q' generates 1 bits.",
+            "rule": "WIDTHEXPAND",
+            "severity": "warning"
+          }
+        ]
+      },
+      "status": "PASS",
+      "waived": [
+        "PINCONNECTEMPTY",
+        "UNUSEDPARAM",
+        "UNUSEDSIGNAL",
+        "WIDTHEXPAND"
+      ]
+    },
+    "mutation": {
+      "commitments": {
+        "held_out_sha256": "0e562a4166f2543095276eee9bc0ce755fe181418e53417be840080c730563d6",
+        "tuning_sha256": "ce03eb5e71487fe4b0845b5f3fe70a07c12978d061068b2fe9c64cd1e6bee56a"
+      },
+      "drawn": 282,
+      "equivalence": {
+        "assumptions": [
+          "the assume properties of the SVA files, on the design side only",
+          "reset is active in the first cycle, if the config names a reset",
+          "both circuits power up in the same, arbitrary state"
+        ],
+        "method": "miter of all outputs, unbounded proof with abc scorr; pdr",
+        "timeout": 300
+      },
+      "generated": 282,
+      "held_out": {
+        "effective_kill_rate": 0.975,
+        "equiv_undecided": 1,
+        "equivalence_controls": {
+          "design_against_itself": {
+            "expected": "PASS",
+            "found": "PASS"
+          },
+          "killed_mutant": {
+            "expected": "FAIL",
+            "found": "FAIL"
+          }
+        },
+        "killed": 78,
+        "mutants": [
+          {
+            "class": "KILLED",
+            "column": 57,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer.sv",
+            "id": "f30865e4f0bf",
+            "killed_by": [
+              "a_intr_state_all",
+              "a_intr_state_sticky",
+              "a_intr_test_sets_state"
+            ],
+            "line": 82,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 58,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer.sv",
+            "id": "4689a13b0727",
+            "killed_by": [
+              "a_intr_state_all",
+              "a_intr_state_sticky",
+              "a_intr_test_sets_state"
+            ],
+            "line": 83,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 23,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "64847f4fe0a2",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 72,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 27,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "5c388b8137c2",
+            "killed_by": [],
+            "line": 80,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "survived",
+            "replacement": "&&"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 40,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "1de4c0480101",
+            "killed_by": [],
+            "line": 87,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "survived",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "86ab2195bec0",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 124,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 49,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "fe386153b779",
+            "killed_by": [
+              "a_alert_test_locked",
+              "a_no_spurious_alert"
+            ],
+            "line": 175,
+            "operator": "guard",
+            "original": "alert_test_regwen_qs",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "EQUIV_UNDECIDED",
+            "column": 33,
+            "engine_status": "ERROR",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "5eb157141daf",
+            "killed_by": [],
+            "line": 185,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "unresolved",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e839b599fb46",
+            "killed_by": [
+              "a_reset_val_alert_test"
+            ],
+            "line": 208,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 14,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "2e7a2f732bd6",
+            "killed_by": [],
+            "line": 209,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 15,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "c4a001f4ddc0",
+            "killed_by": [
+              "a_rw_ctrl"
+            ],
+            "line": 231,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 15,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "3f54220fd319",
+            "killed_by": [
+              "a_rw_cfg0"
+            ],
+            "line": 342,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 14,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e3f1fa9204b6",
+            "killed_by": [],
+            "line": 350,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 15,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "aa81fbcf31ca",
+            "killed_by": [
+              "a_mtime_carry_to_upper",
+              "a_mtime_upper_all",
+              "a_mtime_write_upper"
+            ],
+            "line": 428,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 14,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "207dfe818f68",
+            "killed_by": [],
+            "line": 476,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "2c8cecab09fe",
+            "killed_by": [
+              "a_racl_disabled_role_zero"
+            ],
+            "line": 538,
+            "operator": "guard",
+            "original": "EnableRacl",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 28,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "1ff6fd5ad41c",
+            "killed_by": [],
+            "line": 551,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "64c1a2571a2e",
+            "killed_by": [
+              "a_reserved_bits_read_zero",
+              "a_reset_val_alert_test",
+              "a_wo_fields_read_zero"
+            ],
+            "line": 557,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "ec20e1093818",
+            "killed_by": [
+              "a_err_unmapped_addr"
+            ],
+            "line": 557,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "d0378fb0a904",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 558,
+            "operator": "constant",
+            "original": "1",
+            "outcome": "killed",
+            "replacement": "2"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "73aba565b3d7",
+            "killed_by": [
+              "a_reset_val_alert_test"
+            ],
+            "line": 558,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "3fa88c19bee2",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 559,
+            "operator": "constant",
+            "original": "2",
+            "outcome": "killed",
+            "replacement": "3"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "9ddf161fcb5f",
+            "killed_by": [
+              "a_reset_val_alert_test"
+            ],
+            "line": 561,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "47222c7aa210",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 563,
+            "operator": "constant",
+            "original": "6",
+            "outcome": "killed",
+            "replacement": "7"
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "13803f9faec7",
+            "killed_by": [
+              "a_no_err_legal_read"
+            ],
+            "line": 565,
+            "operator": "constant",
+            "original": "8",
+            "outcome": "killed",
+            "replacement": "9"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "9a68307c2717",
+            "killed_by": [
+              "a_err_unmapped_addr"
+            ],
+            "line": 566,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 55,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e8782b65ae6a",
+            "killed_by": [],
+            "line": 583,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 52,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "06b80b000bd4",
+            "killed_by": [
+              "a_racl_disabled_no_error"
+            ],
+            "line": 585,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 52,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "1556da0d1b20",
+            "killed_by": [
+              "a_racl_disabled_no_error"
+            ],
+            "line": 586,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "3ec5081305b1",
+            "killed_by": [
+              "a_racl_disabled_requester_zero"
+            ],
+            "line": 591,
+            "operator": "guard",
+            "original": "EnableRacl",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 39,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e8c44270f6ae",
+            "killed_by": [
+              "a_racl_disabled_requester_zero"
+            ],
+            "line": 595,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "killed",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 39,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "34ef0de908f6",
+            "killed_by": [
+              "a_racl_disabled_requester_zero"
+            ],
+            "line": 596,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "a5d9574c7222",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 601,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 37,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "767a20c64a0c",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 602,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "7f9f0557e171",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 602,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "1c12d735a93d",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 603,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "20faf69b9232",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 603,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 66,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "24e5fcda5cf1",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 603,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 66,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "13880b382dd1",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 604,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 37,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "d9a576627765",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 605,
+            "operator": "constant",
+            "original": "3",
+            "outcome": "killed",
+            "replacement": "4"
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "833e15d23019",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 605,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "ecd3b7c4f16b",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 605,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 77,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "5a39f34eab65",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 605,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "df701dbdd425",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 606,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 66,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "9b21eae72855",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 606,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "f00d4ecb29d8",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 607,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 66,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "9a34641703bd",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 607,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 37,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "2533e15cd1a6",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 608,
+            "operator": "constant",
+            "original": "6",
+            "outcome": "killed",
+            "replacement": "7"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "efdafbefa151",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 608,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 66,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e92dd15b1a61",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 609,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 37,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "73692c210090",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 610,
+            "operator": "constant",
+            "original": "8",
+            "outcome": "killed",
+            "replacement": "9"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "d512bae7c150",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 611,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 60,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e2e874f695ce",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 615,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 48,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "c5976ef6396c",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 617,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 43,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "02c7c4404613",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 620,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 62,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "2474dfacc840",
+            "killed_by": [
+              "a_rw_intr_enable"
+            ],
+            "line": 623,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 38,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "63839de538e4",
+            "killed_by": [
+              "a_rw_intr_enable"
+            ],
+            "line": 625,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 50,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "54587a307c15",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 626,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 61,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "a1001064cf75",
+            "killed_by": [
+              "a_intr_state_all",
+              "a_intr_state_only_on_cause",
+              "a_intr_state_w1c"
+            ],
+            "line": 626,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 46,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "35b26903e7e4",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 629,
+            "operator": "constant",
+            "original": "4",
+            "outcome": "killed",
+            "replacement": "5"
+          },
+          {
+            "class": "KILLED",
+            "column": 49,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "8602151310fc",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 629,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 58,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "d81777f695cb",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 629,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 60,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "114bf0187883",
+            "killed_by": [
+              "a_intr_state_all",
+              "a_intr_state_only_on_cause"
+            ],
+            "line": 629,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 36,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "adaca61188e2",
+            "killed_by": [
+              "a_intr_state_all",
+              "a_intr_state_only_on_cause",
+              "a_intr_test_zero_no_effect"
+            ],
+            "line": 631,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 52,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "c22ef08c3d53",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 632,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 50,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "690e78d50aca",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 637,
+            "operator": "constant",
+            "original": "6",
+            "outcome": "killed",
+            "replacement": "7"
+          },
+          {
+            "class": "KILLED",
+            "column": 62,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "2aeb9b047cf8",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 637,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 62,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "44d4b923cec5",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 640,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 52,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "c93dcb655cd9",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 643,
+            "operator": "constant",
+            "original": "8",
+            "outcome": "killed",
+            "replacement": "9"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "623d7abdb1b3",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 643,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "8160e413a65e",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 646,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "8fa32a0da862",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 652,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "271f8ad6e1da",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 653,
+            "operator": "constant",
+            "original": "1",
+            "outcome": "killed",
+            "replacement": "2"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "646a3adff892",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 656,
+            "operator": "constant",
+            "original": "4",
+            "outcome": "killed",
+            "replacement": "5"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "3c9ec559bbbc",
+            "killed_by": [
+              "a_mtime_lower_all",
+              "a_mtime_step_add",
+              "a_mtime_write_lower",
+              "a_reset_val_timer_v_lower"
+            ],
+            "line": 667,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e6fc7d6f17c6",
+            "killed_by": [
+              "a_reserved_bits_read_zero"
+            ],
+            "line": 674,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "72bbde7f1af5",
+            "killed_by": [
+              "a_reserved_bits_read_zero"
+            ],
+            "line": 678,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 26,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "68a6a427162d",
+            "killed_by": [
+              "a_intr_state_all",
+              "a_intr_state_only_on_cause",
+              "a_reserved_bits_read_zero",
+              "a_reset_val_intr_state"
+            ],
+            "line": 681,
+            "operator": "constant",
+            "original": "3",
+            "outcome": "killed",
+            "replacement": "4"
+          },
+          {
+            "class": "KILLED",
+            "column": 26,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "cecbad3dd49d",
+            "killed_by": [
+              "a_reserved_bits_read_zero",
+              "a_reset_val_intr_test",
+              "a_wo_fields_read_zero"
+            ],
+            "line": 685,
+            "operator": "constant",
+            "original": "4",
+            "outcome": "killed",
+            "replacement": "5"
+          },
+          {
+            "class": "KILLED",
+            "column": 26,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "4c81d3bbae17",
+            "killed_by": [
+              "a_reserved_bits_read_zero",
+              "a_reset_val_cfg0"
+            ],
+            "line": 689,
+            "operator": "constant",
+            "original": "5",
+            "outcome": "killed",
+            "replacement": "6"
+          },
+          {
+            "class": "KILLED",
+            "column": 26,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "17a47049189c",
+            "killed_by": [
+              "a_rw_compare_lower"
+            ],
+            "line": 702,
+            "operator": "constant",
+            "original": "8",
+            "outcome": "killed",
+            "replacement": "9"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 26,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "c40af715579b",
+            "killed_by": [],
+            "line": 711,
+            "operator": "constant",
+            "original": "'1",
+            "outcome": "survived",
+            "replacement": "'0"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 21,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/timer_core.sv",
+            "id": "50a832ecd347",
+            "killed_by": [],
+            "line": 29,
+            "operator": "constant",
+            "original": "12'h0",
+            "outcome": "survived",
+            "replacement": "12'h1"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/timer_core.sv",
+            "id": "fa77994c3b0d",
+            "killed_by": [
+              "a_mtime_lower_all",
+              "a_mtime_step_add",
+              "a_tick_period"
+            ],
+            "line": 30,
+            "operator": "guard",
+            "original": "!active",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/timer_core.sv",
+            "id": "2cecdf863155",
+            "killed_by": [
+              "a_mtime_lower_all",
+              "a_mtime_step_add",
+              "a_tick_period"
+            ],
+            "line": 32,
+            "operator": "guard",
+            "original": "tick_count == prescaler",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/timer_core.sv",
+            "id": "1010e34aa503",
+            "killed_by": [
+              "a_mtime_lower_all",
+              "a_mtime_step_add",
+              "a_tick_period"
+            ],
+            "line": 33,
+            "operator": "constant",
+            "original": "12'h0",
+            "outcome": "killed",
+            "replacement": "12'h1"
+          },
+          {
+            "class": "KILLED",
+            "column": 34,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/timer_core.sv",
+            "id": "66245b4e4816",
+            "killed_by": [
+              "a_mtime_lower_all",
+              "a_mtime_step_add",
+              "a_tick_period"
+            ],
+            "line": 35,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 38,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/timer_core.sv",
+            "id": "15c0d276bb9a",
+            "killed_by": [
+              "a_mtime_lower_all",
+              "a_mtime_step_add",
+              "a_tick_every_cycle_prescale0"
+            ],
+            "line": 39,
+            "operator": "relational",
+            "original": ">=",
+            "outcome": "killed",
+            "replacement": ">"
+          }
+        ],
+        "proven_equivalent": 8,
+        "raw_kill_rate": 0.8864,
+        "survived_real": 1,
+        "threshold": 0.85,
+        "total": 88
+      },
+      "inactive": [
+        "0ea55488363c",
+        "a4eea22b1588",
+        "eef708dd6c76",
+        "40156b9c08e5",
+        "a15bffb49680",
+        "5ea4e5ef6c4a",
+        "e41ef85efdfa",
+        "6a9c236a3706",
+        "0991fc47a446",
+        "7f03aacd2d72",
+        "af68e6bb33cb",
+        "3db2bad6b6f8",
+        "32d782a32f76",
+        "52f76d4728e4",
+        "8e87ab972703",
+        "3156132def3c"
+      ],
+      "reasons": [],
+      "salted": true,
+      "seed": 20261224,
+      "status": "PASS",
+      "stillborn": [
+        "82356e1aeaa3",
+        "88a142ca176f",
+        "108127bf8729",
+        "c0c5f05e602c",
+        "7e75e38abebf",
+        "d3de3e688778",
+        "969ed8c2ec4a",
+        "bb0d1ea913cf",
+        "d8a94fee5e8b",
+        "de15734dc016",
+        "349640b9f728",
+        "034e4021b213",
+        "5e2b5c599883",
+        "a5f6522b0206",
+        "e77613294ac8",
+        "015d7121b0ca",
+        "6f0d0f099371",
+        "554e391f3d82",
+        "fcea043b6a10",
+        "ebca2634f41e",
+        "3e99ffc080dd",
+        "26bde4ea576c",
+        "e3a4050b2a64",
+        "4064e176a9e3",
+        "df6b72a416a9",
+        "09737f5ff29f",
+        "1b2b2efd215e",
+        "51e8e837f100",
+        "d745dde3c131",
+        "5eef0d06d0e4",
+        "77ca8d1a7353",
+        "30086c1cb6df",
+        "d2cce2e192d5",
+        "c2abeb69c323",
+        "2220ad866cd3",
+        "41f5dadde379",
+        "dc9c6571fae0",
+        "a6515ee5b8df",
+        "93342992348c",
+        "77e9b182d4d1",
+        "3be9fcb36ac9",
+        "cf8008414d28",
+        "f78915345508",
+        "3665601dc934",
+        "9a5e57bf5d5c"
+      ],
+      "threshold_basis": "effective",
+      "tuning": {
+        "effective_kill_rate": 1.0,
+        "equiv_undecided": 0,
+        "equivalence_controls": {
+          "design_against_itself": {
+            "expected": "PASS",
+            "found": "PASS"
+          },
+          "killed_mutant": {
+            "expected": "FAIL",
+            "found": "FAIL"
+          }
+        },
+        "killed": 118,
+        "mutants": [
+          {
+            "class": "KILLED",
+            "column": 61,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer.sv",
+            "id": "616d00366786",
+            "killed_by": [
+              "a_compare_upper_write_clears",
+              "a_intr_state_all",
+              "a_intr_state_only_on_cause"
+            ],
+            "line": 75,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 56,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer.sv",
+            "id": "a0da6cbd53a2",
+            "killed_by": [
+              "a_compare_lower_write_clears",
+              "a_intr_state_all",
+              "a_intr_state_only_on_cause"
+            ],
+            "line": 83,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer.sv",
+            "id": "7ce7b9053b72",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 149,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 13,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "6eaabef1025c",
+            "killed_by": [],
+            "line": 72,
+            "operator": "guard",
+            "original": "reg_we",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 20,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "c28b857730a7",
+            "killed_by": [],
+            "line": 72,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "survived",
+            "replacement": "||"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 23,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "1a2dfb26541c",
+            "killed_by": [],
+            "line": 72,
+            "operator": "guard",
+            "original": "!addrmiss",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 16,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "1828d45e8299",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 79,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "killed",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "8ca21a6b17a3",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 80,
+            "operator": "guard",
+            "original": "intg_err || reg_we_err",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 16,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "4229681ba0d7",
+            "killed_by": [],
+            "line": 81,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "1cdb383a062a",
+            "killed_by": [
+              "a_intg_fault_raises_alert"
+            ],
+            "line": 87,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 41,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "a6c7e5b3f1c3",
+            "killed_by": [],
+            "line": 124,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "survived",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 31,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "3bb9b6abe00d",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 130,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "4ec5c966fad9",
+            "killed_by": [
+              "a_err_data_intg"
+            ],
+            "line": 130,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 32,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "c2724ce9f351",
+            "killed_by": [],
+            "line": 175,
+            "operator": "guard",
+            "original": "alert_test_we",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 46,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "d98d6d5c00ab",
+            "killed_by": [
+              "a_alert_test_locked",
+              "a_no_spurious_alert"
+            ],
+            "line": 175,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 14,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e999e3718bb1",
+            "killed_by": [],
+            "line": 180,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 14,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "0f88f4c34f4d",
+            "killed_by": [],
+            "line": 183,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 15,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "3daf3ef39576",
+            "killed_by": [
+              "a_alert_test_locked",
+              "a_no_spurious_alert"
+            ],
+            "line": 201,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "3011d506fdbf",
+            "killed_by": [
+              "a_rw_ctrl"
+            ],
+            "line": 238,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 14,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "68120a1b7c9d",
+            "killed_by": [],
+            "line": 239,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 15,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "346d48e29a68",
+            "killed_by": [
+              "a_rw_intr_enable"
+            ],
+            "line": 261,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "7b1ee8717835",
+            "killed_by": [
+              "a_rw_intr_enable"
+            ],
+            "line": 268,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 14,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "cba91f136e5e",
+            "killed_by": [],
+            "line": 269,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 15,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "11976f324e48",
+            "killed_by": [
+              "a_intr_state_all",
+              "a_intr_state_sticky",
+              "a_intr_test_sets_state"
+            ],
+            "line": 291,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 14,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "1d181d296ffe",
+            "killed_by": [],
+            "line": 319,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 14,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "a595b0bbf0da",
+            "killed_by": [],
+            "line": 322,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "1b02ec30a3cb",
+            "killed_by": [
+              "a_rw_cfg0"
+            ],
+            "line": 349,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 15,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "752135176fb5",
+            "killed_by": [
+              "a_rw_cfg0"
+            ],
+            "line": 370,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "2e21f9b62d1f",
+            "killed_by": [
+              "a_reset_val_cfg0"
+            ],
+            "line": 377,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 14,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e3d828cf4d5e",
+            "killed_by": [],
+            "line": 378,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 15,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "45fac959fcb6",
+            "killed_by": [
+              "a_mtime_lower_all",
+              "a_mtime_write_lower"
+            ],
+            "line": 399,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 15,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "f374f31f8572",
+            "killed_by": [
+              "a_rw_compare_lower"
+            ],
+            "line": 468,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "c5322593b594",
+            "killed_by": [
+              "a_reset_val_compare_lower"
+            ],
+            "line": 475,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 15,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e136574276d1",
+            "killed_by": [
+              "a_rw_compare_upper"
+            ],
+            "line": 509,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "026ff869933b",
+            "killed_by": [
+              "a_reset_val_compare_upper"
+            ],
+            "line": 516,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 14,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "607858c85267",
+            "killed_by": [],
+            "line": 517,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 28,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "65941f62ce45",
+            "killed_by": [
+              "a_racl_disabled_role_zero"
+            ],
+            "line": 550,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "killed",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "c63354ba6ef4",
+            "killed_by": [
+              "a_reset_val_alert_test"
+            ],
+            "line": 559,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e7498b9363bf",
+            "killed_by": [
+              "a_intr_state_all",
+              "a_intr_state_only_on_cause",
+              "a_reserved_bits_read_zero",
+              "a_reset_val_intr_state"
+            ],
+            "line": 560,
+            "operator": "constant",
+            "original": "3",
+            "outcome": "killed",
+            "replacement": "4"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "6a1f3910d5f4",
+            "killed_by": [
+              "a_reset_val_alert_test"
+            ],
+            "line": 560,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "0d8ff2c1da04",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 561,
+            "operator": "constant",
+            "original": "4",
+            "outcome": "killed",
+            "replacement": "5"
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "28abcc1f21fd",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 562,
+            "operator": "constant",
+            "original": "5",
+            "outcome": "killed",
+            "replacement": "6"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "df20e8fe3fc4",
+            "killed_by": [
+              "a_err_unmapped_addr"
+            ],
+            "line": 562,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "a7e947554e4c",
+            "killed_by": [
+              "a_err_read_data_blanked",
+              "a_err_unmapped_addr"
+            ],
+            "line": 563,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "0ebb30f21584",
+            "killed_by": [
+              "a_err_unmapped_addr"
+            ],
+            "line": 564,
+            "operator": "constant",
+            "original": "7",
+            "outcome": "killed",
+            "replacement": "8"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "cf1f1c181e6d",
+            "killed_by": [
+              "a_err_unmapped_addr"
+            ],
+            "line": 564,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "c72bd9809564",
+            "killed_by": [
+              "a_err_unmapped_addr"
+            ],
+            "line": 565,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 9,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "0040a94b3c0b",
+            "killed_by": [
+              "a_racl_disabled_no_error"
+            ],
+            "line": 568,
+            "operator": "guard",
+            "original": "EnableRacl",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "c026864c4a0b",
+            "killed_by": [
+              "a_err_unmapped_addr"
+            ],
+            "line": 583,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "class": "KILLED",
+            "column": 41,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "940c5b539eaf",
+            "killed_by": [
+              "a_racl_disabled_no_error"
+            ],
+            "line": 585,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 76,
+            "engine_status": "PASS",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "b12462fb9016",
+            "killed_by": [],
+            "line": 585,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "survived",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 41,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "4bd2b746ce1f",
+            "killed_by": [
+              "a_racl_disabled_no_overflow"
+            ],
+            "line": 589,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 61,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "0d6fdd8a8373",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 602,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "bed69cf9f853",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 602,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 66,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "72e21cc44956",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 602,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 77,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "080bb8c87391",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 602,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 37,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "93bc02562e81",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 603,
+            "operator": "constant",
+            "original": "1",
+            "outcome": "killed",
+            "replacement": "2"
+          },
+          {
+            "class": "KILLED",
+            "column": 77,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "8383d3b0ad98",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 603,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 37,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "3f2ba9a6c02e",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 604,
+            "operator": "constant",
+            "original": "2",
+            "outcome": "killed",
+            "replacement": "3"
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "8c28a911d948",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 604,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "1c108ff43ab4",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 604,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 77,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "4d3d5f0f1e25",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 604,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 66,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "fca857f1a4dd",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 605,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 37,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "1155ace48bfc",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 606,
+            "operator": "constant",
+            "original": "4",
+            "outcome": "killed",
+            "replacement": "5"
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "3bed3756f524",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 606,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 61,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "577e4618d3d2",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 606,
+            "operator": "constant",
+            "original": "4",
+            "outcome": "killed",
+            "replacement": "5"
+          },
+          {
+            "class": "KILLED",
+            "column": 77,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "885b05aaeafb",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 606,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 37,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "d2a48fe8d00d",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 607,
+            "operator": "constant",
+            "original": "5",
+            "outcome": "killed",
+            "replacement": "6"
+          },
+          {
+            "class": "KILLED",
+            "column": 61,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "8365ae8dc6f4",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 607,
+            "operator": "constant",
+            "original": "5",
+            "outcome": "killed",
+            "replacement": "6"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "b2bab3337c4f",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 607,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 77,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e3b185b1f366",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 607,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "031819105a50",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 608,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 66,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "66e905455b08",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 608,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 77,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "2757f7c4ec28",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 608,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 37,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "6d10be694409",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 609,
+            "operator": "constant",
+            "original": "7",
+            "outcome": "killed",
+            "replacement": "8"
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "f7e7c6d2da5c",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 609,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "f5d31967ea9e",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 609,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 77,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "0f3db609ec70",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 609,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e2b01993d593",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 610,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "af3720ce5be8",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 610,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 66,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "27bb511d6cfd",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 610,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 77,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "f22d683c1f1e",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 610,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "bf74beaa8bd8",
+            "killed_by": [
+              "a_no_err_legal_write"
+            ],
+            "line": 611,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 66,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "78f33c55a9f4",
+            "killed_by": [
+              "a_err_write_partial_reg"
+            ],
+            "line": 611,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 46,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "1dfd3886cc5d",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 615,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 49,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "642b68b2eadf",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 615,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 58,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "f81ee57e850c",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 615,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "cd076d3dd742",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 620,
+            "operator": "constant",
+            "original": "1",
+            "outcome": "killed",
+            "replacement": "2"
+          },
+          {
+            "class": "KILLED",
+            "column": 52,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "36ce001652ca",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 620,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 54,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "2d59644c4823",
+            "killed_by": [
+              "a_err_write_no_effect",
+              "a_rw_ctrl"
+            ],
+            "line": 620,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 30,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "dba1b4fb5799",
+            "killed_by": [
+              "a_mtime_lower_all",
+              "a_mtime_step_add",
+              "a_tick_every_cycle_prescale0"
+            ],
+            "line": 622,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 48,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "ac9b8d81922c",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 623,
+            "operator": "constant",
+            "original": "2",
+            "outcome": "killed",
+            "replacement": "3"
+          },
+          {
+            "class": "KILLED",
+            "column": 51,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "c2e9ecf27db1",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 623,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 60,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "7da261a541ec",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 623,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 47,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "dc3d77ea22a4",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 626,
+            "operator": "constant",
+            "original": "3",
+            "outcome": "killed",
+            "replacement": "4"
+          },
+          {
+            "class": "KILLED",
+            "column": 59,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "5890cca35222",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 626,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 37,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "b5d3d3f7d98e",
+            "killed_by": [
+              "a_intr_state_all",
+              "a_intr_state_only_on_cause",
+              "a_intr_state_w1c"
+            ],
+            "line": 628,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "3057fce78fb7",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 632,
+            "operator": "constant",
+            "original": "5",
+            "outcome": "killed",
+            "replacement": "6"
+          },
+          {
+            "class": "KILLED",
+            "column": 43,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "7e19bad6365e",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 632,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 54,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "1c20e90bbadc",
+            "killed_by": [
+              "a_rw_cfg0"
+            ],
+            "line": 632,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 53,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "b7f237bb3c98",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 637,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e3713a004908",
+            "killed_by": [
+              "a_err_write_no_effect",
+              "a_mtime_lower_all",
+              "a_mtime_write_lower"
+            ],
+            "line": 637,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 50,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "db643141bb15",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 640,
+            "operator": "constant",
+            "original": "7",
+            "outcome": "killed",
+            "replacement": "8"
+          },
+          {
+            "class": "KILLED",
+            "column": 53,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "d2de2f59f94a",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 640,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "1b0c14da48e6",
+            "killed_by": [
+              "a_err_write_no_effect",
+              "a_mtime_carry_to_upper",
+              "a_mtime_upper_all",
+              "a_mtime_write_upper"
+            ],
+            "line": 640,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 55,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "afcf8098456e",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 643,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 66,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "9087a4de39fd",
+            "killed_by": [
+              "a_rw_compare_lower"
+            ],
+            "line": 643,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 55,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "7aec73b7e988",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 646,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 66,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "b37fc2be6051",
+            "killed_by": [
+              "a_err_write_no_effect",
+              "a_rw_compare_upper"
+            ],
+            "line": 646,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "d9795285a7d6",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 654,
+            "operator": "constant",
+            "original": "2",
+            "outcome": "killed",
+            "replacement": "3"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "8ade23e63985",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 655,
+            "operator": "constant",
+            "original": "3",
+            "outcome": "killed",
+            "replacement": "4"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "ce29ea934aa7",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 657,
+            "operator": "constant",
+            "original": "5",
+            "outcome": "killed",
+            "replacement": "6"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e0ba5eb1d96d",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 658,
+            "operator": "constant",
+            "original": "6",
+            "outcome": "killed",
+            "replacement": "7"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "4d28c2a4432d",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 659,
+            "operator": "constant",
+            "original": "7",
+            "outcome": "killed",
+            "replacement": "8"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "723aeed44109",
+            "killed_by": [
+              "a_no_spurious_alert"
+            ],
+            "line": 660,
+            "operator": "constant",
+            "original": "8",
+            "outcome": "killed",
+            "replacement": "9"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "8caa9aedbe2b",
+            "killed_by": [
+              "a_reserved_bits_read_zero",
+              "a_reset_val_intr_state"
+            ],
+            "line": 666,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "killed",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 26,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "f40017f04b44",
+            "killed_by": [
+              "a_reserved_bits_read_zero",
+              "a_reset_val_alert_test",
+              "a_wo_fields_read_zero"
+            ],
+            "line": 668,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "4dc19c685d1b",
+            "killed_by": [
+              "a_reset_val_alert_test",
+              "a_wo_fields_read_zero"
+            ],
+            "line": 669,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "killed",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 26,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "e1bf25593750",
+            "killed_by": [
+              "a_reserved_bits_read_zero",
+              "a_reset_val_ctrl"
+            ],
+            "line": 673,
+            "operator": "constant",
+            "original": "1",
+            "outcome": "killed",
+            "replacement": "2"
+          },
+          {
+            "class": "KILLED",
+            "column": 26,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "4ce1d7b6fe1e",
+            "killed_by": [
+              "a_reserved_bits_read_zero",
+              "a_reset_val_intr_enable"
+            ],
+            "line": 677,
+            "operator": "constant",
+            "original": "2",
+            "outcome": "killed",
+            "replacement": "3"
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "d553408c88d9",
+            "killed_by": [
+              "a_reserved_bits_read_zero"
+            ],
+            "line": 682,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "d15098c7f8e7",
+            "killed_by": [
+              "a_reset_val_intr_test",
+              "a_wo_fields_read_zero"
+            ],
+            "line": 686,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "killed",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 26,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "6441d571f0ea",
+            "killed_by": [
+              "a_mtime_lower_all",
+              "a_mtime_step_add",
+              "a_mtime_write_lower",
+              "a_reset_val_timer_v_lower"
+            ],
+            "line": 694,
+            "operator": "constant",
+            "original": "6",
+            "outcome": "killed",
+            "replacement": "7"
+          },
+          {
+            "class": "KILLED",
+            "column": 26,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "942fd425d19b",
+            "killed_by": [
+              "a_mtime_carry_to_upper",
+              "a_mtime_upper_all",
+              "a_mtime_write_upper",
+              "a_reset_val_timer_v_upper"
+            ],
+            "line": 698,
+            "operator": "constant",
+            "original": "7",
+            "outcome": "killed",
+            "replacement": "8"
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv",
+            "id": "18b3c6b223f3",
+            "killed_by": [
+              "a_req_eventually_accepted"
+            ],
+            "line": 718,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/timer_core.sv",
+            "id": "75615991c27b",
+            "killed_by": [
+              "a_mtime_lower_all",
+              "a_mtime_step_add",
+              "a_tick_period"
+            ],
+            "line": 30,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/timer_core.sv",
+            "id": "f2ee80b50ef1",
+            "killed_by": [
+              "a_mtime_lower_all",
+              "a_mtime_step_add",
+              "a_tick_period"
+            ],
+            "line": 31,
+            "operator": "constant",
+            "original": "12'h0",
+            "outcome": "killed",
+            "replacement": "12'h1"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/timer_core.sv",
+            "id": "2316912802e6",
+            "killed_by": [
+              "a_mtime_lower_all",
+              "a_mtime_step_add",
+              "a_tick_period"
+            ],
+            "line": 32,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 32,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/timer_core.sv",
+            "id": "ed0b7a0777fe",
+            "killed_by": [
+              "a_mtime_lower_all",
+              "a_mtime_step_add"
+            ],
+            "line": 35,
+            "operator": "arithmetic",
+            "original": "+",
+            "outcome": "killed",
+            "replacement": "-"
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/timer_core.sv",
+            "id": "5aa14ea4f827",
+            "killed_by": [
+              "a_mtime_lower_all",
+              "a_mtime_step_add",
+              "a_mtime_write_lower",
+              "a_reset_val_timer_v_lower"
+            ],
+            "line": 39,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 26,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/timer_core.sv",
+            "id": "d2557d11b420",
+            "killed_by": [
+              "a_mtime_carry_to_upper",
+              "a_mtime_upper_all"
+            ],
+            "line": 41,
+            "operator": "arithmetic",
+            "original": "+",
+            "outcome": "killed",
+            "replacement": "-"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/timer_core.sv",
+            "id": "1df47c601d25",
+            "killed_by": [
+              "a_intr_state_all",
+              "a_intr_state_only_on_cause"
+            ],
+            "line": 45,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 38,
+            "engine_status": "FAIL",
+            "file": "opentitan/hw/ip/rv_timer/rtl/timer_core.sv",
+            "id": "440f7b0676f0",
+            "killed_by": [
+              "a_expiry_sets_intr_state",
+              "a_intr_state_all",
+              "a_intr_state_sticky"
+            ],
+            "line": 45,
+            "operator": "relational",
+            "original": ">=",
+            "outcome": "killed",
+            "replacement": ">"
+          }
+        ],
+        "proven_equivalent": 15,
+        "raw_kill_rate": 0.8872,
+        "survived_real": 0,
+        "threshold": 0.85,
+        "total": 133
+      }
+    },
+    "non_vacuity": {
+      "covers": {
+        "c_alert_from_intg_fault": true,
+        "c_alert_from_test": true,
+        "c_alert_test_locked": true,
+        "c_compare_update_sequence": true,
+        "c_error_rsp": true,
+        "c_intr_cleared_compare": true,
+        "c_intr_cleared_w1c": true,
+        "c_intr_from_expiry": true,
+        "c_intr_from_test": true,
+        "c_mtime_carry": true,
+        "c_mtime_set_sequence": true,
+        "c_mtime_wrap": true,
+        "c_read_ok": true,
+        "c_rsp_backpressure": true,
+        "c_tick_prescaled": true,
+        "c_tick_step_gt1": true,
+        "c_two_transactions": true,
+        "c_wrap_skips_compare": true,
+        "c_write_ok": true,
+        "lemma_trigger_a_alert_regwen_sticky_low": true,
+        "lemma_trigger_a_alert_test_locked": true,
+        "lemma_trigger_a_alert_test_raises_alert": true,
+        "lemma_trigger_a_alert_tx_differential": true,
+        "lemma_trigger_a_compare_lower_write_clears": true,
+        "lemma_trigger_a_compare_upper_write_clears": true,
+        "lemma_trigger_a_d_data_stable": true,
+        "lemma_trigger_a_d_param_zero": true,
+        "lemma_trigger_a_d_payload_known": true,
+        "lemma_trigger_a_d_payload_stable": true,
+        "lemma_trigger_a_d_user_stable": true,
+        "lemma_trigger_a_d_valid_held": true,
+        "lemma_trigger_a_err_addr_misaligned": true,
+        "lemma_trigger_a_err_bad_instr_type": true,
+        "lemma_trigger_a_err_bad_opcode": true,
+        "lemma_trigger_a_err_cmd_intg": true,
+        "lemma_trigger_a_err_data_intg": true,
+        "lemma_trigger_a_err_mask_inactive_lane": true,
+        "lemma_trigger_a_err_putfull_mask_incomplete": true,
+        "lemma_trigger_a_err_read_data_blanked": true,
+        "lemma_trigger_a_err_size_too_big": true,
+        "lemma_trigger_a_err_unmapped_addr": true,
+        "lemma_trigger_a_err_write_no_effect": true,
+        "lemma_trigger_a_err_write_not_word_aligned": true,
+        "lemma_trigger_a_err_write_partial_reg": true,
+        "lemma_trigger_a_expiry_sets_intr_state": true,
+        "lemma_trigger_a_fatal_alert_persists": true,
+        "lemma_trigger_a_inactive_no_expiry": true,
+        "lemma_trigger_a_intg_fault_raises_alert": true,
+        "lemma_trigger_a_intr_low_until_enabled": true,
+        "lemma_trigger_a_intr_out_low_when_disabled": true,
+        "lemma_trigger_a_intr_out_low_when_no_state": true,
+        "lemma_trigger_a_intr_out_when_enabled": true,
+        "lemma_trigger_a_intr_state_all": true,
+        "lemma_trigger_a_intr_state_only_on_cause": true,
+        "lemma_trigger_a_intr_state_sticky": true,
+        "lemma_trigger_a_intr_state_w0_no_effect": true,
+        "lemma_trigger_a_intr_state_w1c": true,
+        "lemma_trigger_a_intr_test_sets_state": true,
+        "lemma_trigger_a_intr_test_zero_no_effect": true,
+        "lemma_trigger_a_mtime_carry_to_upper": true,
+        "lemma_trigger_a_mtime_hold_inactive": true,
+        "lemma_trigger_a_mtime_lower_all": true,
+        "lemma_trigger_a_mtime_step_add": true,
+        "lemma_trigger_a_mtime_step_zero_holds": true,
+        "lemma_trigger_a_mtime_upper_all": true,
+        "lemma_trigger_a_mtime_write_lower": true,
+        "lemma_trigger_a_mtime_write_upper": true,
+        "lemma_trigger_a_no_err_legal_read": true,
+        "lemma_trigger_a_no_err_legal_write": true,
+        "lemma_trigger_a_no_spurious_alert": true,
+        "lemma_trigger_a_req_eventually_accepted": true,
+        "lemma_trigger_a_req_eventually_rsp": true,
+        "lemma_trigger_a_reserved_bits_read_zero": true,
+        "lemma_trigger_a_reset_alert_idle": true,
+        "lemma_trigger_a_reset_intr_low": true,
+        "lemma_trigger_a_reset_no_d_valid": true,
+        "lemma_trigger_a_reset_val_alert_test": true,
+        "lemma_trigger_a_reset_val_cfg0": true,
+        "lemma_trigger_a_reset_val_compare_lower": true,
+        "lemma_trigger_a_reset_val_compare_upper": true,
+        "lemma_trigger_a_reset_val_ctrl": true,
+        "lemma_trigger_a_reset_val_intr_enable": true,
+        "lemma_trigger_a_reset_val_intr_state": true,
+        "lemma_trigger_a_reset_val_intr_test": true,
+        "lemma_trigger_a_reset_val_timer_v_lower": true,
+        "lemma_trigger_a_reset_val_timer_v_upper": true,
+        "lemma_trigger_a_rsp_data_intg_correct": true,
+        "lemma_trigger_a_rsp_has_req": true,
+        "lemma_trigger_a_rsp_intg_correct": true,
+        "lemma_trigger_a_rsp_opcode_get": true,
+        "lemma_trigger_a_rsp_opcode_put": true,
+        "lemma_trigger_a_rsp_size_match": true,
+        "lemma_trigger_a_rsp_source_match": true,
+        "lemma_trigger_a_rw_cfg0": true,
+        "lemma_trigger_a_rw_compare_lower": true,
+        "lemma_trigger_a_rw_compare_upper": true,
+        "lemma_trigger_a_rw_ctrl": true,
+        "lemma_trigger_a_rw_intr_enable": true,
+        "lemma_trigger_a_tick_every_cycle_prescale0": true,
+        "lemma_trigger_a_tick_period": true,
+        "lemma_trigger_a_wo_fields_read_zero": true,
+        "lemma_trigger_a_wrap_safe_compare_expires": true
+      },
+      "reasons": [],
+      "required": [],
+      "status": "PASS"
+    },
+    "port_only": {
+      "problems": [],
+      "status": "PASS"
+    },
+    "portability": {
+      "findings": [],
+      "status": "PASS"
+    },
+    "soundness": {
+      "assertions": [
+        "a_alert_regwen_sticky_low",
+        "a_alert_test_locked",
+        "a_alert_test_raises_alert",
+        "a_alert_tx_differential",
+        "a_compare_lower_write_clears",
+        "a_compare_upper_write_clears",
+        "a_d_data_stable",
+        "a_d_param_zero",
+        "a_d_payload_known",
+        "a_d_payload_stable",
+        "a_d_user_stable",
+        "a_d_valid_held",
+        "a_err_addr_misaligned",
+        "a_err_bad_instr_type",
+        "a_err_bad_opcode",
+        "a_err_cmd_intg",
+        "a_err_data_intg",
+        "a_err_mask_inactive_lane",
+        "a_err_putfull_mask_incomplete",
+        "a_err_read_data_blanked",
+        "a_err_size_too_big",
+        "a_err_unmapped_addr",
+        "a_err_write_no_effect",
+        "a_err_write_not_word_aligned",
+        "a_err_write_partial_reg",
+        "a_expiry_sets_intr_state",
+        "a_fatal_alert_persists",
+        "a_inactive_no_expiry",
+        "a_intg_fault_raises_alert",
+        "a_intr_low_until_enabled",
+        "a_intr_out_low_when_disabled",
+        "a_intr_out_low_when_no_state",
+        "a_intr_out_when_enabled",
+        "a_intr_state_all",
+        "a_intr_state_only_on_cause",
+        "a_intr_state_sticky",
+        "a_intr_state_w0_no_effect",
+        "a_intr_state_w1c",
+        "a_intr_test_sets_state",
+        "a_intr_test_zero_no_effect",
+        "a_mtime_carry_to_upper",
+        "a_mtime_hold_inactive",
+        "a_mtime_lower_all",
+        "a_mtime_step_add",
+        "a_mtime_step_zero_holds",
+        "a_mtime_upper_all",
+        "a_mtime_write_lower",
+        "a_mtime_write_upper",
+        "a_no_err_legal_read",
+        "a_no_err_legal_write",
+        "a_no_spurious_alert",
+        "a_racl_disabled_no_error",
+        "a_racl_disabled_no_overflow",
+        "a_racl_disabled_requester_zero",
+        "a_racl_disabled_role_zero",
+        "a_ready_valid_known",
+        "a_req_eventually_accepted",
+        "a_req_eventually_rsp",
+        "a_reserved_bits_read_zero",
+        "a_reset_alert_idle",
+        "a_reset_intr_low",
+        "a_reset_no_d_valid",
+        "a_reset_val_alert_test",
+        "a_reset_val_cfg0",
+        "a_reset_val_compare_lower",
+        "a_reset_val_compare_upper",
+        "a_reset_val_ctrl",
+        "a_reset_val_intr_enable",
+        "a_reset_val_intr_state",
+        "a_reset_val_intr_test",
+        "a_reset_val_timer_v_lower",
+        "a_reset_val_timer_v_upper",
+        "a_rsp_data_intg_correct",
+        "a_rsp_has_req",
+        "a_rsp_intg_correct",
+        "a_rsp_opcode_get",
+        "a_rsp_opcode_put",
+        "a_rsp_size_match",
+        "a_rsp_source_match",
+        "a_rw_cfg0",
+        "a_rw_compare_lower",
+        "a_rw_compare_upper",
+        "a_rw_ctrl",
+        "a_rw_intr_enable",
+        "a_tick_every_cycle_prescale0",
+        "a_tick_period",
+        "a_wo_fields_read_zero",
+        "a_wrap_safe_compare_expires"
+      ],
+      "bmc": "PASS",
+      "failures": [],
+      "proof_jobs": [
+        "golden_prove"
+      ],
+      "prove": "PASS",
+      "reasons": [],
+      "status": "PASS",
+      "unproven": []
+    }
+  },
+  "tools": {
+    "bitwuzla": "0.9.1",
+    "lemma-gate": "0.4.0",
+    "sby": "SBY v0.71-7-gb21f778",
+    "verilator": "Verilator 5.055 devel rev v5.054-582-g3b026d650 (mod)",
+    "yosys": "Yosys 0.71+220 (git sha1 0717fcbab, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  },
+  "top": "rv_timer",
+  "verdict": "PASS"
+}

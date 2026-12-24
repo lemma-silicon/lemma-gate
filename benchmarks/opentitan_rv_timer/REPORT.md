@@ -89,6 +89,7 @@ image that the action uses, and fails if a verdict, a count or the outcome of on
 | --- | --- |
 | Sealed attestation, macOS (`attestation_sha256`) | `a743e2aa1d4770a9b6e0340c90d077fde8adbc5979d64db3664b35777615dfad` |
 | Cross-host, the same on both platforms | `23bbb2cd1d926a69a532968ed2e970a74fdd60b2f09dd24be9f741acbc14f072` |
+| Attestation on x64 Linux (`attestation_sha256`) | `cdb8a911a5b8535ed117a976dc0082cd5f70e8033c320696bc66697d08903148` |
 | Sealed suite `lemma_proposal.sv` | `779672d6adfc1b87b66d890d0c89cb73d0b757ef3d8f750e01a65e456cbaf483` |
 | `PREREGISTRATION.json` | `4df111d6083419c1a3d6c71c0148f7b755956651976e338a8b4f2215347b4ae3` |
 
@@ -106,6 +107,7 @@ For a commercial tool, run `fetch.py`, set `LEMMA_RTL_ROOT` to this directory, a
 | `PREREGISTRATION.json` | the rules and the hashes, committed before round 1 |
 | `lemma_proposal.sv` | the sealed suite |
 | `attestation.json`, `gate_report.md` | the sealed grade |
+| `attestation_x64_linux.json` | the same grade, repeated by CI |
 | `evidence.json` | each round, each rejected property, each answer with its model and hashes |
 | `verif_plan.json` | the plan that the model wrote first |
 | `transcript/` | every prompt (`prompts.tar.gz`) and every answer |

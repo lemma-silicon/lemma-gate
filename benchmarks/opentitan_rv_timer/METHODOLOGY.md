@@ -31,9 +31,10 @@ before the first prompt, and stops if one is different or if the file is not com
   assertions that were vacuous or not proven, and one port-level witness for each surviving tuning
   mutant that is not proven equivalent.
 
-It did not see a line, a line number, a file name or an internal name of the RTL. lemma-gate checks
+The feedback held no line, line number, file name or internal name of the RTL. lemma-gate checks
 every response for that before it leaves, and the tests of this repository check the published
-transcript again.
+transcript again. The public documents do use some words that are also names in the RTL, such as
+`prescaler`, `tick` and `active`.
 
 Each prompt went to a new `claude -p` process without tools, settings, memory or session, in an
 empty directory. Its sandbox could not read this repository, the RTL, the output of the run or the
