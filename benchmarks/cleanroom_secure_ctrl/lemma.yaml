@@ -1,0 +1,42 @@
+# secure_reg_alert_ctrl, a design that was written for this benchmark.
+# PREREGISTRATION.json holds the SHA-256 of this file. It was committed before round 1.
+version: 1
+top: secure_reg_alert_ctrl
+clock: clk_i
+reset: {signal: rst_ni, active: low}
+frontend: slang
+port_only_sva: true
+witness_mode: port_miter_only
+
+sva: []                    # the suite starts empty
+
+agent:
+  provider: claude-cli
+  model: claude-opus-5-6
+  effort: xhigh
+  max_rounds: 4
+  allow_model_fallback: false
+
+rtl: [rtl/secure_reg_alert_ctrl.sv]
+
+formal:
+  depth: 16                # enough to fill EVENT_COUNT and read it
+  timeout: 300
+  prove_engine: abc scorr -F 2; pdr
+  history_registers: true
+mutation:
+  seed: 20261225
+  max_mutants: 400
+  held_out_fraction: 0.4
+  threshold_basis: effective
+  tuning_threshold: 0.85
+  held_out_threshold: 0.85
+  timeout: 120
+  equivalence_timeout: 300
+  equivalence_engine: abc scorr; pdr
+  fault_classes:
+    - operator
+    - temporal
+    - cwe_1262_lock_bypass
+    - cwe_1280_access_guard
+    - cwe_1271_reset_leak
