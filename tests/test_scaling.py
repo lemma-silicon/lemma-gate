@@ -99,6 +99,7 @@ def test_wrong_settings_are_refused(project, settings, message):
         load(project(mutation=settings))
 
 
+@pytest.mark.eda
 def test_an_unknown_target_stops_the_run_before_any_work(project, tmp_path, capsys):
     path = project(mutation={"coi_targets": ["full"]})
     assert main(["check", "--config", str(path), "--out", str(tmp_path / "out")]) == 2

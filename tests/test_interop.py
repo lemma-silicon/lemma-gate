@@ -54,6 +54,13 @@ def rv_timer() -> Evidence:
     return Evidence.read(HERE.parent / "benchmarks" / "opentitan_rv_timer" / "attestation.json")
 
 
+@pytest.fixture
+def secure_ctrl() -> Evidence:
+    """The kit names the RTL, so its tests need a benchmark whose RTL is in the repository."""
+    path = HERE.parent / "benchmarks" / "cleanroom_secure_ctrl" / "attestation.json"
+    return Evidence.read(path)
+
+
 # ------------------------------------------------------------ The recorded benchmarks
 
 
@@ -96,6 +103,19 @@ def test_every_finding_has_a_place_and_a_rule(path):
         assert place["artifactLocation"]["uri"].startswith("ip/dut/")
         assert place["region"]["startLine"] >= 1
         assert result["message"]["text"]
+
+
+def test_only_the_kit_needs_the_rtl(rv_timer, tmp_path):
+    """A later CI job often has the results, but not the RTL that a script downloaded."""
+    there = tmp_path / "copy"
+    there.mkdir()
+    for name in ("attestation.json", "lemma.yaml", "lemma_proposal.sv"):
+        shutil.copy(rv_timer.directory / name, there)
+    evidence = Evidence.read(there / "attestation.json")
+    check(evidence)
+    assert evidence.sva
+    with pytest.raises(InteropError, match="no such file: opentitan/"):
+        kit.write(evidence, tmp_path / "kit")
 
 
 def test_the_same_attestation_gives_the_same_bytes(rv_timer):
@@ -186,7 +206,7 @@ def test_no_export_claims_that_a_vendor_tool_ran(rv_timer):
 
 
 @pytest.fixture
-def made(rv_timer, tmp_path, monkeypatch):
+def made(secure_ctrl, tmp_path, monkeypatch):
     """The kit of a benchmark, with both parsers replaced by the given exit codes."""
 
     def make(slang: int = 0, verilator: int = 0) -> Path:
@@ -198,7 +218,7 @@ def made(rv_timer, tmp_path, monkeypatch):
             return codes[command[0]], "x.sv:1: error: no" if codes[command[0]] else ""
 
         monkeypatch.setattr(kit, "run", run)
-        kit.write(rv_timer, tmp_path / "commercial_kit")
+        kit.write(secure_ctrl, tmp_path / "commercial_kit")
         return tmp_path / "commercial_kit"
 
     return make
@@ -214,9 +234,9 @@ def test_the_label_needs_both_parsers(made):
             assert (kit.LABEL in (folder / name).read_text()) is both
 
 
-def test_a_parser_that_is_not_there_gives_no_label(rv_timer, tmp_path, monkeypatch):
+def test_a_parser_that_is_not_there_gives_no_label(secure_ctrl, tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path))
-    kit.write(rv_timer, tmp_path / "commercial_kit")
+    kit.write(secure_ctrl, tmp_path / "commercial_kit")
     manifest = json.loads((tmp_path / "commercial_kit" / "MANIFEST.json").read_text())
     assert {p["status"] for p in manifest["parsers"].values()} == {"NOT_RUN"}
     assert manifest["status"] == kit.NOT_CHECKED
@@ -235,7 +255,7 @@ def test_the_manifest_has_the_hash_of_every_file(made):
 @pytest.mark.parametrize("script,tool", [("vcs_check.sh", "vcs"), ("xcelium_check.sh", "xrun")])
 @pytest.mark.parametrize("status", [0, 3])
 def test_a_shell_script_passes_on_the_result_of_the_tool(
-    made, rv_timer, tmp_path, script, tool, status
+    made, secure_ctrl, tmp_path, script, tool, status
 ):
     """A stand-in for the commercial tool: this checks the script, and not the tool."""
     folder, tools = made(), tmp_path / "bin"
@@ -246,7 +266,7 @@ def test_a_shell_script_passes_on_the_result_of_the_tool(
     )
     (tools / tool).chmod(0o755)
     env = {**os.environ, "PATH": f"{tools}:{os.environ['PATH']}", "LEMMA_WORK": str(tmp_path / "w"),
-           "LEMMA_RTL_ROOT": str(rv_timer.config.root)}  # fmt: skip
+           "LEMMA_RTL_ROOT": str(secure_ctrl.config.root)}  # fmt: skip
     done = subprocess.run(["sh", folder / script], env=env, capture_output=True, text=True)
     assert done.returncode == status, done.stderr
     receipt = json.loads((tmp_path / "w" / f"lemma_receipt_{tool}.json").read_text())
@@ -334,9 +354,9 @@ def test_an_unsound_assertion_reaches_every_format(project, tmp_path):
 @pytest.mark.eda
 @pytest.mark.parametrize("path", RECORDED, ids=NAMES)
 def test_both_parsers_accept_every_recorded_checker(path, tmp_path):
-    evidence = Evidence.read(path)
-    if not all(p.is_file() for p in evidence.config.rtl):
+    if (path.parent / "fetch.py").is_file() and not (path.parent / "opentitan").is_dir():
         pytest.skip("run fetch.py of this benchmark first")
+    evidence = Evidence.read(path)
     kit.write(evidence, tmp_path / "kit")
     manifest = json.loads((tmp_path / "kit" / "MANIFEST.json").read_text())
     assert {n: p["status"] for n, p in manifest["parsers"].items()} == {
