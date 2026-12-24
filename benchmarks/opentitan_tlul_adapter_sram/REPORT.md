@@ -107,12 +107,16 @@ It downloads the pinned files, runs the full gate in a new directory and compare
 with `attestation.json`. `--baseline` repeats the baseline. `reachability/check.py` and
 `gap_closure/check.py` repeat the other proofs.
 
-The sealed run was made on macOS. The x64 Linux record of this grade is still to be made by CI.
+The sealed run was made on macOS. On x64 Linux, every verdict, count and mutant outcome is the
+same, and the bytes differ in two ways. Yosys names its compiler in its version line. And where a
+mutant breaks several assertions in the same cycle, the solver can show another one of them, so
+`killed_by` differs for 23 of the 181 mutants. The cross-host digest leaves out these two and the
+record of the container, and nothing else.
 
 | | SHA-256 |
 | --- | --- |
 | Sealed suite, cross-host | `ba67180d4bbc9adf386bb747b9968ad185c647726605a8229c992967d74334ec` |
-| Attestation on x64 Linux (`attestation_sha256`) | pending, the first CI run writes it |
+| Attestation on x64 Linux (`attestation_sha256`) | `62d66a010d8ad287b826e972f7bd03fc9a67425b82436e5e9dced72e36475e4f` |
 | Baseline, cross-host | `bcd2cc4a442c3a0934cb137b82f22b15ad0f240a60797eecbd8bcbb2c02241e4` |
 
 The CI of this repository repeats all four steps on x64 Linux, in the image that the action uses,
