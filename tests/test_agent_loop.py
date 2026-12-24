@@ -89,6 +89,19 @@ def test_properties_are_removed_by_label():
     assert sva.extract("no code") == "" and sva.extract(block("module k;")) == "module k;\n"
 
 
+def test_each_file_that_is_shown_has_its_own_name(project, tmp_path):
+    config = load(project(BASE, port_only_sva=True))
+    files = []
+    for name in ("timer/README.md", "bus/README.md", "bus/doc/registers.md"):
+        files.append(tmp_path / name)
+        files[-1].parent.mkdir(parents=True, exist_ok=True)
+        files[-1].write_text(f"The text of {name}.")
+    shown = context.build(config, files, []).sources
+    names = ["timer/README.md", "bus/README.md", "registers.md"]
+    assert [n for n in shown if n.startswith("spec")] == [f"specification: {n}" for n in names]
+    assert context.short_names([files[0], files[0].parent / "../timer/README.md"])  # the same file
+
+
 def test_context_is_blind_to_the_body(project, spec, tmp_path):
     config = load(project(BASE))
     shown = context.build(config, [spec], [])

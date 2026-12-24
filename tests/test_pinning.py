@@ -377,6 +377,7 @@ def test_a_run_must_be_the_one_that_was_registered(project, tmp_path, monkeypatc
     assert run("c") == 0
     evidence = json.loads((tmp_path / "c/evidence.json").read_text())
     assert evidence["preregistration"]["sha256"] == hashlib.sha256(file.read_bytes()).hexdigest()
+    assert evidence["blind_context_sha256"] == data["shown_to_the_model_sha256"]
     assert len(evidence["preregistration"]["commit"]) == 40
     assert evidence["baseline"]["killed"] == 0 and evidence["baseline"]["raw_kill_rate"] == 0
     attestation = json.loads((tmp_path / "c/attestation.json").read_text())

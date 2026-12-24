@@ -7,6 +7,7 @@ afterwards, against the files themselves.
 from __future__ import annotations
 
 import hashlib
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -27,14 +28,15 @@ class Context:
 
 def build(config: Config, specs: list[Path], interfaces: list[Path]) -> Context:
     """``interfaces`` are packages that define the types of the ports."""
+    names = short_names([*specs, *interfaces, *config.sva])
     shown: list[tuple[str, str]] = [
-        (f"specification: {p.name}", p.read_text(encoding="utf-8")) for p in specs
+        (f"specification: {names[p]}", p.read_text(encoding="utf-8")) for p in specs
     ]
     for path in interfaces:
         text = path.read_text(encoding="utf-8")
         if not ports.is_package_file(text):
             raise BlindnessError(f"{path.name} is not a package, so it may hold design logic")
-        shown.append((f"interface package: {path.name}", text))
+        shown.append((f"interface package: {names[path]}", text))
     # The files of the config are not checked here: they are part of the reviewed
     # harness, and port_only_sva keeps internal signals out of them.
     leaked = body_lines(config) & {line for _, body in shown for line in logic_lines(body)}
@@ -48,10 +50,23 @@ def build(config: Config, specs: list[Path], interfaces: list[Path]) -> Context:
         shown.append(("parameter values of this configuration", values))
     for path in config.sva:
         shown.append(
-            (f"given environment and base checker: {path.name}", path.read_text(encoding="utf-8"))
+            (f"given environment and base checker: {names[path]}", path.read_text(encoding="utf-8"))
         )
     text = "\n\n".join(f"===== {name} =====\n{body.strip()}" for name, body in shown)
     return Context(text, {name: hashlib.sha256(body.encode()).hexdigest() for name, body in shown})
+
+
+def short_names(paths: list[Path]) -> dict[Path, str]:
+    """The file name of each path, with as many folders as are needed to tell them apart."""
+    names, length = {path: path.name for path in paths}, 1
+    while len(set(names.values())) < len({path.resolve() for path in paths}):
+        length += 1
+        count = Counter(names.values())
+        names = {
+            path: "/".join(path.resolve().parts[-length:]) if count[name] > 1 else name
+            for path, name in names.items()
+        }
+    return names
 
 
 def body_lines(config: Config) -> set[str]:

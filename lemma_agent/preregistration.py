@@ -16,6 +16,7 @@ from pathlib import Path
 
 import lemma_agent
 import lemma_gate
+from lemma_agent import context
 from lemma_gate import salt
 from lemma_gate.config import Config
 
@@ -71,7 +72,7 @@ def contract(
         "salt_sha256": hashlib.sha256(secret.encode()).hexdigest(),
         "config_sha256": _sha(config.path),
         "inputs_sha256": {config.name(p): _sha(p) for p in config.inputs},
-        "shown_to_the_model_sha256": {p.name: _sha(p) for p in (*specs, *interfaces)},
+        "shown_to_the_model_sha256": context.build(config, specs, interfaces).sources,
         "lemma_gate": {"version": lemma_gate.__version__, "source_sha256": source_sha256()},
         "rules": list(RULES),
     }
