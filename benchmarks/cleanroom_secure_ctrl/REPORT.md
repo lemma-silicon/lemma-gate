@@ -82,9 +82,9 @@ and the model was never told about them.
 
 | Defective design | What is wrong | Found | First failing assertion | Cycle | Failing assertions |
 | --- | --- | --- | --- | ---: | ---: |
-| `bug_01_late_alert` | The fatal alert comes one cycle late | yes | `a_fatal_parity` | 2 | 7 |
-| `bug_02_lock_bypass` | A locked register can still be written | yes | `a_rd_thresh_hi` | 4 | 8 |
-| `bug_03_silent_error_drop` | The error of a refused access is lost | yes | `a_err_misaligned` | 3 | 6 |
+| `bug_01_late_alert` | The fatal alert comes one cycle late | yes | `a_fatal_parity` | 2 | 30 |
+| `bug_02_lock_bypass` | A locked register can still be written | yes | `a_rd_thresh_hi` | 4 | 18 |
+| `bug_03_silent_error_drop` | The error of a refused access is lost | yes | `a_err_locked_ctrl` | 3 | 11 |
 
 The cycle is that of the shortest counterexample, and cycle 0 is the reset. Several assertions can
 fail in the same cycle; the table shows the first by name. [`report.html`](https://lemmasilicon.dev/demos/cleanroom-secure-ctrl-report.html)
@@ -104,6 +104,7 @@ uses, and fails if a byte of the recorded x64 attestation differs.
 | --- | --- |
 | Sealed attestation, macOS (`attestation_sha256`) | `8455d15e08f21eb3b7ce829766c08fba7d3d5440a904e15a19408dcd942d3a7c` |
 | Cross-host, the same on both platforms | `c2d17ec98cebeffa0a08b14e5ddd1af944e6e4d971f908875d795f7dd1718caa` |
+| Attestation on x64 Linux (`attestation_sha256`) | `7f0ac165a186ac2039eeee8ad6d9b1689ab40aff76de58bbc2b5b4c7a9dba039` |
 | Sealed suite `lemma_proposal.sv` | `15cce3f445bc492621cf4d826da66d870b76c3f2e93c7f7ed1508083409377ec` |
 | `PREREGISTRATION.json` | `b116eb2d37f6062cf3cd5155f39ccd0856dbfa3e68e9bedeea3a1d987b535d2d` |
 

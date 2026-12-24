@@ -1,0 +1,3733 @@
+{
+  "agent": {
+    "allow_model_fallback": false,
+    "effort": "xhigh",
+    "max_rounds": 4,
+    "model": "claude-opus-5-6",
+    "provider": "claude-cli",
+    "witness_mode": "port_miter_only"
+  },
+  "attestation_sha256": "7f0ac165a186ac2039eeee8ad6d9b1689ab40aff76de58bbc2b5b4c7a9dba039",
+  "container": {
+    "base_image": "ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09",
+    "oss_cad_suite": "2026-12-09",
+    "oss_cad_suite_sha256": "47d45d058469b7b6b7ca0cdbaa2c9c8ce4f381b3b08271f6b2df91c77ec8b964",
+    "platform": "linux-x64"
+  },
+  "exports_sha256": {
+    "bind_sva.sv": "90eda8889ea903e3fce9728f8dd1351713f7cffe9307ccadd752a4d15a664f54",
+    "jasper_import.tcl": "ffa527b1e38f44c29116c3179f098034ce247807948776857dae4001b09d260d",
+    "questa_formal_import.tcl": "0cffbc0bc0eceb5d6652b8fbea0dd73abf250c9591d04a2982689f0426f5d6ca"
+  },
+  "failed_stages": [],
+  "limits": [
+    "BMC and mutant grading are bounded by formal.depth. A mutant that fails only later counts as survived.",
+    "PROVEN_EQUIVALENT rests on an unbounded proof under the assumptions listed with it. The effective kill rate leaves these mutants out and the raw kill rate counts them. A mutant that is undecided counts as a gap in both.",
+    "A kill rate measures these operators on this RTL. It is not a proof that the assertions are complete.",
+    "Asynchronous resets are modelled as synchronous (the SBY default), with one clock.",
+    "The portability check reads the source against IEEE 1800. No commercial tool was run.",
+    "A port-only check shows that the SVA uses no internal signal. It does not show that its author did not read the RTL.",
+    "The digest shows that the content is unchanged. It is not a signature and does not show who made it."
+  ],
+  "replay": [
+    {
+      "command": "lemma-gate check --config lemma.yaml",
+      "cwd": "config directory",
+      "step": "full gate"
+    },
+    {
+      "command": "verilator --lint-only --quiet --top-module secure_reg_alert_ctrl -Wall rtl/secure_reg_alert_ctrl.sv",
+      "cwd": "config directory",
+      "step": "lint, RTL only"
+    },
+    {
+      "command": "verilator --lint-only --quiet --top-module secure_reg_alert_ctrl --assert -Wno-fatal rtl/secure_reg_alert_ctrl.sv <output directory>/proposal/lemma_proposal.sv",
+      "cwd": "config directory",
+      "step": "lint, RTL with SVA"
+    },
+    {
+      "command": "sby -f golden_bmc.sby",
+      "cwd": "output directory",
+      "step": "golden bmc"
+    },
+    {
+      "command": "sby -f golden_prove.sby",
+      "cwd": "output directory",
+      "step": "golden prove"
+    },
+    {
+      "command": "sby -f golden_cover.sby",
+      "cwd": "output directory",
+      "step": "golden cover"
+    },
+    {
+      "command": "sby -f mutants/<id>.sby",
+      "cwd": "output directory",
+      "step": "one mutant"
+    }
+  ],
+  "schema": "lemma-gate/attestation/v2",
+  "settings": {
+    "depth": 16,
+    "engines": {
+      "bmc": "smtbmc bitwuzla",
+      "cover": "smtbmc z3",
+      "prove": "abc scorr -F 2; pdr"
+    },
+    "frontend": "slang",
+    "generated_assumptions": [
+      "rst_ni is active (low) in the first cycle (generated: src/lemma_reset_env.sv)"
+    ],
+    "history_registers": true,
+    "mutated_files": [
+      "rtl/secure_reg_alert_ctrl.sv"
+    ],
+    "parameters": {},
+    "read_slang": "plugin"
+  },
+  "source": {
+    "files_sha256": {
+      "lemma.yaml": "e3a3f3e12a82d988fe0309de594ad09882e7772c3086dfe1cca28584d55f6612",
+      "lemma_proposal.sv": "15cce3f445bc492621cf4d826da66d870b76c3f2e93c7f7ed1508083409377ec",
+      "rtl/secure_reg_alert_ctrl.sv": "67f26eb1feaf67ffd55d34be20ff84506b8e57562377ca523d4c0ca88b790787"
+    },
+    "git_commit": null,
+    "git_dirty": null
+  },
+  "stages": {
+    "lint": {
+      "rtl_strict": {
+        "command": "verilator --lint-only --quiet --top-module secure_reg_alert_ctrl -Wall rtl/secure_reg_alert_ctrl.sv",
+        "exit_code": 0,
+        "messages": []
+      },
+      "rtl_with_sva": {
+        "command": "verilator --lint-only --quiet --top-module secure_reg_alert_ctrl --assert -Wno-fatal rtl/secure_reg_alert_ctrl.sv <output directory>/proposal/lemma_proposal.sv",
+        "exit_code": 0,
+        "messages": []
+      },
+      "status": "PASS",
+      "waived": []
+    },
+    "mutation": {
+      "commitments": {
+        "held_out_sha256": "a506e14f89f4107117dc20436cc03dd0f48351df865f5c59bfa08e8fb894916e",
+        "tuning_sha256": "ef313adb68bbc86ec7db585d49938696c743a6caabaff97d590b9db9cc6fa79e"
+      },
+      "drawn": 212,
+      "duplicates": [],
+      "equivalence": {
+        "assumptions": [
+          "the assume properties of the SVA files, on the design side only",
+          "reset is active in the first cycle, if the config names a reset",
+          "both circuits power up in the same, arbitrary state"
+        ],
+        "method": "miter of all outputs, unbounded proof with abc scorr; pdr",
+        "timeout": 300
+      },
+      "fault_classes": [
+        "operator",
+        "temporal",
+        "cwe_1262_lock_bypass",
+        "cwe_1280_access_guard",
+        "cwe_1271_reset_leak"
+      ],
+      "generated": 212,
+      "held_out": {
+        "by_fault_class": {
+          "cwe_1262_lock_bypass": {
+            "effective_kill_rate": 1.0,
+            "equiv_undecided": 0,
+            "killed": 10,
+            "proven_equivalent": 0,
+            "raw_kill_rate": 1.0,
+            "survived_real": 0,
+            "total": 10
+          },
+          "cwe_1271_reset_leak": {
+            "effective_kill_rate": 1.0,
+            "equiv_undecided": 0,
+            "killed": 13,
+            "proven_equivalent": 0,
+            "raw_kill_rate": 1.0,
+            "survived_real": 0,
+            "total": 13
+          },
+          "cwe_1280_access_guard": {
+            "effective_kill_rate": 1.0,
+            "equiv_undecided": 0,
+            "killed": 17,
+            "proven_equivalent": 0,
+            "raw_kill_rate": 1.0,
+            "survived_real": 0,
+            "total": 17
+          },
+          "operator": {
+            "effective_kill_rate": 1.0,
+            "equiv_undecided": 0,
+            "killed": 28,
+            "proven_equivalent": 2,
+            "raw_kill_rate": 0.9333,
+            "survived_real": 0,
+            "total": 30
+          },
+          "temporal": {
+            "effective_kill_rate": 1.0,
+            "equiv_undecided": 0,
+            "killed": 7,
+            "proven_equivalent": 0,
+            "raw_kill_rate": 1.0,
+            "survived_real": 0,
+            "total": 7
+          }
+        },
+        "effective_kill_rate": 1.0,
+        "equiv_undecided": 0,
+        "equivalence_controls": {
+          "design_against_itself": {
+            "expected": "PASS",
+            "found": "PASS"
+          },
+          "killed_mutant": {
+            "expected": "FAIL",
+            "found": "FAIL"
+          }
+        },
+        "killed": 75,
+        "mutants": [
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "9b364bc2e345",
+            "killed_by": [
+              "a_accept_rsp_next",
+              "a_idle_rdata_zero",
+              "a_ok_read_no_error"
+            ],
+            "line": 20,
+            "operator": "pulse_lost",
+            "original": "rsp_valid_o",
+            "outcome": "killed",
+            "replacement": "rsp_valid_o loses the first cycle of each pulse"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "25a446673212",
+            "killed_by": [
+              "a_err_parity_write"
+            ],
+            "line": 23,
+            "operator": "late",
+            "original": "rsp_error_o",
+            "outcome": "killed",
+            "replacement": "rsp_error_o is one cycle late"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "7969881136a8",
+            "killed_by": [
+              "a_rsp_error_hold"
+            ],
+            "line": 23,
+            "operator": "pulse_cut",
+            "original": "rsp_error_o",
+            "outcome": "killed",
+            "replacement": "rsp_error_o keeps the first cycle of a pulse only"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "b1e32c39c5b3",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 30,
+            "operator": "late",
+            "original": "irq_o",
+            "outcome": "killed",
+            "replacement": "irq_o is one cycle late"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "5acf2b8705c5",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 30,
+            "operator": "pulse_cut",
+            "original": "irq_o",
+            "outcome": "killed",
+            "replacement": "irq_o keeps the first cycle of a pulse only"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "f7651fd20ce6",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 30,
+            "operator": "pulse_lost",
+            "original": "irq_o",
+            "outcome": "killed",
+            "replacement": "irq_o loses the first cycle of each pulse"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "cd31b5bf92fd",
+            "killed_by": [
+              "a_fatal_parity",
+              "a_fatal_sticky"
+            ],
+            "line": 32,
+            "operator": "pulse_cut",
+            "original": "fatal_alert_o",
+            "outcome": "killed",
+            "replacement": "fatal_alert_o keeps the first cycle of a pulse only"
+          },
+          {
+            "class": "KILLED",
+            "column": 35,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "ae3ee4297501",
+            "killed_by": [
+              "a_rsp_rdata_hold"
+            ],
+            "line": 100,
+            "operator": "guard",
+            "original": "req_ready_o",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 41,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "b3ca4d5a47c4",
+            "killed_by": [
+              "a_err_misaligned"
+            ],
+            "line": 107,
+            "operator": "constant",
+            "original": "2'b00",
+            "outcome": "killed",
+            "replacement": "2'b01"
+          },
+          {
+            "class": "KILLED",
+            "column": 48,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "8941f948b450",
+            "killed_by": [
+              "a_err_misaligned"
+            ],
+            "line": 107,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "class": "KILLED",
+            "column": 34,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "283b57318454",
+            "killed_by": [
+              "a_ok_write_no_error"
+            ],
+            "line": 109,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 46,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "c374263bc277",
+            "killed_by": [
+              "a_err_locked_ctrl"
+            ],
+            "line": 111,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "class": "KILLED",
+            "column": 33,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "c3123293ce5b",
+            "killed_by": [
+              "a_lock_scope_regwen",
+              "a_ok_write_no_error"
+            ],
+            "line": 112,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 33,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "b7445aab37dc",
+            "killed_by": [
+              "a_lock_scope_regwen",
+              "a_ok_write_no_error"
+            ],
+            "line": 113,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 10,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "3557c7c3991d",
+            "killed_by": [
+              "a_err_write_fault_cause"
+            ],
+            "line": 116,
+            "operator": "late",
+            "original": "write_err",
+            "outcome": "killed",
+            "replacement": "write_err is one cycle late"
+          },
+          {
+            "class": "KILLED",
+            "column": 37,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "df89d9a7a821",
+            "killed_by": [
+              "a_ok_write_no_error"
+            ],
+            "line": 116,
+            "operator": "guard",
+            "original": "(read_only || (lockable && !regwen_q) || fatal_alert_q)",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 61,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "38c61f84d06c",
+            "killed_by": [
+              "a_ok_write_no_error"
+            ],
+            "line": 116,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 65,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "3a6b75bc8ea8",
+            "killed_by": [
+              "a_err_locked_thresh_hi"
+            ],
+            "line": 116,
+            "operator": "ignored",
+            "original": "regwen_q",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 23,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "50543e9d48f1",
+            "killed_by": [
+              "a_err_parity_read",
+              "a_refused_rdata_zero"
+            ],
+            "line": 118,
+            "operator": "ignored",
+            "original": "parity_err",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 34,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "63ef3a71c602",
+            "killed_by": [
+              "a_err_parity_read",
+              "a_refused_rdata_zero"
+            ],
+            "line": 118,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "class": "KILLED",
+            "column": 37,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "0d8e035591cb",
+            "killed_by": [
+              "a_err_misaligned"
+            ],
+            "line": 118,
+            "operator": "ignored",
+            "original": "addr_err",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 49,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "195f64c105da",
+            "killed_by": [
+              "a_err_write_fault_cause"
+            ],
+            "line": 118,
+            "operator": "ignored",
+            "original": "write_err",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 26,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "a5f673c3c57b",
+            "killed_by": [
+              "a_fatal_read_data",
+              "a_rd_thresh_lo",
+              "a_refused_keeps_regs"
+            ],
+            "line": 120,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "56769a34305a",
+            "killed_by": [
+              "a_ok_write_no_error"
+            ],
+            "line": 120,
+            "operator": "guard",
+            "original": "req_write_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 44,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "ef43bd67212a",
+            "killed_by": [
+              "a_rd_regwen",
+              "a_regwen_clear",
+              "a_regwen_sticky_zero"
+            ],
+            "line": 120,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 42,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "834ac05b7ada",
+            "killed_by": [
+              "a_write_rdata_zero"
+            ],
+            "line": 121,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 33,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "ef8975d6d2a2",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 132,
+            "operator": "relational",
+            "original": ">",
+            "outcome": "killed",
+            "replacement": ">="
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "5973475179a2",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 133,
+            "operator": "guard",
+            "original": "sample_valid_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 39,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "3ce1b0b4cca3",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 133,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 54,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "9c98518b1a55",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 133,
+            "operator": "guard",
+            "original": "(below_range || above_range)",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 67,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "3019a43fb7b6",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 133,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "a221b444a642",
+            "killed_by": [
+              "a_rd_ctrl",
+              "a_rst_val_ctrl"
+            ],
+            "line": 142,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "c8c3855bc05c",
+            "killed_by": [
+              "a_rd_ctrl",
+              "a_rst_val_ctrl"
+            ],
+            "line": 143,
+            "operator": "not_reset",
+            "original": "irq_en_q <= 1'b0",
+            "outcome": "killed",
+            "replacement": "irq_en_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "55047fbac02a",
+            "killed_by": [
+              "a_rd_thresh_lo",
+              "a_rst_val_thresh_lo"
+            ],
+            "line": 144,
+            "operator": "not_reset",
+            "original": "thresh_lo_q <= ThreshLoReset",
+            "outcome": "killed",
+            "replacement": "thresh_lo_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "65a4fa083d41",
+            "killed_by": [
+              "a_rd_thresh_lo",
+              "a_rst_val_thresh_lo"
+            ],
+            "line": 144,
+            "operator": "reset_value",
+            "original": "ThreshLoReset",
+            "outcome": "killed",
+            "replacement": "(ThreshLoReset ^ 1'b1)"
+          },
+          {
+            "class": "KILLED",
+            "column": 11,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "83f917be0360",
+            "killed_by": [
+              "a_rd_ctrl"
+            ],
+            "line": 147,
+            "operator": "guard",
+            "original": "req_addr_i == AddrCtrl",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "71b64177c1ab",
+            "killed_by": [
+              "a_rd_ctrl"
+            ],
+            "line": 147,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 33,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "2d9563039096",
+            "killed_by": [
+              "a_rd_ctrl"
+            ],
+            "line": 148,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 11,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "eb944a0d407d",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 151,
+            "operator": "guard",
+            "original": "req_addr_i == AddrThreshLo",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "7ed38931d36b",
+            "killed_by": [
+              "a_rd_regwen",
+              "a_rst_val_regwen"
+            ],
+            "line": 159,
+            "operator": "not_reset",
+            "original": "regwen_q <= 1'b1",
+            "outcome": "killed",
+            "replacement": "regwen_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "22df7546e351",
+            "killed_by": [
+              "a_ok_write_no_error"
+            ],
+            "line": 160,
+            "operator": "guard",
+            "original": "reg_we",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 20,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "4b94e90fd775",
+            "killed_by": [
+              "a_rd_scratch",
+              "a_rst_val_scratch"
+            ],
+            "line": 167,
+            "operator": "constant",
+            "original": "32'h0",
+            "outcome": "killed",
+            "replacement": "32'h1"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "cd7d843a6066",
+            "killed_by": [
+              "a_fatal_read_data",
+              "a_rd_scratch",
+              "a_refused_keeps_regs"
+            ],
+            "line": 168,
+            "operator": "guard",
+            "original": "reg_we",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 28,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "8452f342fdb1",
+            "killed_by": [
+              "a_rd_scratch"
+            ],
+            "line": 168,
+            "operator": "guard",
+            "original": "(req_addr_i == AddrScratch)",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "0387cba7fa19",
+            "killed_by": [
+              "a_rd_scratch"
+            ],
+            "line": 168,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "cbbf97b2a81e",
+            "killed_by": [
+              "a_rd_intr_state",
+              "a_rst_val_intr_state"
+            ],
+            "line": 176,
+            "operator": "not_reset",
+            "original": "intr_state_q <= 1'b0",
+            "outcome": "killed",
+            "replacement": "intr_state_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 23,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "d99764f0f72f",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 178,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "17280318c42e",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 179,
+            "operator": "guard",
+            "original": "reg_we",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "1d1563cf83bb",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 179,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 58,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "976aba72f85c",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 179,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 73,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "9ad1b4e17871",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 179,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "a93e26dd4270",
+            "killed_by": [
+              "a_rd_event_count",
+              "a_rst_val_event_count"
+            ],
+            "line": 186,
+            "operator": "constant",
+            "original": "3'd0",
+            "outcome": "killed",
+            "replacement": "3'd1"
+          },
+          {
+            "class": "KILLED",
+            "column": 38,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "04ac275b68b2",
+            "killed_by": [
+              "a_count_increment",
+              "a_rd_event_count"
+            ],
+            "line": 188,
+            "operator": "arithmetic",
+            "original": "+",
+            "outcome": "killed",
+            "replacement": "-"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 17,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "d37d4df05f44",
+            "killed_by": [],
+            "line": 199,
+            "operator": "constant",
+            "original": "32'h0",
+            "outcome": "survived",
+            "replacement": "32'h1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 41,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "7cc08ff8119f",
+            "killed_by": [],
+            "line": 209,
+            "operator": "constant",
+            "original": "32'h0",
+            "outcome": "survived",
+            "replacement": "32'h1"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "249ed35fdf31",
+            "killed_by": [
+              "a_rst_rsp_valid"
+            ],
+            "line": 216,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "b9b81cb37810",
+            "killed_by": [
+              "a_rst_rsp_rdata"
+            ],
+            "line": 217,
+            "operator": "constant",
+            "original": "32'h0",
+            "outcome": "killed",
+            "replacement": "32'h1"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "ff7a30baaf38",
+            "killed_by": [
+              "a_rsp_no_spurious"
+            ],
+            "line": 224,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 37,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "3f35152167a4",
+            "killed_by": [
+              "a_req_ready_def"
+            ],
+            "line": 230,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "7edd1fb091f0",
+            "killed_by": [
+              "a_err_parity_write"
+            ],
+            "line": 233,
+            "operator": "ignored",
+            "original": "rsp_error_q",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 20,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "070621036e95",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 247,
+            "operator": "guard",
+            "original": "req_valid_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 35,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "41d0e522abfe",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 247,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 35,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "991e59b11b6f",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 247,
+            "operator": "guard",
+            "original": "!req_ready_o",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 35,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "385e904a6924",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 252,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 39,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "d5f58fac2ade",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 252,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 52,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "f54beee1f1d2",
+            "killed_by": [
+              "a_fatal_proto_wdata_change",
+              "a_fatal_proto_write_change"
+            ],
+            "line": 252,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "d885f944db85",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 252,
+            "operator": "relational",
+            "original": "!=",
+            "outcome": "killed",
+            "replacement": "=="
+          },
+          {
+            "class": "KILLED",
+            "column": 10,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "53c5372a3c95",
+            "killed_by": [
+              "a_fatal_parity"
+            ],
+            "line": 253,
+            "operator": "late",
+            "original": "violation",
+            "outcome": "killed",
+            "replacement": "violation is one cycle late"
+          },
+          {
+            "class": "KILLED",
+            "column": 36,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "5d955f54dacc",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 253,
+            "operator": "guard",
+            "original": "parity_err",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 48,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "a189be11b69f",
+            "killed_by": [
+              "a_fatal_parity"
+            ],
+            "line": 253,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "52e4241e4ff8",
+            "killed_by": [
+              "a_rst_fatal_alert"
+            ],
+            "line": 262,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 31,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "dae2c44b093b",
+            "killed_by": [
+              "a_fatal_parity"
+            ],
+            "line": 264,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 31,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "ee3ad898ee2c",
+            "killed_by": [
+              "a_cause_frozen",
+              "a_cause_parity_only",
+              "a_fatal_read_data",
+              "a_refused_keeps_regs"
+            ],
+            "line": 264,
+            "operator": "guard",
+            "original": "!fatal_alert_q",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 49,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "dc78078c9957",
+            "killed_by": [
+              "a_cause_parity_only",
+              "a_fatal_read_data",
+              "a_refused_keeps_regs"
+            ],
+            "line": 266,
+            "operator": "ignored",
+            "original": "parity_err",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "f0cfef18729f",
+            "killed_by": [
+              "a_recov_no_spurious",
+              "a_rst_no_recov_after"
+            ],
+            "line": 273,
+            "operator": "not_reset",
+            "original": "event_q <= 1'b0",
+            "outcome": "killed",
+            "replacement": "event_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "673a24b0c635",
+            "killed_by": [
+              "a_rst_recov_alert"
+            ],
+            "line": 274,
+            "operator": "not_reset",
+            "original": "recov_alert_q <= 1'b0",
+            "outcome": "killed",
+            "replacement": "recov_alert_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 39,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "5b2989f879d3",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 281,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          }
+        ],
+        "proven_equivalent": 2,
+        "raw_kill_rate": 0.974,
+        "survived_real": 0,
+        "threshold": 0.85,
+        "total": 77
+      },
+      "inactive": [],
+      "reasons": [],
+      "salted": true,
+      "seed": 20261225,
+      "status": "PASS",
+      "stillborn": [
+        "7d3fbbd1dd9b",
+        "85466551a8e4",
+        "a0be331eb19a",
+        "c4bcccf4fc66",
+        "c09919fea140",
+        "924ac7317a59",
+        "2bfd61e0b8d3",
+        "b426e974895a",
+        "7bcb64e23bfc",
+        "25ccb9a05b1e",
+        "cbe41a2ee966",
+        "676a90c8f5b6",
+        "a440c9663137",
+        "d1ca7ab9cd93",
+        "ac40c32d21a6",
+        "078f09023d77",
+        "efffa3a2f1ef",
+        "a70d05dee8ad"
+      ],
+      "threshold_basis": "effective",
+      "tuning": {
+        "by_fault_class": {
+          "cwe_1262_lock_bypass": {
+            "effective_kill_rate": 1.0,
+            "equiv_undecided": 0,
+            "killed": 15,
+            "proven_equivalent": 0,
+            "raw_kill_rate": 1.0,
+            "survived_real": 0,
+            "total": 15
+          },
+          "cwe_1271_reset_leak": {
+            "effective_kill_rate": 1.0,
+            "equiv_undecided": 0,
+            "killed": 19,
+            "proven_equivalent": 2,
+            "raw_kill_rate": 0.9048,
+            "survived_real": 0,
+            "total": 21
+          },
+          "cwe_1280_access_guard": {
+            "effective_kill_rate": 1.0,
+            "equiv_undecided": 0,
+            "killed": 26,
+            "proven_equivalent": 0,
+            "raw_kill_rate": 1.0,
+            "survived_real": 0,
+            "total": 26
+          },
+          "operator": {
+            "effective_kill_rate": 1.0,
+            "equiv_undecided": 0,
+            "killed": 42,
+            "proven_equivalent": 1,
+            "raw_kill_rate": 0.9767,
+            "survived_real": 0,
+            "total": 43
+          },
+          "temporal": {
+            "effective_kill_rate": 1.0,
+            "equiv_undecided": 0,
+            "killed": 12,
+            "proven_equivalent": 0,
+            "raw_kill_rate": 1.0,
+            "survived_real": 0,
+            "total": 12
+          }
+        },
+        "effective_kill_rate": 1.0,
+        "equiv_undecided": 0,
+        "equivalence_controls": {
+          "design_against_itself": {
+            "expected": "PASS",
+            "found": "PASS"
+          },
+          "killed_mutant": {
+            "expected": "FAIL",
+            "found": "FAIL"
+          }
+        },
+        "killed": 114,
+        "mutants": [
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "a3c0fb1c80b6",
+            "killed_by": [
+              "a_accept_rsp_next",
+              "a_idle_rdata_zero",
+              "a_ok_read_no_error"
+            ],
+            "line": 20,
+            "operator": "late",
+            "original": "rsp_valid_o",
+            "outcome": "killed",
+            "replacement": "rsp_valid_o is one cycle late"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "f15b7906732c",
+            "killed_by": [
+              "a_accept_rsp_next",
+              "a_back_to_back_rsp",
+              "a_ok_read_no_error",
+              "a_req_ready_def"
+            ],
+            "line": 20,
+            "operator": "pulse_cut",
+            "original": "rsp_valid_o",
+            "outcome": "killed",
+            "replacement": "rsp_valid_o keeps the first cycle of a pulse only"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "3c6d41838d65",
+            "killed_by": [
+              "a_rd_regwen",
+              "a_rst_val_regwen"
+            ],
+            "line": 22,
+            "operator": "late",
+            "original": "rsp_rdata_o",
+            "outcome": "killed",
+            "replacement": "rsp_rdata_o is one cycle late"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "de0b7f44d257",
+            "killed_by": [
+              "a_err_parity_write"
+            ],
+            "line": 23,
+            "operator": "pulse_lost",
+            "original": "rsp_error_o",
+            "outcome": "killed",
+            "replacement": "rsp_error_o loses the first cycle of each pulse"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "23a39cb649f2",
+            "killed_by": [
+              "a_req_ready_def"
+            ],
+            "line": 13,
+            "operator": "late",
+            "original": "req_ready_o",
+            "outcome": "killed",
+            "replacement": "req_ready_o is one cycle late"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "386b83e5bcdc",
+            "killed_by": [
+              "a_req_ready_def"
+            ],
+            "line": 13,
+            "operator": "pulse_cut",
+            "original": "req_ready_o",
+            "outcome": "killed",
+            "replacement": "req_ready_o keeps the first cycle of a pulse only"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "fbdac1a4989c",
+            "killed_by": [
+              "a_req_ready_def"
+            ],
+            "line": 13,
+            "operator": "pulse_lost",
+            "original": "req_ready_o",
+            "outcome": "killed",
+            "replacement": "req_ready_o loses the first cycle of each pulse"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "0fe44c2ccc0f",
+            "killed_by": [
+              "a_recov_above_hi"
+            ],
+            "line": 31,
+            "operator": "late",
+            "original": "recov_alert_o",
+            "outcome": "killed",
+            "replacement": "recov_alert_o is one cycle late"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "316d31084209",
+            "killed_by": [
+              "a_recov_below_lo"
+            ],
+            "line": 31,
+            "operator": "pulse_cut",
+            "original": "recov_alert_o",
+            "outcome": "killed",
+            "replacement": "recov_alert_o keeps the first cycle of a pulse only"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "2e8e002f5f0d",
+            "killed_by": [
+              "a_recov_above_hi"
+            ],
+            "line": 31,
+            "operator": "pulse_lost",
+            "original": "recov_alert_o",
+            "outcome": "killed",
+            "replacement": "recov_alert_o loses the first cycle of each pulse"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "8829e405b445",
+            "killed_by": [
+              "a_fatal_parity"
+            ],
+            "line": 32,
+            "operator": "late",
+            "original": "fatal_alert_o",
+            "outcome": "killed",
+            "replacement": "fatal_alert_o is one cycle late"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "temporal",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "8dcfe9d6c007",
+            "killed_by": [
+              "a_fatal_parity"
+            ],
+            "line": 32,
+            "operator": "pulse_lost",
+            "original": "fatal_alert_o",
+            "outcome": "killed",
+            "replacement": "fatal_alert_o loses the first cycle of each pulse"
+          },
+          {
+            "class": "KILLED",
+            "column": 20,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "8c5d663d7fbc",
+            "killed_by": [
+              "a_rsp_no_spurious"
+            ],
+            "line": 100,
+            "operator": "guard",
+            "original": "req_valid_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 32,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "f7c496f35648",
+            "killed_by": [
+              "a_rsp_no_spurious"
+            ],
+            "line": 100,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 59,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "75eafc5b1175",
+            "killed_by": [
+              "a_err_parity_read",
+              "a_fatal_parity",
+              "a_refused_rdata_zero"
+            ],
+            "line": 101,
+            "operator": "ignored",
+            "original": "req_parity_i",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 10,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "87a5bc7018d3",
+            "killed_by": [
+              "a_err_parity_read",
+              "a_fatal_parity",
+              "a_refused_rdata_zero"
+            ],
+            "line": 104,
+            "operator": "late",
+            "original": "parity_err",
+            "outcome": "killed",
+            "replacement": "parity_err is one cycle late"
+          },
+          {
+            "class": "KILLED",
+            "column": 10,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "3cc114c99497",
+            "killed_by": [
+              "a_err_misaligned"
+            ],
+            "line": 107,
+            "operator": "late",
+            "original": "addr_err",
+            "outcome": "killed",
+            "replacement": "addr_err is one cycle late"
+          },
+          {
+            "class": "KILLED",
+            "column": 38,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "ba9886ee8ea2",
+            "killed_by": [
+              "a_err_misaligned"
+            ],
+            "line": 107,
+            "operator": "relational",
+            "original": "!=",
+            "outcome": "killed",
+            "replacement": "=="
+          },
+          {
+            "class": "KILLED",
+            "column": 63,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "d2a04e108e55",
+            "killed_by": [
+              "a_err_out_of_range"
+            ],
+            "line": 107,
+            "operator": "relational",
+            "original": ">=",
+            "outcome": "killed",
+            "replacement": ">"
+          },
+          {
+            "class": "KILLED",
+            "column": 53,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "f156e0171a23",
+            "killed_by": [
+              "a_err_write_fault_cause"
+            ],
+            "line": 109,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "class": "KILLED",
+            "column": 68,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "c09e68c48ff4",
+            "killed_by": [
+              "a_err_write_fault_cause"
+            ],
+            "line": 109,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 33,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "44e72241fc71",
+            "killed_by": [
+              "a_lock_scope_regwen",
+              "a_ok_write_no_error"
+            ],
+            "line": 111,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 50,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "d873706df7b5",
+            "killed_by": [
+              "a_err_locked_thresh_lo"
+            ],
+            "line": 112,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "f0e388d84299",
+            "killed_by": [
+              "a_ok_read_no_error"
+            ],
+            "line": 116,
+            "operator": "guard",
+            "original": "req_write_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 34,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "165a75e317c6",
+            "killed_by": [
+              "a_ok_read_no_error"
+            ],
+            "line": 116,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 48,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "ca5266d89286",
+            "killed_by": [
+              "a_err_write_fault_cause"
+            ],
+            "line": 116,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "class": "KILLED",
+            "column": 52,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "d9b079be7e81",
+            "killed_by": [
+              "a_lock_scope_regwen",
+              "a_ok_write_no_error"
+            ],
+            "line": 116,
+            "operator": "guard",
+            "original": "lockable",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "dbc000fe2c93",
+            "killed_by": [
+              "a_ok_write_no_error"
+            ],
+            "line": 116,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 64,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "0f2fc01ea82a",
+            "killed_by": [
+              "a_ok_write_no_error"
+            ],
+            "line": 116,
+            "operator": "guard",
+            "original": "!regwen_q",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 75,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "45dd3d14447b",
+            "killed_by": [
+              "a_err_locked_thresh_lo"
+            ],
+            "line": 116,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "class": "KILLED",
+            "column": 10,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "0add50b1253a",
+            "killed_by": [
+              "a_err_parity_read",
+              "a_refused_rdata_zero"
+            ],
+            "line": 118,
+            "operator": "late",
+            "original": "access_err",
+            "outcome": "killed",
+            "replacement": "access_err is one cycle late"
+          },
+          {
+            "class": "KILLED",
+            "column": 46,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "99a4f64fe4c3",
+            "killed_by": [
+              "a_err_misaligned"
+            ],
+            "line": 118,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "7f9109c415cd",
+            "killed_by": [
+              "a_ok_write_no_error"
+            ],
+            "line": 120,
+            "operator": "guard",
+            "original": "accept",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 41,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "36aae8b97f5c",
+            "killed_by": [
+              "a_fatal_read_data",
+              "a_rd_thresh_lo",
+              "a_refused_keeps_regs"
+            ],
+            "line": 120,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 44,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "fc018fbabf79",
+            "killed_by": [
+              "a_fatal_read_data",
+              "a_rd_scratch",
+              "a_refused_keeps_regs"
+            ],
+            "line": 120,
+            "operator": "guard",
+            "original": "!access_err",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 19,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "c1dff5e6e8ae",
+            "killed_by": [],
+            "line": 121,
+            "operator": "guard",
+            "original": "accept",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 26,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "e7f1636a438e",
+            "killed_by": [
+              "a_write_rdata_zero"
+            ],
+            "line": 121,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "e96e275dbf38",
+            "killed_by": [
+              "a_write_rdata_zero"
+            ],
+            "line": 121,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 29,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "d209a6ea7186",
+            "killed_by": [
+              "a_write_rdata_zero"
+            ],
+            "line": 121,
+            "operator": "guard",
+            "original": "!req_write_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 45,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "1ff1a59b7890",
+            "killed_by": [
+              "a_refused_rdata_zero"
+            ],
+            "line": 121,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 45,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "c50de6c59c01",
+            "killed_by": [
+              "a_refused_rdata_zero"
+            ],
+            "line": 121,
+            "operator": "guard",
+            "original": "!access_err",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 33,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "5c81718a4622",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 131,
+            "operator": "relational",
+            "original": "<",
+            "outcome": "killed",
+            "replacement": "<="
+          },
+          {
+            "class": "KILLED",
+            "column": 42,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "e812fd228f6f",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 133,
+            "operator": "guard",
+            "original": "enable_q",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 51,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "afcdb0a1141a",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 133,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "94f8a798aaff",
+            "killed_by": [
+              "a_rd_ctrl",
+              "a_rst_val_ctrl"
+            ],
+            "line": 142,
+            "operator": "not_reset",
+            "original": "enable_q <= 1'b0",
+            "outcome": "killed",
+            "replacement": "enable_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "c30e5fa389f5",
+            "killed_by": [
+              "a_rd_ctrl",
+              "a_rst_val_ctrl"
+            ],
+            "line": 143,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "ff00e964a35d",
+            "killed_by": [
+              "a_rd_thresh_hi",
+              "a_rst_val_thresh_hi"
+            ],
+            "line": 145,
+            "operator": "not_reset",
+            "original": "thresh_hi_q <= ThreshHiReset",
+            "outcome": "killed",
+            "replacement": "thresh_hi_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "2d3930e0a252",
+            "killed_by": [
+              "a_rd_thresh_hi",
+              "a_rst_val_thresh_hi"
+            ],
+            "line": 145,
+            "operator": "reset_value",
+            "original": "ThreshHiReset",
+            "outcome": "killed",
+            "replacement": "(ThreshHiReset ^ 1'b1)"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "4b6e17f2a790",
+            "killed_by": [
+              "a_fatal_read_data",
+              "a_rd_thresh_lo",
+              "a_refused_keeps_regs"
+            ],
+            "line": 146,
+            "operator": "guard",
+            "original": "reg_we",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 33,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "50fb221dbc35",
+            "killed_by": [
+              "a_rd_ctrl"
+            ],
+            "line": 149,
+            "operator": "constant",
+            "original": "1",
+            "outcome": "killed",
+            "replacement": "2"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "a9f9f5788fe5",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 151,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 11,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "7f2e98f05b5c",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 152,
+            "operator": "guard",
+            "original": "req_addr_i == AddrThreshHi",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "525939ee0be8",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 152,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "1f99c58327f8",
+            "killed_by": [
+              "a_rd_regwen",
+              "a_rst_val_regwen"
+            ],
+            "line": 159,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "b7a94dd089cb",
+            "killed_by": [
+              "a_ok_write_no_error"
+            ],
+            "line": 160,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 28,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "064d4a3bbee2",
+            "killed_by": [
+              "a_ok_write_no_error"
+            ],
+            "line": 160,
+            "operator": "guard",
+            "original": "(req_addr_i == AddrRegwen)",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "cfc87e5fd472",
+            "killed_by": [
+              "a_ok_write_no_error"
+            ],
+            "line": 160,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "e54c1df995c9",
+            "killed_by": [
+              "a_rd_regwen",
+              "a_regwen_sticky_zero",
+              "a_regwen_write1_no_effect"
+            ],
+            "line": 161,
+            "operator": "guard",
+            "original": "regwen_q",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 28,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "51c2813eeb9c",
+            "killed_by": [
+              "a_rd_regwen",
+              "a_regwen_clear",
+              "a_regwen_sticky_zero"
+            ],
+            "line": 161,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 31,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "b04e4ac6f785",
+            "killed_by": [
+              "a_rd_regwen",
+              "a_regwen_clear",
+              "a_regwen_sticky_zero"
+            ],
+            "line": 161,
+            "operator": "guard",
+            "original": "req_wdata_i[0]",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 43,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "dfe0f52d1134",
+            "killed_by": [
+              "a_ok_write_no_error"
+            ],
+            "line": 161,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "b0e6dc2c6aba",
+            "killed_by": [
+              "a_rd_scratch",
+              "a_rst_val_scratch"
+            ],
+            "line": 167,
+            "operator": "not_reset",
+            "original": "scratch_q <= 32'h0",
+            "outcome": "killed",
+            "replacement": "scratch_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1262_lock_bypass",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "2d4f0cc9e094",
+            "killed_by": [
+              "a_rd_scratch"
+            ],
+            "line": 168,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 23,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "ae555230373b",
+            "killed_by": [
+              "a_rd_intr_state",
+              "a_rst_val_intr_state"
+            ],
+            "line": 176,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "b13383a19934",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 177,
+            "operator": "guard",
+            "original": "range_event",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 28,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "d58fb8984f2b",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 179,
+            "operator": "guard",
+            "original": "(req_addr_i == AddrIntrState)",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "356aa8a76c0a",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 179,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 61,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "ff67177cf636",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 179,
+            "operator": "guard",
+            "original": "req_wdata_i[0]",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 23,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "4357df66f1cc",
+            "killed_by": [
+              "a_rd_intr_state"
+            ],
+            "line": 180,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "bb9e1c2961c4",
+            "killed_by": [
+              "a_rd_event_count",
+              "a_rst_val_event_count"
+            ],
+            "line": 186,
+            "operator": "not_reset",
+            "original": "event_count_q <= 3'd0",
+            "outcome": "killed",
+            "replacement": "event_count_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "48acf9574f00",
+            "killed_by": [
+              "a_fatal_read_data",
+              "a_rd_event_count",
+              "a_refused_keeps_regs"
+            ],
+            "line": 187,
+            "operator": "guard",
+            "original": "range_event",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 30,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "51a34a32ba98",
+            "killed_by": [
+              "a_fatal_read_data",
+              "a_rd_event_count",
+              "a_refused_keeps_regs"
+            ],
+            "line": 187,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 33,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "439f5c8e9910",
+            "killed_by": [
+              "a_count_saturates",
+              "a_rd_event_count"
+            ],
+            "line": 187,
+            "operator": "guard",
+            "original": "(event_count_q != EventCountMax)",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 48,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "2a1856b38b2e",
+            "killed_by": [
+              "a_count_increment",
+              "a_rd_event_count"
+            ],
+            "line": 187,
+            "operator": "relational",
+            "original": "!=",
+            "outcome": "killed",
+            "replacement": "=="
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "a9628328da72",
+            "killed_by": [
+              "a_count_increment",
+              "a_rd_event_count"
+            ],
+            "line": 188,
+            "operator": "constant",
+            "original": "3'd1",
+            "outcome": "killed",
+            "replacement": "3'd0"
+          },
+          {
+            "class": "KILLED",
+            "column": 33,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "63003f5c1a69",
+            "killed_by": [
+              "a_rd_regwen",
+              "a_rst_val_regwen",
+              "a_rsvd_bits_zero"
+            ],
+            "line": 204,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 33,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "812f97f7efc8",
+            "killed_by": [
+              "a_intr_set_on_event",
+              "a_rd_intr_state",
+              "a_rsvd_bits_zero"
+            ],
+            "line": 205,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 41,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "eda23705ea11",
+            "killed_by": [
+              "a_cause_parity_only",
+              "a_fatal_read_data",
+              "a_refused_keeps_regs"
+            ],
+            "line": 207,
+            "operator": "ignored",
+            "original": "fault_cause_q",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "06124e701924",
+            "killed_by": [
+              "a_rst_rsp_valid"
+            ],
+            "line": 216,
+            "operator": "not_reset",
+            "original": "rsp_valid_q <= 1'b0",
+            "outcome": "killed",
+            "replacement": "rsp_valid_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "c442fd28181e",
+            "killed_by": [
+              "a_rst_rsp_rdata"
+            ],
+            "line": 217,
+            "operator": "not_reset",
+            "original": "rsp_rdata_q <= 32'h0",
+            "outcome": "killed",
+            "replacement": "rsp_rdata_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "3d21d7e253c8",
+            "killed_by": [
+              "a_rst_rsp_error"
+            ],
+            "line": 218,
+            "operator": "not_reset",
+            "original": "rsp_error_q <= 1'b0",
+            "outcome": "killed",
+            "replacement": "rsp_error_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "6692268099b8",
+            "killed_by": [
+              "a_rst_rsp_error"
+            ],
+            "line": 218,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "ce283e535e17",
+            "killed_by": [
+              "a_rsp_no_spurious"
+            ],
+            "line": 219,
+            "operator": "guard",
+            "original": "accept",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "82e837a2611a",
+            "killed_by": [
+              "a_accept_rsp_next",
+              "a_idle_rdata_zero",
+              "a_ok_read_no_error"
+            ],
+            "line": 220,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 43,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "d4e3459cf797",
+            "killed_by": [
+              "a_write_rdata_zero"
+            ],
+            "line": 221,
+            "operator": "constant",
+            "original": "32'h0",
+            "outcome": "killed",
+            "replacement": "32'h1"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "541b4ff6b461",
+            "killed_by": [
+              "a_err_parity_write"
+            ],
+            "line": 222,
+            "operator": "ignored",
+            "original": "access_err",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "f71386f97733",
+            "killed_by": [
+              "a_rsp_error_hold",
+              "a_rsp_valid_hold"
+            ],
+            "line": 223,
+            "operator": "guard",
+            "original": "rsp_ready_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "48801f2c2935",
+            "killed_by": [
+              "a_idle_rdata_zero"
+            ],
+            "line": 225,
+            "operator": "constant",
+            "original": "32'h0",
+            "outcome": "killed",
+            "replacement": "32'h1"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "bfa159f3a4c1",
+            "killed_by": [
+              "a_idle_error_zero"
+            ],
+            "line": 226,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "57d366961048",
+            "killed_by": [
+              "a_req_ready_def"
+            ],
+            "line": 230,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "a460f982fb3b",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 244,
+            "operator": "not_reset",
+            "original": "waiting_q <= 1'b0",
+            "outcome": "killed",
+            "replacement": "waiting_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 20,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "6fab3aa9a2f0",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 244,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 7,
+            "engine_status": "PASS",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "fe958a397ccd",
+            "killed_by": [],
+            "line": 245,
+            "operator": "not_reset",
+            "original": "payload_q <= '0",
+            "outcome": "survived",
+            "replacement": "payload_q is not reset"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 20,
+            "engine_status": "PASS",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "0bf53f6190d5",
+            "killed_by": [],
+            "line": 245,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "survived",
+            "replacement": "'1"
+          },
+          {
+            "class": "KILLED",
+            "column": 32,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "09d1163a13c3",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 247,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 10,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "dbe1342b87b0",
+            "killed_by": [
+              "a_fatal_proto_write_change"
+            ],
+            "line": 252,
+            "operator": "late",
+            "original": "protocol_err",
+            "outcome": "killed",
+            "replacement": "protocol_err is one cycle late"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "88ad9c403fd5",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 252,
+            "operator": "guard",
+            "original": "waiting_q",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 38,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "fc5be18b46a6",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 252,
+            "operator": "guard",
+            "original": "(!req_valid_i || (payload != payload_q))",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 26,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "9baa43a5ab19",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 253,
+            "operator": "guard",
+            "original": "accept",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 33,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "41e29fdd0df7",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 253,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 36,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "7b31a284b75f",
+            "killed_by": [
+              "a_fatal_parity"
+            ],
+            "line": 253,
+            "operator": "ignored",
+            "original": "parity_err",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 51,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "407510c7cd55",
+            "killed_by": [
+              "a_fatal_proto_write_change"
+            ],
+            "line": 253,
+            "operator": "ignored",
+            "original": "protocol_err",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "9c60f7b605bb",
+            "killed_by": [
+              "a_rst_fatal_alert"
+            ],
+            "line": 262,
+            "operator": "not_reset",
+            "original": "fatal_alert_q <= 1'b0",
+            "outcome": "killed",
+            "replacement": "fatal_alert_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 7,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "df1136728183",
+            "killed_by": [
+              "a_cause_zero_before_fatal",
+              "a_rst_val_fault_cause"
+            ],
+            "line": 263,
+            "operator": "not_reset",
+            "original": "fault_cause_q <= 2'b00",
+            "outcome": "killed",
+            "replacement": "fault_cause_q is not reset"
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "140dd6e05b1e",
+            "killed_by": [
+              "a_cause_zero_before_fatal",
+              "a_rst_val_fault_cause"
+            ],
+            "line": 263,
+            "operator": "constant",
+            "original": "2'b00",
+            "outcome": "killed",
+            "replacement": "2'b01"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "bf22e4b8be55",
+            "killed_by": [
+              "a_fatal_parity"
+            ],
+            "line": 264,
+            "operator": "ignored",
+            "original": "violation",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "603f7313c021",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 264,
+            "operator": "guard",
+            "original": "violation",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 28,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "b3809cf29a30",
+            "killed_by": [
+              "a_fatal_no_spurious"
+            ],
+            "line": 264,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "449df577054d",
+            "killed_by": [
+              "a_fatal_parity"
+            ],
+            "line": 265,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "571e02257783",
+            "killed_by": [
+              "a_cause_protocol_only",
+              "a_fatal_read_data"
+            ],
+            "line": 266,
+            "operator": "ignored",
+            "original": "protocol_err",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 39,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "ab2cd76cfacc",
+            "killed_by": [
+              "a_cause_protocol_only",
+              "a_fatal_read_data"
+            ],
+            "line": 266,
+            "operator": "guard",
+            "original": "accept",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 46,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "dfe655d633db",
+            "killed_by": [
+              "a_cause_protocol_only",
+              "a_fatal_read_data"
+            ],
+            "line": 266,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 49,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "7cae3c7bf2e1",
+            "killed_by": [
+              "a_cause_protocol_only",
+              "a_fatal_read_data"
+            ],
+            "line": 266,
+            "operator": "guard",
+            "original": "parity_err",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "33585b6173fe",
+            "killed_by": [
+              "a_recov_no_spurious",
+              "a_rst_no_recov_after"
+            ],
+            "line": 273,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1271_reset_leak",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "418d18b94c5a",
+            "killed_by": [
+              "a_rst_recov_alert"
+            ],
+            "line": 274,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 26,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "eef4a1fb934a",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 281,
+            "operator": "guard",
+            "original": "intr_state_q",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 42,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "rtl/secure_reg_alert_ctrl.sv",
+            "id": "d528b79b8667",
+            "killed_by": [
+              "a_irq_def"
+            ],
+            "line": 281,
+            "operator": "guard",
+            "original": "irq_en_q",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          }
+        ],
+        "proven_equivalent": 3,
+        "raw_kill_rate": 0.9744,
+        "survived_real": 0,
+        "threshold": 0.85,
+        "total": 117
+      }
+    },
+    "non_vacuity": {
+      "covers": {
+        "c_back_to_back_accept": true,
+        "c_count_read_with_event": true,
+        "c_count_reads_seven": true,
+        "c_err_fatal_only": true,
+        "c_err_locked_only": true,
+        "c_err_misaligned_only": true,
+        "c_err_out_of_range_only": true,
+        "c_err_parity_only": true,
+        "c_err_read_only_only": true,
+        "c_event_above_hi": true,
+        "c_event_and_clear_same_cycle": true,
+        "c_event_below_lo": true,
+        "c_event_unsigned_msb": true,
+        "c_event_when_saturated": true,
+        "c_fatal_both_same_cycle": true,
+        "c_fatal_parity_only": true,
+        "c_fatal_protocol_only": true,
+        "c_irq_cleared_by_w1c": true,
+        "c_irq_rise": true,
+        "c_read_ok_after_fatal": true,
+        "c_read_ok_nonzero": true,
+        "c_recov_after_disable": true,
+        "c_recov_after_fatal": true,
+        "c_recov_long_pulse": true,
+        "c_recov_single_pulse": true,
+        "c_regwen_locked": true,
+        "c_regwen_write1_after_lock": true,
+        "c_rsp_stalled_then_taken": true,
+        "c_sample_equal_hi": true,
+        "c_sample_equal_lo": true,
+        "c_second_violation_other_kind": true,
+        "c_write_ok": true,
+        "c_write_ok_in_violation_cycle": true,
+        "c_write_then_read_next_cycle": true,
+        "lemma_trigger_a_accept_rsp_next": true,
+        "lemma_trigger_a_back_to_back_rsp": true,
+        "lemma_trigger_a_cause_both": true,
+        "lemma_trigger_a_cause_frozen": true,
+        "lemma_trigger_a_cause_parity_only": true,
+        "lemma_trigger_a_cause_protocol_only": true,
+        "lemma_trigger_a_cause_zero_before_fatal": true,
+        "lemma_trigger_a_count_increment": true,
+        "lemma_trigger_a_count_saturates": true,
+        "lemma_trigger_a_err_locked_ctrl": true,
+        "lemma_trigger_a_err_locked_thresh_hi": true,
+        "lemma_trigger_a_err_locked_thresh_lo": true,
+        "lemma_trigger_a_err_misaligned": true,
+        "lemma_trigger_a_err_out_of_range": true,
+        "lemma_trigger_a_err_parity_read": true,
+        "lemma_trigger_a_err_parity_write": true,
+        "lemma_trigger_a_err_write_after_fatal": true,
+        "lemma_trigger_a_err_write_event_count": true,
+        "lemma_trigger_a_err_write_fault_cause": true,
+        "lemma_trigger_a_fatal_event_still_recorded": true,
+        "lemma_trigger_a_fatal_no_spurious": true,
+        "lemma_trigger_a_fatal_not_on_waiting_bad_parity": true,
+        "lemma_trigger_a_fatal_parity": true,
+        "lemma_trigger_a_fatal_proto_addr_change": true,
+        "lemma_trigger_a_fatal_proto_parity_change": true,
+        "lemma_trigger_a_fatal_proto_valid_drop": true,
+        "lemma_trigger_a_fatal_proto_wdata_change": true,
+        "lemma_trigger_a_fatal_proto_write_change": true,
+        "lemma_trigger_a_fatal_read_data": true,
+        "lemma_trigger_a_fatal_recov_still_works": true,
+        "lemma_trigger_a_fatal_sticky": true,
+        "lemma_trigger_a_idle_error_zero": true,
+        "lemma_trigger_a_idle_rdata_zero": true,
+        "lemma_trigger_a_intr_event_wins": true,
+        "lemma_trigger_a_intr_set_on_event": true,
+        "lemma_trigger_a_intr_w1c": true,
+        "lemma_trigger_a_intr_write0_no_effect": true,
+        "lemma_trigger_a_lock_scope_intr_state": true,
+        "lemma_trigger_a_lock_scope_regwen": true,
+        "lemma_trigger_a_lock_scope_scratch": true,
+        "lemma_trigger_a_no_accept_while_stalled": true,
+        "lemma_trigger_a_no_event_disabled": true,
+        "lemma_trigger_a_no_event_equal_hi": true,
+        "lemma_trigger_a_no_event_equal_lo": true,
+        "lemma_trigger_a_no_event_not_valid": true,
+        "lemma_trigger_a_ok_read_no_error": true,
+        "lemma_trigger_a_ok_write_no_error": true,
+        "lemma_trigger_a_proto_req_normal_rsp": true,
+        "lemma_trigger_a_rd_ctrl": true,
+        "lemma_trigger_a_rd_event_count": true,
+        "lemma_trigger_a_rd_intr_state": true,
+        "lemma_trigger_a_rd_regwen": true,
+        "lemma_trigger_a_rd_scratch": true,
+        "lemma_trigger_a_rd_thresh_hi": true,
+        "lemma_trigger_a_rd_thresh_lo": true,
+        "lemma_trigger_a_recov_above_hi": true,
+        "lemma_trigger_a_recov_below_lo": true,
+        "lemma_trigger_a_recov_no_spurious": true,
+        "lemma_trigger_a_recov_survives_ctrl_write": true,
+        "lemma_trigger_a_refused_keeps_regs": true,
+        "lemma_trigger_a_refused_rdata_zero": true,
+        "lemma_trigger_a_regwen_clear": true,
+        "lemma_trigger_a_regwen_sticky_zero": true,
+        "lemma_trigger_a_regwen_write1_no_effect": true,
+        "lemma_trigger_a_rsp_drop_after_take": true,
+        "lemma_trigger_a_rsp_error_hold": true,
+        "lemma_trigger_a_rsp_no_spurious": true,
+        "lemma_trigger_a_rsp_rdata_hold": true,
+        "lemma_trigger_a_rsp_valid_hold": true,
+        "lemma_trigger_a_rst_fatal_alert": true,
+        "lemma_trigger_a_rst_irq": true,
+        "lemma_trigger_a_rst_no_accept": true,
+        "lemma_trigger_a_rst_no_fatal_after": true,
+        "lemma_trigger_a_rst_no_irq_after": true,
+        "lemma_trigger_a_rst_no_recov_after": true,
+        "lemma_trigger_a_rst_recov_alert": true,
+        "lemma_trigger_a_rst_rsp_error": true,
+        "lemma_trigger_a_rst_rsp_rdata": true,
+        "lemma_trigger_a_rst_rsp_valid": true,
+        "lemma_trigger_a_rst_val_ctrl": true,
+        "lemma_trigger_a_rst_val_event_count": true,
+        "lemma_trigger_a_rst_val_fault_cause": true,
+        "lemma_trigger_a_rst_val_intr_state": true,
+        "lemma_trigger_a_rst_val_regwen": true,
+        "lemma_trigger_a_rst_val_scratch": true,
+        "lemma_trigger_a_rst_val_thresh_hi": true,
+        "lemma_trigger_a_rst_val_thresh_lo": true,
+        "lemma_trigger_a_rsvd_bits_zero": true,
+        "lemma_trigger_a_write_rdata_zero": true
+      },
+      "reasons": [],
+      "required": [],
+      "status": "PASS"
+    },
+    "port_only": {
+      "problems": [],
+      "status": "PASS"
+    },
+    "portability": {
+      "findings": [],
+      "status": "PASS"
+    },
+    "soundness": {
+      "assertions": [
+        "a_accept_rsp_next",
+        "a_back_to_back_rsp",
+        "a_cause_both",
+        "a_cause_frozen",
+        "a_cause_parity_only",
+        "a_cause_protocol_only",
+        "a_cause_zero_before_fatal",
+        "a_count_increment",
+        "a_count_saturates",
+        "a_err_locked_ctrl",
+        "a_err_locked_thresh_hi",
+        "a_err_locked_thresh_lo",
+        "a_err_misaligned",
+        "a_err_out_of_range",
+        "a_err_parity_read",
+        "a_err_parity_write",
+        "a_err_write_after_fatal",
+        "a_err_write_event_count",
+        "a_err_write_fault_cause",
+        "a_fatal_event_still_recorded",
+        "a_fatal_no_spurious",
+        "a_fatal_not_on_waiting_bad_parity",
+        "a_fatal_parity",
+        "a_fatal_proto_addr_change",
+        "a_fatal_proto_parity_change",
+        "a_fatal_proto_valid_drop",
+        "a_fatal_proto_wdata_change",
+        "a_fatal_proto_write_change",
+        "a_fatal_read_data",
+        "a_fatal_recov_still_works",
+        "a_fatal_sticky",
+        "a_idle_error_zero",
+        "a_idle_rdata_zero",
+        "a_intr_event_wins",
+        "a_intr_set_on_event",
+        "a_intr_w1c",
+        "a_intr_write0_no_effect",
+        "a_irq_def",
+        "a_lock_scope_intr_state",
+        "a_lock_scope_regwen",
+        "a_lock_scope_scratch",
+        "a_no_accept_while_stalled",
+        "a_no_event_disabled",
+        "a_no_event_equal_hi",
+        "a_no_event_equal_lo",
+        "a_no_event_not_valid",
+        "a_ok_read_no_error",
+        "a_ok_write_no_error",
+        "a_proto_req_normal_rsp",
+        "a_rd_ctrl",
+        "a_rd_event_count",
+        "a_rd_intr_state",
+        "a_rd_regwen",
+        "a_rd_scratch",
+        "a_rd_thresh_hi",
+        "a_rd_thresh_lo",
+        "a_recov_above_hi",
+        "a_recov_below_lo",
+        "a_recov_no_spurious",
+        "a_recov_survives_ctrl_write",
+        "a_refused_keeps_regs",
+        "a_refused_rdata_zero",
+        "a_regwen_clear",
+        "a_regwen_sticky_zero",
+        "a_regwen_write1_no_effect",
+        "a_req_ready_def",
+        "a_rsp_drop_after_take",
+        "a_rsp_error_hold",
+        "a_rsp_no_spurious",
+        "a_rsp_rdata_hold",
+        "a_rsp_valid_hold",
+        "a_rst_fatal_alert",
+        "a_rst_irq",
+        "a_rst_no_accept",
+        "a_rst_no_fatal_after",
+        "a_rst_no_irq_after",
+        "a_rst_no_recov_after",
+        "a_rst_recov_alert",
+        "a_rst_rsp_error",
+        "a_rst_rsp_rdata",
+        "a_rst_rsp_valid",
+        "a_rst_val_ctrl",
+        "a_rst_val_event_count",
+        "a_rst_val_fault_cause",
+        "a_rst_val_intr_state",
+        "a_rst_val_regwen",
+        "a_rst_val_scratch",
+        "a_rst_val_thresh_hi",
+        "a_rst_val_thresh_lo",
+        "a_rsvd_bits_zero",
+        "a_write_rdata_zero"
+      ],
+      "bmc": "PASS",
+      "failures": [],
+      "proof_jobs": [
+        "golden_prove"
+      ],
+      "prove": "PASS",
+      "reasons": [],
+      "status": "PASS",
+      "unproven": []
+    }
+  },
+  "tools": {
+    "bitwuzla": "0.9.1",
+    "lemma-gate": "0.5.0",
+    "sby": "SBY v0.71-7-gb21f778",
+    "verilator": "Verilator 5.055 devel rev v5.054-582-g3b026d650 (mod)",
+    "yosys": "Yosys 0.71+220 (git sha1 0717fcbab, Release, Clang /usr/bin/clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  },
+  "top": "secure_reg_alert_ctrl",
+  "verdict": "PASS"
+}

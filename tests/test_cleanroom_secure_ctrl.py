@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from lemma_agent import engine, prompts, sva
-from lemma_gate import report
+from lemma_gate import html_report, report
 from lemma_gate.classes import CLASSES
 from lemma_gate.ports import find_header
 
@@ -233,6 +233,17 @@ def test_the_bug_hunt_ran_the_sealed_suite_on_the_published_designs(ports):
         assert set(trace["inputs"]) | set(trace["golden_outputs"]) <= ports
         for name, values in trace["mutant_outputs"].items():
             assert values != trace["golden_outputs"][name]
+
+
+def test_the_html_report_shows_this_result():
+    page = (BENCHMARK / "report.html").read_text()
+    assert "://" not in page
+    assert read("attestation.json")[report.DIGEST] in page
+    assert read("attestation_x64_linux.json")[report.DIGEST] in page
+    for bug in read("bug_hunt.json")["bugs"]:
+        assert bug["id"] in page
+    found = html_report.collect(BENCHMARK / "attestation.json")
+    assert all(ok for ok, _ in html_report.clean_room(found))
 
 
 def test_the_report_states_the_recorded_numbers():

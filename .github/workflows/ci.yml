@@ -118,7 +118,7 @@ jobs:
             command: replay.py --out /out --exact attestation_x64_linux.json
           - check: cleanroom_secure_ctrl
             folder: cleanroom_secure_ctrl
-            command: replay.py --out /out
+            command: replay.py --out /out --exact attestation_x64_linux.json
           - check: bug_hunt
             folder: cleanroom_secure_ctrl
             command: bug_hunt.py --check

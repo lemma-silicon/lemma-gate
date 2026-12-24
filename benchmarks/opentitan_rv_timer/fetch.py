@@ -9,10 +9,25 @@ this repository.
 import hashlib
 import json
 import sys
+import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+
+
+def download(url: str) -> bytes:
+    """The file. A server that is busy for a moment is asked again."""
+    for wait in (5, 15, 45, 0):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as reply:
+                return reply.read()
+        except (urllib.error.URLError, TimeoutError) as error:
+            if not wait or getattr(error, "code", 500) < 500:
+                raise
+            time.sleep(wait)
+    raise AssertionError("not reached")
 
 
 def fetch(target: Path) -> None:
@@ -22,8 +37,7 @@ def fetch(target: Path) -> None:
         path = target / name
         data = path.read_bytes() if path.is_file() else b""
         if hashlib.sha256(data).hexdigest() != expected:
-            with urllib.request.urlopen(base + name, timeout=60) as reply:
-                data = reply.read()
+            data = download(base + name)
             if hashlib.sha256(data).hexdigest() != expected:
                 sys.exit(f"{name}: the content does not match manifest.json")
             path.parent.mkdir(parents=True, exist_ok=True)

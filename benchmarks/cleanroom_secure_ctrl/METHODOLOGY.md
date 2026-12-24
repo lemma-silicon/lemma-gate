@@ -69,6 +69,11 @@ The script then replays the shortest counterexample on the correct and the defec
 side, and requires that the defective one gives the same outputs again. The first failing assertion
 is the first by name if several fail in the same cycle.
 
+The first version of the script read the failing assertions from the summary of SBY, which names only
+a few of them. CI on x64 Linux therefore listed others than the Mac. The script now reads the log of
+the engine. The verdicts and the cycles stayed the same, the lists became longer, and for bug_03 the
+first assertion by name became another one. A run with a second solver, z3, gives the same lists.
+
 ## What this does not show
 
 - **The specification is a best case.** It is short, complete and exact to the cycle. It was

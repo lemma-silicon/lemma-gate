@@ -26,7 +26,7 @@ from lemma_gate import formal, witness
 from lemma_gate.agent_api import PROPOSAL
 from lemma_gate.config import Config, load
 from lemma_gate.ports import port_names
-from lemma_gate.tools import read_slang, run_sby
+from lemma_gate.tools import leaf, read_slang, run_sby
 from lemma_gate.trace import read_trace
 
 HERE = Path(__file__).resolve().parent
@@ -36,7 +36,12 @@ TITLES = {
     "bug_02_lock_bypass": "A locked register can still be written",
     "bug_03_silent_error_drop": "The error of a refused access is lost",
 }
-TRACE = re.compile(r"counterexample trace(?: \[\w+\])?: (\S+\.vcd)")
+LINE = re.compile(
+    r"(?P<step>Checking assertions in step) (\d+)\.\."
+    r"|(?P<failed>Assert failed in) [^:]+: (\S+)(?! \[failed before\])$"
+    r"|(?P<trace>Writing trace to VCD file:) (\S+)",
+    re.MULTILINE,
+)
 SAME = ("id", "detected", "assertion", "cycle", "failed_assertions", "rtl_sha256")
 
 
@@ -56,7 +61,7 @@ def hunt(name: str, suite: str, scratch: Path) -> dict:
     result = run_sby("hunt", workspace.path)
     if result.status not in ("PASS", "FAIL"):
         raise SystemExit(f"{name}: no result, {result.status} {result.message}")
-    failed = {f.assertion: f.step for f in reversed(result.failures)}
+    failed = failures(workspace.path / "hunt")
     found = {
         "id": name,
         "title": TITLES[name],
@@ -68,22 +73,29 @@ def hunt(name: str, suite: str, scratch: Path) -> dict:
         "trace": None,
     }
     if failed:
-        step, first = min((step, assertion) for assertion, step in failed.items())
+        step, first, path = min((step, name, path) for name, (step, path) in failed.items())
         # A clocked assertion is registered before it is checked, so it fails one step later.
         found |= {"assertion": first, "cycle": step - 1}
-        found["trace"] = side_by_side(config, workspace, first_trace(workspace, step), step)
+        found["trace"] = side_by_side(config, workspace, path, step)
     return found
 
 
-def first_trace(workspace: formal.Workspace, step: int) -> Path:
-    """The trace of the earliest failure. SBY writes one for each step in which one fails."""
-    path = None
-    for line in (workspace.path / "hunt" / "logfile.txt").read_text().splitlines():
-        if match := TRACE.search(line):
-            path = workspace.path / match[1]
-            if len(read_trace(path).rows) >= step:
-                return path
-    raise SystemExit(f"no trace for step {step}, last one: {path}")
+def failures(job: Path) -> dict[str, tuple[int, Path]]:
+    """{assertion: (step of its first failure, the trace that shows it)}, from the engine log.
+
+    The summary of SBY names only some of them, and which ones depends on the solver.
+    """
+    found, waiting, step = {}, [], 0
+    for match in LINE.finditer((job / "engine_0" / "logfile.txt").read_text()):
+        value = next(v for v in match.groups()[1::2] if v)
+        if match["step"]:
+            step = int(value)
+        elif match["failed"]:
+            waiting.append(leaf(value))
+        else:
+            found |= {name: (step, job / value) for name in waiting}
+            waiting = []
+    return found
 
 
 def side_by_side(config: Config, workspace: formal.Workspace, path: Path, step: int) -> dict:

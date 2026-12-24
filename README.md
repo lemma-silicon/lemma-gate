@@ -321,9 +321,9 @@ The same suite, unchanged, then ran on three designs with one planted bug each:
 
 | Defective design | What is wrong | Found | First failing assertion | Cycle | Failing assertions |
 | --- | --- | --- | --- | ---: | ---: |
-| `bug_01_late_alert` | The fatal alert comes one cycle late | yes | `a_fatal_parity` | 2 | 7 |
-| `bug_02_lock_bypass` | A locked register can still be written | yes | `a_rd_thresh_hi` | 4 | 8 |
-| `bug_03_silent_error_drop` | The error of a refused access is lost | yes | `a_err_misaligned` | 3 | 6 |
+| `bug_01_late_alert` | The fatal alert comes one cycle late | yes | `a_fatal_parity` | 2 | 30 |
+| `bug_02_lock_bypass` | A locked register can still be written | yes | `a_rd_thresh_hi` | 4 | 18 |
+| `bug_03_silent_error_drop` | The error of a refused access is lost | yes | `a_err_locked_ctrl` | 3 | 11 |
 
 This is a favourable case. The specification is short, complete and exact to the cycle, and the same
 model wrote it and the RTL in another session.

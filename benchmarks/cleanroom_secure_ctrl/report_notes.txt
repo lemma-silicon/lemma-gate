@@ -1,3 +1,4 @@
 The specification is a best case: short, complete and exact to the cycle. Real documents have gaps.
 The same model wrote the RTL, the specification and the planted bugs, in another session with tools.
+The model never needed a trace: after its first answer no fault was left that an assertion could still kill.
 This is one run on one small design of our own. Nothing was run on commercial tools.

@@ -1,0 +1,2 @@
+OpenTitan is public, so the model may have seen this RTL in training. "Blind" means that no prompt held it.
+This is one run on one block. Nothing was run on commercial tools, and no defect in OpenTitan is claimed.
