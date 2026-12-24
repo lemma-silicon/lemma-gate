@@ -1,0 +1,835 @@
+"""``lemma-gate report``: one HTML file about one attestation.
+
+The file needs nothing else: no network, no font, no library. Its own content security policy
+forbids to load anything. All charts and waveforms are SVG that is written here, so the page is
+complete without JavaScript. The script in html_report.js only adds the theme, the values
+under the pointer, and the zoom.
+
+The attestation is the source. What lies beside it is shown too, if it belongs to it:
+
+    evidence.json               the rounds of lemma-agent, and what the gate rejected
+    PREREGISTRATION.json        what was fixed before the run
+    attestation_x64_linux.json  the same result from x64 Linux
+    witnesses.json              the ports of each survivor, see report.write_witnesses
+    bug_hunt.json               defective designs, and what the sealed suite said about them
+    transcript/prompts.tar.gz   the witnesses that the model saw, round by round
+    report_notes.txt            one limit of the run in each line, in the words of its author
+
+A file that belongs to another result is an error. The same files give the same bytes.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import tarfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import __version__, equivalence
+from .classes import ACCESS_GUARD, CLASSES, LOCK_BYPASS, OPERATOR, RESET_LEAK, TEMPORAL
+from .report import DIGEST, SCHEMA, WITNESSES, as_version, cross_host_digest, digest
+from .salt import guard
+
+X64, BUGS = "attestation_x64_linux.json", "bug_hunt.json"
+CLASS_NAMES = {
+    OPERATOR: ("Operator", "One wrong operator, guard or constant"),
+    TEMPORAL: ("Temporal", "An output one cycle late, or a pulse cut short"),
+    LOCK_BYPASS: ("CWE-1262", "A register lock or write enable that does not hold"),
+    ACCESS_GUARD: ("CWE-1280", "An error, privilege or address check, weakened or late"),
+    RESET_LEAK: ("CWE-1271", "A register with a wrong value after reset"),
+}
+SPLITS = (("tuning", "Tuning"), ("held_out", "Sealed held-out"))
+REJECTED = {
+    "unsound": "false on the design", "vacuous": "can never be triggered",
+    "unproven": "not proven in time", "not_port_only": "uses more than the ports",
+    "unsupported_sva": "outside the supported SVA", "forbidden": "not allowed in a proposal",
+    "not_portable": "not portable", "does_not_compile": "does not compile",
+    "no_sva": "no SVA in the answer", "not_judged": "not judged",
+}  # fmt: skip
+
+
+class ReportError(RuntimeError):
+    """The files do not give one consistent report."""
+
+
+@dataclass(frozen=True)
+class Trace:
+    """Two circuits with the same inputs, cycle by cycle, at the ports."""
+
+    id: str
+    group: str
+    title: str
+    note: str
+    first: int
+    differs: int
+    inputs: dict[str, list[str]]
+    golden: dict[str, list[str]]
+    mutant: dict[str, list[str]]  # the outputs that differ, and no other
+    other: str = "mutant"
+
+    @property
+    def length(self) -> int:
+        return len(next(iter((self.golden or self.inputs).values())))
+
+    def differing(self) -> list[int]:
+        """The columns in which an output differs."""
+        return [
+            k for k in range(self.length)
+            if any(values[k] != self.golden[name][k] for name, values in self.mutant.items())
+        ]  # fmt: skip
+
+
+@dataclass
+class Material:
+    attestation: dict
+    evidence: dict | None = None
+    registration: dict | None = None
+    x64: dict | None = None
+    bugs: dict | None = None
+    clock: str = "clk"
+    widths: dict[str, int] = field(default_factory=dict)
+    traces: list[Trace] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+
+# ------------------------------------------------------------------------ Reading
+
+
+def collect(path: Path) -> Material:
+    """The attestation and everything beside it that belongs to it."""
+    attestation = _attestation(path)
+    found = Material(attestation)
+    folder = path.resolve().parent
+    if attestation.get("container", {}).get("platform") == "linux-x64":
+        found.x64 = attestation
+    elif (folder / X64).is_file():
+        found.x64 = _attestation(folder / X64)
+        ours = attestation["tools"]["lemma-gate"]
+        if cross_host_digest(as_version(found.x64, ours)) != cross_host_digest(attestation):
+            raise ReportError(f"{X64} is about another result than {path.name}")
+    found.registration = _load(folder / "PREREGISTRATION.json")
+    found.evidence = _load(folder / "evidence.json")
+    if found.evidence:
+        _belongs(found.evidence["grade"], attestation, folder)
+    shown = _load(folder / WITNESSES)
+    if shown:
+        found.clock, found.widths = shown["clock"], shown.get("widths", {})
+    found.bugs = _load(folder / BUGS)
+    if found.bugs:
+        if found.evidence and found.bugs["suite_sha256"] != found.evidence["suite_sha256"]:
+            raise ReportError(f"{BUGS} is about another suite than evidence.json")
+        found.clock = found.bugs.get("clock", found.clock)
+        found.traces += [
+            _trace(bug["trace"], "Blind bug hunt", bug["title"], _bug_note(bug), bug["id"],
+                   "defect")
+            for bug in found.bugs["bugs"] if bug.get("trace")
+        ]  # fmt: skip
+    found.traces += _survivors(shown, attestation) + _seen_by_the_model(folder, attestation)
+    notes = folder / "report_notes.txt"
+    if notes.is_file():
+        found.notes = [line for line in notes.read_text("utf-8").splitlines() if line.strip()]
+    return found
+
+
+def _load(path: Path) -> dict | None:
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise ReportError(f"{path.name} is not JSON: {error}") from error
+    if not isinstance(data, dict):
+        raise ReportError(f"{path.name} does not hold one JSON object")
+    return data
+
+
+def _attestation(path: Path) -> dict:
+    data = _load(path)
+    if data is None:
+        raise ReportError(f"there is no {path}")
+    if data.get("schema") != SCHEMA:
+        raise ReportError(f"{path.name} is not a {SCHEMA} file")
+    if data.get(DIGEST) != digest(data):
+        raise ReportError(f"{path.name} was changed: its content does not have its digest")
+    return data
+
+
+def _belongs(grade: dict, attestation: dict, folder: Path) -> None:
+    """The evidence names the attestation of the run, which can be from another platform."""
+    ran = _load(folder / "attestation.json")
+    known = {attestation[DIGEST]}
+    if ran and cross_host_digest(ran) == cross_host_digest(attestation):
+        known.add(ran[DIGEST])
+    if grade["attestation_sha256"] not in known:
+        raise ReportError("evidence.json is about another attestation")
+
+
+def _trace(shown: dict, group: str, title: str, note: str, name: str, other: str) -> Trace:
+    def split(table: dict[str, str]) -> dict[str, list[str]]:
+        return {signal: values.split() for signal, values in table.items()}
+
+    tables = [split(shown[k]) for k in ("inputs", "golden_outputs", "mutant_outputs")]
+    if len({len(values) for table in tables for values in table.values()}) != 1:
+        raise ReportError(f"the signals of the trace {name} do not have the same length")
+    if not set(tables[2]) <= set(tables[1]):
+        raise ReportError(f"the trace {name} has an output that the design does not have")
+    return Trace(name, group, title, note, shown["first_cycle"], shown["differs_in_cycle"],
+                 *tables, other)  # fmt: skip
+
+
+def _bug_note(bug: dict) -> str:
+    if not bug["detected"]:
+        return "No assertion of the sealed suite fails on this design."
+    more = len(bug["failed_assertions"]) - 1
+    also = f", with {more} other assertions" if more > 1 else ", with 1 other" if more else ""
+    return f"{bug['assertion']} fails in cycle {bug['cycle']}{also}."
+
+
+def _rows(attestation: dict) -> dict[str, tuple[str, dict]]:
+    mutation = attestation["stages"]["mutation"]
+    return {row["id"]: (split, row) for split, _ in SPLITS
+            for row in mutation.get(split, {}).get("mutants", [])}  # fmt: skip
+
+
+def _survivors(shown: dict | None, attestation: dict) -> list[Trace]:
+    rows, found = _rows(attestation), []
+    for witness in (shown or {"witnesses": []})["witnesses"]:
+        split, row = rows.get(witness["id"], ("", {}))
+        if row.get("class") != equivalence.REAL:
+            raise ReportError(f"{WITNESSES} shows {witness['id']}, which is not a survivor here")
+        name = dict(SPLITS)[split]
+        found.append(_trace(witness, f"Survivors of the final suite: {name}", _change(row),
+                            "No assertion of the final suite notices this mutant.",
+                            witness["id"], "mutant"))  # fmt: skip
+    return found
+
+
+def _seen_by_the_model(folder: Path, attestation: dict) -> list[Trace]:
+    """The witnesses in the published prompts: mutants that survived an earlier round."""
+    rows, found, seen = _rows(attestation), [], set()
+    for number, prompt in reversed(_prompts(folder)):
+        start = prompt.find("```json")
+        if number < 2 or start < 0:  # 0 asks for the plan, 1 for the first checker
+            continue
+        try:
+            feedback = json.loads(prompt[start + 7 : prompt.index("```", start + 7)])
+        except ValueError:
+            continue
+        for witness in feedback.get("surviving_mutants", []):
+            row = rows.get(witness["id"], ("", {}))[1]
+            if witness["id"] in seen or not row:
+                continue
+            seen.add(witness["id"])
+            killers = row.get("killed_by") or []
+            now = (f"The final suite kills it with {killers[0]}." if killers
+                   else "It also survives the final suite.")  # fmt: skip
+            found.append(_trace(witness, "Port traces that the model was shown", _change(row),
+                                f"It survived round {number - 1}. {now}", witness["id"], "mutant",
+                                ))  # fmt: skip
+    return found
+
+
+def _prompts(folder: Path) -> list[tuple[int, str]]:
+    archive, found = folder / "transcript" / "prompts.tar.gz", {}
+    if archive.is_file():
+        with tarfile.open(archive) as files:
+            for member in files.getmembers():
+                handle = files.extractfile(member)
+                if handle and member.name.endswith(".prompt.md"):
+                    found[member.name] = handle.read().decode()
+    else:
+        for path in (folder / "transcript").glob("*.prompt.md"):
+            found[path.name] = path.read_text("utf-8")
+    return [(int(Path(name).name[:2]), text) for name, text in sorted(found.items())]
+
+
+def _change(row: dict) -> str:
+    place = f"{Path(row['file']).name}:{row['line']}"
+    if row["operator"] in ("late", "pulse_lost", "pulse_cut", "not_reset"):
+        return f"{place}, {row['replacement']}"
+    return f"{place}, {row['original']} \N{RIGHTWARDS ARROW} {row['replacement'] or '(removed)'}"
+
+
+# ----------------------------------------------------------------------- Waveforms
+
+CYCLE, ROW, TALL, HEAD = 76, 28, 16, 26  # pixels: one cycle, one signal, its swing, the ruler
+DIGIT = 6.7  # width of a digit of the font of the values
+
+
+def waveform(trace: Trace, clock: str, widths: dict[str, int]) -> tuple[str, list[tuple]]:
+    """The SVG of a trace, and its rows as (name, kind, values).
+
+    Lengths along the time axis are in units of one cycle at zoom 1. The script stretches the
+    group "stretch" and moves the texts, so a line keeps its width at every zoom.
+    """
+    rows = _wave_rows(trace, clock)
+    wide, high = trace.length * CYCLE, HEAD + len(rows) * ROW
+    bad = trace.differing()
+    shapes = [
+        f'<rect class="w-differs" x="{k * CYCLE}" y="0" width="{CYCLE}" height="{high}"/>'
+        for k in bad
+    ]
+    shapes += [f'<path class="w-grid" d="M{k * CYCLE} {HEAD - 6}V{high}"/>'
+               for k in range(trace.length + 1)]  # fmt: skip
+    texts = [
+        _text((k + 0.5) * CYCLE, 15, str(trace.first + k), f"w-cycle{' w-bad' if k in bad else ''}")
+        for k in range(trace.length)
+    ]
+    for number, (name, kind, values) in enumerate(rows):
+        top = HEAD + number * ROW + (ROW - TALL) // 2
+        if kind == "clock":
+            half = CYCLE / 2
+            line = "".join(f"M{k * CYCLE} {top + TALL}V{top}h{half:g}V{top + TALL}h{half:g}"
+                           for k in range(trace.length))  # fmt: skip
+            shapes.append(f'<path class="w-line w-clock" d="{line}"/>')
+            continue
+        reference = trace.golden.get(name, []) if kind == "other" else []
+        wrong = [bool(reference) and values[k] != reference[k] for k in range(trace.length)]
+        if _is_level(name, values, widths):
+            shapes += _level(values, wrong, top, kind)
+        else:
+            found, labels = _bus(values, wrong, top, kind)
+            shapes += found
+            texts += labels
+    svg = (
+        f'<svg class="plot" role="img" width="{wide}" height="{high}" viewBox="0 0 {wide} {high}" '
+        f'data-cycles="{trace.length}" data-first="{trace.first}" '
+        f'aria-label="{_e(f"Timing diagram of {trace.title}")}">'
+        f'<g class="stretch">{"".join(shapes)}<rect class="w-cursor" x="0" y="0" '
+        f'width="{CYCLE}" height="{high}"/></g>{"".join(texts)}</svg>'
+    )
+    return svg, rows
+
+
+def _wave_rows(trace: Trace, clock: str) -> list[tuple[str, str, list[str]]]:
+    """What is drawn: the clock, what moves, and each output that differs, in both versions."""
+    rows = [(clock, "clock", [])]
+    rows += [(n, "input", v) for n, v in trace.inputs.items() if len(set(v)) > 1]
+    for name, values in trace.mutant.items():
+        rows += [(name, "golden", trace.golden[name]), (name, "other", values)]
+    return rows + [(n, "output", v) for n, v in trace.golden.items()
+                   if n not in trace.mutant and len(set(v)) > 1]  # fmt: skip
+
+
+def _is_level(name: str, values: list[str], widths: dict[str, int]) -> bool:
+    if name in widths:
+        return widths[name] == 1
+    return set(values) <= {"0", "1", "x"}
+
+
+def _level(values: list[str], wrong: list[bool], top: int, kind: str) -> list[str]:
+    heights = {"0": top + TALL, "1": top, "x": top + TALL / 2}
+
+    def line(first: int, last: int) -> str:
+        path, now = "", None
+        for k in range(first, last + 1):
+            y = heights.get(values[k], heights["x"])
+            path += f"M{k * CYCLE} {y:g}" if now is None else f"V{y:g}" if y != now else ""
+            path += f"H{(k + 1) * CYCLE}"
+            now = y
+        return path
+
+    shapes = [f'<rect class="w-unknown" x="{k * CYCLE}" y="{top}" width="{CYCLE}" '
+              f'height="{TALL}"/>' for k, v in enumerate(values) if v == "x"]  # fmt: skip
+    shapes.append(f'<path class="w-line w-{kind}" d="{line(0, len(values) - 1)}"/>')
+    for k, bad in enumerate(wrong):
+        if bad:
+            start = f"M{k * CYCLE} {heights.get(values[k - 1], 0):g}V" if k else ""
+            path = start + line(k, k).removeprefix(f"M{k * CYCLE} ") if start else line(k, k)
+            shapes.append(f'<path class="w-line w-wrong" d="{path}"/>')
+    return shapes
+
+
+def _bus(values: list[str], wrong: list[bool], top: int, kind: str) -> tuple[list[str], list[str]]:
+    shapes, texts, start = [], [], 0
+    for k in range(1, len(values) + 1):
+        if k < len(values) and values[k] == values[start] and wrong[k] == wrong[start]:
+            continue
+        left, right, middle = start * CYCLE, k * CYCLE, top + TALL / 2
+        name = "w-wrong" if wrong[start] else f"w-{kind}"
+        unknown = " w-hatched" if "x" in values[start] else ""
+        shapes.append(
+            f'<path class="w-line w-bus {name}{unknown}" d="M{left} {middle:g}L{left + 4} {top}'
+            f'H{right - 4}L{right} {middle:g}L{right - 4} {top + TALL}H{left + 4}Z"/>'
+        )
+        room = right - left
+        style = "w-value w-bad" if wrong[start] else "w-value"
+        shown = _short(values[start], room)
+        texts.append(_text((left + right) / 2, top + TALL - 4, shown, style, room, values[start]))
+        start = k
+    return shapes, texts
+
+
+def _short(value: str, room: float) -> str:
+    most = max(1, int((room - 14) / DIGIT))
+    return value if len(value) <= most else value[: most - 1] + "\N{HORIZONTAL ELLIPSIS}"
+
+
+def _text(x: float, y: float, text: str, name: str, room: float = 0, full: str = "") -> str:
+    more = f' data-room="{room:g}" data-full="{_e(full)}"' if full else ""
+    return f'<text class="{name}" x="{x:g}" y="{y:g}" data-x="{x:g}"{more}>{_e(text)}</text>'
+
+
+def _names(rows: list[tuple], other: str) -> str:
+    items = []
+    for name, kind, _ in rows:
+        tag = {"golden": "golden", "other": other}.get(kind, "")
+        label = f'<span class="tag tag-{kind}">{tag}</span>' if tag else ""
+        items.append(f'<li title="{_e(name)}"><span class="signal">{_e(name)}</span>{label}</li>')
+    return f'<ol class="names" style="padding-top:{HEAD}px">{"".join(items)}</ol>'
+
+
+def _viewer(found: Material) -> str:
+    head = (
+        '<section id="waveforms"><h2>Waveforms at the ports</h2>'
+        "<p>Both circuits get the same inputs. The marked cycle is the first one in which an "
+        "output differs. Every signal is a port. Nothing here was read from inside the design.</p>"
+    )
+    if not found.traces:
+        return head + '<p class="empty">There is no trace beside this attestation.</p></section>'
+    groups: dict[str, list[tuple[int, Trace]]] = {}
+    for number, trace in enumerate(found.traces):
+        groups.setdefault(trace.group, []).append((number, trace))
+    options = "".join(
+        f'<optgroup label="{_e(f"{group} ({len(members)})")}">'
+        + "".join(f'<option value="{n}">{_e(t.title)} [{_e(t.id)}]</option>' for n, t in members)
+        + "</optgroup>"
+        for group, members in groups.items()
+    )
+    bar = (
+        '<div class="controls needs-js"><label for="pick">Trace</label>'
+        f'<select id="pick">{options}</select>'
+        '<span class="buttons"><button type="button" id="previous">Previous</button>'
+        '<button type="button" id="next">Next</button></span>'
+        '<span class="buttons" role="group" aria-label="Zoom">'
+        '<button type="button" id="zoom-out" aria-label="Zoom out">\N{MINUS SIGN}</button>'
+        '<button type="button" id="zoom-in" aria-label="Zoom in">+</button>'
+        '<button type="button" id="zoom-fit">Fit</button></span></div>'
+    )
+    return (
+        head
+        + bar
+        + "".join(_figure(n, t, found) for n, t in enumerate(found.traces))
+        + (
+            '<p class="hint needs-js">Point at a cycle to read all values. Click to hold it. With '
+            "the diagram in focus, the arrow keys move and + or \N{MINUS SIGN} zoom.</p></section>"
+        )
+    )
+
+
+def _figure(number: int, trace: Trace, found: Material) -> str:
+    svg, rows = waveform(trace, found.clock, found.widths)
+    drawn = {name for name, _, _ in rows}
+    still = [(n, v[0]) for table in (trace.inputs, trace.golden) for n, v in table.items()
+             if n not in drawn]  # fmt: skip
+    values = [
+        {"name": name, "kind": kind,
+         "tag": {"golden": "golden", "other": trace.other}.get(kind, ""), "values": shown}
+        for name, kind, shown in rows if kind != "clock"
+    ]  # fmt: skip
+    outputs = ", ".join(trace.mutant)
+    rest = ""
+    if still:
+        cells = "".join(f"<li><code>{_e(n)}</code> {_e(v)}</li>" for n, v in still)
+        rest = (f"<details><summary>{len(still)} signals do not change in this trace</summary>"
+                f'<ul class="still">{cells}</ul></details>')  # fmt: skip
+    return (
+        f'<figure class="trace" id="trace-{number}">'
+        f'<figcaption><span class="group">{_e(trace.group)}</span>'
+        f"<strong>{_e(trace.title)}</strong> <code>{_e(trace.id)}</code>"
+        f'<span class="note">{_e(trace.note)} First difference: cycle {trace.differs}, at '
+        f"{_e(outputs)}.</span></figcaption>"
+        f'<div class="wave">{_names(rows, trace.other)}'
+        f'<div class="scroll" tabindex="0" role="group" aria-label="Timing diagram, use the arrow '
+        f'keys">{svg}</div></div>'
+        '<div class="readout needs-js" aria-live="polite"></div>'
+        f'<script type="application/json" class="values">{_json(values)}</script>{rest}</figure>'
+    )
+
+
+# -------------------------------------------------------------------------- Rounds
+
+
+def _convergence(found: Material) -> str:
+    head = '<section id="rounds"><h2>Round by round</h2>'
+    evidence = found.evidence
+    if not evidence:
+        return (f'{head}<p class="empty">There is no evidence.json beside this attestation, so '
+                "there are no rounds to show.</p></section>")  # fmt: skip
+    points = []
+    if evidence.get("baseline"):
+        points.append((0, evidence["baseline"], {}, 0, 0))
+    for row in evidence["rounds"]:
+        points.append((row["round"], row["tuning"], row["rejected"], row["assertions_proven"],
+                       row["properties_written"]))  # fmt: skip
+    rejected = sum(sum(p[2].values()) for p in points)
+    text = (
+        f"<p>Kill rate on the tuning mutants after each round, and the drafts that the gate "
+        f"rejected in it: {rejected} in total.</p>"
+    )
+    held = evidence["grade"].get("held_out")
+    sealed = ""
+    if held:
+        sealed = ("<p>The best suite was then sealed and graded once on the held-out mutants: "
+                  f"<strong>{_rate(_effective(held))}</strong> effective, "
+                  f"{_rate(_raw(held))} raw.</p>")  # fmt: skip
+    return f"{head}{text}{_rounds_chart(points)}{_rounds_table(points)}{sealed}</section>"
+
+
+def _rounds_chart(points: list[tuple]) -> str:
+    """Two panels over one axis of rounds. The counts have a scale of their own below the rates."""
+    left, step, high, gap, low = 64, 150, 200, 44, 70
+    wide = left + step * len(points) + 96
+    top, base = 18, 18 + high
+    floor = base + gap + low
+    most = max(1, *(sum(p[2].values()) for p in points))
+
+    def x(index: int) -> float:
+        return left + step * (index + 0.5)
+
+    right = x(len(points) - 1) + 8  # the end of the lines; the names of the rates follow
+
+    def y(rate: float) -> float:
+        return base - high * rate
+
+    parts = []
+    for tick in (0, 0.25, 0.5, 0.75, 1):
+        parts.append(f'<path class="c-grid" d="M{left} {y(tick):g}H{right:g}"/>'
+                     f'<text class="c-tick" x="{left - 10}" y="{y(tick) + 4:g}" '
+                     f'text-anchor="end">{tick:.0%}</text>')  # fmt: skip
+    graded = [(i, p[1]) for i, p in enumerate(points) if p[1]]
+    if graded:
+        limit = graded[-1][1]["threshold"]
+        parts.append(f'<path class="c-limit" d="M{left} {y(limit):g}H{right:g}"/>'
+                     f'<text class="c-note" x="{left + 6}" y="{y(limit) - 6:g}">'
+                     f"Threshold {limit:.0%}</text>")  # fmt: skip
+    ends = []
+    for name, rate_of in (("effective", _effective), ("raw", _raw)):
+        line = " ".join(f"{x(i):g},{y(rate_of(s)):g}" for i, s in graded)
+        parts.append(f'<polyline class="c-line c-{name}" points="{line}"/>')
+        parts += [f'<circle class="c-dot c-{name}" cx="{x(i):g}" cy="{y(rate_of(s)):g}" r="4.5"/>'
+                  for i, s in graded]  # fmt: skip
+        if graded:
+            ends.append((name, x(graded[-1][0]), rate_of(graded[-1][1])))
+    if len(ends) == 2:
+        apart = max(0, 16 - high * (ends[0][2] - ends[1][2])) / 2
+        for (name, at, rate), shift in zip(ends, (-apart, apart), strict=True):
+            parts.append(f'<text class="c-end" x="{at + 14:g}" y="{y(rate) + 4 + shift:g}">'
+                         f"{rate:.1%} {name}</text>")  # fmt: skip
+    parts.append(f'<path class="c-axis" d="M{left} {floor}H{right:g}"/>'
+                 f'<text class="c-tick" x="{left - 10}" y="{floor - low / 2 + 4:g}" '
+                 'text-anchor="end">Rejected</text>')  # fmt: skip
+    for i, (number, _, kinds, _, _) in enumerate(points):
+        count = sum(kinds.values())
+        tall = (low - 18) * count / most
+        if count:
+            parts.append(f'<path class="c-bar" d="{_column(x(i) - 11, floor, 22, tall)}"/>')
+        parts += [
+            f'<text class="c-count" x="{x(i):g}" y="{floor - tall - 6:g}">{count}</text>',
+            f'<text class="c-label" x="{x(i):g}" y="{floor + 20}">Round {number}</text>',
+        ]
+    for i, (number, score, kinds, proven, _) in enumerate(points):
+        lines = [f"Round {number}"]
+        if score:
+            lines += [f"{_effective(score):.1%} effective",
+                      f"{_raw(score):.1%} raw",
+                      f"{score['killed']} of {score['total']} killed"]  # fmt: skip
+        lines += [f"{proven} assertions proven"]
+        lines += [f"{n} rejected: {REJECTED.get(k, k)}" for k, n in kinds.items()]
+        parts.append(f'<rect class="c-hit" x="{x(i) - step / 2:g}" y="{top}" width="{step}" '
+                     f'height="{floor - top}" tabindex="0" data-tip="{_e(chr(10).join(lines))}" '
+                     f'aria-label="{_e("; ".join(lines))}"/>')  # fmt: skip
+    return (
+        '<ul class="legend"><li><i class="key key-effective"></i>Effective kill rate</li>'
+        '<li><i class="key key-raw"></i>Raw kill rate</li>'
+        '<li><i class="key key-bar"></i>Drafts rejected by the gate</li></ul>'
+        f'<div class="chart"><svg id="convergence" role="img" width="{wide}" height="{floor + 30}" '
+        f'viewBox="0 0 {wide} {floor + 30}" aria-label="Kill rates and rejected drafts by round">'
+        f"{''.join(parts)}</svg></div>"
+    )
+
+
+def _column(x: float, floor: float, wide: float, tall: float) -> str:
+    """A bar with a round upper end and a square foot."""
+    r = min(4, tall)
+    return (f"M{x:g} {floor:g}V{floor - tall + r:g}q0 {-r:g} {r:g} {-r:g}h{wide - 2 * r:g}"
+            f"q{r:g} 0 {r:g} {r:g}V{floor:g}Z")  # fmt: skip
+
+
+def _rounds_table(points: list[tuple]) -> str:
+    rows = []
+    for number, score, kinds, proven, written in points:
+        words = ", ".join(f"{n} {REJECTED.get(k, k)}" for k, n in kinds.items()) or "none"
+        rates = ("not graded", "", "")
+        if score:
+            rates = (f"{score['killed']} / {score['total']}", _rate(_raw(score)),
+                     _rate(_effective(score)))  # fmt: skip
+        rows.append((f"Round {number}", written, proven, words, *rates))
+    return _table(("Round", "Properties written", "Assertions proven", "Rejected by the gate",
+                   "Killed", "Raw", "Effective"), rows)  # fmt: skip
+
+
+# --------------------------------------------------------------------- Fault classes
+
+
+def _matrix(attestation: dict) -> str:
+    mutation = attestation["stages"]["mutation"]
+    head = '<section id="faults"><h2>Fault classes</h2>'
+    if mutation["status"] == "NOT_RUN":
+        return f'{head}<p class="empty">The mutants were not graded.</p></section>'
+    made = mutation.get("fault_classes", [OPERATOR])
+    body = []
+    for name in CLASSES:
+        label, meaning = CLASS_NAMES[name]
+        cells = f'<th scope="row"><strong>{label}</strong><small>{_e(meaning)}</small></th>'
+        for split, _ in SPLITS:
+            score = mutation[split] if "fault_classes" not in mutation and name == OPERATOR else (
+                mutation[split].get("by_fault_class", {}).get(name))  # fmt: skip
+            if name not in made or not score:
+                why = "none in this split" if name in made else "not made in this run"
+                cells += f'<td colspan="5" class="none">{why}</td>'
+                continue
+            cells += _score_cells(score)
+        body.append(f"<tr>{cells}</tr>")
+    total = '<th scope="row"><strong>All</strong></th>'
+    total += "".join(_score_cells(mutation[split]) for split, _ in SPLITS)
+    spans = "".join(f'<th colspan="5" scope="colgroup">{title}</th>' for _, title in SPLITS)
+    columns = "".join(f"<th scope='col'>{c}</th>" for c in
+                      ("Killed", "Proven equivalent", "Real survivors", "Undecided", "Effective")
+                      * len(SPLITS))  # fmt: skip
+    return (
+        f"{head}<p>Each mutant is one deliberate fault. A proven equivalent mutant cannot be "
+        "noticed at any output, so the effective rate leaves it out. Undecided ones count as "
+        "gaps.</p>"
+        '<ul class="legend"><li><i class="key part-killed"></i>Killed</li>'
+        '<li><i class="key part-equal"></i>Proven equivalent</li>'
+        '<li><i class="key part-real"></i>Real survivor or undecided</li></ul>'
+        f'<div class="table"><table id="matrix"><thead><tr><th rowspan="2" scope="col">Class</th>'
+        f"{spans}</tr><tr>{columns}</tr></thead><tbody>{''.join(body)}</tbody>"
+        f"<tfoot><tr>{total}</tr></tfoot></table></div>{_open(attestation)}</section>"
+    )
+
+
+def _score_cells(score: dict) -> str:
+    counts = [score[k] for k in ("killed", "proven_equivalent", "survived_real", "equiv_undecided")]
+    parts = [("killed", counts[0]), ("equal", counts[1]), ("real", counts[2] + counts[3])]
+    bar = "".join(f'<i class="part-{n}" style="flex:{c}"></i>' for n, c in parts if c)
+    rate = _rate(_effective(score)) if score["total"] > counts[1] else "no mutant left"
+    marks = ["", "", " class='gap'" if counts[2] else "", " class='gap'" if counts[3] else ""]
+    cells = "".join(f"<td{m}>{c}</td>" for m, c in zip(marks, counts, strict=True))
+    return f'{cells}<td class="rate">{rate}<span class="parts" aria-hidden="true">{bar}</span></td>'
+
+
+def _open(attestation: dict) -> str:
+    """The mutants that count as gaps, by name."""
+    rows = [
+        (dict(SPLITS)[split], row["id"], CLASS_NAMES[row.get("fault_class", OPERATOR)][0],
+         _change(row),
+         "real survivor" if row["class"] == equivalence.REAL else "undecided")
+        for split, row in _rows(attestation).values()
+        if row["class"] in (equivalence.REAL, equivalence.UNDECIDED)
+    ]  # fmt: skip
+    if not rows:
+        return "<p>No mutant is left that an assertion could still kill.</p>"
+    return (f"<details><summary>{len(rows)} mutants count as gaps</summary>"
+            f"{_table(('Split', 'Id', 'Class', 'Change', 'Result'), rows)}</details>")  # fmt: skip
+
+
+# --------------------------------------------------------------------------- Verdict
+
+
+def clean_room(found: Material) -> list[tuple[bool, str]]:
+    """What makes a run a clean-room run, each with whether the files show it."""
+    evidence, plan = found.evidence or {}, found.registration or {}
+    turns = evidence.get("turns", [])
+    model = found.attestation.get("agent", {}).get("model")
+    stages = found.attestation["stages"]
+    registered = evidence.get("preregistration") or {}
+    commit = str(registered.get("commit", ""))[:12]
+    return [
+        (bool(commit), f"The run was registered in commit {commit} before round 1" if commit
+         else "The run was not registered before round 1"),
+        (str(plan.get("base_suite", "")).startswith("EMPTY"), "It started from 0 assertions"),
+        (stages.get("port_only", {}).get("status") == "PASS",
+         "The assertions use the ports only"),
+        (found.attestation.get("agent", {}).get("witness_mode") == "port_miter_only",
+         "Faults were shown to the model as port traces only"),
+        (bool(turns) and all(t.get("model") == model for t in turns),
+         f"All {len(turns)} answers are from the pinned model"),
+        (bool(evidence.get("replay", {}).get("identical")),
+         "A replay of the sealed files gave the same bytes"),
+    ]  # fmt: skip
+
+
+def _banner(found: Material) -> str:
+    a = found.attestation
+    passed = a["verdict"] == "PASS"
+    mutation, agent = a["stages"]["mutation"], a.get("agent", {})
+    checks = clean_room(found) if found.evidence else []
+    clean = bool(checks) and all(ok for ok, _ in checks)
+    badges = '<span class="badge badge-clean">Clean-room run</span>' if clean else ""
+    if found.evidence and not clean:
+        badges = '<span class="badge">Agent run, not clean-room</span>'
+    tiles = []
+    if "held_out" in mutation:
+        held, tuned = mutation["held_out"], mutation["tuning"]
+        tiles += [
+            ("Sealed held-out, effective", _rate(_effective(held)),
+             f"{held['killed']} of {held['total'] - held['proven_equivalent']}"),
+            ("Sealed held-out, raw", _rate(_raw(held)),
+             f"{held['killed']} of {held['total']}"),
+            ("Tuning, effective", _rate(_effective(tuned)),
+             f"raw {_rate(_raw(tuned))}"),
+        ]  # fmt: skip
+    proven = a["stages"].get("soundness", {}).get("assertions", {})
+    tiles.append(("Assertions proven", str(len(proven)), "for unbounded time") if passed
+                 else ("Assertions", str(len(proven)), "in the suite"))  # fmt: skip
+    if found.bugs:
+        bugs = found.bugs["bugs"]
+        tiles.append(("Planted bugs found", f"{sum(b['detected'] for b in bugs)} of {len(bugs)}",
+                      "by the sealed suite"))  # fmt: skip
+    cells = "".join(f"<div><dt>{_e(n)}</dt><dd>{_e(v)}<small>{_e(s)}</small></dd></div>"
+                    for n, v, s in tiles)  # fmt: skip
+    facts = [("Design", _plain(found.registration) or a["top"])]
+    commit = a["source"]["git_commit"] or ((found.evidence or {}).get("preregistration") or {}).get(
+        "commit")  # fmt: skip
+    if commit:
+        facts.append(
+            (
+                "Commit of the inputs" if a["source"]["git_commit"] else "Registered in commit",
+                commit,
+            )
+        )
+    if found.x64:
+        facts.append(("Attestation SHA-256, x64 Linux", found.x64[DIGEST]))
+    if a is not found.x64:
+        facts.append(("Attestation SHA-256, this run", a[DIGEST]))
+    if agent:
+        facts.append(("Pinned model", f"{agent['model']}, effort {agent['effort']}, no fallback"))
+    facts.append(("Gate", f"lemma-gate {a['tools']['lemma-gate']}"))
+    if a["failed_stages"]:
+        facts.append(("Failed", ", ".join(a["failed_stages"])))
+    listed = "".join(f"<div><dt>{_e(k)}</dt><dd>{_e(v)}</dd></div>" for k, v in facts)
+    ticks = "".join(
+        f'<li class="{"yes" if ok else "no"}"><span aria-hidden="true">{"✓" if ok else "✕"}</span>'
+        f'<span class="hidden">{"Yes: " if ok else "No: "}</span>{_e(text)}</li>'
+        for ok, text in checks
+    )
+    room = f'<ul class="checks">{ticks}</ul>' if ticks else ""
+    return (
+        f'<section id="verdict" class="{"pass" if passed else "fail"}"><p class="verdict">'
+        f'<span aria-hidden="true">{"✓" if passed else "✕"}</span> {a["verdict"]}</p>'
+        f"<h1>{_e(a['top'])}</h1>{badges}"
+        f'<dl class="tiles">{cells}</dl><dl class="facts">{listed}</dl>{room}</section>'
+    )
+
+
+def _plain(registration: dict | None) -> str:
+    """The design of a registered run. An address is text here, so it needs no scheme."""
+    return str((registration or {}).get("design", "")).replace("https://", "")
+
+
+def _hunt(found: Material) -> str:
+    if not found.bugs:
+        return ""
+    rows = [
+        (b["title"], "found" if b["detected"] else "missed", b.get("assertion") or "none",
+         b["cycle"] if b.get("cycle") is not None else "", len(b["failed_assertions"]))
+        for b in found.bugs["bugs"]
+    ]  # fmt: skip
+    return (
+        '<section id="bugs"><h2>Blind bug hunt</h2><p>The sealed suite ran, unchanged, on designs '
+        "with one planted bug each. The waveforms below show each counterexample.</p>"
+        + _table(("Defective design", "Result", "First failing assertion", "Cycle",
+                  "Failing assertions"), rows) + "</section>"
+    )  # fmt: skip
+
+
+def _limits(found: Material) -> str:
+    stages = [(name.replace("_", " "), stage["status"], "; ".join(stage.get("reasons", [])))
+              for name, stage in found.attestation["stages"].items()]  # fmt: skip
+    lines = "".join(f"<li>{_e(line)}</li>" for line in [*found.notes, *found.attestation["limits"]])
+    tools = "".join(f"<li>{_e(k)}: {_e(v)}</li>" for k, v in found.attestation["tools"].items())
+    return (
+        f'<section id="limits"><h2>What this does not show</h2><ul>{lines}</ul>'
+        f"<h2>Checks and tools</h2>{_table(('Stage', 'Result', 'Reasons'), stages)}"
+        f"<details><summary>Tool versions</summary><ul>{tools}</ul></details></section>"
+    )
+
+
+# ------------------------------------------------------------------------------ Page
+
+
+def render(found: Material) -> str:
+    here = Path(__file__)
+    style = here.with_name("html_report.css").read_text(encoding="utf-8")
+    script = here.with_name("html_report.js").read_text(encoding="utf-8")
+    title = f"{found.attestation['top']}: {found.attestation['verdict']}"
+    page = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src \
+'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0C1017">
+<meta name="generator" content="lemma-gate {__version__}">
+<title>{_e(title)}, lemma-gate report</title>
+<style>
+{style}</style>
+</head>
+<body>
+<header><span class="brand">Lemma Silicon <small>lemma-gate report</small></span>
+<button type="button" id="theme" class="needs-js">Theme</button></header>
+<main>
+{_banner(found)}
+{_hunt(found)}
+{_viewer(found)}
+{_convergence(found)}
+{_matrix(found.attestation)}
+{_limits(found)}
+</main>
+<div id="tip" role="status" hidden></div>
+<script>
+{script}</script>
+</body>
+</html>
+"""
+    return guard(page, "the HTML report")
+
+
+def write(attestation: Path, out: Path) -> None:
+    text = render(collect(attestation))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+
+
+def _table(header: tuple, rows: list[tuple]) -> str:
+    head = "".join(f'<th scope="col">{_e(h)}</th>' for h in header)
+    body = "".join("<tr>" + "".join(f"<td>{_e(c)}</td>" for c in row) + "</tr>" for row in rows)
+    return (f'<div class="table"><table><thead><tr>{head}</tr></thead>'
+            f"<tbody>{body}</tbody></table></div>")  # fmt: skip
+
+
+def _raw(score: dict) -> float:
+    """From the counts, because the rates in the files are rounded already."""
+    return score["killed"] / score["total"] if score["total"] else 0.0
+
+
+def _effective(score: dict) -> float:
+    left = score["total"] - score["proven_equivalent"]
+    return score["killed"] / left if left else 0.0
+
+
+def _rate(value: float) -> str:
+    return f"{value:.1%}"
+
+
+def _e(value: object) -> str:
+    return html.escape(str(value), quote=True)
+
+
+def _json(value: object) -> str:
+    """JSON that cannot end the script element that it is in."""
+    return json.dumps(value, separators=(",", ":")).replace("<", "\\u003c")

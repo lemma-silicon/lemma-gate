@@ -1,4 +1,4 @@
-"""Command line: ``lemma-gate check --config lemma.yaml``."""
+"""Command line: ``lemma-gate check --config lemma.yaml`` and ``lemma-gate report``."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import __version__, pipeline
 from .config import ConfigError, load
+from .html_report import ReportError, write
 from .lexer import LexError
 from .lowering import UnsupportedSVA
 from .report import DIGEST, cross_host_digest
@@ -32,7 +33,13 @@ def main(argv: list[str] | None = None) -> int:
         "--jobs", "--max-workers", type=int, default=default_jobs(),
         help="solvers that run at once; default: one for each core and each 4 GB of memory",
     )  # fmt: skip
+    page = commands.add_parser("report", help="write one HTML file about an attestation")
+    page.add_argument("--attestation", type=Path, default=Path("attestation.json"),
+                      help="the files beside it, such as evidence.json, are read too")  # fmt: skip
+    page.add_argument("--out", type=Path, default=Path("report.html"))
     args = parser.parse_args(argv)
+    if args.command == "report":
+        return _report(args.attestation, args.out)
     if args.jobs < 1:
         parser.error("--jobs must be at least 1")
 
@@ -52,3 +59,15 @@ def main(argv: list[str] | None = None) -> int:
     if attestation["failed_stages"]:
         print(f"failed: {', '.join(attestation['failed_stages'])}")
     return EXIT_PASS if attestation["verdict"] == "PASS" else EXIT_FAIL
+
+
+def _report(attestation: Path, out: Path) -> int:
+    """0 = the page was written. Its verdict can still be FAIL."""
+    try:
+        write(attestation, out)
+    except (ReportError, SaltError, KeyError) as error:
+        what = f"a file has no {error}" if isinstance(error, KeyError) else error
+        print(f"lemma-gate: error: {what}", file=sys.stderr)
+        return EXIT_ERROR
+    print(out)
+    return EXIT_PASS

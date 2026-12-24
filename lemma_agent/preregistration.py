@@ -11,7 +11,6 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
-from dataclasses import asdict
 from pathlib import Path
 
 import lemma_agent
@@ -61,14 +60,18 @@ def contract(
         "schema": SCHEMA,
         "design": design,
         "top": config.top,
-        "agent": asdict(config.agent),
+        "agent": config.agent.record(),
         "witness_mode": config.witness_mode,
         "port_only_sva": config.port_only_sva,
         "base_suite": [config.name(p) for p in config.sva] or "EMPTY (0 assertions)",
         "threshold_basis": mutation.threshold_basis,
         "tuning_threshold": mutation.tuning_threshold,
         "held_out_threshold": mutation.held_out_threshold,
-        "mutants": {"seed": mutation.seed, **commitments},
+        "mutants": {
+            "seed": mutation.seed,
+            **({"fault_classes": list(mutation.fault_classes)} if mutation.classified else {}),
+            **commitments,
+        },
         "salt_sha256": hashlib.sha256(secret.encode()).hexdigest(),
         "config_sha256": _sha(config.path),
         "inputs_sha256": {config.name(p): _sha(p) for p in config.inputs},

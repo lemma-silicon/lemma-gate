@@ -62,6 +62,11 @@ class Layout:
                 offset += width
             self._fields[name] = found
 
+    @property
+    def widths(self) -> dict[str, int]:
+        """{field: bits}."""
+        return {f.name: f.width for fields in self._fields.values() for f in fields}
+
     def split(self, port: str, value: str) -> dict[str, str]:
         """{field: hexadecimal value} of one binary value of a port."""
         fields = self._fields.get(port, [])
@@ -157,11 +162,12 @@ def _size(text: str) -> int:
 # ------------------------------------------------------------------------ Witness
 
 
-def extract(path: Path, layout: Layout, clock: str) -> dict | None:
+def extract(path: Path, layout: Layout, clock: str, until: int = -1) -> dict | None:
     """The witness in the trace of a miter, or None if no output of it differs.
 
     The miter calls its signals in_<port>, gold_<port> and gate_<port>. Everything else in
-    the trace, for example the start values of registers, is left out.
+    the trace, for example the start values of registers, is left out. A witness ends with the
+    first cycle that differs, or with cycle ``until`` if that is later.
     """
     trace = read_trace(path)
     sides: dict[str, list[dict[str, str]]] = {}
@@ -179,8 +185,9 @@ def extract(path: Path, layout: Layout, clock: str) -> dict | None:
     last = next((k for k, (gold, gate) in enumerate(pairs) if gold != gate), None)
     if last is None:
         return None
-    start = max(0, last + 1 - LONGEST)
-    kept = slice(start, last + 1)
+    end = max(last, until) + 1
+    start = max(0, end - LONGEST)
+    kept = slice(start, end)
     golden, mutant = layout.table(sides["gold_"][kept]), layout.table(sides["gate_"][kept])
     return {
         "first_cycle": start,

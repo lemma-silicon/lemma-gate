@@ -181,6 +181,8 @@ class AgentSession:
     def commitments(self) -> dict:
         """The number of mutants in each split, and a hash of each split."""
         sizes = {"tuning": len(self._bank.tuning), "held_out": len(self._bank.held_out)}
+        if self._config.mutation.classified:
+            sizes["by_fault_class"] = self._bank.sizes()
         return {**self._bank.commitments, **sizes}
 
     @property

@@ -1,7 +1,8 @@
-"""Compare the lowering with Verilator's own |-> and |=> on random stimulus.
+"""Compare the lowering with Verilator's own assertions on random stimulus.
 
-The same properties run twice in one simulation: as written, and lowered. Both
-must fail in exactly the same cycles.
+Every property runs twice in one simulation: as written, and lowered. Both must fail in
+exactly the same cycles. The trigger that the lowering adds, which decides whether an assertion
+is vacuous, must be true in exactly the cycles in which Verilator covers it.
 """
 
 import re
@@ -10,58 +11,178 @@ import subprocess
 
 import pytest
 
+from lemma_gate.lexer import match_forward, tokenize
 from lemma_gate.lowering import lower
 
-pytestmark = [
-    pytest.mark.eda,
-    pytest.mark.skipif(shutil.which("c++") is None, reason="needs a C++ compiler"),
-]
+CYCLES = 25_000  # for each way to drive the reset, so 50,000 for each property
 
-PROPERTIES = {
-    "p1": "disable iff (r) a[0] && b |=> c",
-    "p2": "disable iff (r) a[1] |-> b || c",
-    "p3": "a |=> b",
-    "p4": "disable iff (r) a[2] && $rose(b) |=> $past(c) || $stable(a)",
-    "p5": "disable iff (!r || c) a[0] |=> a[1]",
+# {name: (disable iff, left side, operator, right side)}
+IMPLICATIONS = {
+    "p01": ("r", "a[0] && b", "|=>", "c"),
+    "p02": ("r", "a[1]", "|->", "b || c"),
+    "p03": ("", "a", "|=>", "b"),
+    "p04": ("r", "a[2] && $rose(b)", "|=>", "$past(c) || $stable(a)"),
+    "p05": ("r || c", "a[0]", "|=>", "a[1]"),
 }
-PORTS = "(input logic clk, input logic r, input logic [2:0] a, input logic b, input logic c)"
+SEQUENCES = {
+    # ##1 and ##k on the right side
+    "s01": ("r", "a[0] && b", "|->", "##1 c"),
+    "s02": ("r", "a[1]", "|->", "##3 b || c"),
+    "s03": ("", "a[0]", "|->", "##2 b"),
+    "s04": ("r", "a[2]", "|->", "b ##1 c"),
+    "s05": ("r", "a[2]", "|->", "##1 b ##2 c ##1 a[0]"),
+    "s06": ("r", "a[1]", "|=>", "##1 b"),
+    "s07": ("r", "a[0]", "|=>", "b ##1 c"),
+    "s08": ("r", "a[0]", "|->", "b ##0 c"),
+    "s09": ("r", "a[0]", "|->", "##16 b"),
+    "s10": ("r", "a[0]", "|->", "##16 (b || c) ##16 b"),
+    # ##[m:n]
+    "s11": ("r", "a == 3'd5", "|->", "##[1:3] c"),
+    "s12": ("r", "a[0] && a[1]", "|->", "##[0:2] b && c"),
+    "s13": ("r", "a[0]", "|=>", "##[0:2] c && b"),
+    "s14": ("r", "a[0] && b && c", "|->", "##[1:16] a == 3'd7 && b"),
+    "s15": ("r", "a[0]", "|->", "b ##[0:2] c"),
+    "s16": ("r", "a[0]", "|->", "##2 b ##[2:4] c"),
+    "s17": ("", "a[0] && b", "|->", "##[2:3] c"),
+    # delays on the left side, and on both
+    "s21": ("r", "a[0] ##1 b", "|->", "c"),
+    "s22": ("r", "a[0] ##1 b", "|=>", "c"),
+    "s23": ("", "a[0] ##2 b", "|->", "##[1:2] c"),
+    "s24": ("r", "(a[0] ##1 b)", "|->", "(##1 c)"),
+    "s25": ("r", "##1 a[0]", "|->", "b || c"),
+    "s26": ("r", "a[2] ##3 b ##1 !c", "|->", "##1 c ##[1:3] a[1]"),
+    "s27": ("r", "a[0] ##16 b", "|->", "##1 c"),
+    "s28": ("r", "a[0] ##[2:2] b", "|->", "##[1:1] c"),
+    # an attempt that the disable condition ends while it is open
+    "s31": ("r || c", "a[0]", "|->", "##[1:3] a[1] && b"),
+    "s32": ("c", "a[0] ##1 b", "|->", "##2 a[2]"),
+    "s33": ("!b && c", "a[0]", "|=>", "a[1] ##3 b"),
+    # $past(e, k) and the other sampled values
+    "s41": ("r", "$past(b, 3) && a[0]", "|->", "c"),
+    "s42": ("r", "a[0]", "|->", "##1 $past(a, 4) != a || $past(b && c, 8)"),
+    "s43": ("r", "a[0]", "|->", "$past(b, 2) ##1 $past(c, 5)"),
+    "s44": ("r", "a[0]", "|=>", "$past(a, 2) == a || $past($past(b, 2) ^ c, 3)"),
+    "s45": ("r", "$past(a, 6) == 3'd3", "|=>", "##2 b"),
+    "s46": ("r", "a[0]", "|->", "$past(s, 2) < 0 || $past(s, 3) > s"),
+    "s47": ("r", "$rose(b)", "|->", "##1 $past(a[0]) || $stable(c) ##1 $fell(b) || c"),
+    "s48": ("", "b", "|->", "$past(a, 7) != 3'd1"),
+    # no implication: an attempt starts in every cycle
+    "s51": ("r", "", "", "b ##1 c"),
+    "s52": ("r", "", "", "##[1:4] c"),
+    "s53": ("r", "", "", "$past(a, 5) != 3'd2"),
+}
+COVERS = {
+    "c01": ("r", "a[0] ##1 b ##2 c"),
+    "c02": ("r", "a[0] ##[1:3] c"),
+    "c03": ("", "a == 3'd1 ##2 b ##[0:2] c"),
+    "c04": ("r", "a == $past(a, 3) && $past(b, 7)"),
+}
+PORTS = ("(input logic clk, input logic r, input logic [2:0] a, input logic b, input logic c, "
+         "input logic signed [3:0] s)")  # fmt: skip
+# The reset and the data change with the clock edge, or between two edges.
 BENCH = """
 module tb;
-  logic clk = 0, r = 1, b = 0, c = 0; logic [2:0] a = 0; int n = 0;
+  logic clk = 0, r = 1, b = 0, c = 0; logic [2:0] a = 0; logic signed [3:0] s = 0;
+  int n = 0; int unsigned x;
   native u_native (.*); lowered u_lowered (.*);
   always #5 clk = ~clk;
+  always @({edge} clk) begin
+    x = $urandom;
+    r {set} x[7:0] % 23 == 0; a {set} x[10:8]; b {set} x[11]; c {set} x[14:12] < 3;
+    s {set} x[18:15];
+  end
   always @(posedge clk) begin
-    r <= ($urandom % 6 == 0); a <= 3'($urandom); b <= 1'($urandom); c <= ($urandom % 3 == 0);
-    n <= n + 1; if (n == 5000) $finish;
+    n <= n + 1; if (n == {cycles}) begin $display("cycles %0d", n); $finish; end
   end
 endmodule
 """
 
 
-def test_lowered_properties_fail_in_the_same_cycles(tmp_path):
-    plain = [f"{k}: assert property (@(posedge clk) {v});" for k, v in PROPERTIES.items()]
-    lowered = lower("\n".join(plain)).text
+def written() -> dict[str, str]:
+    """{name: the statement without its semicolon}, as a user writes it."""
+    found = {}
+    for name, (off, left, operator, right) in (IMPLICATIONS | SEQUENCES).items():
+        body = " ".join([f"disable iff ({off})" if off else "", left, operator, right])
+        found[name] = f"{name}: assert property (@(posedge clk) {body})"
+    for name, (off, body) in COVERS.items():
+        iff = f"disable iff ({off}) " if off else ""
+        found[name] = f"{name}: cover property (@(posedge clk) {iff}{body})"
+    return found
 
-    def module(name: str, text: str) -> str:
-        # The lowering drops messages, so they are added to both versions here.
-        message = rf'\1 else $display("{name} \2 %0t", $time);'
-        text = re.sub(r"((p\d): assert property \(.*?\));(?= lemma_trigger|\n|$)", message, text)
-        return f"module {name}{PORTS};\n{text}\nendmodule\n"
 
-    source = module("native", "\n".join(plain)) + module("lowered", lowered) + BENCH
-    (tmp_path / "tb.sv").write_text(source)
-    build = "verilator --binary --assert -Wno-fatal -Wno-lint -O0 -j 2 --top-module tb tb.sv"
-    r = subprocess.run(build.split(), cwd=tmp_path, capture_output=True, text=True)
-    if r.returncode != 0:
-        raise AssertionError(
-            f"verilator failed ({r.returncode})\nSTDOUT:\n{r.stdout}\nSTDERR:\n{r.stderr}"
-        )
+def trigger(name: str) -> str:
+    """The trigger that the lowering adds, as one sequence for Verilator.
+
+    With a delay it is an attempt that completes. Without one it is the left side, seen in the
+    cycle in which the right side is checked.
+    """
+    off, left, operator, right = (IMPLICATIONS | SEQUENCES)[name]
+    right = right[1:-1] if right.startswith("(#") else right
+    leading = right.startswith("##")
+    if "##" not in left + right:
+        body = left + (" ##1 1'b1" if operator == "|=>" else "")
+    else:
+        link = {"|->": "" if leading else "##0", "|=>": "##1 1'b1" if leading else "##1"}
+        body = f"{left} {link[operator]} {right}"
+    iff = f"disable iff ({off}) " if off else ""
+    return f"cover property (@(posedge clk) {iff}{body})"
+
+
+def reporting(text: str, side: str) -> str:
+    """Let every property say when it fails, and every cover when it is reached."""
+    tokens, out, copied = tokenize(text), [], 0
+    for i, token in enumerate(tokens):
+        if token.text not in ("assert", "cover") or tokens[i + 1].text != "property":
+            continue
+        close = match_forward(tokens, i + 2)
+        name = tokens[i - 2].text
+        report = f'$display("{side} {name} %0t", $time);'
+        out += [text[copied : tokens[close].end], " else " if token.text == "assert" else " "]
+        out.append(report)
+        copied = tokens[close + 1].end
+    return "".join([*out, text[copied:]])
+
+
+@pytest.mark.eda
+@pytest.mark.skipif(shutil.which("c++") is None, reason="needs a C++ compiler")
+@pytest.mark.parametrize(("edge", "sets"), [("posedge", "<="), ("negedge", "=")])
+def test_lowered_properties_fail_in_the_same_cycles(tmp_path, edge, sets):
+    statements = written()
+    lowered = lower(";\n".join(statements.values()) + ";").text
+    native = ";\n".join(statements.values()) + ";\n"
+    implications = [name for name, (_, left, *_) in (IMPLICATIONS | SEQUENCES).items() if left]
+    native += "".join(f"lemma_trigger_{name}: {trigger(name)};\n" for name in implications)
+    bench = BENCH.replace("{edge}", edge).replace("{set}", sets).replace("{cycles}", str(CYCLES))
+    source = [
+        f"module {side}{PORTS};\n{reporting(text, side)}\nendmodule\n"
+        for side, text in (("native", native), ("lowered", lowered))
+    ]
+    (tmp_path / "tb.sv").write_text("".join([*source, bench]))
+    build = ("verilator --binary --assert --coverage-user -Wno-fatal -Wno-lint -O1 -j 2 "
+             "--top-module tb tb.sv")  # fmt: skip
+    made = subprocess.run(build.split(), cwd=tmp_path, capture_output=True, text=True)
+    assert made.returncode == 0, made.stdout + made.stderr
+    assert "unsupported" not in made.stderr.lower(), made.stderr
     done = subprocess.run(["obj_dir/Vtb"], cwd=tmp_path, check=True, capture_output=True, text=True)
+    assert f"cycles {CYCLES}" in done.stdout
 
-    failures = {"native": set(), "lowered": set()}
-    for line in done.stdout.splitlines():
-        words = line.split()
-        if words and words[0] in failures:
-            failures[words[0]].add((words[1], int(words[2])))
-    assert {name for name, _ in failures["native"]} == set(PROPERTIES)
-    assert failures["native"] == failures["lowered"]
+    seen: dict[str, dict[str, set[int]]] = {"native": {}, "lowered": {}}
+    for side, name, time in re.findall(r"^(native|lowered) (\w+) (\d+)$", done.stdout, re.M):
+        seen[side].setdefault(name, set()).add(int(time))
+    names = {*statements, *(f"lemma_trigger_{name}" for name in implications)}
+    assert set(seen["native"]) == names  # each one was violated, or reached, at least once
+    different = {n: len(seen["native"][n] ^ seen["lowered"].get(n, set())) for n in names}
+    assert not {n: count for n, count in different.items() if count}
+
+
+def test_every_form_that_is_accepted_is_compared():
+    """The bounds are in the table above, so a wider bound needs a wider comparison."""
+    from lemma_gate import sequence
+
+    text = " ".join(" ".join(p) for p in SEQUENCES.values())
+    assert f"##{sequence.MAX_DELAY} " in text and f":{sequence.MAX_DELAY}]" in text
+    assert f", {sequence.MAX_PAST})" in text
+    assert set(range(2, sequence.MAX_PAST + 1)) == {
+        int(k) for k in re.findall(r"\$past\([^#]*?, (\d)\)", text)
+    }
+    assert sequence.MAX_LENGTH == 2 * sequence.MAX_DELAY  # s10

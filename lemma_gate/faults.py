@@ -1,0 +1,431 @@
+"""Fault classes beyond one wrong operator: lost timing, and four hardware weaknesses.
+
+    temporal               an output is one cycle late, or loses a part of a pulse
+    cwe_1262_lock_bypass   a register lock or a write enable does not hold
+    cwe_1280_access_guard  an error, privilege or address check is weakened, or comes late
+    cwe_1271_reset_leak    a register has a wrong value after reset, or keeps its old one
+
+The numbers are those of the Common Weakness Enumeration (cwe.mitre.org): 1262, improper access
+control for register interface; 1280, access control check implemented after asset is accessed;
+1271, uninitialized value on reset for registers holding security settings.
+
+A class is read from the source text. A lock, an enable or a check is known by its name, see
+``LOCK`` and ``GUARD``, and a reset by the condition of the ``if`` that opens a clocked block. If a
+design uses other names, those faults are not made, and the count of the class says so.
+
+An operator mutant that is such a fault gets that class and is not made a second time. So one
+fault is counted once and cannot be in both sets.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from dataclasses import dataclass, replace
+
+from . import ports
+from .classes import ACCESS_GUARD, LOCK_BYPASS, OPERATOR, RESET_LEAK, TEMPORAL
+from .config import ConfigError
+from .lexer import CLOSERS, OPENERS, Token, match_forward
+
+# Whole words of a name, between underscores. A digit may follow.
+_LOCKED = re.compile(r"_(locked|locks?|lck)\d*_")
+_ENABLE = re.compile(r"_(regwen|wen|we|wren|wr_en|write_en|write_enable|unlocked)\d*_")
+_ERROR = re.compile(
+    r"_(errs?|errors?|illegal|invalid|viol|violations?|faults?|bad|oob|unmapped|misaligned|"
+    r"unaligned|mismatch|parity|intg|integ|integrity|denied|addrmiss|addr_miss)\d*_"
+)
+_PERMIT = re.compile(
+    r"_(priv|privileged|secure|allow|allowed|permit|permitted|legal|authorized|in_range|"
+    r"addr_hit|addr_ok|mapped|aligned|ok|good|match)\d*_"
+)
+_RESET = re.compile(r"_(a?rst|a?reset|reset)(n|b)?\d*_")
+_ORDERED = {"<", "<=", ">", ">="}
+_ONE_BIT = {"output", "logic", "wire", "reg", "bit", "var"}
+
+
+@dataclass(frozen=True)
+class Edit:
+    """One edit of the text. ``scope`` are the tokens that say what the edit is about."""
+
+    start: int
+    end: int
+    replacement: str
+    category: str
+    scope: tuple[int, int] = (0, 0)
+    fault_class: str = OPERATOR
+    original: str = ""  # what a report shows, if the edited text is too long for it
+    note: str = ""
+    at: int = -1  # the position that a report names, if it is not ``start``
+
+
+@dataclass(frozen=True)
+class Reference:
+    """A signal as it is used, with its fields and indices: ``reg2hw.lock.q[3]``."""
+
+    first: int
+    last: int
+    names: tuple[str, ...]
+
+
+def permissive(names: tuple[str, ...]) -> tuple[str, str] | None:
+    """(fault class, the constant that switches the protection off) of a signal, or None."""
+    for name in names:
+        if name[:1].isupper():
+            return None  # a constant or a state
+    words = [f"_{name.lower()}_" for name in names]
+    for pattern, kind, value in (
+        (_LOCKED, LOCK_BYPASS, "1'b0"), (_ENABLE, LOCK_BYPASS, "1'b1"),
+        (_PERMIT, ACCESS_GUARD, "1'b1"), (_ERROR, ACCESS_GUARD, "1'b0"),
+    ):  # fmt: skip
+        if any(pattern.search(word) for word in words):
+            return kind, value
+    return None
+
+
+class Faults:
+    """Finds the edits of one file. ``fixed`` and ``nonblocking`` are from mutate.py."""
+
+    def __init__(self, tokens: list[Token], source: str, fixed: set[int], nonblocking: set[int]):
+        self._tokens, self._source, self._fixed = tokens, source, fixed
+        self._nonblocking = nonblocking
+        self._assigned = _assignments(tokens, nonblocking)
+        self._targets = {k for first, op, _ in self._assigned for k in range(first, op)}
+        self._references = list(_references(tokens))
+        self._resets = list(_reset_branches(tokens))
+
+    def refine(self, operators: list[Edit]) -> list[Edit]:
+        """The operator mutants, each with its class, and the faults that they do not make."""
+        edits = [replace(e, fault_class=self._class_of(e)) for e in operators]
+        known = {(e.start, e.end, e.replacement) for e in edits}
+        for edit in (*self._switched_off(known), *self._after_reset(known), *self._late_checks(),
+                     *self._outputs()):  # fmt: skip
+            if (edit.start, edit.end, edit.replacement) not in known:
+                known.add((edit.start, edit.end, edit.replacement))
+                edits.append(edit)
+        return edits
+
+    # ------------------------------------------------------- Operator mutants, sorted
+
+    def _class_of(self, edit: Edit) -> str:
+        if self._in_reset(edit.start):
+            return RESET_LEAK if edit.category == "constant" else OPERATOR
+        low, high = edit.scope
+        removed = self._source[edit.start : edit.end]
+        found = set()
+        for reference in self._references:
+            if not low <= reference.first <= high:
+                continue
+            kind = permissive(reference.names)
+            if kind is None:
+                if removed in _ORDERED and any("addr" in n.lower() for n in reference.names):
+                    found.add(ACCESS_GUARD)
+                continue
+            # Is a true value of this operand the one that lets the access through?
+            lets_through = (kind[1] == "1'b1") != self._negated(reference)
+            if (
+                removed in ("!", "~")
+                or (edit.replacement in ("1'b1", "||", "|") and lets_through)
+                or (edit.replacement in ("&&", "&") and not lets_through)
+                or (edit.category in ("guard", "bitwise") and self._computes(edit.start))
+            ):
+                found.add(kind[0])
+        if LOCK_BYPASS in found:
+            return LOCK_BYPASS
+        # Everything else that computes a lock or a check belongs to it.
+        return self._computes(edit.start) or (ACCESS_GUARD if found else OPERATOR)
+
+    def _computes(self, position: int) -> str | None:
+        """The class of the signal that is assigned here, if it is a lock or a check."""
+        for first, op, last in self._assigned:
+            if self._tokens[op].end <= position < self._tokens[last].end:
+                kind = permissive(self._names(first, op))
+                return kind[0] if kind else None
+        return None
+
+    def _names(self, first: int, end: int) -> tuple[str, ...]:
+        return tuple(t.text for t in self._tokens[first:end] if t.kind == "ident")
+
+    def _negated(self, reference: Reference) -> bool:
+        return reference.first > 0 and self._tokens[reference.first - 1].text in ("!", "~")
+
+    def _in_reset(self, position: int) -> bool:
+        return any(self._tokens[a].start <= position < self._tokens[b].end for a, b in self._resets)
+
+    # ------------------------------------------------------------------- New faults
+
+    def _switched_off(self, known: set[tuple[int, int, str]]) -> Iterator[Edit]:
+        """A lock, an enable or a check that is read as if it always let the access through."""
+        tokens = self._tokens
+        for reference in self._references:
+            first, last = reference.first, reference.last
+            kind = permissive(reference.names)
+            following = tokens[last + 1] if last + 1 < len(tokens) else tokens[last]
+            before = tokens[first - 1].text if first else ""
+            if (
+                kind is None
+                or first in self._fixed
+                or first in self._targets
+                or self._in_reset(tokens[first].start)
+                or following.kind == "ident"
+                or following.text in ("(", "#", "::", ":")
+                or before in ("::", ":", "module", "function", "task", "endmodule")
+                or (kind[0] == LOCK_BYPASS and self._is_copied(first, last))
+            ):
+                continue
+            start, end = tokens[first].start, tokens[last].end
+            negated = self._negated(reference)
+            whole = (tokens[first - 1].start if negated else start, end, "1'b1")
+            if whole in known and (kind[1] == "1'b1") != negated:
+                continue  # an operator mutant removes the whole guard already
+            yield Edit(start, end, kind[1], "ignored", fault_class=kind[0])
+
+    def _is_copied(self, first: int, last: int) -> bool:
+        """A lock that is only read back, as in ``rdata = locked;``, protects nothing there."""
+        return any(
+            (op + 1, end) == (first, last) and not permissive(self._names(start, op))
+            for start, op, end in self._assigned
+        )
+
+    def _after_reset(self, known: set[tuple[int, int, str]]) -> Iterator[Edit]:
+        """Registers that have a wrong value after reset, or that reset does not touch."""
+        tokens = self._tokens
+        for first, op, last in self._assigned:
+            if op not in self._nonblocking or not self._in_reset(tokens[first].start):
+                continue
+            name = self._source[tokens[first].start : tokens[op - 1].end]
+            start, end = tokens[first].start, tokens[last].end
+            yield Edit(start, end, "", "not_reset", fault_class=RESET_LEAK,
+                       original=" ".join(self._source[start:end].split()),
+                       note=f"{name} is not reset")  # fmt: skip
+            value = tokens[op + 1 : last + 1]
+            names = all(t.kind == "ident" or t.text == "::" for t in value)
+            if names and value:
+                start = value[0].start
+                yield Edit(start, end, f"({self._source[start:end]} ^ 1'b1)", "reset_value",
+                           fault_class=RESET_LEAK)  # fmt: skip
+
+    def _late_checks(self) -> Iterator[Edit]:
+        """The result of a check that arrives one cycle after the access that it is about.
+
+        An output that is late is a temporal fault, whatever its name is.
+        """
+        tokens = self._tokens
+        outputs = self._output_names()
+        for first, op, last in self._assigned:
+            if first == 0 or tokens[first - 1].text != "assign" or op != first + 1:
+                continue
+            name = tokens[first].text
+            kind = permissive((name,)) if name not in outputs else None
+            clocked = _clock_of(tokens, self._module_of(first)) if kind else None
+            if not kind or kind[0] != ACCESS_GUARD or not clocked:
+                continue
+            now, late, register = _register(name, clocked)
+            value = self._source[tokens[op + 1].start : tokens[last].end]
+            yield Edit(tokens[first - 1].start, tokens[last].end,
+                       f"{register} assign {now} = {value}; assign {name} = {late}", "late",
+                       fault_class=ACCESS_GUARD, original=name, note=f"{name} is one cycle late",
+                       at=tokens[first].start)  # fmt: skip
+
+    def _outputs(self) -> Iterator[Edit]:
+        """Outputs that are one cycle late, and one-bit outputs that lose a part of a pulse.
+
+        The body keeps the value in time under another name. Only the port changes.
+        """
+        tokens = self._tokens
+        for name in sorted(ports.declared_modules(self._source)):
+            try:
+                _, _, opening, close = ports.find_header(self._source, name)
+            except ConfigError:
+                continue
+            body = close + 2  # after ");"
+            clocked = _clock_of(tokens, (body, _end_of_module(tokens, body)))
+            if not clocked:
+                continue
+            for port, position, one_bit in _outputs(tokens, opening, close):
+                used = [
+                    k for k in range(body, _end_of_module(tokens, body))
+                    if tokens[k].text == port and tokens[k - 1].text != "."
+                ]  # fmt: skip
+                if not used:
+                    continue
+                now, late, register = _register(port, clocked)
+                text, copied = [], tokens[body - 1].end
+                for k in used:
+                    text += [self._source[copied : tokens[k].start], now]
+                    copied = tokens[k].end
+                kinds = [("late", late, "is one cycle late")]
+                if one_bit:
+                    kinds += [
+                        ("pulse_lost", f"{now} && {late}", "loses the first cycle of each pulse"),
+                        ("pulse_cut", f"{now} && !{late}", "keeps the first cycle of a pulse only"),
+                    ]
+                for category, value, note in kinds:
+                    head = f" {register} assign {port} = {value};"
+                    yield Edit(tokens[body - 1].end, copied, head + "".join(text), category,
+                               fault_class=TEMPORAL, original=port, note=f"{port} {note}",
+                               at=tokens[position].start)  # fmt: skip
+
+    def _output_names(self) -> set[str]:
+        found = set()
+        for name in ports.declared_modules(self._source):
+            try:
+                _, _, opening, close = ports.find_header(self._source, name)
+            except ConfigError:
+                continue
+            found |= {port for port, _, _ in _outputs(self._tokens, opening, close)}
+        return found
+
+    def _module_of(self, index: int) -> tuple[int, int]:
+        start = max(k for k in range(index) if self._tokens[k].text == "module")
+        return start, _end_of_module(self._tokens, index)
+
+
+# ------------------------------------------------------------------- Reading the text
+
+
+def _references(tokens: list[Token]) -> Iterator[Reference]:
+    i = 0
+    while i < len(tokens):
+        if tokens[i].kind != "ident" or (i and tokens[i - 1].text == "."):
+            i += 1
+            continue
+        names, last = [tokens[i].text], i
+        while last + 1 < len(tokens):
+            if tokens[last + 1].text == "." and tokens[last + 2].kind == "ident":
+                last += 2
+                names.append(tokens[last].text)
+            elif tokens[last + 1].text == "[":
+                last = match_forward(tokens, last + 1)
+            else:
+                break
+        yield Reference(i, last, tuple(names))
+        i += 1  # an index can hold a reference of its own
+
+
+def _assignments(tokens: list[Token], nonblocking: set[int]) -> list[tuple[int, int, int]]:
+    """(first token of the target, operator, last token of the value) of each assignment."""
+    found = []
+    depth = 0
+    for i, token in enumerate(tokens):
+        depth += (token.text in OPENERS) - (token.text in CLOSERS)
+        if depth or not (token.text == "=" or i in nonblocking):
+            continue
+        first = i
+        while first > 0:
+            text = tokens[first - 1].text
+            if text in ("]", "}"):
+                first = _match_backward(tokens, first - 1)
+                if text == "}":
+                    break
+            elif text == "." or (
+                tokens[first - 1].kind == "ident" and tokens[first].text in ("=", "<=", "[", ".")
+            ):
+                first -= 1
+            else:
+                break
+        last, inner = i + 1, 0
+        while last < len(tokens) and (inner or tokens[last].text != ";"):
+            inner += (tokens[last].text in OPENERS) - (tokens[last].text in CLOSERS)
+            last += 1
+        if first < i and last - 1 > i:
+            found.append((first, i, last - 1))
+    return found
+
+
+def _match_backward(tokens: list[Token], index: int) -> int:
+    depth = 0
+    for i in range(index, -1, -1):
+        depth += (tokens[i].text in CLOSERS) - (tokens[i].text in OPENERS)
+        if depth == 0:
+            return i
+    return index
+
+
+def _reset_branches(tokens: list[Token]) -> Iterator[tuple[int, int]]:
+    """(first, last) token of the statement that a clocked block runs under reset."""
+    for _, _, first in _clocked_blocks(tokens, (0, len(tokens))):
+        if first is None:
+            continue
+        if tokens[first].text == "begin":
+            yield first, _end_of_block(tokens, first)
+        else:
+            last = first
+            while tokens[last].text != ";":
+                last += 1
+            yield first, last
+
+
+def _clocked_blocks(
+    tokens: list[Token], within: tuple[int, int]
+) -> Iterator[tuple[str, str, int | None]]:
+    """(event, reset condition, first token under reset) of each block with a clock edge."""
+    for i in range(*within):
+        if tokens[i].text not in ("always_ff", "always") or tokens[i + 1].text != "@":
+            continue
+        if tokens[i + 2].text != "(":
+            continue
+        close = match_forward(tokens, i + 2)
+        event = tokens[i + 3 : close]
+        if not any(t.text in ("posedge", "negedge") for t in event):
+            continue
+        words = " ".join(t.text for t in event)
+        body = close + 1
+        while tokens[body].text == "begin":
+            body += 3 if tokens[body + 1].text == ":" else 1
+        condition, under = "", None
+        if tokens[body].text == "if" and tokens[body + 1].text == "(":
+            end = match_forward(tokens, body + 1)
+            names = [t.text for t in tokens[body + 2 : end] if t.kind == "ident"]
+            if names and all(_RESET.search(f"_{n.lower()}_") for n in names):
+                condition = " ".join(t.text for t in tokens[body + 2 : end])
+                under = end + 1
+        yield words, condition, under
+
+
+def _clock_of(tokens: list[Token], within: tuple[int, int]) -> tuple[str, str] | None:
+    """(event, reset condition) of a module. A block with a reset is preferred."""
+    blocks = [(event, condition) for event, condition, _ in _clocked_blocks(tokens, within)]
+    return next((b for b in blocks if b[1]), blocks[0] if blocks else None)
+
+
+def _register(name: str, clocked: tuple[str, str]) -> tuple[str, str, str]:
+    """(name in time, name one cycle later, declaration) of a register behind a signal."""
+    now, late = f"lemma_now_{name}", f"lemma_late_{name}"
+    event, reset = clocked
+    under = f"if ({reset}) {late} <= '0; else " if reset else ""
+    return now, late, (f"var type({name}) {now}, {late}; "
+                       f"always_ff @({event}) {under}{late} <= {now};")  # fmt: skip
+
+
+def _end_of_module(tokens: list[Token], index: int) -> int:
+    return next((k for k in range(index, len(tokens)) if tokens[k].text == "endmodule"),
+                len(tokens))  # fmt: skip
+
+
+def _end_of_block(tokens: list[Token], index: int) -> int:
+    depth = 0
+    for i in range(index, len(tokens)):
+        depth += (tokens[i].text == "begin") - (tokens[i].text == "end")
+        if depth == 0:
+            return i
+    return len(tokens) - 1
+
+
+def _outputs(tokens: list[Token], opening: int, close: int) -> Iterator[tuple[str, int, bool]]:
+    """(name, token, is it one bit) of each output without unpacked dimensions."""
+    entry: list[int] = []
+    direction, one_bit, depth = "", False, 0
+    for i in range(opening + 1, close + 1):
+        depth -= tokens[i].text in CLOSERS
+        if (tokens[i].text != "," or depth) and i != close:
+            entry.append(i)
+            depth += tokens[i].text in OPENERS
+            continue
+        words = [tokens[k].text for k in entry]
+        if words and words[0] in ("input", "output", "inout"):
+            direction = words[0]
+            one_bit = set(words[:-1]) <= _ONE_BIT
+        if words and direction == "output" and tokens[entry[-1]].kind == "ident":
+            yield words[-1], entry[-1], one_bit
+        entry = []

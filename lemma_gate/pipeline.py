@@ -2,12 +2,25 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
-from . import equivalence, export, formal, lint, mutate, portability, ports, report, salt, tools
+from . import (
+    equivalence,
+    export,
+    formal,
+    lint,
+    mutate,
+    portability,
+    ports,
+    report,
+    salt,
+    tools,
+    witness,
+)  # fmt: skip
 from .config import Config
 
 NOT_RUN = {"status": "NOT_RUN"}
@@ -21,8 +34,16 @@ class Bank:
     held_out: list[mutate.Mutant]
     stillborn: list[mutate.Mutant]
     inactive: list[mutate.Mutant]
+    twins: list[mutate.Mutant]
     generated: int
     salted: bool  # the salt itself is not kept
+
+    def sizes(self) -> dict[str, dict[str, int]]:
+        """{split: {fault class: number of mutants}}."""
+        return {
+            name: dict(sorted(Counter(m.fault_class for m in split).items()))
+            for name, split in (("tuning", self.tuning), ("held_out", self.held_out))
+        }
 
     @property
     def commitments(self) -> dict[str, str]:
@@ -44,13 +65,15 @@ def build_bank(workspace: formal.Workspace, jobs: int) -> Bank:
     everything = [
         mutant
         for path in config.mutated
-        for mutant in mutate.generate(path.read_text(encoding="utf-8"), config.name(path))
+        for mutant in mutate.generate(
+            path.read_text(encoding="utf-8"), config.name(path), settings.fault_classes
+        )
     ]
     drawn = mutate.select(everything, settings.seed, settings.max_mutants)
-    valid, stillborn, inactive = formal.triage(workspace, drawn, jobs)
+    valid, stillborn, inactive, twins = formal.triage(workspace, drawn, jobs)
     secret = salt.read()
     tuning, held_out = mutate.partition(valid, settings.seed, settings.held_out_fraction, secret)
-    return Bank(tuning, held_out, stillborn, inactive, len(everything), bool(secret))
+    return Bank(tuning, held_out, stillborn, inactive, twins, len(everything), bool(secret))
 
 
 def run_check(
@@ -99,18 +122,23 @@ def run_check(
     progress(f"non-vacuity  {golden['non_vacuity']['status']}")
 
     mutation: dict = dict(NOT_RUN)
+    shown: dict = {"widths": {}, "witnesses": []}
     ready = [*golden.values(), *stages.values()]
     if all(part["status"] == "PASS" for part in ready):
-        mutation = _grade(workspace, jobs, progress)
+        mutation, shown = _grade(workspace, jobs, progress)
 
     stages = {"lint": linted, "portability": portable, **stages, **golden, "mutation": mutation}
     exports = export.write(workspace.path / "export", config, sva)
     attestation = report.build(config, source, versions, stages, exports)
     report.write(workspace.path, attestation)
+    report.write_witnesses(workspace.path, config, attestation, shown)
     return attestation
 
 
-def _grade(workspace: formal.Workspace, jobs: int, progress: Callable[[str], None]) -> dict:
+def _grade(
+    workspace: formal.Workspace, jobs: int, progress: Callable[[str], None]
+) -> tuple[dict, dict]:
+    """The stage ``mutation``, and a witness for each survivor that a checker could kill."""
     settings = workspace.config.mutation
     bank = build_bank(workspace, jobs)
     prover = equivalence.Prover(workspace)
@@ -118,14 +146,20 @@ def _grade(workspace: formal.Workspace, jobs: int, progress: Callable[[str], Non
         "seed": settings.seed,
         "salted": bank.salted,
         "generated": bank.generated,
-        "drawn": sum(map(len, (bank.tuning, bank.held_out, bank.stillborn, bank.inactive))),
+        "drawn": sum(
+            map(len, (bank.tuning, bank.held_out, bank.stillborn, bank.inactive, bank.twins))
+        ),
         "stillborn": [m.id for m in bank.stillborn],
         "inactive": [m.id for m in bank.inactive],
         "commitments": bank.commitments,
         "threshold_basis": settings.threshold_basis,
         "equivalence": describe_equivalence(workspace.config),
     }
-    reasons = []
+    if settings.classified:
+        result["fault_classes"] = list(settings.fault_classes)
+        result["duplicates"] = [m.id for m in bank.twins]
+    reasons, witnesses = [], []
+    layout = witness.Layout(workspace.config, workspace.path)
     for name, mutants, threshold in (
         ("tuning", bank.tuning, settings.tuning_threshold),
         ("held_out", bank.held_out, settings.held_out_threshold),
@@ -141,13 +175,21 @@ def _grade(workspace: formal.Workspace, jobs: int, progress: Callable[[str], Non
             found = graded[f"{basis}_kill_rate"]
             reasons.append(f"{name} {basis} kill rate {found:.2%} is below {threshold:.2%}")
         result[name] = graded
+        by_id = {m.id: m for m in mutants}
+        for row in graded["mutants"]:
+            path = prover.trace(by_id[row["id"]]) if row["class"] == equivalence.REAL else None
+            shown = witness.extract(path, layout, workspace.config.clock) if path else None
+            if shown:
+                witnesses.append({"id": row["id"], "split": name, **shown})
         label = name.replace("_", "-")
         progress(
             f"{label:<12} {graded['killed']}/{graded['total']} killed, "
             f"{graded['proven_equivalent']} proven equivalent, "
             f"raw {graded['raw_kill_rate']:.2%}, effective {graded['effective_kill_rate']:.2%}"
         )
-    return {"status": "FAIL" if reasons else "PASS", "reasons": reasons, **result}
+    return {"status": "FAIL" if reasons else "PASS", "reasons": reasons, **result}, {
+        "widths": layout.widths, "witnesses": witnesses,
+    }  # fmt: skip
 
 
 def grade_split(

@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from .classes import CLASSES, OPERATOR
+from .salt import SALT_VARIABLE
 
 
 class ConfigError(ValueError):
@@ -56,6 +59,14 @@ class Mutation:
     # The RTL files to mutate. Empty: all of them. Limit this to the block under
     # test when the list holds packages and library cells.
     targets: tuple[str, ...] = ()
+    # The kinds of faults to make, see faults.py. The default is that of the releases
+    # before v0.5.0, so an older config gives the mutants that it always gave.
+    fault_classes: tuple[str, ...] = (OPERATOR,)
+
+    @property
+    def classified(self) -> bool:
+        """True if there is more than operator mutants, and so a class to report for each."""
+        return self.fault_classes != (OPERATOR,)
 
 
 @dataclass(frozen=True)
@@ -68,10 +79,26 @@ class Agent:
     max_rounds: int = 4
     # There is no fallback to another model. The setting exists so that a config can say so.
     allow_model_fallback: bool = False
+    # For the provider cli_exec only, see CliExec in lemma_agent/providers.py.
+    command: tuple[str, ...] = ()
+    answer: str = "text"
+    answer_field: str = "result"
+    model_field: str = ""
+    pass_env: tuple[str, ...] = ()
 
+    def record(self) -> dict[str, Any]:
+        """The settings as JSON. Those of cli_exec are left out for the other providers."""
+        values = {k: list(v) if isinstance(v, tuple) else v for k, v in asdict(self).items()}
+        if self.provider != "cli_exec":
+            for name in _CLI_EXEC:
+                del values[name]
+        return values
+
+
+_CLI_EXEC = ("command", "answer", "answer_field", "model_field", "pass_env")
 
 FRONTENDS = ("slang", "verilog")
-PROVIDERS = ("anthropic", "openai", "claude-cli")
+PROVIDERS = ("anthropic", "openai", "claude-cli", "cli_exec")
 EFFORTS = ("high", "xhigh", "max")
 # What an agent is shown of a surviving mutant: how the ports differ, and nothing else.
 WITNESS_MODES = ("port_miter_only",)
@@ -230,7 +257,8 @@ def _section(raw: dict, key: str, cls: type) -> Any:
             continue
         value, kind = values[f.name], str(f.type)
         if kind.startswith("tuple"):
-            pattern = r"[\w./+-]+" if f.name == "targets" else r"\w+"
+            # A command is run without a shell, so any printable word is allowed in it.
+            pattern = {"targets": r"[\w./+-]+", "command": r"[^\x00-\x1f]+"}.get(f.name, r"\w+")
             ok = isinstance(value, list) and all(re.fullmatch(pattern, str(v)) for v in value)
             value = tuple(str(v) for v in value) if ok else value
         elif kind == "float":
@@ -268,6 +296,10 @@ def _check_ranges(config: Config) -> None:
     for target in m.targets:
         if (config.path.parent / target).resolve() not in config.rtl:
             raise ConfigError(f"'mutation.targets': {target} is not in 'rtl'")
+    if not m.fault_classes or not set(m.fault_classes) <= set(CLASSES):
+        raise ConfigError(f"'mutation.fault_classes' must name some of: {', '.join(CLASSES)}")
+    if len(set(m.fault_classes)) != len(m.fault_classes):
+        raise ConfigError("'mutation.fault_classes' names a class twice")
     if m.threshold_basis not in BASES:
         raise ConfigError(f"'mutation.threshold_basis' must be one of: {', '.join(BASES)}")
     if not m.equivalence and m.threshold_basis == "effective":
@@ -293,3 +325,22 @@ def _check_agent(agent: Agent) -> None:
         raise ConfigError(f"'agent.effort' must be one of: {', '.join(EFFORTS)}")
     if not 1 <= agent.max_rounds <= 4:
         raise ConfigError("'agent.max_rounds' must be from 1 to 4")
+    if agent.provider != "cli_exec":
+        default = Agent()
+        given = [n for n in _CLI_EXEC if getattr(agent, n) != getattr(default, n)]
+        if given:
+            raise ConfigError(f"'agent.{given[0]}' is for the provider cli_exec only")
+        return
+    if not agent.command:
+        raise ConfigError("'agent.command' must hold the program and its arguments")
+    if agent.answer not in ("text", "json"):
+        raise ConfigError("'agent.answer' must be text or json")
+    if agent.answer == "text" and agent.model_field:
+        raise ConfigError("'agent.model_field' needs 'agent.answer: json'")
+    if not agent.model_field and not any("{model}" in word for word in agent.command):
+        raise ConfigError(
+            "'agent.command' must name the model with {model}, or 'agent.model_field' must say "
+            "where the answer names it"
+        )
+    if SALT_VARIABLE in agent.pass_env:
+        raise ConfigError(f"'agent.pass_env' must not hold {SALT_VARIABLE}")

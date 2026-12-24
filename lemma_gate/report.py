@@ -9,7 +9,6 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
-from dataclasses import asdict
 from pathlib import Path
 
 from . import __version__, equivalence
@@ -20,6 +19,7 @@ from .tools import ToolError, run, slang_reader, without_build_host
 
 SCHEMA = "lemma-gate/attestation/v2"
 DIGEST = "attestation_sha256"
+WITNESSES, WITNESS_SCHEMA = "witnesses.json", "lemma-gate/witnesses/v1"
 # Written by the Dockerfile. It names the pinned inputs of the image.
 IMAGE_RECORD = Path("/etc/lemma-gate/image.json")
 
@@ -143,7 +143,7 @@ def build(
     if config.formal.history_registers:
         attestation["settings"]["history_registers"] = True
     if config.agent:
-        attestation["agent"] = {**asdict(config.agent), "witness_mode": config.witness_mode}
+        attestation["agent"] = {**config.agent.record(), "witness_mode": config.witness_mode}
     if IMAGE_RECORD.is_file():
         attestation["container"] = json.loads(IMAGE_RECORD.read_text(encoding="utf-8"))
     attestation[DIGEST] = digest(attestation)
@@ -178,6 +178,25 @@ def write(directory: Path, attestation: dict) -> None:
     files = {"attestation.json": text(attestation), "REPORT.md": render(attestation)}
     for name, content in files.items():
         (directory / name).write_text(guard(content, name), encoding="utf-8")
+
+
+def write_witnesses(directory: Path, config: Config, attestation: dict, shown: dict) -> None:
+    """How the ports of each surviving mutant differ from the design, for the HTML report.
+
+    ``shown`` holds "widths", the bits of each field of a port, and "witnesses".
+
+    The file is not part of the attestation. A solver may find another input that shows the same
+    difference, so two platforms can write different files for one result.
+    """
+    data = {
+        "schema": WITNESS_SCHEMA,
+        "top": config.top,
+        "clock": config.clock,
+        DIGEST: attestation[DIGEST],
+        **shown,
+    }
+    content = json.dumps(data, indent=1) + "\n"
+    (directory / WITNESSES).write_text(guard(content, WITNESSES), encoding="utf-8")
 
 
 def render(attestation: dict) -> str:
@@ -218,6 +237,7 @@ def render(attestation: dict) -> str:
             ),
             "",
         ]  # fmt: skip
+        lines += _by_fault_class(mutation)
         rows = [
             (name.replace("_", "-"), f"`{m['id']}`", f"{m['file']}:{m['line']}:{m['column']}",
              m["operator"], _code(m["original"]), _code(m["replacement"] or "(removed)"),
@@ -234,7 +254,12 @@ def render(attestation: dict) -> str:
             f"Split by {salted} (seed {mutation['seed']}). "
             f"{mutation['generated']} mutants generated, {mutation['drawn']} drawn, "
             f"{len(mutation['stillborn'])} did not elaborate and {len(mutation['inactive'])} "
-            "gave the netlist of the design; these are not counted.",
+            "gave the netlist of the design; these are not counted."
+            + (
+                f" {len(mutation['duplicates'])} gave the netlist of another mutant."
+                if "duplicates" in mutation
+                else ""
+            ),
             "",
             f"- Tuning bank: `{mutation['commitments']['tuning_sha256']}`",
             f"- Held-out bank: `{mutation['commitments']['held_out_sha256']}`",
@@ -273,6 +298,24 @@ def render(attestation: dict) -> str:
     )
     lines += ["", "## Limits", "", *(f"- {limit}" for limit in attestation["limits"]), ""]
     return "\n".join(lines)
+
+
+def _by_fault_class(mutation: dict) -> list[str]:
+    """Both splits by fault class, or nothing if there are operator mutants only."""
+    if "fault_classes" not in mutation:
+        return []
+    rows = [
+        (name, split.replace("_", "-"), s["total"], s["killed"], s["proven_equivalent"],
+         s["survived_real"], s["equiv_undecided"], f"{s['raw_kill_rate']:.2%}",
+         f"{s['effective_kill_rate']:.2%}")
+        for name in mutation["fault_classes"]
+        for split in ("tuning", "held_out")
+        for s in [mutation[split]["by_fault_class"].get(name)]
+        if s
+    ]  # fmt: skip
+    header = ("Fault class", "Split", "Mutants", *equivalence.CLASSES, "Raw kill rate",
+              "Effective kill rate")  # fmt: skip
+    return ["### By fault class", "", *_table(header, rows), "", "### Survivors", ""]
 
 
 def _stage_rows(stages: dict) -> list[tuple[str, str, str]]:

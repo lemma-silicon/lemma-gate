@@ -38,7 +38,7 @@ def is_package_file(source: str) -> bool:
     return "package" in words and "module" not in words
 
 
-def _find_header(source: str, top: str) -> tuple[list[Token], int, int, int]:
+def find_header(source: str, top: str) -> tuple[list[Token], int, int, int]:
     """Return (tokens, index of 'module', index of the port "(", index of its ")")."""
     tokens = tokenize(source)
     for i, token in enumerate(tokens[:-1]):
@@ -71,13 +71,13 @@ def top_source(config: Config) -> Path:
 
 def interface(source: str, top: str) -> str:
     """The module header as written: parameters and ports, and no body."""
-    tokens, first, _, close = _find_header(source, top)
+    tokens, first, _, close = find_header(source, top)
     return source[tokens[first].start : tokens[close].end] + ";\nendmodule\n"
 
 
 def port_names(source: str, top: str) -> set[str]:
     """The port names: the last identifier of each entry, outside brackets."""
-    tokens, _, opening, close = _find_header(source, top)
+    tokens, _, opening, close = find_header(source, top)
     names: set[str] = set()
     depth, last, value = 0, "", False
     for token in tokens[opening + 1 : close + 1]:
@@ -114,7 +114,7 @@ def stub(source: str, top: str) -> str:
     Without ```default_nettype none``, a bind connection to an internal signal
     would silently create a new net. With it, every port needs its net type.
     """
-    tokens, first, opening, close = _find_header(source, top)
+    tokens, first, opening, close = find_header(source, top)
     out, copied = [], tokens[first].start
     for i in range(opening, close):
         following = tokens[i + 1].text

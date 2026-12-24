@@ -41,9 +41,13 @@ that holds a checker module and one bind statement for {top}.
   module of the design that is not a port is rejected.
 - Each property is labelled and written as
   a_name: assert property (@(posedge {clock}) disable iff (...) A |-> B);
-  with one optional top-level |-> or |=> between boolean expressions. $past, $stable,
-  $rose and $fell work. Sequences (##1, [*n]), s_eventually, let and named properties
-  do not: use registers in the checker, and bounded counters for progress.
+  with one optional top-level |-> or |=>. $past, $stable, $rose and $fell work, and
+  $past(x, k) for a number k up to 8.
+- Delays between boolean expressions work on both sides: A ##1 B |-> ##2 C. Each ##k has a
+  number k. A range ##[m:n] is allowed only as the last delay of the right side. Use them for an
+  exact latency: "in the next cycle and not earlier or later" needs an assertion for each part.
+- [*n], throughout, s_eventually, let and named properties do not work: use registers in the
+  checker, and bounded counters for progress.
 - A small reference model in registers of the checker, driven by the ports alone, can predict
   the outputs of {top}. Assertions that compare whole outputs with it notice the most faults.
 - Reset is active in the first cycle. Reset the registers of the checker in the same way.

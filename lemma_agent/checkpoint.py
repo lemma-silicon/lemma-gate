@@ -39,6 +39,7 @@ class Checkpoint:
             "rounds": [],
             "final": None,
             "interruptions": [],
+            "running": True,  # false after an interruption that the run itself recorded
         }
 
     @classmethod
@@ -56,7 +57,15 @@ class Checkpoint:
         if changed:
             raise CheckpointError(f"this is another run than the one in {path}: {changed}")
         checkpoint.data = data
+        if data.get("running"):
+            checkpoint.interrupted("the process was killed or crashed")
+        data["running"] = True
         return checkpoint
+
+    def interrupted(self, reason: str) -> None:
+        self.data["interruptions"].append({"after_turn": len(self.data["turns"]),
+                                           "reason": reason})  # fmt: skip
+        self.data["running"] = False
 
     def save(self) -> None:
         write_atomically(self.path, json.dumps(self.data, indent=1, ensure_ascii=False) + "\n")

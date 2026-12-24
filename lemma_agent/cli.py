@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from lemma_gate.agent_api import AgentSession
-from lemma_gate.config import Config, ConfigError, load
+from lemma_gate.config import PROVIDERS, Config, ConfigError, load
 from lemma_gate.lexer import LexError
 from lemma_gate.lowering import UnsupportedSVA
 from lemma_gate.salt import SaltError
@@ -53,14 +53,14 @@ def main(argv: list[str] | None = None) -> int:
         command.add_argument("--out", type=Path, required=True)
     register.add_argument("--design", required=True, help="source and commit of the RTL")
     run.add_argument("--provider", default="",
-                     choices=("", "anthropic", "openai", "claude-cli", "replay", "mailbox"),
+                     choices=("", *PROVIDERS, "replay", "mailbox"),
                      help="default: that of the config, else LEMMA_AGENT_PROVIDER")  # fmt: skip
     run.add_argument("--model", default="", help="default: that of the config")
     run.add_argument("--preregistration", type=Path,
                      help="a committed file that must describe this run")  # fmt: skip
     run.add_argument("--resume", action="store_true", help="go on from checkpoint.json in --out")
     run.add_argument("--hide", type=Path, action="append", default=[],
-                     help="one more directory that claude-cli must not read")  # fmt: skip
+                     help="one more directory that a local program must not read")  # fmt: skip
     run.add_argument("--transcript", type=Path, help="for the providers replay and mailbox")
     run.add_argument("--rounds", type=int, help="default: that of the config, or 4")
     run.add_argument("--allow-public-split", action="store_true",
@@ -90,7 +90,13 @@ def main(argv: list[str] | None = None) -> int:
         name, model, effort, rounds = settings(config, args.provider, args.model, args.rounds)
         hidden = (config.path.parent, args.out, Path(__file__).parent.parent, *args.hide)
         provider = providers.create(
-            name, prompts.SYSTEM, model, args.transcript, effort, tuple(map(_project, hidden))
+            name,
+            prompts.SYSTEM,
+            model,
+            args.transcript,
+            effort,
+            tuple(map(_project, hidden)),
+            config.agent,
         )
         result = engine.run(
             config, args.spec, args.interface, provider, args.out, args.jobs, rounds,

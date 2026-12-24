@@ -23,11 +23,20 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Protocol
 
+from lemma_gate.config import Agent
+from lemma_gate.salt import SALT_VARIABLE
+
 ANTHROPIC_MODEL = "claude-opus-5-6"
 MAX_TOKENS = 64000
 CLI_MAX_TOKENS = 128000  # the most that current models can write in one answer
 # An overloaded server or a rate limit. A lost connection is treated in the same way.
 BUSY = {429, 500, 502, 503, 504, 529}
+# How a program on the command line says the same.
+BUSY_WORDS = re.compile(
+    r"overloaded|rate.?limit|usage limit|hit your|too many requests|\b(429|502|503|529)\b|"
+    r"connection (refused|reset)|temporarily unavailable",
+    re.IGNORECASE,
+)
 # The waits, in seconds, before the same request goes to the same model again.
 WAITS = (5, 15, 30, 60)
 ANSWER_TIMEOUT = 3600  # seconds for one answer of the command line provider
@@ -173,45 +182,41 @@ class OpenAICompatible:
         return text
 
 
-class ClaudeCLI:
-    """``claude -p`` as a plain text model: no tools, no files, no memory, no session.
+class IsolatedCLI:
+    """A program on this machine as a plain text model: one process for each answer.
 
-    Each call is a new process. Its working directory is a new empty directory in /tmp. The
-    whole conversation goes in on stdin. The environment holds only what the program needs to
-    sign in, so neither the salt nor any other setting of the run is in it. On macOS the
-    process also runs in a sandbox that cannot read ``hidden``: the design, the lemma-gate
-    sources and the output of the run. Where there is no sandbox, the receipt says so.
+    Its working directory is a new empty directory in /tmp. The whole conversation goes in on
+    stdin. The environment holds only the names in ``KEPT``, so neither the salt nor any other
+    setting of the run is in it. On macOS the process also runs in a sandbox that cannot read
+    ``hidden``: the design, the lemma-gate sources and the output of the run. Where there is no
+    sandbox, the receipt says so.
     """
 
-    name = "claude-cli"
-    FLAGS = (
-        "--tools", "", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "",
-        "--disable-slash-commands", "--safe-mode", "--output-format", "json",
-    )  # fmt: skip
-    KEPT = ("HOME", "PATH", "USER", "LANG", "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")
+    name = ""
+    KEPT = ("HOME", "PATH", "USER", "LANG")
 
-    def __init__(
-        self, system: str, model: str, effort: str = "high", hidden: tuple[Path, ...] = (),
-        program: str = "claude",
-    ):  # fmt: skip
+    def __init__(self, system: str, model: str, effort: str, hidden: tuple[Path, ...]):
         if not model:
             raise ProviderError("set --model or LEMMA_AGENT_MODEL for this provider")
-        self.model, self._system, self._effort, self._program = model, system, effort, program
+        self.model, self._system, self._effort = model, system, effort
         self._hidden = tuple(sorted({p.resolve() for p in hidden}))
         self._turns: list[tuple[str, str]] = []
         self.receipt: dict = {}
+
+    def words(self) -> list[str]:
+        """The program and its arguments."""
+        raise NotImplementedError
+
+    def read(self, done: subprocess.CompletedProcess) -> tuple[str, dict]:
+        """The answer of a finished process, and what the receipt says about the model."""
+        raise NotImplementedError
 
     def restore(self, turns: list[tuple[str, str]]) -> None:
         self._turns = list(turns)
 
     def command(self) -> list[str]:
-        words = [
-            self._program, "-p", "--model", self.model, "--effort", self._effort,
-            "--system-prompt", self._system, *self.FLAGS,
-        ]  # fmt: skip
-        if self.sandboxed:
-            words = ["sandbox-exec", "-p", self.profile(), *words]
-        return words
+        words = self.words()
+        return ["sandbox-exec", "-p", self.profile(), *words] if self.sandboxed else words
 
     @property
     def sandboxed(self) -> bool:
@@ -224,8 +229,7 @@ class ClaudeCLI:
         return f"(version 1)(allow default){rule}"
 
     def environment(self) -> dict[str, str]:
-        kept = {name: os.environ[name] for name in self.KEPT if name in os.environ}
-        return {**kept, "CLAUDE_CODE_MAX_OUTPUT_TOKENS": str(CLI_MAX_TOKENS)}
+        return {n: os.environ[n] for n in self.KEPT if n in os.environ and n != SALT_VARIABLE}
 
     def conversation(self, prompt: str) -> str:
         """All turns as one text. The program keeps no session, so it is sent whole."""
@@ -240,7 +244,7 @@ class ClaudeCLI:
         text = self.conversation(prompt)
         for wait in (*WAITS, None):
             try:
-                answer, reported = self._ask(text)
+                answer, model = self.read(self._run(text))
                 break
             except ProviderUnavailable:
                 if wait is None:
@@ -248,35 +252,68 @@ class ClaudeCLI:
                 time.sleep(wait)
         self._turns.append((prompt, answer))
         self.receipt = {
-            "model": reported,
+            **model,
             "effort": self._effort,
             "stdin_sha256": sha(text),
             "sandbox": "sandbox-exec" if self.sandboxed else "none",
         }
         return answer
 
-    def _ask(self, text: str) -> tuple[str, str]:
+    def _run(self, text: str) -> subprocess.CompletedProcess:
         with tempfile.TemporaryDirectory(prefix="lemma-blind-", dir="/tmp") as empty:
             try:
-                done = subprocess.run(
+                return subprocess.run(
                     self.command(), input=text, cwd=empty, env=self.environment(),
                     capture_output=True, encoding="utf-8", errors="replace",
                     timeout=ANSWER_TIMEOUT, check=False,
                 )  # fmt: skip
             except FileNotFoundError as error:
-                raise ProviderError(f"'{self._program}' is not on PATH") from error
+                raise ProviderError(f"'{self.words()[0]}' is not on PATH") from error
             except subprocess.TimeoutExpired as error:
                 raise ProviderUnavailable(f"no answer in {ANSWER_TIMEOUT} s") from error
+
+
+class ClaudeCLI(IsolatedCLI):
+    """``claude -p`` without tools, files, memory or session."""
+
+    name = "claude-cli"
+    FLAGS = (
+        "--tools", "", "--no-session-persistence", "--strict-mcp-config", "--setting-sources", "",
+        "--disable-slash-commands", "--safe-mode", "--output-format", "json",
+    )  # fmt: skip
+    KEPT = (*IsolatedCLI.KEPT, "ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")
+
+    def __init__(
+        self, system: str, model: str, effort: str = "high", hidden: tuple[Path, ...] = (),
+        program: str = "claude",
+    ):  # fmt: skip
+        super().__init__(system, model, effort, hidden)
+        self._program = program
+
+    def words(self) -> list[str]:
+        return [
+            self._program, "-p", "--model", self.model, "--effort", self._effort,
+            "--system-prompt", self._system, *self.FLAGS,
+        ]  # fmt: skip
+
+    def environment(self) -> dict[str, str]:
+        return {**super().environment(), "CLAUDE_CODE_MAX_OUTPUT_TOKENS": str(CLI_MAX_TOKENS)}
+
+    def read(self, done: subprocess.CompletedProcess) -> tuple[str, dict]:
         try:
             reply = json.loads(done.stdout)
         except ValueError:
             reply = {}
         if not isinstance(reply, dict) or not reply:
-            raise ProviderUnavailable(f"'{self._program}' ended with {done.returncode}, no answer")
+            words = " ".join((done.stderr or done.stdout).split())[-200:]
+            raise ProviderUnavailable(
+                f"'{self._program}' ended with {done.returncode}, no answer: {words}"
+            )
         if reply.get("is_error") or done.returncode != 0:
             code, words = reply.get("api_error_status"), str(reply.get("result", ""))[:200]
-            busy = code in BUSY or re.search(r"overloaded|rate limit|usage limit|hit your", words)
-            kind = ProviderUnavailable if busy else ProviderError
+            kind = (
+                ProviderUnavailable if code in BUSY or BUSY_WORDS.search(words) else ProviderError
+            )
             raise kind(f"{self.model}: {code or ''} {words}".strip())
         # One request, answered at once: no tool was called or asked for.
         if reply.get("num_turns") != 1 or reply.get("permission_denials"):
@@ -289,7 +326,76 @@ class ClaudeCLI:
         answer = reply.get("result")
         if not isinstance(answer, str) or not answer:
             raise ProviderError(f"{self.model} gave an empty answer")
-        return answer, used[0]
+        return answer, {"model": used[0]}
+
+
+class CliExec(IsolatedCLI):
+    """Any program that reads a prompt on stdin and writes the answer to stdout.
+
+    ``agent.command`` is its argument list. In each word, ``{model}`` and ``{effort}`` are
+    replaced by the settings of the run, and ``{system}`` by the rules of the task. Without
+    ``{system}`` the rules come first on stdin. No shell is involved.
+
+    With ``agent.answer: json`` the answer is the field ``agent.answer_field`` of one JSON object,
+    and ``agent.model_field`` names the model that gave it. A path such as
+    ``choices.0.message.content`` goes into objects and lists. An answer without the pinned model
+    in that field is an error. A program that writes plain text does not say which model it
+    used. The receipt then has ``model_confirmed: false``.
+    """
+
+    name = "cli_exec"
+
+    def __init__(self, system: str, agent: Agent, hidden: tuple[Path, ...] = ()):
+        super().__init__(system, agent.model, agent.effort, hidden)
+        self._agent = agent
+
+    def words(self) -> list[str]:
+        values = {"{model}": self.model, "{effort}": self._effort, "{system}": self._system}
+        pattern = re.compile("|".join(map(re.escape, values)))
+        return [pattern.sub(lambda m: values[m[0]], word) for word in self._agent.command]
+
+    def environment(self) -> dict[str, str]:
+        more = {n: os.environ[n] for n in self._agent.pass_env if n in os.environ}
+        return super().environment() | {k: v for k, v in more.items() if k != SALT_VARIABLE}
+
+    def conversation(self, prompt: str) -> str:
+        text = super().conversation(prompt)
+        if any("{system}" in word for word in self._agent.command):
+            return text
+        return f"{self._system}\n{text}"
+
+    def read(self, done: subprocess.CompletedProcess) -> tuple[str, dict]:
+        program = self._agent.command[0]
+        if done.returncode != 0:
+            words = " ".join((done.stderr or done.stdout).split())[-200:]
+            kind = ProviderUnavailable if BUSY_WORDS.search(words) else ProviderError
+            raise kind(f"'{program}' ended with {done.returncode}: {words}")
+        answer, model = done.stdout, {"model": self.model, "model_confirmed": False}
+        if self._agent.answer == "json":
+            try:
+                reply = json.loads(done.stdout)
+            except ValueError as error:
+                raise ProviderError(f"'{program}' did not write one JSON object") from error
+            answer = _field(reply, self._agent.answer_field)
+            if self._agent.model_field:
+                found = _field(reply, self._agent.model_field)
+                reported = require_model(self.model, found if isinstance(found, str) else None)
+                model = {"model": reported, "model_confirmed": True}
+        if not isinstance(answer, str) or not answer.strip():
+            raise ProviderError(f"'{program}' gave an empty answer")
+        return answer, model
+
+
+def _field(node: Any, path: str) -> Any:
+    """The value at ``choices.0.message.content``, or None."""
+    for step in path.split("."):
+        if isinstance(node, dict):
+            node = node.get(step)
+        elif isinstance(node, list) and step.isdigit() and int(step) < len(node):
+            node = node[int(step)]
+        else:
+            return None
+    return node
 
 
 class Replay:
@@ -356,13 +462,18 @@ def create(
     directory: Path | None,
     effort: str = "high",
     hidden: tuple[Path, ...] = (),
+    agent: Agent | None = None,
 ) -> Provider:
-    """Build a provider from the command line and the environment."""
+    """Build a provider from the command line, the environment and the config."""
     model = model or os.environ.get("LEMMA_AGENT_MODEL", "")
     if name == "anthropic":
         return Anthropic(system, model or ANTHROPIC_MODEL, effort=effort)
     if name == "claude-cli":
         return ClaudeCLI(system, model or ANTHROPIC_MODEL, effort, hidden)
+    if name == "cli_exec":
+        if agent is None or not agent.command:
+            raise ProviderError("the provider 'cli_exec' needs 'agent.command' in the config")
+        return CliExec(system, agent, hidden)
     if name == "openai":
         base = os.environ.get("LEMMA_AGENT_BASE_URL", "https://api.openai.com/v1")
         key = os.environ.get("LEMMA_AGENT_API_KEY") or os.environ.get("OPENAI_API_KEY", "")

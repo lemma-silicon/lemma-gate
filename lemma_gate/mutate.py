@@ -1,4 +1,8 @@
-"""Deterministic single-operator RTL mutants, and their tuning / held-out split."""
+"""Deterministic RTL mutants, and their tuning / held-out split.
+
+A mutant is one edit of the text. Most change one operator. The other fault classes are found
+in faults.py and are made only if the config asks for them.
+"""
 
 from __future__ import annotations
 
@@ -6,10 +10,13 @@ import hashlib
 import json
 import math
 import re
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from fractions import Fraction
 
+from .classes import OPERATOR
+from .faults import Edit, Faults
 from .lexer import CLOSERS, OPENERS, Token, match_forward, tokenize
 
 CATEGORIES = ("relational", "arithmetic", "bitwise", "guard", "constant")
@@ -61,21 +68,24 @@ class Mutant:
     start: int
     end: int
     source_sha256: str  # of the mutated file
+    fault_class: str = OPERATOR
+    note: str = ""  # what the edit does, if its text is too long for a report
 
     def apply(self, source: str) -> str:
         return source[: self.start] + self.replacement + source[self.end :]
 
 
-def generate(source: str, file: str) -> list[Mutant]:
-    """Return every mutant of ``source``, in source order."""
+def generate(source: str, file: str, classes: Iterable[str] = (OPERATOR,)) -> list[Mutant]:
+    """Return every mutant of ``source`` that is in one of the fault classes, in source order."""
     tokens = tokenize(source)
     fixed = _fixed_tokens(tokens, source)
     nonblocking = _nonblocking(tokens)
-    edits: dict[tuple[int, int, str], str] = {}
+    edits: dict[tuple[int, int, str], Edit] = {}
 
-    def add(category: str, start: int, end: int, replacement: str) -> None:
+    def add(category: str, start: int, end: int, replacement: str, *scope: int) -> None:
         if source[start:end] != replacement:
-            edits.setdefault((start, end, replacement), category)
+            edit = Edit(start, end, replacement, category, (scope[0], scope[-1]))
+            edits.setdefault((start, end, replacement), edit)
 
     for i, token in enumerate(tokens):
         if i in fixed or i in nonblocking:
@@ -84,45 +94,66 @@ def generate(source: str, file: str) -> list[Mutant]:
             after = tokens[i + 1].text if i + 1 < len(tokens) else ""
             replacement = None if after in ("'", "{", "'{") else _flip(token.text)
             if replacement:
-                add("constant", token.start, token.end, replacement)
+                add("constant", token.start, token.end, replacement, i)
             continue
         if token.text in ("!", "~"):
-            add("guard" if token.text == "!" else "bitwise", token.start, token.end, "")
+            kind = "guard" if token.text == "!" else "bitwise"
+            add(kind, token.start, token.end, "", i, i + 1)
         elif token.text in _SWAPS and i and _is_operand_end(tokens[i - 1]):
             category, replacement = _SWAPS[token.text]
-            add(category, token.start, token.end, replacement)
+            left, right = _conjuncts(tokens, i, nonblocking)
+            add(category, token.start, token.end, replacement, left[0], right[1])
             if token.text == "&&":
-                for first, last in _conjuncts(tokens, i, nonblocking):
-                    add("guard", tokens[first].start, tokens[last].end, "1'b1")
+                for first, last in (left, right):
+                    add("guard", tokens[first].start, tokens[last].end, "1'b1", first, last)
         elif token.text == "if" and tokens[i + 1].text == "(":
             close = match_forward(tokens, i + 1)
             if not any(t.text == "&&" for t in _top_level(tokens[i + 2 : close])):
-                add("guard", tokens[i + 2].start, tokens[close - 1].end, "1'b1")
+                first, last = i + 2, close - 1
+                add("guard", tokens[first].start, tokens[last].end, "1'b1", first, last)
 
+    wanted, found = set(classes), list(edits.values())
+    if wanted != {OPERATOR}:
+        found = Faults(tokens, source, fixed, nonblocking).refine(found)
     mutants = []
-    for (start, end, replacement), category in sorted(edits.items()):
-        mutated = source[:start] + replacement + source[end:]
-        identity = json.dumps([file, start, end, replacement, _sha(source)])
+    for edit in sorted(found, key=lambda e: (e.start, e.end, e.replacement)):
+        if edit.fault_class not in wanted:
+            continue
+        start, end = edit.start, edit.end
+        mutated = source[:start] + edit.replacement + source[end:]
+        identity = json.dumps([file, start, end, edit.replacement, _sha(source)])
+        shown = start if edit.at < 0 else edit.at
         mutants.append(
             Mutant(
                 id=_sha(identity)[:12],
                 file=file,
-                line=source.count("\n", 0, start) + 1,
-                column=start - (source.rfind("\n", 0, start) + 1) + 1,
-                category=category,
-                original=" ".join(source[start:end].split()),
-                replacement=replacement,
+                line=source.count("\n", 0, shown) + 1,
+                column=shown - (source.rfind("\n", 0, shown) + 1) + 1,
+                category=edit.category,
+                original=edit.original or " ".join(source[start:end].split()),
+                replacement=edit.replacement,
                 start=start,
                 end=end,
                 source_sha256=_sha(mutated),
+                fault_class=edit.fault_class,
+                note=edit.note,
             )
         )
     return mutants
 
 
 def select(mutants: Iterable[Mutant], seed: int, limit: int) -> list[Mutant]:
-    """Draw at most ``limit`` mutants. The draw depends only on the seed and the ids."""
-    return sorted(mutants, key=lambda m: _rank(m, seed, ""))[:limit]
+    """Draw at most ``limit`` mutants. The draw depends only on the seed and the ids.
+
+    Each fault class gets an equal share. What a small class leaves goes to the larger ones.
+    """
+    groups: dict[str, list[Mutant]] = defaultdict(list)
+    for mutant in sorted(mutants, key=lambda m: _rank(m, seed, "")):
+        groups[mutant.fault_class].append(mutant)
+    drawn: list[Mutant] = []
+    for done, name in enumerate(sorted(groups, key=lambda name: (len(groups[name]), name))):
+        drawn += groups[name][: (limit - len(drawn)) // (len(groups) - done)]
+    return sorted(drawn, key=lambda m: _rank(m, seed, ""))
 
 
 def partition(
@@ -130,12 +161,12 @@ def partition(
 ) -> tuple[list[Mutant], list[Mutant]]:
     """Split mutants into (tuning, held_out).
 
-    The mutants are ordered by category and then by keyed hash, and every n-th
-    one is held out. So the split is reproducible, does not depend on the input
-    order, and gives both sides a proportional share of each category.
+    The mutants are ordered by fault class, by category and then by keyed hash, and every
+    n-th one is held out. So the split is reproducible, does not depend on the input
+    order, and gives both sides a proportional share of each class and category.
     """
     share = Fraction(str(fraction))
-    ordered = sorted(mutants, key=lambda m: (m.category, _rank(m, seed, salt)))
+    ordered = sorted(mutants, key=lambda m: (m.fault_class, m.category, _rank(m, seed, salt)))
     tuning, held_out = [], []
     for k, mutant in enumerate(ordered):
         chosen = math.floor((k + 1) * share) > math.floor(k * share)
@@ -144,8 +175,15 @@ def partition(
 
 
 def bank_sha256(mutants: Iterable[Mutant]) -> str:
-    """The commitment to a bank: a hash of every field of every mutant in it."""
+    """The commitment to a bank: a hash of every field of every mutant in it.
+
+    The fields that an operator mutant leaves at their default are not in its record, so the
+    commitments of the releases before v0.5.0 stay the same.
+    """
     records = [asdict(m) for m in _by_position(mutants)]
+    for record in records:
+        if record["fault_class"] == OPERATOR:
+            del record["fault_class"], record["note"]
     return _sha(json.dumps(records, sort_keys=True, separators=(",", ":")))
 
 

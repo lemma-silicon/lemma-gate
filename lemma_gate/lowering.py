@@ -12,21 +12,26 @@ that have an exact boolean form:
 also adds a cover of the trigger. If that cover is unreachable, the assertion
 is vacuous.
 
+Bounded sequences (``##k``, ``##[m:n]``) on either side become shift registers, see
+sequence.py, and ``$past(e, k)`` with k > 1 does too. The cover of such an assertion asks for
+one attempt that completes.
+
 Anything else that is temporal is an error. A property is never dropped and
 never weakened silently. Line numbers are kept, so tool messages point at the
-file that the user wrote.
+file that the user wrote. The hand-over files hold the SVA as written, see export.py.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
+from . import sequence
 from .lexer import CLOSERS, OPENERS, Token, match_forward, tokenize
 
 TRIGGER_PREFIX = "lemma_trigger_"
 
 _TEMPORAL = {
-    "##", "[*", "[=", "[->", "[+", "#-#", "#=#", "|->", "|=>",
+    "[*", "[=", "[->", "[+", "#-#", "#=#", "|->", "|=>",
     "throughout", "within", "intersect", "first_match", "until", "s_until",
     "until_with", "s_until_with", "eventually", "s_eventually", "nexttime",
     "s_nexttime", "always", "s_always", "implies", "iff", "and", "or", "not",
@@ -56,10 +61,6 @@ def lower(source: str, path: str = "<sva>") -> Lowered:
 
     def fail(token: Token, what: str) -> UnsupportedSVA:
         return UnsupportedSVA(f"{path}:{token.line}: {what}")
-
-    def text(first: int, last: int) -> str:
-        """Source text of tokens[first:last], on one line and without comments."""
-        return " ".join(t.text for t in tokens[first:last])
 
     i = 0
     while i < len(tokens):
@@ -96,7 +97,7 @@ def lower(source: str, path: str = "<sva>") -> Lowered:
         if action and action[0] not in ("$error", "$fatal", "$warning", "$info", "$display"):
             raise fail(token, f"'{label}' has an action block that is not a message")
 
-        clock, disable, body = _split_spec(tokens, i + 3, close, label, fail)
+        clock, off, body = _split_spec(tokens, i + 3, close, label, fail)
         depth = 0
         implication = None
         for j in range(body, close):
@@ -107,34 +108,75 @@ def lower(source: str, path: str = "<sva>") -> Lowered:
                 raise fail(
                     tokens[j],
                     f"'{label}' uses '{word}', which the open-source engine cannot check here; "
-                    "use one top-level |-> or |=> between boolean expressions",
+                    "use one top-level |-> or |=>, bounded ## delays and boolean expressions",
                 )
             depth += (word in OPENERS) - (word in CLOSERS)
+        if implication is not None and directive in ("cover", "restrict"):
+            raise fail(tokens[implication], f"'{label}': an implication in '{directive}'")
 
+        prelude, count = "", 0
+
+        def boolean(part: list[Token]) -> str:
+            """The text of an expression. A long $past in it becomes a register."""
+            nonlocal prelude, count
+            name, count = f"lemma_past_{label}_{count}", count + 1  # noqa: B023
+            registers, text = sequence.without_long_past(part, name, clock, label, fail)  # noqa: B023
+            prelude += registers
+            return text
+
+        disable = " ".join(t.text for t in off)
         iff = f"disable iff ({disable}) " if disable else ""
         clocking = f"@({clock}) {iff}"
-        prelude = trailer = ""
-        if implication is None:
-            expression = text(body, close)
+        trigger = ""
+        if any(t.text == "##" for t in tokens[body:close]):
+            sides = [[], tokens[body:close]]
+            if implication is not None:
+                sides = [tokens[body:implication], tokens[implication + 1 : close]]
+            left, right = [sequence.parse(side, label, fail, boolean) for side in sides]
+            if not right or (implication is not None and not left):
+                raise fail(tokens[implication or body], f"'{label}' has an empty operand")
+            if sequence.has_range(left):
+                raise fail(tokens[body], f"'{label}' has a range on its left side, which the "
+                                         "open-source engine cannot check; write one assertion "
+                                         "for each delay")  # fmt: skip
+            if sequence.has_range(right[:-1]):
+                raise fail(tokens[body], f"'{label}' has a range that is not the last delay, "
+                                         "which the open-source engine cannot check")  # fmt: skip
+            if any(t.kind == "sys" for t in off):
+                raise fail(tokens[body], f"'{label}' has a system function in 'disable iff' and "
+                                         "a delay, which the open-source engine cannot "
+                                         "check")  # fmt: skip
+            if implication is not None and tokens[implication].text == "|=>":
+                right[0] = sequence.later(right[0], 1, 1)
+            monitor = sequence.monitor(f"lemma_seq_{label}", clock, disable, left, right)
+            if directive == "cover":
+                expression = monitor.completed
+            else:
+                expression = f"!({monitor.violated})"
+                trigger = monitor.completed if directive == "assert" else ""
+            prelude += monitor.registers
+        elif implication is None:
+            expression = boolean(tokens[body:close])
         else:
-            if directive in ("cover", "restrict"):
-                raise fail(tokens[implication], f"'{label}': an implication in '{directive}'")
-            antecedent = text(body, implication)
-            consequent = text(implication + 1, close)
+            antecedent = boolean(tokens[body:implication])
+            consequent = boolean(tokens[implication + 1 : close])
             if not antecedent or not consequent:
                 raise fail(tokens[implication], f"'{label}' has an empty implication operand")
             if tokens[implication].text == "|->":
-                trigger = antecedent
+                condition = antecedent
             else:
                 valid = f"lemma_valid_{label}"
-                prelude = f"logic {valid} = 1'b0; always @({clock}) {valid} <= 1'b1; "
+                prelude += f"logic {valid} = 1'b0; always @({clock}) {valid} <= 1'b1; "
                 enabled = f"!({disable}) && " if disable else ""
-                trigger = f"{valid} && $past({enabled}({antecedent}))"
-            expression = f"!({trigger}) || ({consequent})"
+                condition = f"{valid} && $past({enabled}({antecedent}))"
+            expression = f"!({condition}) || ({consequent})"
             if directive == "assert":
-                name = TRIGGER_PREFIX + label
-                trailer = f" {name}: cover property ({clocking}({trigger}));"
-                triggers.append(name)
+                trigger = condition
+        trailer = ""
+        if trigger:
+            name = TRIGGER_PREFIX + label
+            trailer = f" {name}: cover property ({clocking}({trigger}));"
+            triggers.append(name)
         if directive == "assert":
             assertions.append(label)
 
@@ -152,18 +194,18 @@ def lower(source: str, path: str = "<sva>") -> Lowered:
 
 
 def _split_spec(tokens, index, close, label, fail):
-    """Split '@(clock) disable iff (cond) body' and return (clock, cond, body index)."""
+    """Split '@(clock) disable iff (cond) body' and return (clock, tokens of cond, body index)."""
     if tokens[index].text != "@" or tokens[index + 1].text != "(":
         raise fail(tokens[index], f"'{label}' has no explicit clock; write @(posedge clk)")
     end = match_forward(tokens, index + 1)
     clock = " ".join(t.text for t in tokens[index + 2 : end])
     index = end + 1
-    disable = ""
+    disable: list[Token] = []
     if tokens[index].text == "disable":
         if tokens[index + 1].text != "iff" or tokens[index + 2].text != "(":
             raise fail(tokens[index], f"'{label}' has a malformed 'disable iff'")
         end = match_forward(tokens, index + 2)
-        disable = " ".join(t.text for t in tokens[index + 3 : end])
+        disable = tokens[index + 3 : end]
         index = end + 1
     if index >= close:
         raise fail(tokens[index], f"'{label}' has an empty body")

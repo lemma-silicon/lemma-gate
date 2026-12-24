@@ -11,6 +11,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from . import history, lowering, ports
+from .classes import OPERATOR
 from .config import Config, ConfigError
 from .mutate import Mutant
 from .tools import SbyResult, ToolError, proven_outputs, read_slang, run, run_sby
@@ -448,12 +449,15 @@ def judge_vacuity(cover: SbyResult, triggers: set[str], required: set[str]) -> d
 
 def triage(
     workspace: Workspace, mutants: Iterable[Mutant], jobs: int
-) -> tuple[list[Mutant], list[Mutant], list[Mutant]]:
-    """Split mutants into (valid, stillborn, inactive).
+) -> tuple[list[Mutant], list[Mutant], list[Mutant], list[Mutant]]:
+    """Split mutants into (valid, stillborn, inactive, twins).
 
     A stillborn mutant does not elaborate. An inactive one gives exactly the
     netlist of the design, for example because it is in a generate branch that
     these parameters switch off. Neither says anything about the assertions.
+
+    With several fault classes, two edits can give one netlist. Only one of them is graded,
+    so that no fault counts twice or is in both sets. The others are the twins.
     """
     mutants = list(mutants)
     sources = {
@@ -475,13 +479,25 @@ def triage(
         found = list(
             pool.map(lambda m: workspace.netlist(m.file, m.apply(sources[m.file]), m.id), mutants)
         )
-    valid, stillborn, inactive = [], [], []
+    valid, stillborn, inactive, twins = [], [], [], []
+    first: dict[str, Mutant] = {}
+    if workspace.config.mutation.classified:
+        # An operator mutant is the twin of a mutant with a more exact class, not the reverse.
+        order = sorted(
+            range(len(mutants)),
+            key=lambda k: (mutants[k].fault_class == OPERATOR, mutants[k].file, mutants[k].start,
+                           mutants[k].id),
+        )  # fmt: skip
+        for k in order:
+            first.setdefault(found[k] or mutants[k].id, mutants[k])
     for mutant, netlist in zip(mutants, found, strict=True):
         if netlist is None:
             stillborn.append(mutant)
+        elif netlist == golden[mutant.file]:
+            inactive.append(mutant)
         else:
-            (inactive if netlist == golden[mutant.file] else valid).append(mutant)
-    return valid, stillborn, inactive
+            (valid if first.get(netlist, mutant) is mutant else twins).append(mutant)
+    return valid, stillborn, inactive, twins
 
 
 def grade(workspace: Workspace, mutants: Iterable[Mutant], jobs: int) -> dict:
@@ -497,18 +513,21 @@ def grade(workspace: Workspace, mutants: Iterable[Mutant], jobs: int) -> dict:
         killers = {f.assertion for f in result.failures} & workspace.expected_assertions
         killed = result.status == "FAIL" and bool(killers)
         outcome = "killed" if killed else "survived" if result.status == "PASS" else "unresolved"
-        return {
+        row = {
             "id": mutant.id,
             "file": mutant.file,
             "line": mutant.line,
             "column": mutant.column,
             "operator": mutant.category,
             "original": mutant.original,
-            "replacement": mutant.replacement,
+            "replacement": mutant.note or mutant.replacement,
             "outcome": outcome,
             "engine_status": result.status,
             "killed_by": sorted(killers),
         }
+        if workspace.config.mutation.classified:
+            row["fault_class"] = mutant.fault_class
+        return row
 
     with ThreadPoolExecutor(jobs) as pool:
         results = list(pool.map(one, mutants))

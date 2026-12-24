@@ -27,15 +27,17 @@ from lemma_gate import pipeline
 from lemma_gate.agent_api import PROPOSAL, AgentSession
 from lemma_gate.config import Config, load
 from lemma_gate.lowering import TRIGGER_PREFIX
+from lemma_gate.report import WITNESSES
 from lemma_gate.salt import SALT_VARIABLE, guard
 from lemma_gate.witness import LeakGuard
 
 from . import checkpoint, context, plan, preregistration, prompts, sva
-from .providers import Provider, ProviderUnavailable, sha
+from .providers import Provider, ProviderError, ProviderUnavailable, sha
 
 MAX_ROUNDS = 4
 MAX_PRUNING = 12
 PLAN_CORRECTIONS = 2
+RESULTS = ("attestation.json", "REPORT.md", WITNESSES)
 KINDS = (
     ("not_port_only", ("seen from the ports only", "reaches into", "instantiates",
                        "does not attach", "port list")),
@@ -137,6 +139,7 @@ def run(
     else:
         saved = checkpoint.Checkpoint(path, identity)
     (out / "transcript").mkdir(parents=True, exist_ok=True)
+    saved.save()  # so that a crash at any later time can be resumed
     try:
         return _run(
             config, specs, interfaces, provider, out, jobs, rounds, progress, registered,
@@ -144,10 +147,13 @@ def run(
         )  # fmt: skip
     except (ProviderUnavailable, MemoryError) as error:
         reason = f"{type(error).__name__}: {error}"
-        saved.data["interruptions"].append({"after_turn": len(saved.data["turns"]),
-                                            "reason": reason})  # fmt: skip
+        saved.interrupted(reason)
         saved.save()
         raise Interrupted(f"{reason}. {path} is saved; run again with --resume") from error
+    except ProviderError as error:  # an answer that cannot be used; it is not in the checkpoint
+        saved.interrupted(f"{type(error).__name__}: {error}")
+        saved.save()
+        raise
 
 
 def _run(
@@ -272,7 +278,7 @@ def _run(
         shutil.copytree(Path(scratch) / "bundle", bundle)
         (bundle / PROPOSAL).write_text(final, encoding="utf-8")
         shutil.copytree(sealed / "export", out / "export")
-        for name in ("attestation.json", "REPORT.md"):
+        for name in RESULTS:
             shutil.copyfile(sealed / name, out / name)
         config_name = config.name(config.path)
     replayed = _replay_elsewhere(bundle, config_name, out / "attestation.json", jobs)
@@ -430,7 +436,7 @@ def replay(bundle: Path, config_name: str, out: Path, jobs: int) -> dict:
         config = load(copy / config_name)
         attestation = pipeline.run_check(config, Path(scratch) / "out", jobs, {PROPOSAL: proposal})
         out.mkdir(parents=True, exist_ok=True)
-        for name in ("attestation.json", "REPORT.md"):
+        for name in RESULTS:
             shutil.copyfile(Path(scratch) / "out" / name, out / name)
     return attestation
 

@@ -90,7 +90,7 @@ def test_false_assertion_returns_a_trace_and_no_grade(session):
         ('`include "/etc/passwd"', "'`include' is not allowed"),
         ("wire lemma_valid_x;", "'lemma_valid_x' is not allowed"),
         ("wire k = $anyconst;", "exists only in Yosys"),
-        ("a2: assert property (@(posedge clk) in_valid ##1 in_valid);", "open-source engine"),
+        ("a2: assert property (@(posedge clk) in_valid [*2]);", "open-source engine"),
         ("a2: assert property (@(posedge clk) no_such_signal);", "no_such_signal"),
         ("assign slot.out_valid = 1'b0;", "reaches into the design"),
         ("always @(posedge clk) slot.out_valid <= 1'b0;", "reaches into the design"),
