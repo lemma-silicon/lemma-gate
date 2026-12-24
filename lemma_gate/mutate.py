@@ -148,12 +148,12 @@ def select(mutants: Iterable[Mutant], seed: int, limit: int) -> list[Mutant]:
     Each fault class gets an equal share. What a small class leaves goes to the larger ones.
     """
     groups: dict[str, list[Mutant]] = defaultdict(list)
-    for mutant in sorted(mutants, key=lambda m: _rank(m, seed, "")):
+    for mutant in sorted(mutants, key=lambda m: rank(m, seed, "")):
         groups[mutant.fault_class].append(mutant)
     drawn: list[Mutant] = []
     for done, name in enumerate(sorted(groups, key=lambda name: (len(groups[name]), name))):
         drawn += groups[name][: (limit - len(drawn)) // (len(groups) - done)]
-    return sorted(drawn, key=lambda m: _rank(m, seed, ""))
+    return sorted(drawn, key=lambda m: rank(m, seed, ""))
 
 
 def partition(
@@ -166,7 +166,7 @@ def partition(
     order, and gives both sides a proportional share of each class and category.
     """
     share = Fraction(str(fraction))
-    ordered = sorted(mutants, key=lambda m: (m.fault_class, m.category, _rank(m, seed, salt)))
+    ordered = sorted(mutants, key=lambda m: (m.fault_class, m.category, rank(m, seed, salt)))
     tuning, held_out = [], []
     for k, mutant in enumerate(ordered):
         chosen = math.floor((k + 1) * share) > math.floor(k * share)
@@ -191,7 +191,8 @@ def _by_position(mutants: Iterable[Mutant]) -> list[Mutant]:
     return sorted(mutants, key=lambda m: (m.file, m.start, m.end, m.replacement))
 
 
-def _rank(mutant: Mutant, seed: int, salt: str) -> str:
+def rank(mutant: Mutant, seed: int, salt: str) -> str:
+    """A keyed hash: the place of a mutant in every order that is drawn by seed and salt."""
     return _sha(json.dumps([seed, salt, mutant.id]))
 
 

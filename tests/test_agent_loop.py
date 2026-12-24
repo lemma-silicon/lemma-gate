@@ -1,5 +1,6 @@
 """lemma-agent with recorded answers: no network and no model."""
 
+import dataclasses
 import hashlib
 import http.client
 import io
@@ -12,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import AT, GOOD, RTL, checker
 
-from lemma_agent import cli, context, engine, plan, providers, sva
+from lemma_agent import cli, context, engine, plan, prompts, providers, sva
 from lemma_gate.agent_api import AgentSession
 from lemma_gate.config import load
 from lemma_gate.salt import SALT_VARIABLE, SaltError
@@ -321,3 +322,70 @@ def test_unsafe_settings_do_not_start(project, spec, tmp_path, monkeypatch, caps
     assert agent(config, spec, transcript, tmp_path / "d") == 2
     assert "refusing" in capsys.readouterr().err
     assert issubclass(SaltError, RuntimeError)
+
+
+# ------------------------------------------------------------ Feedback of a large design
+
+
+def large_feedback(count: int) -> dict:
+    witness = {
+        "first_cycle": 0, "differs_in_cycle": 2,
+        "inputs": {"rst_n": "0 1 1", "a_valid": "0 0 1", "a_addr": "00 00 00", "tied": "7f 7f 7f"},
+        "golden_outputs": {"d_valid": "0 0 0", "d_data": "00 00 5a", "quiet": "0 0 0"},
+        "mutant_outputs": {"d_valid": "0 0 1"},
+    }  # fmt: skip
+    failure = {"assertion": "a_x", "location": "", "step": 1, "first_cycle": 0,
+               "signals": {"rst_n": ["0", "1"], "zero": ["0", "0"], "one": ["1", "1"]}}  # fmt: skip
+    return {
+        "unsound": [failure], "vacuous": [], "mutants_without_witness": 1,
+        "surviving_mutants": [{"id": f"m{k}", **witness} for k in range(count)],
+    }  # fmt: skip
+
+
+def test_short_feedback_leaves_out_only_what_the_prompt_says():
+    found = engine.for_prompt(large_feedback(2), 10_000)
+    assert found["unsound"][0]["signals"] == {"rst_n": "0 1", "one": "=1"}
+    witness = found["surviving_mutants"][0]
+    assert witness["inputs"] == {"rst_n": "0 1 1", "a_valid": "0 0 1", "tied": "=7f"}
+    # The golden value of an output that differs is always there, also if it is 0.
+    assert witness["golden_outputs"] == {"d_valid": "=0", "d_data": "00 00 5a"}
+    assert witness["mutant_outputs"] == {"d_valid": "0 0 1"}
+    assert found["mutants_without_witness"] == 1 and "vacuous" not in found
+
+
+def test_feedback_that_is_too_long_is_counted():
+    whole = engine.for_prompt(large_feedback(9), 100_000)
+    size = len(json.dumps(whole["surviving_mutants"][0]))
+    found = engine.for_prompt(large_feedback(9), 3 * size)
+    assert [w["id"] for w in found["surviving_mutants"]] == ["m0", "m1", "m2"]
+    assert found["mutants_without_witness"] == 1 + 6
+    assert "unsound_without_trace" not in found
+    tiny = engine.for_prompt(large_feedback(1), 1)
+    assert tiny["unsound_without_trace"] == ["a_x"] and "surviving_mutants" not in tiny
+
+
+def test_the_feedback_of_other_designs_is_as_it_was():
+    found = engine.for_prompt(large_feedback(1))
+    assert found["surviving_mutants"][0]["inputs"]["a_addr"] == "00 00 00"
+    assert found["unsound"][0]["signals"]["zero"] == "0 0"
+    text = prompts.REVISE.format(round=1, rounds=4, feedback="{}", large="")
+    assert "An empty list is left out. Decide from" in text
+
+
+def test_the_html_report_reads_short_traces(tmp_path):
+    from lemma_gate import html_report
+
+    shown = engine.for_prompt(large_feedback(1), 10_000)["surviving_mutants"][0]
+    trace = html_report._trace(shown, "g", "t", "n", "m0", "mutant")
+    assert trace.inputs["tied"] == ["7f"] * 3 and trace.golden["d_valid"] == ["0"] * 3
+    assert trace.differing() == [2]
+
+
+def test_a_file_with_assumptions_only_is_no_base_suite(project):
+    env = "module e(input logic clk, r); m_r: assume property (@(posedge clk) r); endmodule\n"
+    path = project(files={"env.sv": env})
+    config = load(path)
+    given = dataclasses.replace(config, sva=(path.parent / "env.sv",))
+    assert context.base_suite(given) == {} and context.base_suite(config) == {"slot_sva.sv": 6}
+    assert prompts.PLAN_ENVIRONMENT in engine._given(given)
+    assert engine._given(config) == prompts.PLAN_GIVEN

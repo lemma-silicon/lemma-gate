@@ -19,11 +19,11 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from lemma_gate import pipeline
+from lemma_gate import pipeline, report
 from lemma_gate.agent_api import PROPOSAL, AgentSession
 from lemma_gate.config import Config, load
 from lemma_gate.lowering import TRIGGER_PREFIX
@@ -37,6 +37,8 @@ from .providers import Provider, ProviderError, ProviderUnavailable, sha
 MAX_ROUNDS = 4
 MAX_PRUNING = 12
 PLAN_CORRECTIONS = 2
+# Characters of traces in one prompt about a large design: for the violations, and for the mutants.
+LARGE_FEEDBACK = 120_000
 RESULTS = ("attestation.json", "REPORT.md", WITNESSES)
 KINDS = (
     ("not_port_only", ("seen from the ports only", "reaches into", "instantiates",
@@ -259,9 +261,11 @@ def _run(
                 and score["killed"] + score["proven_equivalent"] == (score["total"])
             ):
                 break
+            limit = LARGE_FEEDBACK if config.mutation.cone_slicing else 0
             prompt = prompts.REVISE.format(
-                round=turn, rounds=rounds, feedback=json.dumps(for_prompt(feedback), indent=1)
-            )
+                round=turn, rounds=rounds, large=prompts.LARGE if limit else "",
+                feedback=json.dumps(for_prompt(feedback, limit), indent=None if limit else 1),
+            )  # fmt: skip
         if best is None:
             raise AgentError("no round gave a sound and non-vacuous suite; nothing was sealed")
 
@@ -317,7 +321,7 @@ def _plan(ask: Callable[[str], str], shown: context.Context, config: Config) -> 
     answer = ask(prompts.PLAN.format(
         context=shown.text, top=config.top, categories=", ".join(plan.CATEGORIES),
         required=", ".join(sorted(plan.REQUIRED)),
-        given=prompts.PLAN_GIVEN if config.sva else prompts.PLAN_EMPTY,
+        given=_given(config),
     ))  # fmt: skip
     for _ in range(PLAN_CORRECTIONS):
         try:
@@ -327,8 +331,19 @@ def _plan(ask: Callable[[str], str], shown: context.Context, config: Config) -> 
     return plan.parse(answer)
 
 
-def for_prompt(feedback: dict) -> dict:
-    """The feedback in fewer words: one text for each signal, and no port twice."""
+def _given(config: Config) -> str:
+    """What the plan has to know about the SVA files of the config."""
+    if context.base_suite(config):
+        return prompts.PLAN_GIVEN
+    return prompts.PLAN_EMPTY + (prompts.PLAN_ENVIRONMENT if config.sva else "")
+
+
+def for_prompt(feedback: dict, limit: int = 0) -> dict:
+    """The feedback in fewer words: one text for each signal, and no port twice.
+
+    A large design has hundreds of port fields. With ``limit``, those that never change take
+    less room, and what is longer than that many characters is counted and not shown.
+    """
 
     def signals(shown: dict[str, list[str]]) -> dict[str, str]:
         ports = {re.split(r"[.\[]", name)[0] for name in shown}
@@ -337,7 +352,52 @@ def for_prompt(feedback: dict) -> dict:
         return {name: " ".join(shown[name]) for name in shown if name not in copies}
 
     unsound = [{**f, "signals": signals(f["signals"])} for f in feedback["unsound"]]
-    return {key: value for key, value in {**feedback, "unsound": unsound}.items() if value}
+    found = {**feedback, "unsound": unsound}
+    if limit:
+        found["unsound"] = [{**f, "signals": _shorter(f["signals"])} for f in unsound]
+        shown = [
+            {
+                **w,
+                "inputs": _shorter(w["inputs"]),
+                "golden_outputs": _shorter(w["golden_outputs"], set(w["mutant_outputs"])),
+            }
+            for w in feedback["surviving_mutants"]
+        ]
+        for key, items in (("unsound", found["unsound"]), ("surviving_mutants", shown)):
+            found[key] = _fitting(items, limit)
+        left_out = len(unsound) - len(found["unsound"])
+        if left_out:
+            found["unsound_without_trace"] = [
+                f["assertion"] for f in unsound if f["assertion"] not in
+                {k["assertion"] for k in found["unsound"]}
+            ]  # fmt: skip
+        found["mutants_without_witness"] += len(shown) - len(found["surviving_mutants"])
+    return {key: value for key, value in found.items() if value}
+
+
+def _shorter(table: dict[str, str], keep: Iterable[str] = ()) -> dict[str, str]:
+    """The same values in fewer words, see prompts.LARGE. Those in ``keep`` are never left out."""
+    shorter = {}
+    for name, text in table.items():
+        values = set(text.split())
+        if len(values) == 1:
+            if name not in keep and set(*values) == {"0"}:
+                continue
+            text = "=" + values.pop()
+        shorter[name] = text
+    return shorter
+
+
+def _fitting(items: list[dict], limit: int) -> list[dict]:
+    """As many items as fit into ``limit`` characters, in their order. Short ones go first."""
+    size = {id(item): len(json.dumps(item)) for item in items}
+    kept, total = set(), 0
+    for item in sorted(items, key=lambda i: size[id(i)]):
+        total += size[id(item)]
+        if total > limit:
+            break
+        kept.add(id(item))
+    return [item for item in items if id(item) in kept]
 
 
 def _percent(score: dict | None) -> str:
@@ -419,11 +479,15 @@ def _replay_elsewhere(bundle: Path, config_name: str, expected: Path, jobs: int)
         found = Path(scratch) / "attestation.json"
         if not found.is_file():
             raise AgentError(f"the replay did not finish: {done.stderr.strip()[-500:]}")
-        first, second = expected.read_bytes(), found.read_bytes()
+        # Telemetry is measured, so it is never the same twice. It is in no digest either.
+        first, second = (
+            report.text(report.without_telemetry(json.loads(path.read_text(encoding="utf-8"))))
+            for path in (expected, found)
+        )
     return {
         "identical": first == second,
-        "file_sha256": sha(first.decode()),
-        "replayed_file_sha256": sha(second.decode()),
+        "file_sha256": sha(first),
+        "replayed_file_sha256": sha(second),
     }
 
 

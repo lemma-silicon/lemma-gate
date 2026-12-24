@@ -12,7 +12,7 @@ import subprocess
 import pytest
 
 from lemma_gate.lexer import match_forward, tokenize
-from lemma_gate.lowering import lower
+from lemma_gate.lowering import UnsupportedSVA, lower
 
 CYCLES = 25_000  # for each way to drive the reset, so 50,000 for each property
 
@@ -186,3 +186,66 @@ def test_every_form_that_is_accepted_is_compared():
         int(k) for k in re.findall(r"\$past\([^#]*?, (\d)\)", text)
     }
     assert sequence.MAX_LENGTH == 2 * sequence.MAX_DELAY  # s10
+
+
+OVERLAP = """\
+module overlap;
+  logic clk = 0;
+  logic [3:0] n = 0;
+  wire a = n inside {1, 2}, b = n inside {3, 4}, c = n == 3;
+  always #1 clk = ~clk;
+  always @(posedge clk) begin n <= n + 1; if (n == 9) $finish; end
+  range: assert property (@(posedge clk) a ##[1:2] b |-> c) else $display("range %0d", n);
+  one: assert property (@(posedge clk) a ##1 b |-> c) else $display("one %0d", n);
+  two: assert property (@(posedge clk) a ##2 b |-> c) else $display("two %0d", n);
+endmodule
+"""
+
+
+@pytest.mark.eda
+@pytest.mark.skipif(shutil.which("c++") is None, reason="needs a C++ compiler")
+def test_verilator_misses_an_overlapping_match_of_a_left_side_range(tmp_path):
+    """The reason why such a range is refused, see docs/MULTI_CYCLE_SVA.md.
+
+    If this fails because "range 4" is printed, Verilator does what IEEE 1800 says. Then the
+    form can be compared like all others, and accepted.
+    """
+    (tmp_path / "overlap.sv").write_text(OVERLAP)
+    build = "verilator --binary --assert --timing -Wno-fatal -Wno-lint --Mdir obj overlap.sv"
+    done = subprocess.run(build.split(), cwd=tmp_path, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    ran = subprocess.run([tmp_path / "obj" / "Voverlap"], capture_output=True, text=True)
+    failures = [s for s in ran.stdout.splitlines() if s.split()[0] in ("range", "one", "two")]
+    assert failures == ["two 4"]
+
+
+@pytest.mark.parametrize(
+    ("left", "advice"),
+    [
+        ("a ##[1:2] b", "Write 2 assertions, with ##1 and ##2 in place of ##[1:2]."),
+        ("a ##[0:3] b ##1 a", "Write 4 assertions, with ##0 to ##3 in place of ##[0:3]."),
+        ("a ##[1:2] b ##[1:2] a", "Write one assertion for each combination of delays."),
+    ],
+)
+def test_a_range_on_the_left_side_is_refused_with_what_to_write(left, advice):
+    text = f"module m; a_x: assert property (@(posedge clk) {left} |-> c); endmodule"
+    with pytest.raises(UnsupportedSVA) as error:
+        lower(text, "m.sv")
+    message = str(error.value)
+    assert advice in message and "docs/MULTI_CYCLE_SVA.md" in message and "'a_x'" in message
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "a |-> ##[1:2] b ##1 c", "a[*2] |-> b", "a |-> b[->1]", "a |-> b[=1]",
+        "a |-> b throughout (##1 c)", "a |-> (##1 b) within (##2 c)",
+        "a |-> (##1 b) intersect (##1 c)", "a |-> s_eventually b", "a |-> ##[1:$] b",
+        "a |-> nexttime b", "a |-> b until c", "a |-> strong(##1 b)",
+        "first_match(a ##[1:2] b) |-> c", "a |-> (##1 b) and (##1 c)", "a |-> (##1 b) or (##1 c)",
+        "a ##[1:2] b |-> c",
+    ],
+)  # fmt: skip
+def test_the_forms_that_the_document_calls_refused_are(body):
+    with pytest.raises(UnsupportedSVA, match="'a_x'"):
+        lower(f"a_x: assert property (@(posedge clk) {body});")

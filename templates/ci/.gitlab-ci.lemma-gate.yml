@@ -1,0 +1,61 @@
+# lemma-gate for GitLab CI, on GitLab.com or on your own server.
+#
+# 1. Build the image once and push it to your registry. After that nothing here needs GitHub:
+#      docker build -t registry.example.com/eda/lemma-gate:0.6.0 \
+#        https://github.com/lemma-silicon/lemma-gate.git#v0.6.0
+# 2. Copy this file into your repository, and include it in .gitlab-ci.yml:
+#      include:
+#        - local: ci/.gitlab-ci.lemma-gate.yml
+# 3. Set LEMMA_GATE_IMAGE and LEMMA_GATE_CONFIG below, or as CI/CD variables.
+#
+# There are two jobs, because GitLab reads a SARIF report only if its job succeeds. The first job
+# runs the gate and succeeds if there is a verdict. The second one fails if the verdict is FAIL.
+#
+# "reports: junit" works in every tier. "reports: sarif" needs GitLab 19.2 or later and the tier
+# Ultimate. On other servers, remove that line: the file is still in lemma-dist/.
+
+variables:
+  LEMMA_GATE_IMAGE: registry.example.com/eda/lemma-gate:0.6.0
+  LEMMA_GATE_CONFIG: lemma.yaml
+  LEMMA_GATE_WORKERS: "2" # one for each 4 GB of memory of the runner
+
+lemma-gate:
+  stage: test
+  image:
+    name: $LEMMA_GATE_IMAGE
+    entrypoint: [""]
+  script:
+    - |
+      git config --global --add safe.directory "$CI_PROJECT_DIR"
+      code=0
+      lemma-gate check --config "$LEMMA_GATE_CONFIG" --out lemma-out \
+        --max-workers "$LEMMA_GATE_WORKERS" || code=$?
+      if [ "$code" -gt 1 ]; then exit "$code"; fi # 2: the gate could not run
+      lemma-gate report --attestation lemma-out/attestation.json --out lemma-dist/report.html
+      lemma-gate export --attestation lemma-out/attestation.json --config "$LEMMA_GATE_CONFIG" \
+        --out-dir lemma-dist
+      echo "$code" > lemma-dist/exit_code
+  artifacts:
+    when: always
+    expire_in: 90 days
+    paths:
+      - lemma-dist/
+      - lemma-out/attestation.json
+      - lemma-out/REPORT.md
+      - lemma-out/export/
+    reports:
+      junit: lemma-dist/junit.xml
+      sarif: lemma-dist/lemma-gate.sarif
+
+lemma-gate-verdict:
+  stage: test
+  needs: [lemma-gate]
+  image:
+    name: $LEMMA_GATE_IMAGE
+    entrypoint: [""]
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - |
+      sed -n 1,12p lemma-out/REPORT.md
+      exit "$(cat lemma-dist/exit_code)"

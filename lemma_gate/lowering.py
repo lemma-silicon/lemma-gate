@@ -41,6 +41,24 @@ _DIRECTIVES = {"assert", "assume", "cover", "restrict"}
 _DECLARATIONS = {"property", "sequence", "clocking"}
 
 
+def _range_on_the_left(label: str, left: list[sequence.Element]) -> str:
+    """What to write in place of ``a ##[m:n] b |-> c``, and why. For the user of the CLI."""
+    ranges = [e for e in left if e.low != e.high]
+    if len(ranges) == 1:
+        first, last = ranges[0].low, ranges[0].high
+        delays = " and ".join(f"##{k}" for k in ((first, last) if last - first == 1 else ()))
+        delays = delays or f"##{first} to ##{last}"
+        advice = f"{last - first + 1} assertions, with {delays} in place of ##[{first}:{last}]"
+    else:
+        advice = "one assertion for each combination of delays"
+    return (
+        f"'{label}' has a range on its left side, which the open-source engine cannot check. "
+        f"Write {advice}. Together they mean the same in IEEE 1800: the right side is due after "
+        "every match. Verilator misses matches that overlap, so there is no reference to test "
+        "the range against (docs/MULTI_CYCLE_SVA.md)"
+    )
+
+
 class UnsupportedSVA(ValueError):
     """The open-source engine cannot check this construct."""
 
@@ -136,9 +154,7 @@ def lower(source: str, path: str = "<sva>") -> Lowered:
             if not right or (implication is not None and not left):
                 raise fail(tokens[implication or body], f"'{label}' has an empty operand")
             if sequence.has_range(left):
-                raise fail(tokens[body], f"'{label}' has a range on its left side, which the "
-                                         "open-source engine cannot check; write one assertion "
-                                         "for each delay")  # fmt: skip
+                raise fail(tokens[body], _range_on_the_left(label, left))
             if sequence.has_range(right[:-1]):
                 raise fail(tokens[body], f"'{label}' has a range that is not the last delay, "
                                          "which the open-source engine cannot check")  # fmt: skip

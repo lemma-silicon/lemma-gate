@@ -19,9 +19,15 @@ from .tools import ToolError, run, slang_reader, without_build_host
 
 SCHEMA = "lemma-gate/attestation/v2"
 DIGEST = "attestation_sha256"
+TELEMETRY = "telemetry"  # what the run took on this host; no part of any digest
 WITNESSES, WITNESS_SCHEMA = "witnesses.json", "lemma-gate/witnesses/v1"
 # Written by the Dockerfile. It names the pinned inputs of the image.
 IMAGE_RECORD = Path("/etc/lemma-gate/image.json")
+
+TELEMETRY_NOTE = (
+    "measured on the host of this run and in no digest; peak_rss_mb is the largest single tool "
+    "process, and a solver time includes the preparation by Yosys and SBY"
+)
 
 LIMITS = [
     "BMC and mutant grading are bounded by formal.depth. A mutant that fails only later "
@@ -41,8 +47,8 @@ LIMITS = [
 
 
 def digest(attestation: dict) -> str:
-    """SHA-256 of the canonical JSON of an attestation, without its own digest."""
-    body = {k: v for k, v in attestation.items() if k != DIGEST}
+    """SHA-256 of the canonical JSON of an attestation, without its own digest and telemetry."""
+    body = {k: v for k, v in attestation.items() if k not in (DIGEST, TELEMETRY)}
     text = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -75,10 +81,15 @@ def as_version(attestation: dict, version: str) -> dict:
     """The attestation as an earlier or later lemma-gate with the same result writes it.
 
     For a comparison with a recorded attestation. Only the version of lemma-gate itself and
-    the digest over the file are replaced.
+    the digest over the file are replaced. The telemetry is left out: no two runs take the same.
     """
+    attestation = without_telemetry(attestation)
     body = {**attestation, "tools": {**attestation["tools"], "lemma-gate": version}}
     return {**body, DIGEST: digest(body)}
+
+
+def without_telemetry(attestation: dict) -> dict:
+    return {k: v for k, v in attestation.items() if k != TELEMETRY}
 
 
 def describe_source(config: Config, extra_sva: dict[str, str]) -> dict:
@@ -106,7 +117,13 @@ def _git_state(config: Config) -> tuple[str | None, bool | None]:
 
 
 def build(
-    config: Config, source: dict, versions: dict[str, str], stages: dict, exports: dict[str, str]
+    config: Config,
+    source: dict,
+    versions: dict[str, str],
+    stages: dict,
+    exports: dict[str, str],
+    scale: dict | None = None,
+    telemetry: dict | None = None,
 ) -> dict:
     failed = [name for name, stage in stages.items() if stage["status"] != "PASS"]
     assumptions = []
@@ -146,8 +163,38 @@ def build(
         attestation["agent"] = {**config.agent.record(), "witness_mode": config.witness_mode}
     if IMAGE_RECORD.is_file():
         attestation["container"] = json.loads(IMAGE_RECORD.read_text(encoding="utf-8"))
+    if scale:
+        attestation["design_scale"] = scale
+        attestation["limits"] = [*LIMITS, *_scaling_limits(config)]
+        attestation["settings"]["scaling"] = {
+            "coi_targets": list(config.mutation.coi_targets),
+            "sampling": config.mutation.sampling,
+            "max_mutants_per_split": config.mutation.max_mutants_per_split,
+            "cone_slicing": config.mutation.cone_slicing,
+        }
     attestation[DIGEST] = digest(attestation)
+    if telemetry:
+        attestation[TELEMETRY] = {**telemetry, "note": TELEMETRY_NOTE}
     return attestation
+
+
+def _scaling_limits(config: Config) -> list[str]:
+    limits = [
+        "The design size is in word-level Yosys cells. These are not gates, and a cell can be a "
+        "wide adder or multiplexer.",
+    ]
+    if config.mutation.coi_targets:
+        limits.append(
+            "Mutants outside the cone of influence of coi_targets were not made, and the others "
+            "were compared with the design at these outputs only. Nothing is claimed about the "
+            "other outputs."
+        )
+    if config.mutation.stratified:
+        limits.append(
+            "The kill rates come from a sample. The confidence interval covers the sampling "
+            "error for these mutation operators, and no other error."
+        )
+    return limits
 
 
 def _replay(config: Config, stages: dict) -> list[dict]:
@@ -217,6 +264,7 @@ def render(attestation: dict) -> str:
         *_table(("Stage", "Status", "Detail"), _stage_rows(stages)),
     ]
 
+    lines += _scale_and_cost(attestation)
     problems = _problems(stages)
     if problems:
         lines += ["", "## Findings", "", *(f"- {p}" for p in problems)]
@@ -298,6 +346,48 @@ def render(attestation: dict) -> str:
     )
     lines += ["", "## Limits", "", *(f"- {limit}" for limit in attestation["limits"]), ""]
     return "\n".join(lines)
+
+
+def _scale_and_cost(attestation: dict) -> list[str]:
+    """The size of the design, the sample and what the run took, or nothing without them."""
+    scale = attestation.get("design_scale")
+    if not scale:
+        return []
+    rows = [
+        ("Modules / instances", f"{scale['module_count']} / {scale['instance_count']}"),
+        ("Yosys cells (word-level, not gates)", scale["yosys_cell_count"]),
+        ("Flip-flop bits / memory bits", f"{scale['dff_count']} / {scale['memory_bits']}"),
+        ("Port bits", scale["port_bits"]),
+    ]
+    mutation = attestation["stages"]["mutation"]
+    if coi := mutation.get("coi"):
+        rows.append(
+            ("Cone of influence",
+             f"{coi['yosys_cells_in_cone']} of {coi['yosys_cells_total']} cells "
+             f"(-{coi['cell_reduction']:.1%}), {coi['mutants_in_cone']} of "
+             f"{coi['mutants_before']} mutants (-{coi['mutant_reduction']:.1%})")
+        )  # fmt: skip
+    if sampling := mutation.get("sampling"):
+        rows.append(
+            ("Stratified sample", f"{sampling['sampled_size']} graded, {sampling['examined']} "
+             f"examined, {sampling['population_size']} in the population")
+        )  # fmt: skip
+        for split in ("tuning", "held_out"):
+            for name, ci in mutation[split]["confidence_intervals"].items():
+                low, high = ci["wilson_ci_95_low"], ci["wilson_ci_95_high"]
+                rows.append(
+                    (f"{split.replace('_', '-').capitalize()} {name} kill rate, 95 % interval",
+                     f"{mutation[split][f'{name}_kill_rate']:.2%} [{low:.2%}, {high:.2%}]")
+                )  # fmt: skip
+    if cost := attestation.get(TELEMETRY):
+        median, high, most = cost["solver_p50_p95_max_s"]
+        rows += [
+            ("Peak memory of one tool process", f"{cost['peak_rss_mb']} MB"),
+            ("Solver job p50 / p95 / max", f"{median} / {high} / {most} s"),
+            ("Mutants graded per minute", cost["mutants_per_minute"]),
+            ("Wall time", f"{cost['wall_s']} s with {cost['workers']} worker(s)"),
+        ]
+    return ["", "## Design scale and telemetry", "", *_table(("What", "Value"), rows)]
 
 
 def _by_fault_class(mutation: dict) -> list[str]:

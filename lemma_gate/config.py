@@ -62,11 +62,32 @@ class Mutation:
     # The kinds of faults to make, see faults.py. The default is that of the releases
     # before v0.5.0, so an older config gives the mutants that it always gave.
     fault_classes: tuple[str, ...] = (OPERATOR,)
+    # The settings for a large design, see scaling.py. Each is off unless it is set.
+    # Outputs of the top module. Mutants are made only in logic that can reach one of them, and
+    # are compared with the design only there.
+    coi_targets: tuple[str, ...] = ()
+    # "equal" draws max_mutants, the same number for each fault class. "stratified" draws up to
+    # max_mutants_per_split for each split, in proportion to the size of the classes, and adds
+    # confidence intervals to both kill rates.
+    sampling: str = "equal"
+    max_mutants_per_split: int = 0
+    # Give each solver job only the logic that its question can see.
+    cone_slicing: bool = False
 
     @property
     def classified(self) -> bool:
         """True if there is more than operator mutants, and so a class to report for each."""
         return self.fault_classes != (OPERATOR,)
+
+    @property
+    def stratified(self) -> bool:
+        return self.sampling == "stratified"
+
+    @property
+    def scaled(self) -> bool:
+        """True if a setting for large designs is used. Then the attestation says how large the
+        design is and what the run took."""
+        return bool(self.coi_targets) or self.stratified or self.cone_slicing
 
 
 @dataclass(frozen=True)
@@ -103,6 +124,7 @@ EFFORTS = ("high", "xhigh", "max")
 # What an agent is shown of a surviving mutant: how the ports differ, and nothing else.
 WITNESS_MODES = ("port_miter_only",)
 BASES = ("effective", "raw")
+SAMPLINGS = ("equal", "stratified")
 
 
 @dataclass(frozen=True)
@@ -302,6 +324,16 @@ def _check_ranges(config: Config) -> None:
         raise ConfigError("'mutation.fault_classes' names a class twice")
     if m.threshold_basis not in BASES:
         raise ConfigError(f"'mutation.threshold_basis' must be one of: {', '.join(BASES)}")
+    if m.sampling not in SAMPLINGS:
+        raise ConfigError(f"'mutation.sampling' must be one of: {', '.join(SAMPLINGS)}")
+    if m.stratified and m.max_mutants_per_split < 1:
+        raise ConfigError("'mutation.sampling: stratified' needs 'mutation.max_mutants_per_split'")
+    if m.max_mutants_per_split and not m.stratified:
+        raise ConfigError("'mutation.max_mutants_per_split' needs 'mutation.sampling: stratified'")
+    if len(set(m.coi_targets)) != len(m.coi_targets):
+        raise ConfigError("'mutation.coi_targets' names an output twice")
+    if m.scaled and config.frontend != "slang":
+        raise ConfigError("the settings for a large design need 'frontend: slang'")
     if not m.equivalence and m.threshold_basis == "effective":
         raise ConfigError("'mutation.equivalence: false' needs 'mutation.threshold_basis: raw'")
     if not 0 < m.held_out_fraction < 1:

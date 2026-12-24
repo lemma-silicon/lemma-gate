@@ -40,8 +40,9 @@ def source_sha256() -> str:
     digest = hashlib.sha256()
     for package in (lemma_gate, lemma_agent):
         folder = Path(str(package.__file__)).parent
-        for path in sorted(folder.glob("*.py")):
-            digest.update(f"{package.__name__}/{path.name}\0".encode())
+        for path in sorted(folder.rglob("*.py")):
+            name = path.relative_to(folder).as_posix()
+            digest.update(f"{package.__name__}/{name}\0".encode())
             digest.update(hashlib.sha256(path.read_bytes()).digest())
     return digest.hexdigest()
 
@@ -56,6 +57,20 @@ def contract(
     if not secret:
         raise PreregistrationError(f"set {salt.SALT_VARIABLE}, so that the split is hidden")
     mutation = config.mutation
+    base = context.base_suite(config)
+    environment = [config.name(p) for p in config.sva if config.name(p) not in base]
+    scale = {}
+    if mutation.scaled:
+        commitments = dict(commitments)
+        scale = {
+            "design_scale": commitments.pop("design_scale"),
+            "scaling": {
+                "coi_targets": list(mutation.coi_targets),
+                "sampling": mutation.sampling,
+                "max_mutants_per_split": mutation.max_mutants_per_split,
+                "cone_slicing": mutation.cone_slicing,
+            },
+        }
     return {
         "schema": SCHEMA,
         "design": design,
@@ -63,7 +78,9 @@ def contract(
         "agent": config.agent.record(),
         "witness_mode": config.witness_mode,
         "port_only_sva": config.port_only_sva,
-        "base_suite": [config.name(p) for p in config.sva] or "EMPTY (0 assertions)",
+        "base_suite": list(base) or "EMPTY (0 assertions)",
+        **({"environment_without_assertions": environment} if environment else {}),
+        **scale,
         "threshold_basis": mutation.threshold_basis,
         "tuning_threshold": mutation.tuning_threshold,
         "held_out_threshold": mutation.held_out_threshold,

@@ -1,0 +1,68 @@
+// lemma-gate as a declarative Jenkins pipeline.
+//
+// Build the image once and push it to your registry. After that nothing here needs GitHub:
+//   docker build -t registry.example.com/eda/lemma-gate:0.6.0 \
+//     https://github.com/lemma-silicon/lemma-gate.git#v0.6.0
+//
+// Plugins: Pipeline, Docker Pipeline, JUnit, HTML Publisher.
+//
+// Jenkins shows a published HTML page without its styles and scripts, unless a Resource Root URL
+// is set (Manage Jenkins > System). The archived report.html is complete: download it and open it
+// in a browser. Do not weaken the content security policy of Jenkins for it.
+pipeline {
+    agent {
+        docker {
+            image 'registry.example.com/eda/lemma-gate:0.6.0'
+            args '--entrypoint='
+        }
+    }
+    parameters {
+        string(name: 'LEMMA_GATE_CONFIG', defaultValue: 'lemma.yaml', description: 'Path to lemma.yaml')
+        string(name: 'LEMMA_GATE_WORKERS', defaultValue: '2', description: 'Solvers at once, one for each 4 GB')
+    }
+    options {
+        timeout(time: 6, unit: 'HOURS')
+        disableConcurrentBuilds()
+    }
+    environment {
+        HOME = "${env.WORKSPACE}" // the user of the agent has no home in the image
+    }
+    stages {
+        stage('lemma-gate') {
+            steps {
+                sh '''
+                    git config --global --add safe.directory "$WORKSPACE"
+                    rm -rf lemma-dist
+                    code=0
+                    lemma-gate check --config "$LEMMA_GATE_CONFIG" --out lemma-out \
+                        --max-workers "$LEMMA_GATE_WORKERS" || code=$?
+                    if [ "$code" -gt 1 ]; then exit "$code"; fi # 2: the gate could not run
+                    lemma-gate report --attestation lemma-out/attestation.json \
+                        --out lemma-dist/report.html
+                    lemma-gate export --attestation lemma-out/attestation.json \
+                        --config "$LEMMA_GATE_CONFIG" --out-dir lemma-dist
+                    echo "$code" > lemma-dist/exit_code
+                '''
+            }
+        }
+        stage('verdict') {
+            steps {
+                sh '''
+                    sed -n 1,12p lemma-out/REPORT.md
+                    exit "$(cat lemma-dist/exit_code)"
+                '''
+            }
+        }
+    }
+    post {
+        always {
+            junit testResults: 'lemma-dist/junit.xml', allowEmptyResults: true
+            archiveArtifacts artifacts: 'lemma-dist/**, lemma-out/attestation.json, lemma-out/REPORT.md, lemma-out/export/**',
+                allowEmptyArchive: true, fingerprint: true
+            publishHTML target: [reportName: 'lemma-gate', reportDir: 'lemma-dist', reportFiles: 'report.html',
+                keepAll: true, alwaysLinkToLastBuild: true, allowMissing: true]
+            // With the Warnings plugin, the survivors are shown at their lines:
+            // recordIssues tools: [sarif(pattern: 'lemma-dist/lemma-gate.sarif')]
+        }
+    }
+}

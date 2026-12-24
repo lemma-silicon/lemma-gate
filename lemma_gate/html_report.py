@@ -28,7 +28,7 @@ from pathlib import Path
 
 from . import __version__, equivalence
 from .classes import ACCESS_GUARD, CLASSES, LOCK_BYPASS, OPERATOR, RESET_LEAK, TEMPORAL
-from .report import DIGEST, SCHEMA, WITNESSES, as_version, cross_host_digest, digest
+from .report import DIGEST, SCHEMA, TELEMETRY, WITNESSES, as_version, cross_host_digest, digest
 from .salt import guard
 
 X64, BUGS = "attestation_x64_linux.json", "bug_hunt.json"
@@ -166,8 +166,14 @@ def _belongs(grade: dict, attestation: dict, folder: Path) -> None:
 
 
 def _trace(shown: dict, group: str, title: str, note: str, name: str, other: str) -> Trace:
+    length = shown["differs_in_cycle"] - shown["first_cycle"] + 1
+
     def split(table: dict[str, str]) -> dict[str, list[str]]:
-        return {signal: values.split() for signal, values in table.items()}
+        # "=v" is how a prompt about a large design writes a value that never changes.
+        return {
+            signal: [values[1:]] * length if values.startswith("=") else values.split()
+            for signal, values in table.items()
+        }
 
     tables = [split(shown[k]) for k in ("inputs", "golden_outputs", "mutant_outputs")]
     if len({len(values) for table in tables for values in table.values()}) != 1:
@@ -746,6 +752,101 @@ def _hunt(found: Material) -> str:
     )  # fmt: skip
 
 
+# ---------------------------------------------------------------- Scale and telemetry
+
+
+def _scale(attestation: dict) -> str:
+    """How large the design is, what was sampled and what the run took. Empty without them."""
+    scale = attestation.get("design_scale")
+    if not scale:
+        return ""
+    mutation = attestation["stages"]["mutation"]
+    tiles = [
+        ("Modules", f"{scale['module_count']:,}", f"{scale['instance_count']:,} instances"),
+        ("Yosys cells", f"{scale['yosys_cell_count']:,}", "word-level, not gates"),
+        ("Flip-flop bits", f"{scale['dff_count']:,}", f"and {scale['memory_bits']:,} memory bits"),
+        ("Port bits", f"{scale['port_bits']:,}", "inputs and outputs"),
+    ]
+    if coi := mutation.get("coi"):
+        tiles.append(
+            ("Cone of influence", f"\N{MINUS SIGN}{coi['cell_reduction']:.1%} cells",
+             f"{coi['mutants_in_cone']:,} of {coi['mutants_before']:,} mutants left")
+        )  # fmt: skip
+    if sample := mutation.get("sampling"):
+        tiles.append(
+            ("Mutants graded", f"{sample['sampled_size']:,}",
+             f"stratified sample of {sample['population_size']:,}")
+        )  # fmt: skip
+    cost = attestation.get(TELEMETRY)
+    if cost:
+        median, high, most = cost["solver_p50_p95_max_s"]
+        tiles += [
+            ("Peak memory", f"{cost['peak_rss_mb']:,.0f} MB", "largest single tool process"),
+            ("Solver job, p50 / p95", f"{median:g} / {high:g} s",
+             f"longest {most:g} s, {cost['solver_jobs']:,} jobs"),
+            ("Mutants per minute", f"{cost['mutants_per_minute']:g}",
+             f"{cost['workers']} workers, {cost['wall_s'] / 60:.0f} min in total"),
+        ]  # fmt: skip
+    cells = "".join(
+        f"<div><dt>{_e(name)}</dt><dd>{_e(value)}<small>{_e(note)}</small></dd></div>"
+        for name, value, note in tiles
+    )
+    host = (
+        " Memory and times are from the host that wrote this attestation. They are in no digest."
+        if cost
+        else ""
+    )
+    return (
+        '<section id="scale"><h2>Design scale and telemetry</h2>'
+        f"<p>The size of the design after elaboration, without the assertions.{host}</p>"
+        f'<dl class="tiles">{cells}</dl>{_intervals(mutation)}</section>'
+    )
+
+
+def _intervals(mutation: dict) -> str:
+    """The kill rates with their confidence intervals, one line for each."""
+    rows = [
+        (f"{title}, {name}", name, _effective(score) if name == "effective" else _raw(score),
+         score["confidence_intervals"][name], score["threshold"])
+        for split, title in reversed(SPLITS)
+        for score in [mutation.get(split, {})] if score.get("confidence_intervals")
+        for name in ("effective", "raw")
+    ]  # fmt: skip
+    if not rows:
+        return ""
+    left, plot, wide, high = 210, 480, 900, 34
+    floor = len(rows) * high + 8
+
+    def x(rate: float) -> float:
+        return left + rate * plot
+
+    parts = [
+        f'<path class="c-grid" d="M{x(k / 4):g} 4V{floor}"/>'
+        f'<text class="c-label" x="{x(k / 4):g}" y="{floor + 18}">{k * 25}%</text>'
+        for k in range(5)
+    ]
+    basis = mutation["threshold_basis"]
+    for number, (label, name, rate, ci, threshold) in enumerate(rows):
+        y, low, top = number * high + 22, ci["wilson_ci_95_low"], ci["wilson_ci_95_high"]
+        if name == basis:
+            parts.append(f'<path class="c-limit" d="M{x(threshold):g} {y - 13}V{y + 13}"/>')
+        parts.append(
+            f'<text x="0" y="{y + 4}">{_e(label)}</text>'
+            f'<path class="c-line c-{name}" d="M{x(low):g} {y}H{x(top):g}M{x(low):g} {y - 6}v12'
+            f'M{x(top):g} {y - 6}v12"/><circle class="c-dot c-{name}" cx="{x(rate):g}" cy="{y}" '
+            f'r="6"/><text class="c-end" x="{left + plot + 24}" y="{y + 4}">{_rate(rate)} '
+            f"[{_rate(low)}, {_rate(top)}]</text>"
+        )
+    return (
+        "<h3>Kill rates with 95% Wilson intervals</h3><p>The mutants are a sample. The line shows "
+        "where the rate of all gradable mutants plausibly lies. The dashed mark is the threshold, "
+        "which is compared with the measured rate.</p>"
+        f'<div class="chart"><svg id="intervals" role="img" width="{wide}" height="{floor + 26}" '
+        f'viewBox="0 0 {wide} {floor + 26}" aria-label="Kill rates with confidence intervals">'
+        f"{''.join(parts)}</svg></div>"
+    )
+
+
 def _limits(found: Material) -> str:
     stages = [(name.replace("_", " "), stage["status"], "; ".join(stage.get("reasons", [])))
               for name, stage in found.attestation["stages"].items()]  # fmt: skip
@@ -784,6 +885,7 @@ def render(found: Material) -> str:
 <button type="button" id="theme" class="needs-js">Theme</button></header>
 <main>
 {_banner(found)}
+{_scale(found.attestation)}
 {_hunt(found)}
 {_viewer(found)}
 {_convergence(found)}

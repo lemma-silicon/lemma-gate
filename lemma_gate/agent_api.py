@@ -28,7 +28,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-from . import equivalence, formal, lint, pipeline, portability, ports, report, witness
+from . import equivalence, formal, lint, pipeline, portability, ports, report, scaling, witness
 from .config import Config, load
 from .lexer import LexError, tokenize
 from .lowering import UnsupportedSVA, lower
@@ -153,6 +153,10 @@ class AgentSession:
         self._golden: dict | None = None
         self._tuning: dict | None = None
         self._sealed = False
+        self._given = bool(self._workspace.expected_assertions)
+        self._scale = None
+        if self._config.mutation.scaled:
+            self._scale = scaling.describe(self._config, self._workspace.path / "src")
 
     def handle(self, message: dict) -> dict:
         """Dispatch ``{"method": name, "params": {...}}``."""
@@ -172,7 +176,7 @@ class AgentSession:
 
         Without assertions no mutant is killed. This also sorts out the equivalent ones.
         """
-        if self._config.sva:
+        if self._given:
             return None
         graded = pipeline.grade_nothing(self._prover, self._bank.tuning, self._jobs)
         return self._score(graded, self._config.mutation.tuning_threshold)
@@ -183,6 +187,11 @@ class AgentSession:
         sizes = {"tuning": len(self._bank.tuning), "held_out": len(self._bank.held_out)}
         if self._config.mutation.classified:
             sizes["by_fault_class"] = self._bank.sizes()
+        if self._scale:
+            sizes["design_scale"] = self._scale
+        sizes |= {
+            k: v for k, v in (("sampling", self._bank.sampling), ("coi", self._bank.coi)) if v
+        }
         return {**self._bank.commitments, **sizes}
 
     @property

@@ -1,12 +1,14 @@
-"""Command line: ``lemma-gate check --config lemma.yaml`` and ``lemma-gate report``."""
+"""Command line: ``lemma-gate check``, ``lemma-gate report`` and ``lemma-gate export``."""
 
 from __future__ import annotations
 
 import argparse
+import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
-from . import __version__, pipeline
+from . import __version__, interop, pipeline
 from .config import ConfigError, load
 from .html_report import ReportError, write
 from .lexer import LexError
@@ -37,9 +39,21 @@ def main(argv: list[str] | None = None) -> int:
     page.add_argument("--attestation", type=Path, default=Path("attestation.json"),
                       help="the files beside it, such as evidence.json, are read too")  # fmt: skip
     page.add_argument("--out", type=Path, default=Path("report.html"))
+    bridge = commands.add_parser("export", help="write an attestation in the format of other tools")
+    bridge.add_argument("--attestation", type=Path, default=Path("attestation.json"))
+    formats = ",".join(interop.FORMATS)
+    bridge.add_argument("--format", default=formats, help="a list; default: %(default)s")
+    bridge.add_argument("--out-dir", type=Path, default=Path("dist"))
+    bridge.add_argument("--config", type=Path, help="lemma.yaml, if it is not near the attestation")
+    bridge.add_argument(
+        "--source-root",
+        help="path from the root of the repository to the inputs; default: seen from here",
+    )
     args = parser.parse_args(argv)
     if args.command == "report":
         return _report(args.attestation, args.out)
+    if args.command == "export":
+        return _export(args)
     if args.jobs < 1:
         parser.error("--jobs must be at least 1")
 
@@ -59,6 +73,29 @@ def main(argv: list[str] | None = None) -> int:
     if attestation["failed_stages"]:
         print(f"failed: {', '.join(attestation['failed_stages'])}")
     return EXIT_PASS if attestation["verdict"] == "PASS" else EXIT_FAIL
+
+
+def _export(args: argparse.Namespace) -> int:
+    """0 = the files were written. 1 = they were, but a front end does not accept the kit."""
+    formats = [name for name in args.format.split(",") if name]
+    try:
+        evidence = interop.Evidence.read(args.attestation, args.config, args.source_root or "")
+        if args.source_root is None and evidence.root and evidence.root.is_relative_to(Path.cwd()):
+            prefix = evidence.root.relative_to(Path.cwd()).as_posix()
+            evidence = replace(evidence, prefix="" if prefix == "." else prefix)
+        written = interop.export(evidence, formats, args.out_dir)
+    except (interop.InteropError, ConfigError) as error:
+        print(f"lemma-gate: error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    for path in written:
+        print(path)
+    for path in written:
+        if path.name == "MANIFEST.json":
+            manifest = json.loads(path.read_text(encoding="utf-8"))
+            print(f"commercial kit: {manifest['status']}")
+            if any(p["status"] == "FAIL" for p in manifest["parsers"].values()):
+                return EXIT_FAIL
+    return EXIT_PASS
 
 
 def _report(attestation: Path, out: Path) -> int:

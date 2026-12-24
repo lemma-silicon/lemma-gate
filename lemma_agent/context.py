@@ -13,6 +13,7 @@ from pathlib import Path
 
 from lemma_gate import ports
 from lemma_gate.config import Config
+from lemma_gate.lowering import lower
 from lemma_gate.witness import logic_lines
 
 
@@ -48,12 +49,23 @@ def build(config: Config, specs: list[Path], interfaces: list[Path]) -> Context:
     if config.parameters:
         values = "\n".join(f"{k} = {v}" for k, v in sorted(config.parameters.items()))
         shown.append(("parameter values of this configuration", values))
+    given = "given environment and base checker" if base_suite(config) else "given environment"
     for path in config.sva:
-        shown.append(
-            (f"given environment and base checker: {names[path]}", path.read_text(encoding="utf-8"))
-        )
+        shown.append((f"{given}: {names[path]}", path.read_text(encoding="utf-8")))
     text = "\n\n".join(f"===== {name} =====\n{body.strip()}" for name, body in shown)
     return Context(text, {name: hashlib.sha256(body.encode()).hexdigest() for name, body in shown})
+
+
+def base_suite(config: Config) -> dict[str, int]:
+    """{SVA file of the config: number of its assertions}, without files that hold none.
+
+    A file with assumptions only is the environment of the design. It checks nothing.
+    """
+    counts = {
+        config.name(p): len(lower(p.read_text(encoding="utf-8"), p.name).assertions)
+        for p in config.sva
+    }
+    return {name: count for name, count in counts.items() if count}
 
 
 def short_names(paths: list[Path]) -> dict[Path, str]:

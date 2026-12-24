@@ -24,12 +24,24 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: lemma-silicon/lemma-gate@v0.5.0
+      - uses: lemma-silicon/lemma-gate@v0.6.0
         with:
           config: lemma.yaml
 ```
 
 The report is added to the job summary. The image holds pinned versions of all tools. GitHub builds it at the start of each job, which includes a download of about 700 MB.
+
+## GitLab, Jenkins, and machines without a network
+
+Nothing in lemma-gate needs GitHub at run time. Build the image once, push it to your own registry, and copy a template from [`templates/ci`](templates/ci):
+
+| Template | What it does |
+| --- | --- |
+| [`.gitlab-ci.lemma-gate.yml`](templates/ci/.gitlab-ci.lemma-gate.yml) | runs the gate, uploads SARIF, JUnit and `report.html`, and fails the pipeline in a second job if the verdict is FAIL |
+| [`Jenkinsfile.lemma-gate`](templates/ci/Jenkinsfile.lemma-gate) | a declarative pipeline that publishes JUnit and archives the HTML report |
+| [`run_airgapped.sh`](templates/ci/run_airgapped.sh) | packs the image into one file with its SHA-256, and runs it elsewhere with no network, a read-only file system and no capabilities |
+
+[docs/COMMERCIAL_BRIDGE.md](docs/COMMERCIAL_BRIDGE.md) says how each of them was tested, and where it was not.
 
 ## What the gate checks
 
@@ -51,8 +63,9 @@ Each SVA file gets an unbounded proof of its own. If a proof does not end within
 
 ### Reproducibility
 
-The same inputs and tools give the same `attestation.json`, byte for byte. Between platforms two
-things can differ. Yosys names the compiler that built it. And if a mutant breaks several assertions
+The same inputs and tools give the same `attestation.json`, byte for byte. Only with the settings
+for large designs does it also have a field `telemetry`, with memory and times, which is in no
+digest and never the same twice. Between platforms two things can differ. Yosys names the compiler that built it. And if a mutant breaks several assertions
 in the same cycle, the solver can show a counterexample to another one of them (`killed_by`). The
 report therefore also gives a cross-host SHA-256, which leaves out these two and the container
 record. Tool releases, source commits, inputs, settings, and the outcome of every property and
@@ -98,6 +111,10 @@ mutation:
   threshold_basis: effective          # or raw: count proven equivalent mutants as gaps
   targets: []                         # RTL files to mutate; empty means all of them
   fault_classes: [operator]           # more classes: see "Fault classes"
+  coi_targets: []                     # these four are for large designs, see "Large designs"
+  sampling: equal                     # or stratified
+  max_mutants_per_split: 0            # with stratified sampling, in place of max_mutants
+  cone_slicing: false
 ```
 
 `--max-workers` (or `--jobs`) limits how many solvers run at once. The default is one for each core
@@ -144,7 +161,9 @@ a_data:  assert property (@(posedge clk) disable iff (!rst_n) done |-> q == $pas
 
 Yosys cannot read an implication or a sequence, so lemma-gate rewrites it for the engine: to a boolean property, and for delays to a shift register that follows each attempt. Your file is not changed, and the export holds it as you wrote it. The test suite compares each of these forms with Verilator's own implementation on random stimulus, over 50,000 cycles for each property, with resets in the middle of an attempt, overlapping attempts, and attempts that are never triggered.
 
-Everything else stops the gate with an error and is never skipped: repetition (`[*n]`), `throughout`, liveness operators, named properties, unbounded delays, and a range on the left side. For such a range, write one assertion for each delay. On that form, Verilator 5.055 did not give the results that we read from IEEE 1800, so there was no reference to compare the rewrite with.
+Everything else stops the gate with an error and is never skipped: repetition (`[*n]`), `throughout`, liveness operators, named properties, unbounded delays, and a range on the left side.
+
+For `a ##[1:2] b |-> c`, write one assertion for each delay. IEEE 1800 asks for `c` after every match, and Verilator 5.055 misses matches that overlap, so there is no reference to compare a rewrite with. [docs/MULTI_CYCLE_SVA.md](docs/MULTI_CYCLE_SVA.md) shows this with a trace of four cycles, which a test repeats.
 
 ## Mutation grading
 
@@ -195,7 +214,42 @@ A proof rests on three assumptions, which the attestation lists: your own `assum
 
 `SURVIVED_REAL` is not always a missing check. The outputs may differ only where they have no meaning, such as data while `valid` is low. These mutants stay in both rates.
 
-## Hand-over to a commercial tool
+### Large designs
+
+Four settings keep the work bounded when a design has too many mutants to grade them all. They need `frontend: slang`.
+
+```yaml
+mutation:
+  coi_targets: [tl_o, alert_o]        # only logic that can reach these outputs
+  sampling: stratified
+  max_mutants_per_split: 60           # for each of the two sets
+  cone_slicing: true
+```
+
+- **`coi_targets`** makes mutants only in the structural backward cone of influence of these outputs, as Yosys finds it, and compares mutants with the design only there. Nothing is claimed about other outputs. How much this saves depends on the design: a block with separate paths loses most of its mutants, a crossbar almost none.
+- **`sampling: stratified`** draws a sample of the mutants in which each fault class has its share. The order depends on the seed only, so a larger sample contains the smaller one. Both kill rates then get a **95 % Wilson score interval**. The threshold is still compared with the measured rate, not with the interval.
+- **`cone_slicing`** gives each solver job only the logic that its question can see. An equivalent mutant is often shown by one induction step over matching registers, as a logic equivalence checker does it, and not by a proof over all cycles.
+
+The attestation then also has `design_scale`: modules, instances, word-level Yosys cells, wires, flip-flop bits. These cells are not gates. And it has `telemetry`: the largest memory of one tool process, the p50, p95 and longest solver time, and mutants per minute. Telemetry is measured, so it is never the same twice. It stands in `attestation.json` outside every digest.
+
+We have not tried designs of a million gates, and make no claim about them. Grade such a chip block by block.
+
+## Hand-over to other tools
+
+```sh
+lemma-gate export --attestation lemma-out/attestation.json --out-dir dist/
+```
+
+| Format | Output |
+| --- | --- |
+| `sarif` | `lemma-gate.sarif`, SARIF 2.1.0: why the gate failed, and each surviving mutant at its line, marked as a verification gap and not as a defect |
+| `junit` | `junit.xml`: one test case for each assertion, cover and fault class |
+| `ucis` | `ucis_bridge.xml` and `.json`: assertions and mutants in the hierarchy of the coverage standard UCIS 1.0 |
+| `commercial-kit` | `commercial_kit/`: scripts to check the generated SVA in VCS, Xcelium, Questa Formal and JasperGold on your own machine |
+
+`--format sarif,junit` selects some of them. The kit is **ready for client-hosted verification; statically dual-parser verified**: slang in its strict IEEE 1800-2017 mode and Verilator both accept the RTL with the SVA. We have not run a commercial tool. [docs/COMMERCIAL_BRIDGE.md](docs/COMMERCIAL_BRIDGE.md) has the details.
+
+### Start scripts of each run
 
 Every run writes `export/`: `bind_sva.sv` with your SVA as you wrote it, and the start scripts `jasper_import.tcl` and `questa_formal_import.tcl`. The SVA is checked as source text. **Neither the SVA nor the scripts were run in a commercial tool.** Expect to adapt the commands to your version.
 

@@ -1,0 +1,303 @@
+"""What makes a larger design affordable, and how large it is.
+
+Three things, each off unless the config asks for it:
+
+- ``coi_targets`` names outputs of the top module. Yosys marks everything that can reach one of
+  them, backwards through logic, registers and memories. Mutants are made only there, and a
+  mutant is compared with the design only at these outputs.
+- ``sampling: stratified`` grades a sample of the mutants. Its size does not depend on the size
+  of the design, and a confidence interval says what it shows about the rest.
+- ``cone_slicing`` cuts everything out of a mutant job that no assertion can see.
+
+``describe`` counts the design as Yosys elaborates it. A cell is a word-level cell, such as one
+32-bit adder or one 109-bit multiplexer. It is not a logic gate, and the counts must not be
+quoted as gates.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+from bisect import bisect_right
+from collections import Counter, defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass
+from fractions import Fraction
+from pathlib import Path
+
+from . import ports
+from .config import Config, ConfigError
+from .merge import union
+from .mutate import Mutant, rank
+from .tools import ToolError, read_slang, run
+
+Z95 = 1.959963984540054  # the 97.5 % quantile of the standard normal distribution
+CONE = "lemma_cone"
+LIVE = "lemma_live"
+_FLIP_FLOP = re.compile(r"\$(a|s|al)?dff\w*|\$dffsre?|\$ff|\$dlatch\w*")
+_RANGE = re.compile(r"(?P<file>[^|]+?):(\d+)\.(\d+)-(\d+)\.(\d+)")
+SAMPLING_METHOD = (
+    "proportional stratified by fault class, without replacement; edits that do not elaborate, "
+    "change nothing or repeat another one are passed over"
+)
+INTERVAL_METHOD = (
+    "Wilson score interval, 95 %, two-sided, for the mutants of the split that can be graded"
+)
+
+
+# ------------------------------------------------------------- Confidence intervals
+
+
+def wilson(killed: int, total: int, z: float = Z95) -> tuple[float, float]:
+    """The Wilson score interval of a proportion, without continuity correction.
+
+    It is the set of all rates p for which the observed rate is at most z standard errors from
+    p, with the standard error taken at p. Unlike the usual textbook interval it stays inside
+    [0, 1] and has a width above 0 at 0 % and 100 %.
+    """
+    if total <= 0:
+        return 0.0, 1.0
+    if not 0 <= killed <= total:
+        raise ValueError(f"{killed} of {total} is not a proportion")
+    rate, square = killed / total, z * z
+    middle = rate + square / (2 * total)
+    half = z * math.sqrt(rate * (1 - rate) / total + square / (4 * total * total))
+    scale = 1 + square / total
+    low = 0.0 if killed == 0 else (middle - half) / scale
+    high = 1.0 if killed == total else (middle + half) / scale
+    return low, high
+
+
+def intervals(score: dict) -> dict[str, dict[str, float]]:
+    """The intervals of both kill rates of one split."""
+    left = score["total"] - score["proven_equivalent"]
+    found = {}
+    for name, total in (("raw", score["total"]), ("effective", left)):
+        low, high = wilson(score["killed"], total)
+        found[name] = {"wilson_ci_95_low": round(low, 6), "wilson_ci_95_high": round(high, 6)}
+    return found
+
+
+# ------------------------------------------------------------------------- Sampling
+
+
+def stratified_order(mutants: Iterable[Mutant], seed: int, salt: str) -> list[Mutant]:
+    """All mutants, in an order of which every beginning is a proportional stratified sample.
+
+    Inside a fault class the order is that of a keyed hash. The k-th of the n mutants of a class
+    gets the place (k + 1/2) / n, and the classes are merged by place. So whoever takes the first
+    m takes the same share of each class, give or take one mutant, and each mutant of a class
+    has the same chance to be among them.
+    """
+    groups: dict[str, list[Mutant]] = defaultdict(list)
+    for mutant in sorted(mutants, key=lambda m: rank(m, seed, salt)):
+        groups[mutant.fault_class].append(mutant)
+    placed = [
+        ((k + 0.5) / len(group), name, k, mutant)
+        for name, group in groups.items()
+        for k, mutant in enumerate(group)
+    ]
+    return [mutant for *_, mutant in sorted(placed, key=lambda p: p[:3])]
+
+
+def sample_size(per_split: int, held_out_fraction: float) -> int:
+    """The largest sample of which no split gets more than ``per_split`` mutants."""
+    share = Fraction(str(held_out_fraction))
+    return math.floor(per_split / max(share, 1 - share))
+
+
+def describe_sample(population: list[Mutant], parts: tuple[list[Mutant], ...]) -> dict:
+    """What was drawn from what. ``parts`` is the result of ``formal.draw``."""
+    valid = parts[0]
+    examined = sum(map(len, parts))
+    rest = len(population) - examined
+    return {
+        "method": SAMPLING_METHOD,
+        "interval_method": INTERVAL_METHOD,
+        "population_size": len(population),
+        "population_by_class": _by_class(population),
+        "examined": examined,
+        "sampled_size": len(valid),
+        "sampled_by_class": _by_class(valid),
+        # How many of the population could be graded. Exact if all of it was examined.
+        "gradable_estimate": len(valid) + (round(rest * len(valid) / examined) if rest else 0),
+    }
+
+
+def _by_class(mutants: list[Mutant]) -> dict[str, int]:
+    return dict(sorted(Counter(m.fault_class for m in mutants).items()))
+
+
+# --------------------------------------------------------------- Cone of influence
+
+
+@dataclass(frozen=True)
+class Region:
+    """A piece of a source file: (line, column) of its start and of its end."""
+
+    start: tuple[int, int]
+    end: tuple[int, int]
+
+
+@dataclass(frozen=True)
+class Cone:
+    """What can influence the targets, and what cannot."""
+
+    targets: tuple[str, ...]
+    cells: int
+    cells_total: int
+    inside: dict[str, list[Region]]
+    outside: dict[str, list[Region]]
+
+    def record(self, before: int, after: int) -> dict:
+        return {
+            "targets": list(self.targets),
+            "yosys_cells_total": self.cells_total,
+            "yosys_cells_in_cone": self.cells,
+            "cell_reduction": round(1 - self.cells / self.cells_total, 4)
+            if self.cells_total
+            else 0.0,
+            "mutants_before": before,
+            "mutants_in_cone": after,
+            "mutant_reduction": round(1 - after / before, 4) if before else 0.0,
+        }
+
+
+def check_targets(config: Config) -> None:
+    """Refuse a target that is no port, before any work is done."""
+    if targets := config.mutation.coi_targets:
+        source = ports.top_source(config).read_text(encoding="utf-8")
+        known = ports.port_names(source, config.top)
+        if unknown := [t for t in targets if t not in known]:
+            raise ConfigError(f"'mutation.coi_targets': {unknown[0]} is not a port of {config.top}")
+
+
+def cone(config: Config, source: Path) -> Cone:
+    """The backward cone of ``mutation.coi_targets``, found by Yosys. ``source`` is staged RTL.
+
+    The cone is taken before any optimization, and through whole words: if one bit of a signal
+    can reach a target, all of it counts. Both make the cone larger than it has to be, never
+    smaller. It is compared with the logic that can reach any output. What reaches none is left
+    over from the front end, and counting it would make the reduction look better than it is.
+    """
+    targets = config.mutation.coi_targets
+    module = _flat(config, source, [
+        "proc", "flatten", "memory_collect",
+        f"select -set {CONE} {union(f'{config.top}/w:{t}' for t in targets)} %ci*",
+        f"select -set {LIVE} {config.top}/o:* %ci*",
+        f"setattr -set {CONE} 1 @{CONE}", f"setattr -set {LIVE} 1 @{LIVE}", "select -clear",
+    ])  # fmt: skip
+    outputs = {n for n, p in module["ports"].items() if p["direction"] == "output"}
+    unknown = [t for t in targets if t not in outputs]
+    if unknown:
+        raise ConfigError(f"'mutation.coi_targets': {unknown[0]} is not an output of {config.top}")
+    inside: dict[str, list[Region]] = defaultdict(list)
+    outside: dict[str, list[Region]] = defaultdict(list)
+    count, total = 0, 0
+    for cell in _cells(module):
+        marked = CONE in cell["attributes"]
+        count, total = count + marked, total + (LIVE in cell["attributes"])
+        for match in _RANGE.finditer(cell["attributes"].get("src", "")):
+            line, column, last, end = (int(match[k]) for k in range(2, 6))
+            (inside if marked else outside)[match["file"]].append(
+                Region((line, column), (last, end))
+            )
+    return Cone(targets, count, total, dict(inside), dict(outside))
+
+
+def prune(mutants: Iterable[Mutant], found: Cone, sources: dict[str, str]) -> list[Mutant]:
+    """Leave out each mutant that changes only logic which cannot reach a target.
+
+    An edit is left out if it lies inside logic that is not in the cone, and touches none that
+    is. An edit that Yosys cannot place, for example in a constant that it has folded, is kept.
+    So the doubtful ones cost time and do not distort the result.
+    """
+    kept = []
+    starts = {name: _line_starts(text) for name, text in sources.items()}
+    for mutant in mutants:
+        lines = starts[mutant.file]
+        edit = Region(_place(lines, mutant.start), _place(lines, mutant.end))
+        touches = any(
+            r.start < edit.end and edit.start < r.end for r in found.inside.get(mutant.file, [])
+        )
+        within = any(
+            r.start <= edit.start and edit.end <= r.end for r in found.outside.get(mutant.file, [])
+        )
+        if touches or not within:
+            kept.append(mutant)
+    return kept
+
+
+def _line_starts(text: str) -> list[int]:
+    return [0, *(m.end() for m in re.finditer("\n", text))]
+
+
+def _place(starts: list[int], offset: int) -> tuple[int, int]:
+    """(line, column) of a position, both from 1. slang counts in the same way."""
+    line = bisect_right(starts, offset)
+    return line, offset - starts[line - 1] + 1
+
+
+# ----------------------------------------------------------------------------- Size
+
+
+def describe(config: Config, source: Path) -> dict:
+    """The size of the design without checkers, as Yosys sees it after elaboration."""
+    tree = _read(config, source, ["hierarchy -top " + config.top], "--keep-hierarchy")
+    instances: list[str] = []
+    waiting = [config.top]
+    while waiting:
+        name = waiting.pop()
+        instances.append(name)
+        waiting += [
+            c["type"] for c in tree[name]["cells"].values()
+            if c["type"] in tree and not c["type"].startswith("$")
+        ]  # fmt: skip
+    module = _flat(config, source, [f"prep -flatten -top {config.top}"])
+    cells = _cells(module)
+    return {
+        "module_count": len({_source_name(n) for n in instances}),
+        "instance_count": len(instances),
+        "yosys_cell_count": len(cells),
+        "wire_count": len(module["netnames"]),
+        "dff_count": sum(
+            len(c["connections"]["Q"]) for c in cells if _FLIP_FLOP.fullmatch(c["type"])
+        ),
+        "memory_bits": sum(
+            int(c["parameters"]["SIZE"], 2) * int(c["parameters"]["WIDTH"], 2)
+            for c in cells
+            if c["type"].startswith("$mem")
+        ),
+        "port_bits": sum(len(p["bits"]) for p in module["ports"].values()),
+        "unit": "word-level Yosys cells after prep -flatten, not gates; dff_count in bits",
+    }
+
+
+def _source_name(name: str) -> str:
+    """The name in the source of a module that slang elaborated for one instance."""
+    return name.removeprefix("\\").split("$", 1)[0]
+
+
+def _cells(module: dict) -> list[dict]:
+    """The cells that do something. The front end leaves markers of scopes and plain buffers."""
+    idle = ("$scopeinfo", "$buf")
+    return [c for c in module["cells"].values() if c["type"] not in idle]
+
+
+def _flat(config: Config, source: Path, steps: list[str]) -> dict:
+    return _read(config, source, steps)[config.top]
+
+
+def _read(config: Config, source: Path, steps: list[str], *options: str) -> dict:
+    """The modules of the staged design in ``source`` as Yosys JSON, after ``steps``."""
+    target = source.parent / "scale.json"
+    names = [config.name(p) for p in config.rtl]
+    words = [*read_slang(), *options, "--top", config.top, *ports.arguments(config), *names]
+    script = "; ".join([" ".join(words), *steps, f"write_json ../{target.name}"])
+    code, output = run(["yosys", "-q", "-p", script], source, timeout=config.formal.timeout)
+    if code != 0:
+        raise ToolError(f"Yosys cannot size the design: {output.strip()[-300:]}")
+    modules = json.loads(target.read_text(encoding="utf-8"))["modules"]
+    target.unlink()
+    return modules

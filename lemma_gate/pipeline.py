@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import time
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 
@@ -18,10 +19,12 @@ from . import (
     ports,
     report,
     salt,
+    scaling,
     tools,
     witness,
 )  # fmt: skip
 from .config import Config
+from .meter import METER
 
 NOT_RUN = {"status": "NOT_RUN"}
 
@@ -37,6 +40,8 @@ class Bank:
     twins: list[mutate.Mutant]
     generated: int
     salted: bool  # the salt itself is not kept
+    sampling: dict = field(default_factory=dict)  # with stratified sampling only
+    coi: dict = field(default_factory=dict)  # with coi_targets only
 
     def sizes(self) -> dict[str, dict[str, int]]:
         """{split: {fault class: number of mutants}}."""
@@ -69,11 +74,27 @@ def build_bank(workspace: formal.Workspace, jobs: int) -> Bank:
             path.read_text(encoding="utf-8"), config.name(path), settings.fault_classes
         )
     ]
-    drawn = mutate.select(everything, settings.seed, settings.max_mutants)
-    valid, stillborn, inactive, twins = formal.triage(workspace, drawn, jobs)
+    population, coi = everything, {}
+    if settings.coi_targets:
+        found = scaling.cone(config, workspace.path / "src")
+        sources = {config.name(p): p.read_text(encoding="utf-8") for p in config.mutated}
+        population = scaling.prune(everything, found, sources)
+        coi = found.record(len(everything), len(population))
+    if settings.stratified:
+        # The order is public. What is secret is which of these mutants are held out.
+        ordered = scaling.stratified_order(population, settings.seed, "")
+        size = scaling.sample_size(settings.max_mutants_per_split, settings.held_out_fraction)
+        parts = formal.draw(workspace, ordered, size, jobs)
+    else:
+        drawn = mutate.select(population, settings.seed, settings.max_mutants)
+        parts = formal.triage(workspace, drawn, jobs)
+    valid = parts[0]
     secret = salt.read()
     tuning, held_out = mutate.partition(valid, settings.seed, settings.held_out_fraction, secret)
-    return Bank(tuning, held_out, stillborn, inactive, twins, len(everything), bool(secret))
+    sampling = scaling.describe_sample(population, parts) if settings.stratified else {}
+    return Bank(
+        tuning, held_out, *parts[1:], len(everything), bool(secret), sampling, coi
+    )  # fmt: skip
 
 
 def run_check(
@@ -95,6 +116,8 @@ def run_check(
     if config.frontend == "verilog":
         versions["sv2v"] = tools.version("sv2v")
     salt.read()  # an unusable salt stops the run before any work is done
+    scaling.check_targets(config)
+    METER.start()
     source = report.describe_source(config, extra_sva)
     workspace = formal.Workspace(config, out)
     written = tuple(workspace.add_proposal(name, text) for name, text in extra_sva.items())
@@ -129,7 +152,11 @@ def run_check(
 
     stages = {"lint": linted, "portability": portable, **stages, **golden, "mutation": mutation}
     exports = export.write(workspace.path / "export", config, sva)
-    attestation = report.build(config, source, versions, stages, exports)
+    scale, telemetry = None, None
+    if config.mutation.scaled:
+        scale = scaling.describe(config, workspace.path / "src")
+        telemetry = METER.summary(jobs)
+    attestation = report.build(config, source, versions, stages, exports, scale, telemetry)
     report.write(workspace.path, attestation)
     report.write_witnesses(workspace.path, config, attestation, shown)
     return attestation
@@ -158,6 +185,10 @@ def _grade(
     if settings.classified:
         result["fault_classes"] = list(settings.fault_classes)
         result["duplicates"] = [m.id for m in bank.twins]
+    if bank.coi:
+        result["coi"] = bank.coi
+    if bank.sampling:
+        result["sampling"] = bank.sampling
     reasons, witnesses = [], []
     layout = witness.Layout(workspace.config, workspace.path)
     for name, mutants, threshold in (
@@ -166,6 +197,9 @@ def _grade(
     ):
         graded = grade_split(prover, workspace, mutants, jobs)
         graded["threshold"] = threshold
+        if settings.stratified:
+            graded["sampled_size"] = graded["total"]
+            graded["confidence_intervals"] = scaling.intervals(graded)
         basis = settings.threshold_basis
         if not mutants:
             reasons.append(f"the {name} split is empty")
@@ -196,7 +230,9 @@ def grade_split(
     prover: equivalence.Prover, workspace: formal.Workspace, mutants: list[mutate.Mutant], jobs: int
 ) -> dict:
     """Grade one set of mutants, then classify the survivors if the config asks for it."""
+    began = time.monotonic()
     graded = formal.grade(workspace, mutants, jobs)
+    METER.graded(len(mutants), time.monotonic() - began)
     if workspace.config.mutation.equivalence:
         return prover.classify(graded, mutants, jobs)
     rows = [
@@ -209,8 +245,14 @@ def grade_split(
 def describe_equivalence(config: Config) -> dict:
     if not config.mutation.equivalence:
         return {"method": "not run", "assumptions": []}
+    method = equivalence.METHOD
+    if config.mutation.cone_slicing:
+        seen = "coi_targets" if config.mutation.coi_targets else "all outputs"
+        method = equivalence.STEP_METHOD.format(outputs=seen)
+    elif config.mutation.coi_targets:
+        method = method.replace("all outputs", "coi_targets")
     return {
-        "method": equivalence.METHOD.format(engine=config.mutation.equivalence_engine),
+        "method": method.format(engine=config.mutation.equivalence_engine),
         "timeout": config.mutation.equivalence_timeout,
         "assumptions": equivalence.ASSUMPTIONS,
     }

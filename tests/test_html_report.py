@@ -277,3 +277,70 @@ def test_the_report_of_rv_timer(tmp_path):
     assert heights == sorted(heights, reverse=True) and len(heights) == 4  # it only rises
     main([*command[:-1], str(tmp_path / "again.html")])
     assert (tmp_path / "again.html").read_bytes() == out.read_bytes()
+
+
+# --------------------------------------------------------------------- Large designs
+
+
+def scaled(**top) -> dict:
+    """The small attestation with everything that a scaled run adds."""
+    data = attestation(
+        threshold_basis="effective",
+        coi={"targets": ["o"], "cell_reduction": 0.125, "mutants_before": 1285,
+             "mutants_in_cone": 1000},
+        sampling={"population_size": 1000, "sampled_size": 80},
+    )  # fmt: skip
+    for split, killed in (("tuning", 0.9), ("held_out", 0.5)):
+        data["stages"]["mutation"][split]["confidence_intervals"] = {
+            name: {"wilson_ci_95_low": killed - 0.25, "wilson_ci_95_high": killed + 0.0625}
+            for name in ("raw", "effective")
+        }
+    data["design_scale"] = {
+        "module_count": 17, "instance_count": 1433, "yosys_cell_count": 6078,
+        "wire_count": 9000, "dff_count": 4553, "memory_bits": 1026, "port_bits": 6137,
+    }  # fmt: skip
+    del data[DIGEST]
+    return {**data, DIGEST: digest(data), **top}
+
+
+COST = {"peak_rss_mb": 851.2, "solver_p50_p95_max_s": [4.5, 21.25, 60.0], "solver_jobs": 1234,
+        "mutants_per_minute": 3.5, "wall_s": 1830.0, "workers": 2}  # fmt: skip
+
+
+def test_the_scale_panel_states_the_measured_numbers(folder):
+    text = html_report.render(html_report.collect(folder(scaled(telemetry=COST))))
+    loads_nothing(text)
+    page = Page(text)
+    assert "scale" in [a["id"] for a in page.all("section")]
+    panel = text[text.index('<section id="scale">') :]
+    panel = panel[: panel.index("</section>")]
+    for words in ("6,078", "word-level, not gates", "4,553", "1,026 memory bits", "1,433 instances",
+                  "\N{MINUS SIGN}12.5% cells", "1,000 of 1,285 mutants left",
+                  "stratified sample of 1,000", "851 MB", "4.5 / 21.25 s",
+                  "longest 60 s, 1,234 jobs", "2 workers, 30 min in total",
+                  "in no digest"):  # fmt: skip
+        assert words in panel, words
+
+
+def test_the_intervals_are_drawn_where_their_numbers_are(folder):
+    text = html_report.render(html_report.collect(folder(scaled(telemetry=COST))))
+    (chart,) = [s for s in drawings(text) if s.get("id") == "intervals"]
+    scale = {t.text: float(t.get("x")) for t in chart.iter("text") if t.get("class") == "c-label"}
+    zero, one = scale["0%"], scale["100%"]
+    shown = [t.text for t in chart.iter("text") if t.get("class") == "c-end"]
+    lines = [p.get("d") for p in chart.iter("path") if "c-line" in p.get("class")]
+    dots = [float(c.get("cx")) for c in chart.iter("circle")]
+    assert len(shown) == len(lines) == len(dots) == 4
+    for words, line, dot in zip(shown, lines, dots, strict=True):
+        rate, low, high = (float(v) / 100 for v in re.findall(r"([\d.]+)%", words))
+        start, end = re.match(r"M([\d.]+) [\d.]+H([\d.]+)", line).groups()
+        for value, place in ((low, start), (high, end), (rate, dot)):
+            assert abs(zero + value * (one - zero) - float(place)) < 0.3
+    # One threshold mark for each split, on the row of the rate that it is compared with.
+    assert len([p for p in chart.iter("path") if p.get("class") == "c-limit"]) == 2
+
+
+def test_the_panel_is_there_only_for_scaled_runs(folder):
+    assert 'id="scale"' not in html_report.render(html_report.collect(folder()))
+    text = html_report.render(html_report.collect(folder(scaled())))
+    assert 'id="scale"' in text and "Peak memory" not in text and "in no digest" not in text

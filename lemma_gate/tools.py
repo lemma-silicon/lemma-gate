@@ -7,11 +7,13 @@ import os
 import re
 import shutil
 import subprocess
+import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
+from .meter import METER, Measured
 from .salt import tool_environment
 
 VERSION_COMMANDS = {
@@ -69,16 +71,22 @@ class SbyResult:
 def run(command: list[str], cwd: Path, timeout: float | None = None) -> tuple[int, str]:
     """Run a command and return its exit code with stdout and stderr together."""
     try:
-        done = subprocess.run(
-            command, cwd=cwd, timeout=timeout, stdin=subprocess.DEVNULL,
+        with Measured(
+            command, cwd=cwd, stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-            encoding="utf-8", errors="replace", check=False, env=tool_environment(),
-        )  # fmt: skip
+            encoding="utf-8", errors="replace", env=tool_environment(),
+        ) as process:  # fmt: skip
+            try:
+                output, _ = process.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired as error:
+                raise ToolError(f"'{command[0]}' did not finish in {timeout} s") from error
+            finally:
+                if process.returncode is None:
+                    process.kill()
     except FileNotFoundError as error:
         raise ToolError(f"'{command[0]}' is not on PATH") from error
-    except subprocess.TimeoutExpired as error:
-        raise ToolError(f"'{command[0]}' did not finish in {timeout} s") from error
-    return done.returncode, done.stdout
+    METER.memory(process.usage)
+    return process.returncode, output
 
 
 @cache
@@ -146,8 +154,9 @@ def run_sby(job: str, cwd: Path) -> SbyResult:
     SBY keeps the time limit in the job. If it does not end by itself, it is stopped here.
     """
     limit = re.search(r"^timeout (\d+)$", (cwd / f"{job}.sby").read_text("utf-8"), re.MULTILINE)
+    began = time.monotonic()
     try:
-        process = subprocess.Popen(
+        process = Measured(
             ["sby", "-f", f"{job}.sby"], cwd=cwd, stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             encoding="utf-8", errors="replace", env=tool_environment(),
@@ -167,6 +176,9 @@ def run_sby(job: str, cwd: Path) -> SbyResult:
     except BaseException:
         process.terminate()
         raise
+    finally:
+        METER.job(time.monotonic() - began)
+        METER.memory(process.usage)
     if _NO_MEMORY.search(output):
         raise OutOfMemory(f"not enough memory for {job}; use fewer workers")
     return read_sby(cwd / job, output)

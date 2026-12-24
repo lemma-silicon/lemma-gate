@@ -25,15 +25,21 @@ from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import formal, ports
+from . import formal, merge, ports
+from .config import Config
 from .history import without_generated_names
 from .mutate import Mutant
 from .tools import OutOfMemory, ToolError, read_slang, run, run_sby
+from .trace import keep_top_signals
 
 KILLED, EQUIVALENT = "KILLED", "PROVEN_EQUIVALENT"
 REAL, UNDECIDED = "SURVIVED_REAL", "EQUIV_UNDECIDED"
 CLASSES = (KILLED, EQUIVALENT, REAL, UNDECIDED)
 METHOD = "miter of all outputs, unbounded proof with {engine}"
+STEP_METHOD = (
+    "one induction step over matched registers with abc pdr, and if that does not show the two "
+    "equal, a miter of {outputs}, unbounded proof with {{engine}}"
+)
 ASSUMPTIONS = [
     "the assume properties of the SVA files, on the design side only",
     "reset is active in the first cycle, if the config names a reset",
@@ -44,6 +50,10 @@ _VERDICTS = {"PASS": EQUIVALENT, "FAIL": REAL}
 # SBY checks what ABC finds in a second model. If the two disagree, there is no result, and the
 # next engine searches in the second model itself.
 SEARCH_ENGINES, SEARCH_DEPTH, SEARCH_TIMEOUT = ("abc bmc3", "smtbmc bitwuzla"), 16, 20
+# With cone_slicing. On a large design, most of the time goes into the netlists and the trace.
+LARGE_SEARCH_TIMEOUT = 120
+OUTPUTS = "-make_outputs "  # the trace of a miter then has the outputs of both sides
+CONTROL_TRIES = 3  # killed mutants that may serve as the control, until one has a result
 _FLIP_FLOPS = ("$_DFF_P_", "$_DFF_N_")
 
 
@@ -57,8 +67,11 @@ class Prover:
     def __init__(self, workspace: formal.Workspace):
         self._workspace = workspace
         self._design: dict | None = None
+        self._plain: tuple[merge.Circuit, dict] | None = None  # for the induction step
         self._lock = threading.Lock()
         self._known: dict[str, str] = {}
+        self._gates: dict[str, dict] = {}  # {mutant id: netlist} while a mutant is compared
+        (workspace.path / "equivalence").mkdir(exist_ok=True)
 
     @property
     def known(self) -> dict[str, str]:
@@ -74,7 +87,11 @@ class Prover:
         by_id = {m.id: m for m in mutants}
         killed = [m["id"] for m in graded["mutants"] if m["outcome"] == "killed"]
         open_ = [m["id"] for m in graded["mutants"] if m["outcome"] != "killed"]
-        controls = self._controls(by_id[killed[0]] if killed else None) if open_ else {}
+        controls = {}
+        if open_ and self._workspace.config.mutation.cone_slicing:
+            controls = self._controls_large([by_id[i] for i in killed[:CONTROL_TRIES]])
+        elif open_:
+            controls = self._controls(by_id[killed[0]] if killed else None)
         if all(c["found"] == c["expected"] for c in controls.values()):
             missing = [i for i in open_ if i not in self._known]
             with ThreadPoolExecutor(jobs) as pool:
@@ -96,13 +113,44 @@ class Prover:
             for name, (mutant, expected) in cases.items()
         }
 
+    def _controls_large(self, killed: list[Mutant]) -> dict[str, dict[str, str]]:
+        """The same two questions, asked in the way in which a large design is compared.
+
+        The design is read a second time and must equal itself by structure. A killed mutant
+        must differ in the miter, and the induction step alone must not call it equal.
+        """
+        try:
+            again = self._netlist("again", None, sva=False)
+            found = "PASS" if self._equal_by_step("again", again, solve=False) else "FAIL"
+        except OutOfMemory:
+            raise
+        except ToolError:
+            found = "ERROR"
+        controls = {"design_against_itself": {"expected": "PASS", "found": found}}
+        for mutant in killed:
+            found = self._compare_large(mutant)
+            if found in _VERDICTS:
+                break
+        if killed:
+            controls["killed_mutant"] = {"expected": "FAIL", "found": found}
+            try:
+                gate = self._netlist(f"gate_{mutant.id}", mutant)
+                equal = self._equal_by_step(mutant.id, gate, solve=True)
+                found = "PASS" if equal else "FAIL"
+            except OutOfMemory:
+                raise
+            except ToolError:
+                found = "ERROR"
+            controls["killed_mutant_by_step"] = {"expected": "FAIL", "found": found}
+        return controls
+
     def trace(self, mutant: Mutant) -> Path | None:
         """The VCD file of a counterexample, with the ports of both sides, or None."""
         found = self._trace_of(f"search_{mutant.id}")
         if found is None and self._known.get(mutant.id) == "FAIL":
             # Too deep for the search, or a resumed session that has the verdict only.
             if self._search(mutant) != "FAIL":
-                self._prove(f"search_{mutant.id}", mutant, "-make_outputs ")
+                self._prove(f"search_{mutant.id}", mutant, OUTPUTS)
             found = self._trace_of(f"search_{mutant.id}")
         return found
 
@@ -111,19 +159,99 @@ class Prover:
         return next(iter(sorted(directory.glob("engine_*/trace*.vcd"))), None)
 
     def _compare(self, mutant: Mutant) -> str:
+        if self._workspace.config.mutation.cone_slicing:
+            return self._compare_large(mutant)
         if self._search(mutant) == "FAIL":
             return "FAIL"
         return self._prove(f"miter_{mutant.id}", mutant)
 
+    def _compare_large(self, mutant: Mutant) -> str:
+        """The same, with an induction step before the search. It is quick for most mutants, and
+        for one that is equivalent the search cannot find anything."""
+        try:
+            gate = self._gates[mutant.id] = self._netlist(f"gate_{mutant.id}", mutant)
+            if self._equal_by_step(mutant.id, gate, solve=True):
+                return "PASS"
+            if self._search(mutant) == "FAIL":
+                return "FAIL"
+            return self._prove(f"miter_{mutant.id}", mutant)
+        except OutOfMemory:
+            raise
+        except ToolError:
+            return "ERROR"
+        finally:
+            self._gates.pop(mutant.id, None)
+
+    def _equal_by_step(self, name: str, netlist: dict, solve: bool) -> bool:
+        """True if one induction step shows that a circuit equals the design, see merge.py.
+
+        Without ``solve``, only what is equal by structure counts, and no solver runs.
+        """
+        settings = self._workspace.config.mutation
+        with self._lock:
+            if self._plain is None:
+                plain = merge.Circuit(self._netlist("plain", None, sva=False))
+                self._plain = plain, _registers(plain.module)
+        gold, registers = self._plain
+        gate = merge.Circuit(netlist)
+        matched = _match(registers, _registers(gate.module))
+        step = merge.Step(gold, gate, matched, settings.coi_targets)
+        pairs = step.open_pairs()
+        if not pairs or not solve:
+            return not pairs
+        name = f"equivalence/step_{name}"
+        (self._workspace.path / f"{name}.json").write_text(
+            json.dumps(step.question(pairs)), encoding="utf-8"
+        )
+        sections = {
+            "options": ["mode prove", f"timeout {settings.equivalence_timeout}"],
+            "engines": ["abc pdr"],
+            "script": ["read_json miter.json", "prep -top miter"],
+            "files": [f"miter.json {name}.json"],
+        }
+        self._workspace.write_sections(name, sections)
+        status = run_sby(name, self._workspace.path).status
+        self._workspace.drop_models(name)
+        return status == "PASS"
+
     def _search(self, mutant: Mutant) -> str:
-        limit = min(SEARCH_TIMEOUT, self._workspace.config.mutation.equivalence_timeout)
+        settings = self._workspace.config.mutation
+        longest = LARGE_SEARCH_TIMEOUT if settings.cone_slicing else SEARCH_TIMEOUT
+        limit = min(longest, settings.equivalence_timeout)
         options = ["mode bmc", f"depth {SEARCH_DEPTH}", f"timeout {limit}"]
         status = "ERROR"
+        if settings.cone_slicing and self._workspace.config.reset:
+            # First without a second reset, which leaves far less to search. A counterexample
+            # that is found in this way is one of the whole miter.
+            status = self._search_replayed(mutant, options, SEARCH_ENGINES[0], True)
+            if status == "FAIL":
+                return status
         for engine in SEARCH_ENGINES:
-            status = self._run(f"search_{mutant.id}", mutant, options, engine, "-make_outputs ")
+            # The solver that rebuilds the trace of ABC is slow on a large design. The simulator
+            # of Yosys replays it instead, and has to see the outputs differ as well.
+            if settings.cone_slicing and engine.startswith("abc"):
+                status = self._search_replayed(mutant, options, engine, False)
+            else:
+                status = self._run(f"search_{mutant.id}", mutant, options, engine, OUTPUTS)
             if status != "ERROR":
                 break
         return status
+
+    def _search_replayed(
+        self, mutant: Mutant, options: list[str], engine: str, one_reset: bool
+    ) -> str:
+        job, extra = f"search_{mutant.id}", ["aigsmt none", "vcd_sim on"]
+        status = self._run(job, mutant, [*options, *extra], engine, OUTPUTS, one_reset)
+        return "ERROR" if status == "FAIL" and not self._replayed(job) else status
+
+    def _replayed(self, job: str) -> bool:
+        """Did the outputs differ in the simulator too? The trace is cut down to the ports."""
+        engine = self._workspace.path / "equivalence" / job / "engine_0"
+        log, vcd = engine / "trace.log", engine / "trace.vcd"
+        if not (log.is_file() and vcd.is_file()):
+            return False
+        keep_top_signals(vcd)
+        return "Failed assertion" in log.read_text(encoding="utf-8")
 
     def _prove(self, job: str, mutant: Mutant | None, outputs: str = "") -> str:
         settings = self._workspace.config.mutation
@@ -131,16 +259,22 @@ class Prover:
         return self._run(job, mutant, options, settings.equivalence_engine, outputs)
 
     def _run(
-        self, job: str, mutant: Mutant | None, options: list[str], engine: str, outputs: str
-    ) -> str:
+        self, job: str, mutant: Mutant | None, options: list[str], engine: str, outputs: str,
+        one_reset: bool = False,
+    ) -> str:  # fmt: skip
         directory = self._workspace.path / "equivalence"
-        directory.mkdir(exist_ok=True)
+        settings = self._workspace.config.mutation
         try:
             with self._lock:
                 if self._design is None:
                     self._design = self._netlist("design", None)
-            gate = self._netlist(job, mutant) if mutant else self._design
-            pair = share_start_state(self._design, gate)
+            gate = self._design
+            if mutant:
+                gate = self._gates.get(mutant.id) or self._netlist(job, mutant)
+            pair = share_start_state(self._design, gate, settings.cone_slicing)
+            if one_reset:
+                for netlist in pair:
+                    reset_once(netlist, self._workspace.config)
         except OutOfMemory:
             raise
         except ToolError:
@@ -150,22 +284,33 @@ class Prover:
             name = f"{job}_{side}.json"
             (directory / name).write_text(json.dumps(netlist), encoding="utf-8")
             files.append(f"{side}.json equivalence/{name}")
+        compared = [
+            command
+            for side in ("gold", "gate")
+            for command in merge.only_outputs(side, settings.coi_targets)
+        ]
         sections = {
             "options": options,
             "engines": [engine],
             "script": [
                 "read_json gold.json",
                 "read_json gate.json",
+                *compared,
                 f"miter -equiv -make_assert {outputs}-flatten gold gate miter",
                 "prep -top miter",
             ],
             "files": files,
         }
         self._workspace.write_sections(f"equivalence/{job}", sections)
-        return run_sby(f"equivalence/{job}", self._workspace.path).status
+        status = run_sby(f"equivalence/{job}", self._workspace.path).status
+        if settings.cone_slicing:
+            self._workspace.drop_models(f"equivalence/{job}")
+        return status
 
-    def _netlist(self, tag: str, mutant: Mutant | None) -> dict:
-        """One flat circuit as Yosys JSON, with one-bit flip-flops and no assertions."""
+    def _netlist(self, tag: str, mutant: Mutant | None, sva: bool | None = None) -> dict:
+        """One flat circuit as Yosys JSON, with one-bit flip-flops and no assertions.
+
+        The design has the assumptions of the SVA files, unless ``sva`` is false."""
         workspace, config = self._workspace, self._workspace.config
         if mutant:
             workspace.write_mutant(mutant)
@@ -175,7 +320,8 @@ class Prover:
             for name, path in workspace.job_files(mutant)
             if path != plain[name]
         }  # fmt: skip
-        sources = [swapped.get(name, name) for name in workspace.job_sources(sva=mutant is None)]
+        sva = mutant is None if sva is None else sva
+        sources = [swapped.get(name, name) for name in workspace.job_sources(sva)]
         side = "gate" if mutant else "gold"
         output = Path("..") / "equivalence" / f"{tag}_netlist.json"
         words = [*read_slang(), "--top", config.top, *ports.arguments(config), *sources]
@@ -241,15 +387,20 @@ def rate(killed: int, total: int) -> float:
 # ------------------------------------------------------------- Equal power-up state
 
 
-def share_start_state(gold: dict, gate: dict) -> tuple[dict, dict]:
+def share_start_state(gold: dict, gate: dict, behind_reset: bool = False) -> tuple[dict, dict]:
     """Give every register bit without an initial value a start value from an input.
 
     The miter connects inputs of the same name, so a register that both circuits have
     starts with the same arbitrary value in both. Registers are matched by the names
     that they have in the source. A bit without a partner gets an input of its own.
+
+    With ``behind_reset``, a register that has its name only behind the multiplexer of a reset
+    is matched too. This matters if a reset is not active in the first cycle.
     """
     modules = [json.loads(json.dumps(next(iter(n["modules"].values())))) for n in (gold, gate)]
     registers = [_free_registers(m) for m in modules]
+    if behind_reset:
+        registers = [_registers(m) for m in modules]
     partners = _match(*registers)
     left = {bit: f"lemma_start_{k}" for k, (bit, _) in enumerate(partners)}
     right = {bit: f"lemma_start_{k}" for k, (_, bit) in enumerate(partners)}
@@ -260,6 +411,10 @@ def share_start_state(gold: dict, gate: dict) -> tuple[dict, dict]:
     for module, known in ((modules[0], left), (modules[1], right)):
         _start_from_inputs(module, known, every)
     return {"modules": {"gold": modules[0]}}, {"modules": {"gate": modules[1]}}
+
+
+def _registers(module: dict) -> dict[int, set[tuple[str, int]]]:
+    return merge.names_behind_reset(module, _free_registers(module))
 
 
 def _free_registers(module: dict) -> dict[int, set[tuple[str, int]]]:
@@ -341,6 +496,35 @@ def _start_from_inputs(module: dict, known: dict[int, str], every: list[str]) ->
         module["cells"][f"lemma_start_mux_{stored}"] = _cell(
             "$_MUX_", A=stored, B=inputs[known[visible]], S=first[clock], Y=visible
         )
+
+
+def reset_once(netlist: dict, config: Config) -> None:
+    """Let the logic see a reset that is active in the first cycle only.
+
+    The input stays, and an assumption says that it has the same value. So a counterexample
+    shows the right input, and it is one of the circuit without this change.
+    """
+    assert config.reset is not None
+    module = next(iter(netlist["modules"].values()))
+    port = module["ports"][config.reset.signal]["bits"][0]
+    clock = module["ports"][config.clock]["bits"][0]
+    bits = [b for net in module["netnames"].values() for b in net["bits"] if isinstance(b, int)]
+    bits += [b for c in module["cells"].values() for w in c["connections"].values() for b in w
+             if isinstance(b, int)]  # fmt: skip
+    seen, equal = max(bits) + 1, max(bits) + 2
+    for cell in module["cells"].values():
+        for pin, word in cell["connections"].items():
+            if cell["port_directions"][pin] == "input":
+                cell["connections"][pin] = [seen if b == port else b for b in word]
+    low = config.reset.active == "low"
+    module["netnames"]["lemma_reset_once"] = {
+        "hide_name": 0, "bits": [seen], "attributes": {"init": "0" if low else "1"},
+    }  # fmt: skip
+    module["cells"]["lemma_reset_once_ff"] = _cell(
+        "$_DFF_P_", C=clock, D="1" if low else "0", Q=seen
+    )
+    module["cells"]["lemma_reset_same"] = _cell("$_XNOR_", A=port, B=seen, Y=equal)
+    module["cells"]["lemma_reset_assume"] = _cell("$assume", A=equal, EN="1")
 
 
 def _cell(kind: str, **connections: int | str) -> dict:

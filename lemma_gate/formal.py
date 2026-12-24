@@ -19,6 +19,8 @@ from .tools import SbyResult, ToolError, proven_outputs, read_slang, run, run_sb
 MARKER = ".lemma-gate"
 RESET_ENVIRONMENT = "lemma_reset_env"
 _NO_RESULT = ("TIMEOUT", "UNKNOWN")
+# What no assertion, cover or assumption reads is cut out. Without this, the outputs keep it.
+SLICE = ["flatten", "delete -output o:*", "opt_clean -purge"]
 CONVERTED = "lemma_rtl.v"  # the RTL after sv2v, with frontend: verilog
 
 
@@ -170,6 +172,11 @@ class Workspace:
             options.append(f"depth {config.formal.depth}")
         options.append(f"timeout {timeout}")
         script = [*self._script(), *extra]
+        if mode == "cover" and config.mutation.cone_slicing:
+            # Nobody reads the trace of a cover, and on a large design it takes longer to write
+            # than to find.
+            options.append("vcd off")
+            script += SLICE
         if mode == "prove":
             # ABC cannot read an x, for example from a select that is out of range. In a proof
             # such a bit can have any value in any cycle.
@@ -199,6 +206,13 @@ class Workspace:
         text = "\n".join(f"[{k}]\n" + "\n".join(v) + "\n" for k, v in sections.items())
         self._write(f"{job}.sby", text)
 
+    def drop_models(self, job: str) -> None:
+        """Remove what a finished job can make again. On a large design it is 100 MB for each."""
+        for part in ("model", "src"):
+            shutil.rmtree(self.path / job / part, ignore_errors=True)
+        for netlist in (self.path / job).parent.glob(f"{Path(job).name}*.json"):
+            netlist.unlink()
+
     def write_mutant(self, mutant: Mutant) -> None:
         original = next(p for p in self.config.rtl if self.config.name(p) == mutant.file)
         text = mutant.apply(original.read_text(encoding="utf-8"))
@@ -207,7 +221,8 @@ class Workspace:
             error = self._convert(f"mutants/{mutant.id}.v", mutant, f"../mutants/{mutant.id}.sv")
             if error:
                 raise ToolError(f"sv2v cannot convert mutant {mutant.id}: {error}")
-        self.write_job(f"mutants/{mutant.id}", "bmc", self.config.formal.bmc_engine, mutant)
+        extra = SLICE if self.config.mutation.cone_slicing else []
+        self.write_job(f"mutants/{mutant.id}", "bmc", self.config.formal.bmc_engine, mutant, extra)
 
     def netlist(self, file: str, text: str, tag: str) -> str | None:
         """Hash of the elaborated RTL with ``file`` replaced by ``text``, or None.
@@ -460,22 +475,8 @@ def triage(
     so that no fault counts twice or is in both sets. The others are the twins.
     """
     mutants = list(mutants)
-    sources = {
-        workspace.config.name(p): p.read_text(encoding="utf-8") for p in workspace.config.mutated
-    }
+    sources, golden = _golden_netlists(workspace, jobs)
     with ThreadPoolExecutor(jobs) as pool:
-        golden = dict(
-            zip(
-                sources,
-                pool.map(
-                    lambda item: workspace.netlist(item[1][0], item[1][1], f"golden{item[0]}"),
-                    enumerate(sources.items()),
-                ),
-                strict=True,
-            )
-        )
-        if None in golden.values():
-            raise ToolError("the RTL does not elaborate, so no mutant can be graded")
         found = list(
             pool.map(lambda m: workspace.netlist(m.file, m.apply(sources[m.file]), m.id), mutants)
         )
@@ -500,6 +501,54 @@ def triage(
     return valid, stillborn, inactive, twins
 
 
+def _golden_netlists(workspace: Workspace, jobs: int) -> tuple[dict[str, str], dict[str, str]]:
+    """({file: text}, {file: hash of the netlist of the design}) for each mutated file."""
+    sources = {
+        workspace.config.name(p): p.read_text(encoding="utf-8") for p in workspace.config.mutated
+    }
+    with ThreadPoolExecutor(jobs) as pool:
+        found = pool.map(
+            lambda item: workspace.netlist(item[1][0], item[1][1], f"golden{item[0]}"),
+            enumerate(sources.items()),
+        )
+        golden = dict(zip(sources, found, strict=True))
+    if None in golden.values():
+        raise ToolError("the RTL does not elaborate, so no mutant can be graded")
+    return sources, golden
+
+
+def draw(
+    workspace: Workspace, ordered: list[Mutant], wanted: int, jobs: int
+) -> tuple[list[Mutant], list[Mutant], list[Mutant], list[Mutant]]:
+    """The first ``wanted`` valid mutants in this order, and what was passed over to get them.
+
+    The parts are those of ``triage``. A mutant is a twin if an earlier one has its netlist.
+    Only as many are elaborated as it takes, which does not depend on ``jobs``.
+    """
+    sources, golden = _golden_netlists(workspace, jobs)
+    valid, stillborn, inactive, twins = [], [], [], []
+    seen: set[str] = set()
+    place = 0
+    with ThreadPoolExecutor(jobs) as pool:
+        while len(valid) < wanted and place < len(ordered):
+            batch = ordered[place : place + wanted - len(valid)]
+            place += len(batch)
+            found = pool.map(
+                lambda m: workspace.netlist(m.file, m.apply(sources[m.file]), m.id), batch
+            )
+            for mutant, netlist in zip(batch, found, strict=True):
+                if netlist is None:
+                    stillborn.append(mutant)
+                elif netlist == golden[mutant.file]:
+                    inactive.append(mutant)
+                elif netlist in seen:
+                    twins.append(mutant)
+                else:
+                    seen.add(netlist)
+                    valid.append(mutant)
+    return valid, stillborn, inactive, twins
+
+
 def grade(workspace: Workspace, mutants: Iterable[Mutant], jobs: int) -> dict:
     """Run every mutant. Only a counterexample to an assertion of the SVA files is a kill.
 
@@ -510,6 +559,8 @@ def grade(workspace: Workspace, mutants: Iterable[Mutant], jobs: int) -> dict:
     def one(mutant: Mutant) -> dict:
         workspace.write_mutant(mutant)
         result = run_sby(f"mutants/{mutant.id}", workspace.path)
+        if workspace.config.mutation.cone_slicing:
+            workspace.drop_models(f"mutants/{mutant.id}")
         killers = {f.assertion for f in result.failures} & workspace.expected_assertions
         killed = result.status == "FAIL" and bool(killers)
         outcome = "killed" if killed else "survived" if result.status == "PASS" else "unresolved"

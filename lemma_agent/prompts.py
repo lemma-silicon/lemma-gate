@@ -27,6 +27,12 @@ PLAN_GIVEN = """\
 PLAN_EMPTY = """\
 - There is no assertion yet. Cover the whole specification.
 """
+PLAN_ENVIRONMENT = """\
+- The given environment holds the assumptions on the inputs. It stays as it is, and it is all that
+  is assumed. An input that it does not mention can have any value in any cycle, also one that
+  the specification forbids. So put what a requirement expects of the inputs into the left side of
+  its assertion, or follow it with registers in the checker.
+"""
 
 PLAN_AGAIN = """\
 The plan does not have the agreed form: {problem}. Answer again with the whole plan in one
@@ -61,6 +67,12 @@ WRITE_GIVEN = """\
 - Labels must differ from those in the given checker files.
 """
 
+LARGE = """\
+This design has many ports, so the traces are shortened: a signal
+that is 0 in every cycle is left out, and "=v" means the value v in every cycle.
+unsound_without_trace names more violated assertions, whose traces would have been too long.
+"""
+
 REVISE = """\
 Round {round} of {rounds} is done. This is what the tools found:
 
@@ -81,7 +93,7 @@ Round {round} of {rounds} is done. This is what the tools found:
   one is from differs_in_cycle, the first cycle in which the two differ.
 - mutants_without_witness: how many more survive without such a trace.
 
-An empty list is left out. Decide from the specification whether each rejected assertion was
+An empty list is left out. {large}Decide from the specification whether each rejected assertion was
 wrong. Do not weaken a correct requirement to make it pass. Do not write an assertion for one
 trace: find the requirement of the specification that the faulty outputs break, and assert it
 for all inputs. Answer with the complete new checker in one ```systemverilog block. It
