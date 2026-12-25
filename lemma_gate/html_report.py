@@ -524,6 +524,8 @@ def _figure(number: int, trace: Trace, found: Material) -> str:
 def _convergence(found: Material) -> str:
     head = '<section id="rounds"><h2>Round by round</h2>'
     evidence = found.evidence
+    if not evidence and "assertion_assurance_record" in found.attestation:
+        return ""  # a suite that somebody has already: nobody expects rounds here
     if not evidence:
         return (f'{head}<p class="empty">There is no evidence.json beside this attestation, so '
                 "there are no rounds to show.</p></section>")  # fmt: skip
