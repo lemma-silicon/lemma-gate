@@ -10,7 +10,15 @@ import yaml
 from conftest import RTL
 
 from lemma_gate import cli, equivalence, pipeline, scaling
-from lemma_gate.classes import ACCESS_GUARD, CLASSES, LOCK_BYPASS, OPERATOR, RESET_LEAK, TEMPORAL
+from lemma_gate.classes import (
+    ACCESS_GUARD,
+    CLASSES,
+    LOCK_BYPASS,
+    OPERATOR,
+    RESET_LEAK,
+    TEMPORAL,
+    in_full,
+)
 from lemma_gate.config import ConfigError, Mutation, load, with_strict_coverage
 
 STRICT = (TEMPORAL, LOCK_BYPASS, ACCESS_GUARD, RESET_LEAK)
@@ -185,8 +193,14 @@ def test_every_strict_mutant_is_graded_while_operators_are_sampled(project, tmp_
 
 @pytest.mark.parametrize("name", ["opentitan_rv_timer", "opentitan_xbar_main"])
 def test_the_strict_benchmark_grades_the_sealed_suite_as_it_is(name):
-    folder = BENCHMARKS / name
-    config = load(folder / "strict/lemma.yaml")
-    assert (folder / "lemma_proposal.sv").resolve() in [p.resolve() for p in config.sva]
-    assert set(config.mutation.strict_coverage_classes) == set(STRICT)
-    assert config.mutation.strict_ci_gate and config.agent is None
+    """Read as YAML: the OpenTitan files are downloaded, so a checkout does not have them."""
+    sealed = yaml.safe_load((BENCHMARKS / name / "lemma.yaml").read_text())
+    config = yaml.safe_load((BENCHMARKS / name / "strict/lemma.yaml").read_text())
+    for key in ("top", "clock", "reset", "frontend", "defines", "port_only_sva"):
+        assert config.get(key) == sealed.get(key), key
+    for key in ("rtl", "headers"):
+        assert config.get(key, []) == [f"../{path}" for path in sealed.get(key, [])], key
+    assert "../lemma_proposal.sv" in config["sva"] and "agent" not in config
+    mutation = config["mutation"]
+    assert set(in_full(tuple(mutation["strict_coverage_classes"]))) == set(STRICT)
+    assert mutation["strict_ci_gate"] is True and mutation["seed"] == sealed["mutation"]["seed"]
