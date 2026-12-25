@@ -121,7 +121,7 @@ def test_syntax_error_is_a_failed_gate_with_a_location(project, tmp_path):
 
 
 def test_unsupported_property_and_foreign_output_directory_do_not_run(project, tmp_path, capsys):
-    config = project(GOOD + f"a_seq: assert property ({AT} in_valid [*2]);")
+    config = project(GOOD + f"a_seq: assert property ({AT} in_valid [*1:2]);")
     assert gate(config, tmp_path / "out") == (2, {})
     assert "a_seq" in capsys.readouterr().err
     foreign = tmp_path / "mine"

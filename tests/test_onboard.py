@@ -120,7 +120,8 @@ def test_a_second_clock_and_assertions_in_the_rtl_are_mentioned(tree):
     text = text.replace("endmodule", "always_ff @(posedge clk_b) q <= in_data;\n"
                         "assert property (@(posedge clk) 1);\nendmodule")  # fmt: skip
     found = tree({"slot.sv": text})
-    assert any("clk_b" in n and "one clock" in n for n in found.notes)
+    assert found.more_clocks == ["clk_b"]
+    assert any("2 clocks" in n and "multiclock: true" in n for n in found.notes)
     assert any("inside the RTL" in n for n in found.notes)
 
 

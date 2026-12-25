@@ -240,7 +240,7 @@ def arguments(config: Config) -> list[str]:
     words = []
     for key, value in sorted(config.defines.items()):
         words += ["-D", f"{key}={value}" if value else key]
-    for directory in sorted({Path(config.name(h)).parent.as_posix() for h in config.headers}):
+    for directory in config.include_names:
         words += ["-I", directory]
     for key, value in sorted(config.parameters.items()):
         words += ["-G", f"{key}={value}"]

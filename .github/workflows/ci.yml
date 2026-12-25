@@ -106,7 +106,8 @@ jobs:
 
   # The clean-room benchmarks on x64 Linux: each sealed suite is graded again, with both sets
   # of mutants, and must give the recorded file byte for byte. The bug hunt runs the sealed suite
-  # of secure_reg_alert_ctrl on the three defective designs again.
+  # of secure_reg_alert_ctrl on the three defective designs again. upstream_suite grades OpenTitan's
+  # own assertions with the mirror command, and multiclock a FIFO between two clocks.
   clean-room:
     name: clean-room (${{ matrix.check }})
     runs-on: ubuntu-24.04
@@ -127,6 +128,12 @@ jobs:
           - check: bug_hunt
             folder: cleanroom_secure_ctrl
             command: bug_hunt.py --check
+          - check: upstream_suite
+            folder: upstream_suite_alert_handler_esc_timer
+            command: replay.py --out /out --exact attestation_x64_linux.json
+          - check: multiclock
+            folder: multiclock_cdc_fifo_gray
+            command: replay.py --out /out --exact attestation_x64_linux.json
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build the image, again if the registry refuses once

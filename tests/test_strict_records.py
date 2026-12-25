@@ -5,6 +5,7 @@ They run no tool and need no download. The grades themselves are not repeated in
 
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -95,9 +96,17 @@ def test_the_reports_name_every_fault_on_which_the_solver_stopped(record):
     assert ("uncommitted changes" in text) == ("not every input is in it" in page)
 
 
+def without_generator(page: str) -> str:
+    """The page without the tag that names the release of lemma-gate that drew it."""
+    text, found = re.subn(r'<meta name="generator" content="lemma-gate [0-9.]+">', "", page)
+    assert found == 1
+    return text
+
+
 def test_the_two_pages_are_made_from_this_attestation(record, tmp_path):
     folder, _ = record
     executive.write(folder / "attestation.json", tmp_path / "page.html")
     recorded = (folder / "executive_triage.html").read_text()
-    assert (tmp_path / "page.html").read_text() == recorded
+    drawn = (tmp_path / "page.html").read_text()
+    assert without_generator(drawn) == without_generator(recorded)
     assert "://" not in recorded.replace("https://lemmasilicon.dev", "")

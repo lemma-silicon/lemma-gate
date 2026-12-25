@@ -18,6 +18,7 @@ What such a proof rests on, all of it written into the attestation:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 from collections import defaultdict
@@ -25,11 +26,11 @@ from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import formal, merge, ports
+from . import formal, merge, multiclock, ports
 from .config import Config
 from .history import without_generated_names
 from .mutate import Mutant
-from .tools import OutOfMemory, ToolError, read_slang, run, run_sby
+from .tools import OutOfMemory, ToolError, run, run_sby
 from .trace import keep_top_signals
 
 KILLED, EQUIVALENT = "KILLED", "PROVEN_EQUIVALENT"
@@ -45,6 +46,16 @@ ASSUMPTIONS = [
     "reset is active in the first cycle, if the config names a reset",
     "both circuits power up in the same, arbitrary state",
 ]
+
+
+def assumptions(config: Config) -> list[str]:
+    """What the comparison of two circuits rests on."""
+    if not config.multiclock:
+        return ASSUMPTIONS
+    resets = "every reset is active until each clock has risen once"
+    return [ASSUMPTIONS[0], *([resets] if config.resets else []), ASSUMPTIONS[2]]
+
+
 _VERDICTS = {"PASS": EQUIVALENT, "FAIL": REAL}
 # The bounded search that comes before the proof. What it does not find is left to the proof.
 # SBY checks what ABC finds in a second model. If the two disagree, there is no result, and the
@@ -54,7 +65,8 @@ SEARCH_ENGINES, SEARCH_DEPTH, SEARCH_TIMEOUT = ("abc bmc3", "smtbmc bitwuzla"), 
 LARGE_SEARCH_TIMEOUT = 120
 OUTPUTS = "-make_outputs "  # the trace of a miter then has the outputs of both sides
 CONTROL_TRIES = 3  # killed mutants that may serve as the control, until one has a result
-_FLIP_FLOPS = ("$_DFF_P_", "$_DFF_N_")
+_STEP = "$_FF_"  # with several clocks: a register that takes its input in every step
+_FLIP_FLOPS = ("$_DFF_P_", "$_DFF_N_", _STEP)
 
 
 class Prover:
@@ -215,10 +227,12 @@ class Prover:
         return status == "PASS"
 
     def _search(self, mutant: Mutant) -> str:
-        settings = self._workspace.config.mutation
+        config = self._workspace.config
+        settings = config.mutation
         longest = LARGE_SEARCH_TIMEOUT if settings.cone_slicing else SEARCH_TIMEOUT
         limit = min(longest, settings.equivalence_timeout)
-        options = ["mode bmc", f"depth {SEARCH_DEPTH}", f"timeout {limit}"]
+        depth = max(SEARCH_DEPTH, config.formal.depth) if config.multiclock else SEARCH_DEPTH
+        options = ["mode bmc", f"depth {depth}", f"timeout {limit}"]
         status = "ERROR"
         if settings.cone_slicing and self._workspace.config.reset:
             # First without a second reset, which leaves far less to search. A counterexample
@@ -253,6 +267,12 @@ class Prover:
         keep_top_signals(vcd)
         return "Failed assertion" in log.read_text(encoding="utf-8")
 
+    def same(self, file: str, source: str) -> bool:
+        """Is the design proven to be the same circuit with this file as it is written?"""
+        name = "inline_" + hashlib.sha256(file.encode()).hexdigest()[:12]
+        whole = Mutant(name, file, 1, 1, "", source, source, 0, len(source), "")
+        return self._prove(f"same_{name}", whole) == "PASS"
+
     def _prove(self, job: str, mutant: Mutant | None, outputs: str = "") -> str:
         settings = self._workspace.config.mutation
         options = ["mode prove", f"timeout {settings.equivalence_timeout}"]
@@ -263,7 +283,8 @@ class Prover:
         one_reset: bool = False,
     ) -> str:  # fmt: skip
         directory = self._workspace.path / "equivalence"
-        settings = self._workspace.config.mutation
+        config = self._workspace.config
+        settings = config.mutation
         try:
             with self._lock:
                 if self._design is None:
@@ -274,7 +295,7 @@ class Prover:
             pair = share_start_state(self._design, gate, settings.cone_slicing)
             if one_reset:
                 for netlist in pair:
-                    reset_once(netlist, self._workspace.config)
+                    reset_once(netlist, config)
         except OutOfMemory:
             raise
         except ToolError:
@@ -289,16 +310,20 @@ class Prover:
             for side in ("gold", "gate")
             for command in merge.only_outputs(side, settings.coi_targets)
         ]
+        last = [f"miter -equiv -make_assert {outputs}-flatten gold gate miter", "prep -top miter"]
+        if config.multiclock:
+            around = f"{job}_around.v"
+            (directory / around).write_text(multiclock.compared(pair[0], config), encoding="utf-8")
+            files.append(f"around.v equivalence/{around}")
+            last = [
+                "miter -equiv -make_outputs -flatten gold gate miter",
+                "read_verilog -formal around.v",
+                f"prep -flatten -top {multiclock.COMPARED}",
+            ]
         sections = {
-            "options": options,
+            "options": [*options, *multiclock.options(config)],
             "engines": [engine],
-            "script": [
-                "read_json gold.json",
-                "read_json gate.json",
-                *compared,
-                f"miter -equiv -make_assert {outputs}-flatten gold gate miter",
-                "prep -top miter",
-            ],
+            "script": ["read_json gold.json", "read_json gate.json", *compared, *last],
             "files": files,
         }
         self._workspace.write_sections(f"equivalence/{job}", sections)
@@ -314,29 +339,38 @@ class Prover:
         workspace, config = self._workspace, self._workspace.config
         if mutant:
             workspace.write_mutant(mutant)
-        plain = dict(workspace.job_files(None))
+        # The design has the assumptions that stand in the RTL. A mutant is read as it is written.
+        inline = mutant is None
+        plain = dict(workspace.job_files(None, inline=False))
         swapped = {
             name: f"../{path}"
-            for name, path in workspace.job_files(mutant)
+            for name, path in workspace.job_files(mutant, inline)
             if path != plain[name]
         }  # fmt: skip
         sva = mutant is None if sva is None else sva
         sources = [swapped.get(name, name) for name in workspace.job_sources(sva)]
         side = "gate" if mutant else "gold"
         output = Path("..") / "equivalence" / f"{tag}_netlist.json"
-        words = [*read_slang(), "--top", config.top, *ports.arguments(config), *sources]
-        steps = [
-            " ".join(words),
-            f"prep -flatten -top {config.top}",
+        words = [*workspace.reader(circuit=not inline), *workspace.tops(sva)]
+        words += [*ports.arguments(config), *sources]
+        properties = "chformal -assert -cover -live -fair -remove"
+        flat = [
             "async2sync",
             "chformal -lower",
-            "chformal -assert -cover -live -fair -remove",
+            properties,
             # A clocked assumption is registered. The miter is not, so an input that
             # breaks an assumption would be seen one cycle too late.
             "chformal -assume -early",
             "memory_map",
             "dffunmap",
             "simplemap t:$dff",
+        ]
+        if config.multiclock:  # here the miter looks when a clock rises, as an assumption does
+            flat = [*multiclock.netlist_steps(), properties]
+        steps = [
+            " ".join(words),
+            f"prep -flatten -top {config.top}",
+            *flat,
             "opt_clean",
             f"rename {config.top} {side}",
             f"write_json {output}",
@@ -430,9 +464,15 @@ def _free_registers(module: dict) -> dict[int, set[tuple[str, int]]]:
                 names[bit].add((name, index))
             if index < len(start) and start[-1 - index] in "01":
                 fixed.add(bit)
-    outputs = [
-        c["connections"]["Q"][0] for c in module["cells"].values() if c["type"] in _FLIP_FLOPS
-    ]
+    outputs = []
+    for cell in module["cells"].values():
+        if cell["type"] in _FLIP_FLOPS:
+            state, following = cell["connections"]["Q"][0], cell["connections"]["D"][0]
+            outputs.append(state)
+            if cell["type"] == _STEP and isinstance(following, int):
+                # It holds what a register was one step ago. The name of the register is on the
+                # value that goes in.
+                names[state] = names[state] | names[following]
     return {bit: names[bit] for bit in outputs if isinstance(bit, int) and bit not in fixed}
 
 
@@ -483,12 +523,13 @@ def _start_from_inputs(module: dict, known: dict[int, str], every: list[str]) ->
         if cell["type"] not in _FLIP_FLOPS or cell["connections"]["Q"][0] not in known:
             continue
         visible = cell["connections"]["Q"][0]
-        clock = (cell["type"], cell["connections"]["C"][0])
+        pins = {p: b[0] for p, b in cell["connections"].items() if p == "C"}
+        clock = (cell["type"], pins.get("C", 0))
         if clock not in first:
             first[clock] = new_bit()
             net(f"lemma_first_{len(first)}", first[clock], init="1")
             module["cells"][f"lemma_first_ff_{len(first)}"] = _cell(
-                cell["type"], C=clock[1], D="0", Q=first[clock]
+                cell["type"], **pins, D="0", Q=first[clock]
             )
         stored = new_bit()
         net(f"lemma_stored_{stored}", stored)

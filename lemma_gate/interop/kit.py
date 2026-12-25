@@ -93,7 +93,7 @@ def dual_parse(config: Config, sva: Path) -> dict[str, dict]:
     """{parser: result}. Both elaborate the RTL together with the checker, as it was written."""
     rtl = [config.name(p) for p in config.rtl]
     defines = [f"-D{k}={v}" if v else f"-D{k}" for k, v in sorted(config.defines.items())]
-    folders = sorted({Path(config.name(h)).parent.as_posix() for h in config.headers})
+    folders = config.include_names
     include = [f"-I{folder}" for folder in folders]
     parameters = sorted(config.parameters.items())
     commands = {
@@ -148,7 +148,7 @@ def _xcelium(config: Config) -> list[str]:
 
 
 def _shell(config: Config, program: str, tool: str, command: list[str], values: dict) -> str:
-    folders = sorted({Path(config.name(h)).parent.as_posix() for h in config.headers})
+    folders = config.include_names
     words = [
         *command,
         *(f"+define+{k}{'=' + v if v else ''}" for k, v in sorted(config.defines.items())),

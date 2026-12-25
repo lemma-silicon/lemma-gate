@@ -62,7 +62,7 @@
     this.cursor.classList.add("on");
     var wrong = this.differs(cycle);
     var title = document.createElement("strong");
-    title.textContent = "Cycle " + (this.start + cycle) +
+    title.textContent = (this.svg.dataset.unit || "Cycle") + " " + (this.start + cycle) +
       (wrong.length ? ": " + wrong.join(", ") + (wrong.length > 1 ? " differ" : " differs") : "");
     var list = document.createElement("ul");
     this.rows.forEach(function (row) {

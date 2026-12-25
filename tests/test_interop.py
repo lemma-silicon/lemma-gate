@@ -354,14 +354,21 @@ def test_an_unsound_assertion_reaches_every_format(project, tmp_path):
 @pytest.mark.eda
 @pytest.mark.parametrize("path", RECORDED, ids=NAMES)
 def test_both_parsers_accept_every_recorded_checker(path, tmp_path):
-    if (path.parent / "fetch.py").is_file() and not (path.parent / "opentitan").is_dir():
+    fetched = any((path.parent / folder).is_dir() for folder in ("opentitan", "pulp"))
+    if (path.parent / "fetch.py").is_file() and not fetched:
         pytest.skip("run fetch.py of this benchmark first")
     evidence = Evidence.read(path)
     kit.write(evidence, tmp_path / "kit")
     manifest = json.loads((tmp_path / "kit" / "MANIFEST.json").read_text())
-    assert {n: p["status"] for n, p in manifest["parsers"].items()} == {
-        "slang": "PASS", "verilator": "PASS",
-    }  # fmt: skip
+    parsers = manifest["parsers"]
+    assert parsers["slang"]["status"] == "PASS"
+    if "$global_clock" not in (path.parent / "bind_sva.sv").read_text():
+        assert parsers["verilator"]["status"] == "PASS"
+        return
+    # Verilator does not know $global_clock. The kit has to say so, and must not get the label.
+    assert parsers["verilator"]["status"] == "FAIL"
+    assert all("$global_clock" in line for line in parsers["verilator"]["errors"])
+    assert manifest["status"] == kit.NOT_CHECKED
 
 
 def test_the_formats_of_the_help_are_the_formats(capsys):

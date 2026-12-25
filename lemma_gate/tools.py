@@ -184,7 +184,9 @@ def run_sby(job: str, cwd: Path) -> SbyResult:
     return read_sby(cwd / job, output)
 
 
-_FAILED = re.compile(r"summary:\s+failed assertion (\S+) at (\S+) step (\d+)")
+_FAILED = re.compile(
+    r"^(?:SBY .*summary:)?\s+failed assertion (\S+) at (\S+) step (\d+)", re.MULTILINE
+)
 _PROVED = re.compile(r"^Proved output +(\d+) in frame", re.MULTILINE)
 _ERROR = re.compile(r"(?:ERROR|error): .*")
 
@@ -193,6 +195,11 @@ def read_sby(workdir: Path, output: str) -> SbyResult:
     status_file = workdir / "status"
     words = status_file.read_text().split() if status_file.is_file() else []
     status = words[0] if words else "ERROR"
+    # With --keep-going there can be many traces. The summary ends after a few of them, and the
+    # file that is named like the status has them all.
+    whole = workdir / status
+    if whole.is_file():
+        output += "\n" + whole.read_text(encoding="utf-8")
     failures = {Failure(leaf(m[1]), m[2], int(m[3])) for m in _FAILED.finditer(output)}
 
     assertions, covers = set(), {}

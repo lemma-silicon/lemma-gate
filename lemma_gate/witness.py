@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import ports
+from . import multiclock, ports
 from .config import Config
 from .lexer import tokenize
 from .tools import run
@@ -99,8 +99,7 @@ def _port_types(config: Config, directory: Path) -> dict[str, list[tuple[str, in
                "--json-only-output", "../ports/types.json"]  # fmt: skip
     command += [f"-D{k}={v}" if v else f"-D{k}" for k, v in sorted(config.defines.items())]
     command += [f"-G{k}={v}" for k, v in sorted(config.parameters.items())]
-    folders = {Path(config.name(h)).parent.as_posix() for h in config.headers}
-    command += [f"-I{folder}" for folder in sorted(folders)]
+    command += [f"-I{folder}" for folder in config.include_names]
     code, _ = run([*command, *ports.packages(config), stub], directory / "src", timeout=120)
     target = directory / "ports" / "types.json"
     if code != 0 or not target.is_file():
@@ -162,20 +161,27 @@ def _size(text: str) -> int:
 # ------------------------------------------------------------------------ Witness
 
 
-def extract(path: Path, layout: Layout, clock: str, until: int = -1) -> dict | None:
+def extract(
+    path: Path, layout: Layout, clock: str, until: int = -1, clocks: tuple[str, ...] = ()
+) -> dict | None:
     """The witness in the trace of a miter, or None if no output of it differs.
 
     The miter calls its signals in_<port>, gold_<port> and gate_<port>. Everything else in
     the trace, for example the start values of registers, is left out. A witness ends with the
     first cycle that differs, or with cycle ``until`` if that is later.
+
+    With several ``clocks``, a row is a step of the model and the clocks are among the inputs.
+    The witness then ends in the step before the clock edge that samples the difference, and one
+    more step shows that edge.
     """
+    hidden = set() if clocks else {clock}
     trace = read_trace(path)
     sides: dict[str, list[dict[str, str]]] = {}
     for prefix in ("in_", "gold_", "gate_"):
         shown = {
             name.removeprefix(prefix): code
             for name, code in trace.top_signals().items()
-            if name.startswith(prefix) and name.removeprefix(prefix) in layout.names - {clock}
+            if name.startswith(prefix) and name.removeprefix(prefix) in layout.names - hidden
         }
         sides[prefix] = [
             {port: trace.value(row, code) for port, code in sorted(shown.items())}
@@ -183,9 +189,12 @@ def extract(path: Path, layout: Layout, clock: str, until: int = -1) -> dict | N
         ]
     pairs = zip(sides["gold_"], sides["gate_"], strict=True)
     last = next((k for k, (gold, gate) in enumerate(pairs) if gold != gate), None)
+    if clocks:
+        edges = [{c: row[c] for c in clocks} for row in sides["in_"]]
+        last = multiclock.first_difference(sides["gold_"], sides["gate_"], edges)
     if last is None:
         return None
-    end = max(last, until) + 1
+    end = max(last, until) + 1 + bool(clocks)
     start = max(0, end - LONGEST)
     kept = slice(start, end)
     golden, mutant = layout.table(sides["gold_"][kept]), layout.table(sides["gate_"][kept])

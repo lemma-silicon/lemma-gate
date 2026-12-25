@@ -5,17 +5,18 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
-from . import history, lowering, ports
+from . import history, lowering, multiclock, ports, suite
 from .classes import OPERATOR
 from .config import Config, ConfigError
 from .mutate import Mutant
-from .tools import SbyResult, ToolError, proven_outputs, read_slang, run, run_sby
+from .tools import SbyResult, ToolError, leaf, proven_outputs, read_slang, run, run_sby
 
+Edit = Callable[[str, str], str]
 MARKER = ".lemma-gate"
 RESET_ENVIRONMENT = "lemma_reset_env"
 _NO_RESULT = ("TIMEOUT", "UNKNOWN")
@@ -31,21 +32,33 @@ class Workspace:
     directory. So each job can be replayed from here with one command.
     """
 
-    def __init__(self, config: Config, path: Path):
+    def __init__(self, config: Config, path: Path, edit: Edit = lambda _, text: text):
+        """``edit`` changes the text of a file with assertions, given its name and the text."""
         self.config = config
+        self._edit = edit
         self.path = path.resolve()
         self.expected_assertions: set[str] = set()
         self.triggers: set[str] = set()
         self.proven: set[str] = set()  # groups with an unbounded proof, see check_golden
         self.refuted: list[dict] = []  # found by a proof that check_golden made apart
         self._assertions: dict[str, set[str]] = {}  # of each SVA file
-        self._sva: dict[str, str] = {}
+        self._sva: dict[str, str] = {}  # with the macros expanded, if the config asks for it
+        self.inline: dict[str, str] = {}  # the same for each RTL file that holds assertions
+        self.not_built: set[str] = set()  # of those, what these parameters leave out
+        self.lowered: dict[str, lowering.Lowered] = {}
+        self._tops: list[str] = []  # modules besides the design that hold a bind
         self._create()
         for source in (*config.rtl, *config.headers):
             self._write(f"src/{config.name(source)}", source.read_text(encoding="utf-8"))
         for source in config.sva:
-            self.add_sva(config.name(source), source.read_text(encoding="utf-8"))
-        if config.reset:
+            name = config.name(source)
+            self._write(f"src/{name}", source.read_text(encoding="utf-8"))
+            self.add_sva(name, edit(name, suite.expand(config, name, self.path / "src")))
+        if config.suite.inline:
+            self._read_inline()
+        self._check_set_aside()
+        self.environment = [f"{RESET_ENVIRONMENT}.sv"] if config.resets else []
+        if config.resets:
             self._write(f"src/{RESET_ENVIRONMENT}.sv", _reset_environment(config))
         self._rtl = [config.name(p) for p in config.rtl]
         if config.frontend == "verilog":
@@ -64,8 +77,7 @@ class Workspace:
         config = self.config
         command = ["sv2v", f"--write={self.path / target}"]
         command += [f"-D{k}={v}" if v else f"-D{k}" for k, v in sorted(config.defines.items())]
-        folders = {Path(config.name(h)).parent.as_posix() for h in config.headers}
-        command += [f"-I{folder}" for folder in sorted(folders)]
+        command += [f"-I{folder}" for folder in config.include_names]
         for path in config.rtl:
             name = config.name(path)
             command.append(source if mutant and name == mutant.file else name)
@@ -90,12 +102,93 @@ class Workspace:
     def add_sva(self, name: str, text: str) -> None:
         """Lower one SVA file and stage it, replacing a file with the same name."""
         self._sva[name] = text
-        lowered = [(n, lowering.lower(t, n)) for n, t in self._sva.items()]
-        self._assertions = {n: set(item.assertions) for n, item in lowered}
+        self._lower()
+
+    def _lower(self) -> None:
+        self.lowered = {n: self._engine_form(n, t) for n, t in self._sva.items()}
+        self.lowered |= {n: self._engine_form(n, t, rtl=True) for n, t in self.inline.items()}
+        self._assertions = {
+            n: set(item.assertions) - self.not_built for n, item in self.lowered.items()
+        }
         self.expected_assertions = set().union(*self._assertions.values())
-        self.triggers = {t for _, item in lowered for t in item.triggers}
-        for staged, item in lowered:
-            self._write(f"src/{staged}", item.text)
+        self.triggers = {
+            t for item in self.lowered.values() for t in item.triggers
+            if t.removeprefix(lowering.TRIGGER_PREFIX) not in self.not_built
+        }  # fmt: skip
+        self._tops = suite.wrappers(list(self._sva.values()))
+        for staged, item in self.lowered.items():
+            self._write(f"{'inline' if staged in self.inline else 'src'}/{staged}", item.text)
+
+    def _engine_form(self, name: str, text: str, rtl: bool = False) -> lowering.Lowered:
+        aside, several = self.config.suite.set_aside, self.config.multiclock
+        return lowering.lower(text, name, without=aside, rtl=rtl, multiclock=several)
+
+    def _read_inline(self) -> None:
+        """Find the RTL files that hold assertions, and which of these are in the design.
+
+        A generate block can leave assertions out. Those are listed in the attestation.
+        """
+        folder = self.path / "src"
+        for path in self.config.rtl:
+            name = self.config.name(path)
+            text = suite.expand(self.config, name, folder)
+            if lowering.parsed(text, name)[1]:
+                self.inline[name] = self._edit(name, text)
+        self._lower()
+        words = [*self.reader(), *self.tops(False), *ports.arguments(self.config)]
+        words += [f"../inline/{n}" if n in self.inline else n for n in self._rtl_files()]
+        target = "../inline/found.json"
+        steps = [" ".join(words), f"prep -flatten -top {self.config.top}", f"write_json {target}"]
+        command = ["yosys", "-q", "-p", "; ".join(steps)]
+        code, output = run(command, folder, timeout=self.config.formal.timeout)
+        if code != 0:
+            raise ToolError(f"the RTL does not elaborate with its assertions: {output[-300:]}")
+        found = json.loads((folder / target).read_text(encoding="utf-8"))
+        (folder / target).unlink()
+        names = {leaf(cell) for cell in found["modules"][self.config.top]["cells"]}
+        written = {a for n in self.inline for a in self.lowered[n].assertions}
+        self.not_built = written - names
+        self._lower()
+
+    def _rtl_files(self) -> list[str]:
+        return [self.config.name(p) for p in self.config.rtl]
+
+    def changed_by_assertions(self) -> dict[str, str]:
+        """{file: text} of the RTL that is another netlist without the assertions that it holds.
+
+        The macros of a design can add registers for its assertions.
+        """
+        found = {}
+        for file, text in self.inline.items():
+            bare = lowering.without_statements(text, lowering.EVERY)
+            source = (self.path / "src" / file).read_text(encoding="utf-8")
+            if self.netlist(file, bare, "bare") != self.netlist(file, source, "as_it_is"):
+                found[file] = source
+        return found
+
+    @property
+    def sva(self) -> dict[str, str]:
+        """{name: text} of the SVA files as they are read, with their macros expanded."""
+        return dict(self._sva)
+
+    def _check_set_aside(self) -> None:
+        found = {a.name for item in self.lowered.values() for a in item.aside}
+        missing = sorted(set(self.config.suite.set_aside) - found)
+        if missing:
+            raise ConfigError(f"'suite.set_aside': no SVA file has {', '.join(missing)}")
+
+    def prepared(self) -> dict[str, Path]:
+        """Copies of the SVA files for the second front end, or {} if it can read the files.
+
+        In a copy the macros are expanded and what is set aside is taken out.
+        """
+        if not self.config.suite.used and not any("$global_clock" in t for t in self._sva.values()):
+            return {}
+        texts = self._sva | self.inline
+        for name, text in texts.items():
+            shown = lowering.for_a_second_reader(text, self.config.suite.set_aside)
+            self._write(f"suite/{name}", shown)
+        return {name: self.path / "suite" / name for name in texts}
 
     def add_proposal(self, name: str, text: str) -> Path:
         """Stage SVA that is not in the config. Return the file with the original text."""
@@ -131,9 +224,22 @@ class Workspace:
 
     # ------------------------------------------------------------------- Jobs
 
+    def tops(self, sva: bool = True) -> list[str]:
+        """The arguments that name the design, and with the SVA each wrapper that binds it."""
+        names = [self.config.top, *(self._tops if sva else [])]
+        return [word for name in names for word in ("--top", name)]
+
+    def reader(self, circuit: bool = False) -> list[str]:
+        """The command that reads the sources. A check in the RTL that is only for simulation
+        can wait for a time, which has no meaning here. ``circuit`` is for the RTL as it is.
+        """
+        if circuit:
+            return [*read_slang(), *suite.circuit_only(self.config)]
+        return [*read_slang(), *(["--ignore-timing"] if self.inline else [])]
+
     def _script(self) -> list[str]:
         config = self.config
-        words = [*read_slang(), "--top", config.top, *ports.arguments(config)]
+        words = [*self.reader(), *self.tops(), *ports.arguments(config)]
         words += self.job_sources()
         return [*" ".join(words).split("; "), f"prep -top {config.top}"]
 
@@ -141,16 +247,21 @@ class Workspace:
         """The sources of a job, in the order in which they are read."""
         if not sva:
             return list(self._rtl)
-        reset = [f"{RESET_ENVIRONMENT}.sv"] if self.config.reset else []
-        return [*self._rtl, *self._sva, *reset]
+        return [*self._rtl, *self._sva, *self.environment]
 
-    def job_files(self, mutant: Mutant | None) -> list[tuple[str, str]]:
-        """(name inside the job, path from this directory) of every staged source."""
+    def job_files(self, mutant: Mutant | None, inline: bool = True) -> list[tuple[str, str]]:
+        """(name inside the job, path from this directory) of every staged source.
+
+        ``inline`` is for a job that reads the assertions which stand in the RTL.
+        """
         names = [*self._rtl, *(self.config.name(p) for p in self.config.headers), *self._sva]
-        if self.config.reset:
-            names.append(f"{RESET_ENVIRONMENT}.sv")
+        names += self.environment
         files = {name: f"src/{name}" for name in names}
-        if mutant and self.config.frontend == "verilog":
+        if inline:
+            files |= {name: f"inline/{name}" for name in self.inline}
+        if mutant and inline and mutant.file in self.inline:
+            files[mutant.file] = f"mutants/{mutant.id}_inline.sv"
+        elif mutant and self.config.frontend == "verilog":
             files[CONVERTED] = f"mutants/{mutant.id}.v"
         elif mutant:
             files[mutant.file] = f"mutants/{mutant.id}.sv"
@@ -164,6 +275,7 @@ class Workspace:
         mutant: Mutant | None = None,
         extra: Iterable[str] = (),
         timeout: int = 0,
+        traces: bool = True,
     ) -> None:
         config = self.config
         timeout = timeout or (config.mutation if mutant else config.formal).timeout
@@ -171,11 +283,14 @@ class Workspace:
         if mode != "prove" or "smtbmc" in engine:
             options.append(f"depth {config.formal.depth}")
         options.append(f"timeout {timeout}")
+        options += multiclock.options(config)
         script = [*self._script(), *extra]
-        if mode == "cover" and config.mutation.cone_slicing:
+        sliced = mode == "cover" and config.mutation.cone_slicing
+        if sliced or not traces:
             # Nobody reads the trace of a cover, and on a large design it takes longer to write
             # than to find.
             options.append("vcd off")
+        if sliced:
             script += SLICE
         if mode == "prove":
             # ABC cannot read an x, for example from a select that is out of range. In a proof
@@ -214,15 +329,25 @@ class Workspace:
             netlist.unlink()
 
     def write_mutant(self, mutant: Mutant) -> None:
+        """Stage a mutant with the job that grades it."""
+        self.stage_mutant(mutant)
+        extra = SLICE if self.config.mutation.cone_slicing else []
+        self.write_job(f"mutants/{mutant.id}", "bmc", self.config.formal.bmc_engine, mutant, extra)
+
+    def stage_mutant(self, mutant: Mutant) -> None:
         original = next(p for p in self.config.rtl if self.config.name(p) == mutant.file)
         text = mutant.apply(original.read_text(encoding="utf-8"))
         self._write(f"mutants/{mutant.id}.sv", text)
+        if mutant.file in self.inline:
+            source = f"../mutants/{mutant.id}.sv"
+            text = suite.expand(self.config, mutant.file, self.path / "src", source)
+            text = self._edit(mutant.file, text)
+            made = self._engine_form(mutant.file, text, rtl=True)
+            self._write(f"mutants/{mutant.id}_inline.sv", made.text)
         if self.config.frontend == "verilog":
             error = self._convert(f"mutants/{mutant.id}.v", mutant, f"../mutants/{mutant.id}.sv")
             if error:
                 raise ToolError(f"sv2v cannot convert mutant {mutant.id}: {error}")
-        extra = SLICE if self.config.mutation.cone_slicing else []
-        self.write_job(f"mutants/{mutant.id}", "bmc", self.config.formal.bmc_engine, mutant, extra)
 
     def netlist(self, file: str, text: str, tag: str) -> str | None:
         """Hash of the elaborated RTL with ``file`` replaced by ``text``, or None.
@@ -243,7 +368,8 @@ class Workspace:
                 files = [f"../{folder}/{CONVERTED}" if n == CONVERTED else n for n in self._rtl]
             else:
                 files = [source if name == file else name for name in self._rtl]
-            words = [*read_slang(), "--top", config.top, *ports.arguments(config), *files]
+            words = [*self.reader(circuit=True), "--top", config.top]
+            words += [*ports.arguments(config), *files]
             steps = [
                 " ".join(words), f"prep -top {config.top}", "setattr -unset src *",
                 "setattr -mod -unset src *", f"write_rtlil ../{folder}/netlist.il",
@@ -265,6 +391,8 @@ def _reset_environment(config: Config) -> str:
     A commercial tool gets this from its own reset command. The file is part of
     the harness and is not a deliverable.
     """
+    if config.multiclock:
+        return multiclock.reset_environment(config, RESET_ENVIRONMENT)
     assert config.reset is not None
     active = "!rst" if config.reset.active == "low" else "rst"
     return f"""// Generated by lemma-gate. Reset is active in the first cycle, then free.
@@ -296,9 +424,7 @@ def check_golden(workspace: Workspace, jobs: int, proposal: str = "") -> dict:
     if proposal:
         groups = {job: file for job, file in groups.items() if job not in workspace.proven}
     short = {job for job, file in groups.items() if proposal and file == proposal}
-    engine = formal.bmc_engine
-    if proposal and engine.startswith("smtbmc ") and "--keep-going" not in engine:
-        engine = engine.replace("smtbmc ", "smtbmc --keep-going ", 1)
+    engine = keep_going(formal.bmc_engine) if proposal else formal.bmc_engine
     workspace.write_job("golden_bmc", "bmc", engine)
     if proposal:
         early = run_sby("golden_bmc", workspace.path)
@@ -337,8 +463,17 @@ def check_golden(workspace: Workspace, jobs: int, proposal: str = "") -> dict:
     )
     return {
         "soundness": {**soundness, "proof_jobs": list(groups)},
-        "non_vacuity": judge_vacuity(cover, workspace.triggers, set(formal.required_covers)),
+        "non_vacuity": judge_vacuity(
+            cover, workspace.triggers, set(formal.required_covers), formal.known_unreached
+        ),
     }
+
+
+def keep_going(engine: str) -> str:
+    """The engine, told to look for every false assertion and not only for the first one."""
+    if engine.startswith("smtbmc ") and "--keep-going" not in engine:
+        return engine.replace("smtbmc ", "smtbmc --keep-going ", 1)
+    return engine
 
 
 def merge(proofs: list[SbyResult]) -> SbyResult:
@@ -394,6 +529,16 @@ def only(names: Iterable[str]) -> list[str]:
     ]
 
 
+def only_covers(names: Iterable[str]) -> list[str]:
+    """The same for covers."""
+    names = sorted(names)
+    own = select(names)
+    return [
+        f"select -assert-min {len(names)} {own}",
+        f"chformal -cover -remove */t:$check {own} %d",
+    ]
+
+
 def select(names: list[str]) -> str:
     """The Yosys selection of these properties, in the top module or in an instance."""
     return " ".join(f"*/c:{n} */c:*.{n} %u" + " %u" * (k > 0) for k, n in enumerate(names))
@@ -434,9 +579,16 @@ def judge_soundness(
     }
 
 
-def judge_vacuity(cover: SbyResult, triggers: set[str], required: set[str]) -> dict:
-    """PASS only if every cover and every implication trigger was reached."""
-    unreached = sorted(name for name, reached in cover.covers.items() if not reached)
+def judge_vacuity(
+    cover: SbyResult, triggers: set[str], required: set[str], known: Iterable[str] = ()
+) -> dict:
+    """PASS only if every cover and every implication trigger was reached.
+
+    ``known`` are the ones that the config names as not reached. Each has to be there, and it has
+    to be unreached: a name that is no longer true is a reason to fail.
+    """
+    known = set(known)
+    unreached = sorted(n for n, reached in cover.covers.items() if not reached and n not in known)
     missing = sorted((triggers | required) - set(cover.covers))
     reasons = []
     if cover.status not in ("PASS", "FAIL"):
@@ -449,13 +601,18 @@ def judge_vacuity(cover: SbyResult, triggers: set[str], required: set[str]) -> d
             reasons.append("unreachable: " + ", ".join(unreached))
         if missing:
             reasons.append("required but not found: " + ", ".join(missing))
-        if cover.status == "FAIL" and not reasons:
+        if wrong := sorted(n for n in known if cover.covers.get(n, True)):
+            reasons.append(
+                "named in known_unreached, but reached or not found: " + ", ".join(wrong)
+            )
+        if cover.status == "FAIL" and not reasons and not known:
             reasons.append("cover: FAIL")
     return {
         "status": "FAIL" if reasons else "PASS",
         "reasons": reasons,
         "covers": cover.covers,
         "required": sorted(required),
+        **({"known_unreached": sorted(known)} if known else {}),
     }
 
 
@@ -561,7 +718,8 @@ def draw(
 def grade(workspace: Workspace, mutants: Iterable[Mutant], jobs: int) -> dict:
     """Run every mutant. Only a counterexample to an assertion of the SVA files is a kill.
 
-    An assertion inside the RTL does not count: it is not part of what is graded.
+    An assertion inside the RTL does not count, unless ``suite.inline`` makes it a part of what is
+    graded.
     """
     mutants = list(mutants)
 

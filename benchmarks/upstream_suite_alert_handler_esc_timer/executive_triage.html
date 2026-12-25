@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="lemma-gate 0.8.0">
+<title>alert_handler_esc_timer: FAIL, executive triage report</title>
+<style>
+/* Two sheets of paper. On a screen they follow the theme of the reader, in print they are light.
+   The height of a sheet is that of US Letter and its width that of A4, so both papers work. */
+:root {
+  color-scheme: dark;
+  --canvas: #0C1017; --surface: #131924; --line: rgba(148, 163, 184, 0.20);
+  --text: #E2E8F0; --text-2: #A3B1C6; --label: #8291A8; --track: rgba(148, 163, 184, 0.18);
+  --accent: #2EC4B6; --amber: #E5A93B; --fail: #F08A84; --raw: #6F8FEA; --hit: rgba(240, 138, 132, 0.16);
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --head: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --canvas: #EEF1F5; --surface: #FFFFFF; --line: rgba(15, 23, 42, 0.14);
+    --text: #0F172A; --text-2: #3F4D63; --label: #566479; --track: rgba(15, 23, 42, 0.08);
+    --accent: #0F766E; --amber: #9A4A07; --fail: #B42318; --raw: #3B5BDB; --hit: rgba(180, 35, 24, 0.10);
+  }
+}
+@page { size: portrait; margin: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--canvas); color: var(--text);
+  font: 11.5px/1.45 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+main { display: grid; gap: 28px; justify-content: center; padding: 28px 12px; }
+.sheet {
+  width: 210mm; max-width: 100%; min-height: 278mm; padding: 11mm 13mm 9mm; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 6px; display: flex; flex-direction: column;
+}
+header {
+  display: flex; gap: 14px; align-items: baseline; padding-bottom: 7px; margin-bottom: 12px;
+  border-bottom: 1px solid var(--line); color: var(--label); font-size: 10.5px;
+}
+.brand { font: 700 13px var(--head); color: var(--text); }
+header span:nth-child(2) { margin-right: auto; }
+h1 { margin: 0 0 2px; font: 700 21px/1.2 var(--head); overflow-wrap: anywhere; }
+h2 { margin: 13px 0 4px; font: 700 13px/1.35 var(--head); }
+p { margin: 0; }
+code { font: 0.92em var(--mono); overflow-wrap: anywhere; }
+small { display: block; font-weight: 400; font-size: 10px; line-height: 1.35; color: var(--label); }
+.note { margin-top: 5px; font-size: 10px; color: var(--label); }
+
+.verdict { display: flex; gap: 18px; align-items: center; }
+.verdict p:not(.word) { font-size: 13px; color: var(--text-2); }
+.word {
+  font: 700 34px/1 var(--head); padding: 10px 14px; border-radius: 8px; border: 2px solid;
+}
+.pass .word { color: var(--accent); }
+.fail .word { color: var(--fail); }
+.why { margin: 8px 0 0; padding: 0 0 0 16px; color: var(--text-2); font-size: 10.5px; line-height: 1.38; }
+.why li { margin: 1px 0; }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 600; vertical-align: top; }
+thead th { font-size: 10.5px; color: var(--text-2); padding: 0 10px 5px 0; }
+tbody th, td { padding: 4px 10px 4px 0; border-top: 1px solid var(--line); vertical-align: top; }
+td { font-variant-numeric: tabular-nums; }
+.rates th:first-child { width: 24%; }
+.rates .part th { padding-left: 12px; font-weight: 500; }
+.rates .whole strong { font-size: 17px; line-height: 1.2; }
+.rates .part strong { font-size: 13px; }
+.ci { color: var(--text-2); }
+.count { float: right; color: var(--label); }
+.bar { position: relative; display: block; height: 5px; margin-top: 4px; border-radius: 3px;
+  background: var(--track); }
+.bar i, .bar b { position: absolute; top: 0; height: 5px; border-radius: 3px; }
+.bar i { left: 0; background: var(--accent); }
+.rates td:nth-child(2) .bar i { background: var(--raw); }
+.bar b { top: -2px; height: 9px; border: solid var(--text); border-width: 0 1.5px; border-radius: 0; }
+.audit td, .audit thead th:not(:first-child) { text-align: right; }
+.audit td.none { text-align: left; }
+.audit .good { color: var(--accent); font-weight: 600; }
+.audit .gap { color: var(--fail); font-weight: 700; }
+
+dl, dd { margin: 0; }
+.tiles { display: flex; flex-wrap: wrap; gap: 8px 30px; }
+.tiles dt { font-size: 10px; color: var(--label); }
+.tiles dd { font: 700 16px/1.3 var(--head); }
+.facts { margin-top: auto; padding-top: 12px; }
+.facts div { display: flex; gap: 12px; padding: 2px 0; }
+.facts dt { flex: 0 0 128px; color: var(--text-2); }
+.facts dd { font: 10px/1.6 var(--mono); overflow-wrap: anywhere; }
+
+.list { font-size: 21px; }
+.lead { color: var(--text-2); font-size: 12px; margin-bottom: 8px; }
+.actions { list-style: none; margin: 0 0 auto; padding: 0; }
+.actions li {
+  display: grid; grid-template-columns: 22px minmax(0, 1fr) 280px; gap: 0 10px; padding: 8px 0;
+  border-top: 1px solid var(--line); break-inside: avoid;
+}
+.actions li.empty { display: block; font-size: 13px; }
+.say { grid-column: 2; }
+.rank { font: 700 17px/1.1 var(--head); color: var(--label); }
+.actions h2 { grid-column: 2 / -1; margin: 0 0 3px; font: 600 11.5px/1.5 var(--head); }
+.actions p { color: var(--text-2); font-size: 10.5px; line-height: 1.42; margin-top: 1px; }
+.actions b { color: var(--text); font-weight: 600; }
+.also { font-weight: 400; color: var(--label); }
+.tag { padding: 1px 6px; border-radius: 4px; border: 1px solid; font-size: 9.5px; }
+.tag.security { color: var(--fail); }
+.tag.timing { color: var(--amber); }
+.tag.operator { color: var(--raw); }
+.tag.undecided { color: var(--label); }
+.none { color: var(--label); }
+
+.wave { display: block; width: 100%; height: auto; }
+.wave text { font: 8px var(--mono); fill: var(--text-2); }
+.wave .s-cycle, .wave .s-value { text-anchor: middle; }
+.wave .s-cycle { fill: var(--label); }
+.wave .s-value { font-size: 7px; fill: var(--text); }
+.s-line { fill: none; stroke: var(--text-2); stroke-width: 1.2; }
+.s-clock { stroke: var(--label); stroke-width: 0.8; }
+.s-good { stroke: var(--accent); }
+.s-bad { stroke: var(--fail); stroke-dasharray: 3 1.5; }
+.s-hit { fill: var(--hit); }
+
+@media screen and (max-width: 760px) {
+  .sheet { min-height: 0; padding: 20px 16px; }
+  header { flex-wrap: wrap; }
+  .verdict { flex-direction: column; align-items: flex-start; }
+  .actions li { grid-template-columns: 22px minmax(0, 1fr); }
+  .see { grid-column: 2; margin-top: 8px; }
+  .audit { display: block; overflow-x: auto; }
+  .count { float: none; display: block; }
+}
+@media print {
+  :root {
+    color-scheme: light;
+    --surface: #FFFFFF; --line: #C9D1DC; --text: #0F172A; --text-2: #334155; --label: #566479;
+    --track: #E4E9F0; --accent: #0F766E; --amber: #9A4A07; --fail: #B42318; --raw: #3B5BDB;
+    --hit: #FBE3E0;
+  }
+  body { background: #FFFFFF; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  main { display: block; padding: 0; }
+  .sheet { min-height: 0; height: 278mm; border: 0; border-radius: 0; margin: 0 auto;
+    break-inside: avoid; }
+  .sheet + .sheet { break-before: page; }
+}
+.pass-side { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 18px; }
+.pass-side dt { font-size: 10px; color: var(--label); }
+.pass-side dd { font: 700 15px/1.3 var(--head); }
+.pass-side .flag dd { color: var(--amber); }
+.found { list-style: none; margin: 5px 0 0; padding: 0; font-size: 10.5px; line-height: 1.4; }
+.found li { padding: 2px 0; color: var(--text-2); }
+.found b { color: var(--text); }
+</style>
+</head>
+<body>
+<main>
+<section class="sheet" id="verdict">
+<header><span class="brand">Lemma Silicon</span><span>Assertion trust report</span><span>lemma-gate 0.8.0</span><span>Page 1 of 2</span></header>
+<div class="verdict fail"><p class="word">FAIL</p>
+<div><h1>alert_handler_esc_timer</h1><p>The assertions notice 59 of the 95 faults that count. The other 36 are at 28 places in the RTL, see page 2.</p></div></div>
+<ul class="why"><li>tuning effective kill rate 62.50% is below 90.00%</li><li>held_out effective kill rate 61.54% is below 90.00%</li></ul>
+<h2>Kill rates</h2><table class="rates"><thead><tr><th></th><th scope="col">Raw kill rate<small>all graded faults</small></th><th scope="col">Effective kill rate<small>without faults that are proven to change nothing</small></th></tr></thead><tbody><tr class="whole"><th scope="row">Held-out faults</th><td><strong>57.1%</strong> <span class="ci">[42.2%, 70.9%]</span><span class="count">24 of 42</span><span class="bar" aria-hidden="true"><i style="width:57.14%"></i><b style="left:42.21%;width:28.68%"></b></span></td><td><strong>61.5%</strong> <span class="ci">[45.9%, 75.1%]</span><span class="count">24 of 39</span><span class="bar" aria-hidden="true"><i style="width:61.54%"></i><b style="left:45.90%;width:29.21%"></b></span></td></tr><tr class="whole"><th scope="row">Tuning faults</th><td><strong>53.8%</strong> <span class="ci">[41.9%, 65.4%]</span><span class="count">35 of 65</span><span class="bar" aria-hidden="true"><i style="width:53.85%"></i><b style="left:41.85%;width:23.56%"></b></span></td><td><strong>62.5%</strong> <span class="ci">[49.4%, 74.0%]</span><span class="count">35 of 56</span><span class="bar" aria-hidden="true"><i style="width:62.50%"></i><b style="left:49.41%;width:24.58%"></b></span></td></tr></tbody></table><p class="note">Every fault was graded, none was left to a sample. Brackets: 95 % Wilson interval, which reads them as a sample of all faults like them. The gate asks for 90.0% (effective).</p><h2>Security and timing audit</h2><table class="audit"><thead><tr><th scope="col">Weakness</th><th scope="col">Made</th><th scope="col">Graded</th><th scope="col">Noticed</th><th scope="col">No effect, proven</th><th scope="col">Open</th><th scope="col">Coverage</th></tr></thead><tbody><tr><th scope="row">CWE-1262<small>A register lock or write enable that does not hold</small></th><td>0</td><td>0</td><td>0</td><td>0</td><td class="good">0</td><td>none to make</td></tr><tr><th scope="row">CWE-1280<small>An error, privilege or address check, weakened or late</small></th><td>9</td><td>8</td><td>5</td><td>2</td><td class="gap">1</td><td>100 %</td></tr><tr><th scope="row">CWE-1271<small>A register with a wrong value after reset</small></th><td>0</td><td>0</td><td>0</td><td>0</td><td class="good">0</td><td>none to make</td></tr><tr><th scope="row">Temporal<small>An output one cycle late, or a pulse cut short</small></th><td>0</td><td>0</td><td>0</td><td>0</td><td class="good">0</td><td>none to make</td></tr></tbody></table><p class="note">100 %: every fault that lemma-gate makes for the class was examined, and every one that can be graded was graded. Made but not graded: it does not elaborate, changes nothing or repeats another fault. These are examples of each weakness, not a full test for it.</p><h2>The assertions that pass</h2><dl class="pass-side"><div class="flag"><dt>Assertions without a kill</dt><dd>5 of 28</dd></div><div class="flag"><dt>Assertions with a dead clause</dt><dd>8 of 28</dd></div><div class="flag"><dt>Assumptions that hide something</dt><dd>2 of 7</dd></div></dl><ul class="found"><li><b>Zero kills</b> <code>EscCntOut_A, ClrCheck_A, CheckClr_A, ErrorStIsTerminal_A and 1 more</code> Proven, and broken by none of the faults that the suite kills.</li><li><b>Dead clause</b> <code>ClassDisabledNoEsc_A, TimeoutEscTrig_A, AccumEscTrig_A, NoEscTrigBkwd_A and 4 more</code> Still proven without this clause. The stronger property can replace it.</li><li><b>Over-constrained</b> TimeoutCycles_M: timeout_cyc_i: bits 31:4 are never 1; PhaseCycles_M: phase_cyc_i: bits 127:4 are never 1</li><li><b>Not checked</b> <code>TerminalState_A, CrashdumpTrigger_A</code> Outside what the open-source engine reads, and taken out by name.</li></ul>
+<h2>Design and cost</h2>
+<dl class="tiles"><div><dt>Faults graded</dt><dd>107</dd></div></dl>
+<dl class="facts"><div><dt>Attestation SHA-256</dt><dd>4318c1895ea1b83cf4d01a004572a22d5c8d600b6da82797653db88b1d20b658</dd></div><div><dt>The same on any host</dt><dd>51db598011f7c79736cb91fb880047a4d7aa1d5f8b77ff5036393032a4877336</dd></div><div><dt>Commit of the inputs</dt><dd>not recorded</dd></div></dl>
+<p class="note">Split: public split, no salt. Time and memory are from this host and in no digest. The digest shows that the content is unchanged; it is not a signature.</p>
+</section>
+<section class="sheet" id="actions">
+<header><span class="brand">Lemma Silicon</span><span>Assertion trust report</span><span>lemma-gate 0.8.0</span><span>Page 2 of 2</span></header>
+<h1 class="list">Fix first: the list for Monday</h1>
+<p class="lead">Each entry is a place in the RTL where a fault changes an output and no assertion was seen to fail. Security comes first, then timing, then the rest.</p>
+<ol class="actions"><li class="security"><span class="rank" aria-hidden="true">1</span><h2><span class="tag security">CWE-1280</span> <code>alert_handler_esc_timer.sv:141</code> <code>1&#x27;b0</code> → <code>1&#x27;b1</code></h2><div class="say"><p><b>Risk</b> An error, privilege or address check could be weaker, or act too late.</p><p><b>Shows</b> First seen in cycle 0 of clk_i: <code>esc_sig_req_o</code> is <code>f</code> and should be <code>0</code>.</p><p><b>Fix</b> Assert that the check decides <code>esc_sig_req_o</code>, and cover the refused access: <code>0</code> is right in this trace.</p></div><div class="see"><svg class="wave" role="img" viewBox="0 0 360 63" width="360" height="63" aria-label="esc_sig_req_o in the design and in the faulty version"><rect class="s-hit" x="132" y="0" width="38" height="63"/><text class="s-cycle" x="151" y="9">0</text><text class="s-name" x="0" y="24">clk_i</text><path class="s-line s-clock" d="M132 25V16H151V25H170"/><text class="s-name" x="0" y="40">esc_sig_req_o, design</text><path class="s-line s-good" d="M132 41V41H170"/><text class="s-name" x="0" y="56">esc_sig_req_o, faulty</text><rect class="s-line s-bus s-bad" x="133" y="48" width="36" height="9" rx="2"/><text class="s-value" x="151" y="55.5">f</text></svg></div></li><li class="operator"><span class="rank" aria-hidden="true">2</span><h2><span class="tag operator">Operator</span> <code>alert_handler_esc_timer.sv:69</code> <code>cnt_clr</code> → <code>1&#x27;b1</code> <span class="also">and 2 more here</span></h2><div class="say"><p><b>Risk</b> A wrong operator, guard or constant here would pass your regression.</p><p><b>Shows</b> First seen in cycle 3 of clk_i: <code>esc_cnt_o</code> is <code>00000000</code> and should be <code>00000001</code>.</p><p><b>Fix</b> Assert the value of <code>esc_cnt_o</code>, not only that it is stable or known: <code>00000001</code> is right in this trace.</p></div><div class="see"><svg class="wave" role="img" viewBox="0 0 360 95" width="360" height="95" aria-label="esc_cnt_o in the design and in the faulty version"><rect class="s-hit" x="246" y="0" width="38" height="95"/><text class="s-cycle" x="151" y="9">0</text><text class="s-cycle" x="189" y="9">1</text><text class="s-cycle" x="227" y="9">2</text><text class="s-cycle" x="265" y="9">3</text><text class="s-name" x="0" y="24">clk_i</text><path class="s-line s-clock" d="M132 25V16H151V25H170M170 25V16H189V25H208M208 25V16H227V25H246M246 25V16H265V25H284"/><text class="s-name" x="0" y="40">en_i</text><path class="s-line s-input" d="M132 41V41H170V32H208V41H246V41H284"/><text class="s-name" x="0" y="56">rst_ni</text><path class="s-line s-input" d="M132 57V57H170V48H208V48H246V48H284"/><text class="s-name" x="0" y="72">esc_cnt_o, design</text><rect class="s-line s-bus s-good" x="133" y="64" width="74" height="9" rx="2"/><text class="s-value" x="170" y="71.5">00000000</text><rect class="s-line s-bus s-good" x="209" y="64" width="74" height="9" rx="2"/><text class="s-value" x="246" y="71.5">00000001</text><text class="s-name" x="0" y="88">esc_cnt_o, faulty</text><rect class="s-line s-bus s-bad" x="133" y="80" width="74" height="9" rx="2"/><text class="s-value" x="170" y="87.5">00000000</text><rect class="s-line s-bus s-bad" x="209" y="80" width="36" height="9" rx="2"/><text class="s-value" x="227" y="87.5">00000…</text><rect class="s-line s-bus s-bad" x="247" y="80" width="36" height="9" rx="2"/><text class="s-value" x="265" y="87.5">00000…</text></svg></div></li><li class="operator"><span class="rank" aria-hidden="true">3</span><h2><span class="tag operator">Operator</span> <code>alert_handler_esc_timer.sv:157</code> <code>timeout_en_i</code> → <code>1&#x27;b1</code> <span class="also">and 1 more here</span></h2><div class="say"><p><b>Risk</b> A wrong operator, guard or constant here would pass your regression.</p><p><b>Shows</b> First seen in cycle 2 of clk_i: <code>esc_state_o</code> is <code>1</code> and should be <code>0</code> and 1 more output.</p><p><b>Fix</b> Assert the value of <code>esc_state_o</code>, when <code>en_i</code> changes, not only that it is stable or known: <code>0</code> is right in this trace.</p></div><div class="see"><svg class="wave" role="img" viewBox="0 0 360 95" width="360" height="95" aria-label="esc_state_o in the design and in the faulty version"><rect class="s-hit" x="208" y="0" width="38" height="95"/><text class="s-cycle" x="151" y="9">0</text><text class="s-cycle" x="189" y="9">1</text><text class="s-cycle" x="227" y="9">2</text><text class="s-name" x="0" y="24">clk_i</text><path class="s-line s-clock" d="M132 25V16H151V25H170M170 25V16H189V25H208M208 25V16H227V25H246"/><text class="s-name" x="0" y="40">en_i</text><path class="s-line s-input" d="M132 41V41H170V32H208V41H246"/><text class="s-name" x="0" y="56">rst_ni</text><path class="s-line s-input" d="M132 57V57H170V48H208V48H246"/><text class="s-name" x="0" y="72">esc_state_o, design</text><path class="s-line s-good" d="M132 73V73H170V73H208V73H246"/><text class="s-name" x="0" y="88">esc_state_o, faulty</text><path class="s-line s-bad" d="M132 89V89H170V89H208V80H246"/></svg></div></li><li class="operator"><span class="rank" aria-hidden="true">4</span><h2><span class="tag operator">Operator</span> <code>alert_handler_esc_timer.sv:171</code> <code>en_i</code> → <code>1&#x27;b1</code> <span class="also">and 1 more here</span></h2><div class="say"><p><b>Risk</b> A wrong operator, guard or constant here would pass your regression.</p><p><b>Shows</b> First seen in cycle 2 of clk_i: <code>esc_trig_o</code> is <code>1</code> and should be <code>0</code>.</p><p><b>Fix</b> Assert the value of <code>esc_trig_o</code>, when <code>en_i</code> changes, not only that it is stable or known: <code>0</code> is right in this trace.</p></div><div class="see"><svg class="wave" role="img" viewBox="0 0 360 95" width="360" height="95" aria-label="esc_trig_o in the design and in the faulty version"><rect class="s-hit" x="208" y="0" width="38" height="95"/><text class="s-cycle" x="151" y="9">0</text><text class="s-cycle" x="189" y="9">1</text><text class="s-cycle" x="227" y="9">2</text><text class="s-name" x="0" y="24">clk_i</text><path class="s-line s-clock" d="M132 25V16H151V25H170M170 25V16H189V25H208M208 25V16H227V25H246"/><text class="s-name" x="0" y="40">en_i</text><path class="s-line s-input" d="M132 41V41H170V32H208V41H246"/><text class="s-name" x="0" y="56">rst_ni</text><path class="s-line s-input" d="M132 57V57H170V48H208V48H246"/><text class="s-name" x="0" y="72">esc_trig_o, design</text><path class="s-line s-good" d="M132 73V73H170V73H208V73H246"/><text class="s-name" x="0" y="88">esc_trig_o, faulty</text><path class="s-line s-bad" d="M132 89V89H170V89H208V80H246"/></svg></div></li><li class="operator"><span class="rank" aria-hidden="true">5</span><h2><span class="tag operator">Operator</span> <code>alert_handler_esc_timer.sv:191</code> <code>==</code> → <code>!=</code> <span class="also">and 1 more here</span></h2><div class="say"><p><b>Risk</b> A wrong operator, guard or constant here would pass your regression.</p><p><b>Shows</b> First seen in cycle 2 of clk_i: <code>latch_crashdump_o</code> is <code>1</code> and should be <code>0</code>.</p><p><b>Fix</b> Assert the value of <code>latch_crashdump_o</code>, when <code>en_i</code> changes, not only that it is stable or known: <code>0</code> is right in this trace.</p></div><div class="see"><svg class="wave" role="img" viewBox="0 0 360 95" width="360" height="95" aria-label="latch_crashdump_o in the design and in the faulty version"><rect class="s-hit" x="208" y="0" width="38" height="95"/><text class="s-cycle" x="151" y="9">0</text><text class="s-cycle" x="189" y="9">1</text><text class="s-cycle" x="227" y="9">2</text><text class="s-name" x="0" y="24">clk_i</text><path class="s-line s-clock" d="M132 25V16H151V25H170M170 25V16H189V25H208M208 25V16H227V25H246"/><text class="s-name" x="0" y="40">en_i</text><path class="s-line s-input" d="M132 41V41H170V32H208V41H246"/><text class="s-name" x="0" y="56">rst_ni</text><path class="s-line s-input" d="M132 57V57H170V48H208V48H246"/><text class="s-name" x="0" y="72">…tch_crashdump_o, design</text><path class="s-line s-good" d="M132 73V73H170V73H208V73H246"/><text class="s-name" x="0" y="88">…tch_crashdump_o, faulty</text><path class="s-line s-bad" d="M132 89V89H170V89H208V80H246"/></svg></div></li></ol>
+<p class="note">23 more places with 26 open faults are in REPORT.md. A proposed property comes from one trace. Prove it on the design before you keep it.</p>
+</section>
+</main>
+</body>
+</html>

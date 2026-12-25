@@ -1,0 +1,35 @@
+{
+  "sources": [
+    {
+      "repository": "https://github.com/lowRISC/opentitan",
+      "commit": "e73a27bade715c15bfb8e867dfc06d23c85257b4",
+      "commit_date": "2026-12-23T16:27:32Z",
+      "license": "Apache-2.0",
+      "folder": "opentitan",
+      "files_sha256": {
+        "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "hw/ip/prim/rtl/prim_assert.sv": "d717d5dbcba3b5aa8a731ef9f8af18b036b49edef282f0a43a51f5ad2dd9bb40",
+        "hw/ip/prim/rtl/prim_assert_dummy_macros.svh": "cac4a930105da662547de873f0b80246074fb22df9a398663e1c8ac3e7998218",
+        "hw/ip/prim/rtl/prim_assert_sec_cm.svh": "25db89fe5f250c1bcbd808d0b4808206b9e85ac337b26e4ebb23f2ad569e1a13",
+        "hw/ip/prim/rtl/prim_assert_standard_macros.svh": "4835706249e017eae999256ea807c526a39a49729196fc0aa18bb8818de86ab6",
+        "hw/ip/prim/rtl/prim_assert_yosys_macros.svh": "d1fd8c350785a7c6d8cccc0b0c385392b71575397e7dc58c70f07716c8f9f3a3",
+        "hw/ip/prim/rtl/prim_count.sv": "d1004b35b275b79e45325e475f9570342e557d562ae66f8d332ea7f69a1c215a",
+        "hw/ip/prim/rtl/prim_count_pkg.sv": "8e465ed25b7d59f29faf0f315243a774cf0e50d178ec2068d8c71983cb2f18df",
+        "hw/ip/prim/rtl/prim_fifo_assert.svh": "4d695096c6582de1e723474e06ca002d3aa2cc87f85e9ffd25bb8c8275ff6118",
+        "hw/ip/prim/rtl/prim_flop_macros.sv": "2e8e6c2ee484899ae5d0020eaf0c9732c31537c60c30cb2a0a0acd2e92baee03",
+        "hw/ip/prim/rtl/prim_sparse_fsm_flop.sv": "7c9fdf97523bb5eac16f0d219668811a790c2b5bc591660340e75b1cf429d11f",
+        "hw/ip/prim/rtl/prim_util_pkg.sv": "12ec73502dc8115cf1e6051f10cba6fc73259f066581722d9d895d1e634676b2",
+        "hw/ip/prim_generic/rtl/prim_buf.sv": "4eab11951a0016aa912b65f74c37334ad106a72b768cd6df37374c2fd5c83e9e",
+        "hw/ip/prim_generic/rtl/prim_flop.sv": "fb37474bc9fd82e648f7fda5f935d83f0f9269fe9193e82a8d47e458151460a8",
+        "hw/top_earlgrey/ip_autogen/alert_handler/fpv/alert_handler_esc_timer_fpv.core": "48d2d1dc071a23b6b5a20793e228f399d27ee4d42902e248885c713622e0d11e",
+        "hw/top_earlgrey/ip_autogen/alert_handler/fpv/tb/alert_handler_esc_timer_bind_fpv.sv": "dd64d2e1544440f27cabd6feb430036a6b4042df9ae328b99586cd956e5f6fdb",
+        "hw/top_earlgrey/ip_autogen/alert_handler/fpv/tb/alert_handler_esc_timer_tb.sv": "77486e7ae22d8cc1fa49831dd737cfc3731456d8d915d4ee234631c100407429",
+        "hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv": "78a33f53c956f78abab71c5d7fa17c23ba7f2e14111fccb8bcd89a8d026c8a36",
+        "hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_ping_timer_assert_fpv.sv": "b55910c37a9fa029801123847866c81d92bbbd90dd6656188c76afe30d1aa5e8",
+        "hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv": "5f14ff6296bd8f11740653243711b05de9fc3d9f7023a4c1fb05ebb8a1fbaa1b",
+        "hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_pkg.sv": "5b22c3ee4a93c38fac03ac0fbffa492293e1dac5bc6c35d2de9f4fc875bf1475",
+        "hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_reg_pkg.sv": "1e59306d6cbef1431c628c07132b2e194ea81528c279715d2d6f0db9e6ca81a2"
+      }
+    }
+  ]
+}

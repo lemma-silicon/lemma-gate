@@ -1,0 +1,4 @@
+Every assertion here is OpenTitan's own. No assertion was written for this benchmark, and no model took part.
+2 of 40 upstream assertions are not in the grade, because the open-source engine cannot read them: TerminalState_A and CrashdumpTrigger_A.
+This grade is about one block and its own suite. OpenTitan also verifies it in simulation and in a larger testbench, which are not looked at here.
+Every fault is planted. No defect in OpenTitan is claimed, and no endorsement by OpenTitan is implied.

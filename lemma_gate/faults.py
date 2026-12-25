@@ -42,6 +42,15 @@ _PERMIT = re.compile(
 _RESET = re.compile(r"_(a?rst|a?reset|reset)(n|b)?\d*_")
 # Outputs that report an attack or a fault, next to those that the patterns above know.
 _ALARM = re.compile(r"_(alerts?|alarms?|esc|escalate|escalation|tamper|fatal|nmi)\d*_")
+_NEXT_ITEM = {
+    "always_ff",
+    "always",
+    "always_comb",
+    "always_latch",
+    "assign",
+    "initial",
+    "endmodule",
+}
 _ORDERED = {"<", "<=", ">", ">="}
 _ONE_BIT = {"output", "logic", "wire", "reg", "bit", "var"}
 
@@ -229,7 +238,7 @@ class Faults:
                 continue
             name = tokens[first].text
             kind = permissive((name,)) if name not in outputs else None
-            clocked = _clock_of(tokens, self._module_of(first)) if kind else None
+            clocked = _clock_of(tokens, self._module_of(first), name) if kind else None
             if not kind or kind[0] != ACCESS_GUARD or not clocked:
                 continue
             now, late, register = _register(name, clocked)
@@ -251,10 +260,11 @@ class Faults:
             except ConfigError:
                 continue
             body = close + 2  # after ");"
-            clocked = _clock_of(tokens, (body, _end_of_module(tokens, body)))
-            if not clocked:
-                continue
+            within = (body, _end_of_module(tokens, body))
             for port, position, one_bit in _outputs(tokens, opening, close):
+                clocked = _clock_of(tokens, within, port)
+                if not clocked:
+                    continue
                 used = [
                     k for k in range(body, _end_of_module(tokens, body))
                     if tokens[k].text == port and tokens[k - 1].text != "."
@@ -395,10 +405,43 @@ def clocked_blocks(
         yield words, condition, under
 
 
-def _clock_of(tokens: list[Token], within: tuple[int, int]) -> tuple[str, str] | None:
-    """(event, reset condition) of a module. A block with a reset is preferred."""
+def _clock_of(tokens: list[Token], within: tuple[int, int], name: str) -> tuple[str, str] | None:
+    """(event, reset condition) for a register behind the signal ``name`` of a module.
+
+    A block with a reset is preferred. If the module has several clocks, only a block that assigns
+    the signal says which one is its clock. Without such a block there is no answer: a register on
+    the clock of the other side would be a fault that no designer makes.
+    """
     blocks = [(event, condition) for event, condition, _ in clocked_blocks(tokens, within)]
+    if len({_clock_name(*block) for block in blocks}) > 1:
+        blocks = [
+            (event, condition)
+            for i in range(*within)
+            for event, condition, _ in clocked_blocks(tokens, (i, i + 1))
+            if _assigns(tokens, i, name)
+        ]
     return next((b for b in blocks if b[1]), blocks[0] if blocks else None)
+
+
+def _clock_name(event: str, condition: str) -> str:
+    """The clock of an event such as ``posedge clk or negedge rst_n``."""
+    reset = set(condition.replace("!", " ").replace("~", " ").split())
+    edges = re.findall(r"(?:posedge|negedge) ([\w$.]+)", event)
+    return next((e for e in edges if e not in reset), edges[0] if edges else "")
+
+
+def _assigns(tokens: list[Token], always: int, name: str) -> bool:
+    """Whether the block that starts here has ``name <= ...`` or ``name[...] <= ...``."""
+    for k in range(match_forward(tokens, always + 2) + 1, len(tokens)):
+        if tokens[k].text in _NEXT_ITEM:
+            break
+        if tokens[k].text == name and tokens[k - 1].text in (";", "begin", "else", ")", ":"):
+            after = k + 1
+            while tokens[after].text == "[":
+                after = match_forward(tokens, after) + 1
+            if tokens[after].text == "<=":
+                return True
+    return False
 
 
 def _register(name: str, clocked: tuple[str, str]) -> tuple[str, str, str]:

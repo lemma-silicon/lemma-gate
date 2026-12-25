@@ -66,6 +66,13 @@ SEQUENCES = {
     "s46": ("r", "a[0]", "|->", "$past(s, 2) < 0 || $past(s, 3) > s"),
     "s47": ("r", "$rose(b)", "|->", "##1 $past(a[0]) || $stable(c) ##1 $fell(b) || c"),
     "s48": ("", "b", "|->", "$past(a, 7) != 3'd1"),
+    # b [*k]
+    "s61": ("r", "b [*3]", "|->", "c"),
+    "s62": ("r", "a[0] ##1 b || a[1] [*2]", "|=>", "c"),
+    "s63": ("", "a[0]", "|->", "b [*2] ##1 c"),
+    "s64": ("r || c", "b [*2] ##2 a[1] [*1]", "|=>", "a[2]"),
+    "s65": ("r", "a[2]", "|->", "##[1:2] b"),
+    "s66": ("r", "a != 3'd0 [*16]", "|->", "c"),
     # no implication: an attempt starts in every cycle
     "s51": ("r", "", "", "b ##1 c"),
     "s52": ("r", "", "", "##[1:4] c"),
@@ -119,7 +126,7 @@ def trigger(name: str) -> str:
     off, left, operator, right = (IMPLICATIONS | SEQUENCES)[name]
     right = right[1:-1] if right.startswith("(#") else right
     leading = right.startswith("##")
-    if "##" not in left + right:
+    if "##" not in left + right and "[*" not in left + right:  # [*k] is a chain of ##1
         body = left + (" ##1 1'b1" if operator == "|=>" else "")
     else:
         link = {"|->": "" if leading else "##0", "|=>": "##1 1'b1" if leading else "##1"}
@@ -277,7 +284,7 @@ def test_a_range_on_the_left_side_is_refused_with_what_to_write(left, advice):
 @pytest.mark.parametrize(
     "body",
     [
-        "a |-> ##[1:2] b ##1 c", "a[*2] |-> b", "a |-> b[->1]", "a |-> b[=1]",
+        "a |-> ##[1:2] b ##1 c", "a[*1:2] |-> b", "a[*] |-> b", "a |-> b[->1]", "a |-> b[=1]",
         "a |-> b throughout (##1 c)", "a |-> (##1 b) within (##2 c)",
         "a |-> (##1 b) intersect (##1 c)", "a |-> s_eventually b", "a |-> ##[1:$] b",
         "a |-> nexttime b", "a |-> b until c", "a |-> strong(##1 b)",

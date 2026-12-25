@@ -12,21 +12,23 @@ that have an exact boolean form:
 also adds a cover of the trigger. If that cover is unreachable, the assertion
 is vacuous.
 
-Bounded sequences (``##k``, ``##[m:n]``) on either side become shift registers, see
+Bounded sequences (``##k``, ``##[m:n]``, ``b [*k]``) on either side become shift registers, see
 sequence.py, and ``$past(e, k)`` with k > 1 does too. The cover of such an assertion asks for
 one attempt that completes.
 
 Named properties and sequences, ``default clocking`` and ``default disable iff`` are written into
 each assertion first, see inline.py.
 
-Anything else that is temporal is an error. A property is never dropped and
-never weakened silently. Line numbers are kept, so tool messages point at the
-file that the user wrote. The hand-over files hold the SVA as written, see export.py.
+Anything else that is temporal is an error, or is set aside by name if the caller asks for that.
+A property is never dropped and never weakened silently. Line numbers are kept, so tool messages
+point at the file that the user wrote. The hand-over files hold the SVA as written, see export.py.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections import Counter
+from collections.abc import Callable, Container
+from dataclasses import dataclass, field, replace
 
 from . import sequence
 from .inline import inline
@@ -42,7 +44,13 @@ _TEMPORAL = {
     "strong", "weak", "accept_on", "reject_on", "sync_accept_on", "sync_reject_on",
 }  # fmt: skip
 _DIRECTIVES = {"assert", "assume", "cover", "restrict"}
+GLOBAL_CLOCK = "$global_clock"
+_ASSIGNING = {"=", "<=", "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>="}
+_STATEMENT_STARTS = {";", "endfunction", "endtask", "begin", "end", "generate", "endproperty",
+                     "endsequence", "endclocking"}  # fmt: skip
+_INNER, _INNER_ENDS = ("function", "task", "begin"), ("endfunction", "endtask", "end")
 _DECLARATIONS = {"property", "sequence", "clocking"}
+_MESSAGES = {"$error", "$fatal", "$warning", "$info", "$display"}
 
 
 def _range_on_the_left(label: str, left: list[sequence.Element]) -> str:
@@ -68,22 +76,56 @@ class UnsupportedSVA(ValueError):
 
 
 @dataclass(frozen=True)
+class Aside:
+    """A statement that the engine cannot check, taken out and named in every report."""
+
+    name: str
+    directive: str
+    line: int
+    reason: str
+
+
+@dataclass(frozen=True)
 class Lowered:
     text: str
     assertions: tuple[str, ...]
     triggers: tuple[str, ...]
+    aside: tuple[Aside, ...] = ()
+    assumptions: tuple[str, ...] = ()
+    covers: tuple[str, ...] = ()  # those of the source, without the triggers
+    lines: dict[str, int] = field(default_factory=dict)  # of each statement that is left
 
 
-def lower(source: str, path: str = "<sva>") -> Lowered:
+def lower(
+    source: str,
+    path: str = "<sva>",
+    set_aside: bool = False,
+    without: Container[str] = (),
+    rtl: bool = False,
+    multiclock: bool = False,
+) -> Lowered:
+    """The same source, with each property in the form that the engine reads.
+
+    What the engine cannot check is an error. With ``set_aside`` it is taken out instead, and
+    ``aside`` names it. ``without`` names statements to take out in any case. With ``rtl`` the
+    source is a part of the design, and nothing but its statements is touched. ``multiclock`` is
+    for a model in which signals also change between two edges of the clock of a property.
+    """
+
     def fail(token: Token, what: str) -> UnsupportedSVA:
         return UnsupportedSVA(f"{path}:{token.line}: {what}")
 
     source = inline(source, fail)
+    if not rtl:
+        source = free_signals(source)[0]
     tokens = tokenize(source)
+    known = constants(tokens)
     out: list[str] = []
     copied = 0
-    assertions: list[str] = []
+    kept: dict[str, list[str]] = {name: [] for name in _DIRECTIVES}
+    lines: dict[str, int] = {}
     triggers: list[str] = []
+    aside: list[Aside] = []
     i = 0
     while i < len(tokens):
         token = tokens[i]
@@ -98,119 +140,444 @@ def lower(source: str, path: str = "<sva>") -> Lowered:
             i += 1
             continue
 
-        directive = token.text
-        if i + 2 >= len(tokens) or tokens[i + 2].text != "(":
-            raise fail(token, f"malformed '{directive} property'")
-        close = match_forward(tokens, i + 2)
-        labelled = i >= 2 and tokens[i - 1].text == ":" and tokens[i - 2].kind == "ident"
-        label = tokens[i - 2].text if labelled else f"{directive}_line_{token.line}"
-        first = i - 2 if labelled else i
-
-        end = close + 1
-        while end < len(tokens) and tokens[end].text != ";":
-            end += 1
-        if end == len(tokens):
-            raise fail(token, f"'{label}' has no closing ';'")
-        # An action block only reports. It cannot change the verdict, and yosys
-        # has no use for it, but an unknown statement must not be dropped.
-        action = [t.text for t in tokens[close + 1 : end]]
-        if action and action[0] == "else":
-            action = action[1:]
-        if action and action[0] not in ("$error", "$fatal", "$warning", "$info", "$display"):
-            raise fail(token, f"'{label}' has an action block that is not a message")
-
-        clock, off, body = _split_spec(tokens, i + 3, close, label, fail)
-        depth = 0
-        implication = None
-        for j in range(body, close):
-            word = tokens[j].text
-            if word in ("|->", "|=>") and depth == 0 and implication is None:
-                implication = j
-            elif word in _TEMPORAL:
-                raise fail(
-                    tokens[j],
-                    f"'{label}' uses '{word}', which the open-source engine cannot check here; "
-                    "use one top-level |-> or |=>, bounded ## delays and boolean expressions",
-                )
-            depth += (word in OPENERS) - (word in CLOSERS)
-        if implication is not None and directive in ("cover", "restrict"):
-            raise fail(tokens[implication], f"'{label}': an implication in '{directive}'")
-
-        prelude, count = "", 0
-
-        def boolean(part: list[Token]) -> str:
-            """The text of an expression. A long $past in it becomes a register."""
-            nonlocal prelude, count
-            name, count = f"lemma_past_{label}_{count}", count + 1  # noqa: B023
-            registers, text = sequence.without_long_past(part, name, clock, label, fail)  # noqa: B023
-            prelude += registers
-            return text
-
-        disable = " ".join(t.text for t in off)
-        iff = f"disable iff ({disable}) " if disable else ""
-        clocking = f"@({clock}) {iff}"
-        trigger = ""
-        if any(t.text == "##" for t in tokens[body:close]):
-            sides = [[], tokens[body:close]]
-            if implication is not None:
-                sides = [tokens[body:implication], tokens[implication + 1 : close]]
-            left, right = [sequence.parse(side, label, fail, boolean) for side in sides]
-            if not right or (implication is not None and not left):
-                raise fail(tokens[implication or body], f"'{label}' has an empty operand")
-            if sequence.has_range(left):
-                raise fail(tokens[body], _range_on_the_left(label, left))
-            if sequence.has_range(right[:-1]):
-                raise fail(tokens[body], f"'{label}' has a range that is not the last delay, "
-                                         "which the open-source engine cannot check")  # fmt: skip
-            if any(t.kind == "sys" for t in off):
-                raise fail(tokens[body], f"'{label}' has a system function in 'disable iff' and "
-                                         "a delay, which the open-source engine cannot "
-                                         "check")  # fmt: skip
-            if implication is not None and tokens[implication].text == "|=>":
-                right[0] = sequence.later(right[0], 1, 1)
-            monitor = sequence.monitor(f"lemma_seq_{label}", clock, disable, left, right)
-            if directive == "cover":
-                expression = monitor.completed
-            else:
-                expression = f"!({monitor.violated})"
-                trigger = monitor.completed if directive == "assert" else ""
-            prelude += monitor.registers
-        elif implication is None:
-            expression = boolean(tokens[body:close])
-        else:
-            antecedent = boolean(tokens[body:implication])
-            consequent = boolean(tokens[implication + 1 : close])
-            if not antecedent or not consequent:
-                raise fail(tokens[implication], f"'{label}' has an empty implication operand")
-            if tokens[implication].text == "|->":
-                condition = antecedent
-            else:
-                valid = f"lemma_valid_{label}"
-                prelude += f"logic {valid} = 1'b0; always @({clock}) {valid} <= 1'b1; "
-                enabled = f"!({disable}) && " if disable else ""
-                condition = f"{valid} && $past({enabled}({antecedent}))"
-            expression = f"!({condition}) || ({consequent})"
-            if directive == "assert":
-                trigger = condition
-        trailer = ""
-        if trigger:
-            name = TRIGGER_PREFIX + label
-            trailer = f" {name}: cover property ({clocking}({trigger}));"
-            triggers.append(name)
-        if directive == "assert":
-            assertions.append(label)
-
-        start, stop = tokens[first].start, tokens[end].end
-        lowered = f"{prelude}{label}: {directive} property ({clocking}({expression}));{trailer}"
-        out += [source[copied:start], lowered, "\n" * source.count("\n", start, stop)]
+        found = _statement(tokens, i, fail)
+        written, trigger = "", False
+        try:
+            written, trigger = _lowered(tokens, found, known, fail, multiclock)
+            if found.label in without:
+                written = ""
+                raise fail(token, "left out by choice, and not because the engine cannot check it")
+        except UnsupportedSVA as error:
+            if not set_aside and found.label not in without:
+                raise
+            reason = str(error).removeprefix(f"{path}:").partition(": ")[2]
+            aside.append(Aside(found.label, found.directive, token.line, reason))
+        if written and trigger:
+            triggers.append(TRIGGER_PREFIX + found.label)
+        if written:
+            kept[found.directive].append(found.label)
+            lines[found.label] = token.line
+        start, stop = tokens[found.first].start, tokens[found.end].end
+        out += [source[copied:start], written, "\n" * source.count("\n", start, stop)]
         copied = stop
-        i = end + 1
+        i = found.end + 1
 
     out.append(source[copied:])
-    duplicates = {a for a in assertions if assertions.count(a) > 1}
+    duplicates = {a for a in kept["assert"] if kept["assert"].count(a) > 1}
     if duplicates:
         raise UnsupportedSVA(f"{path}: duplicate assertion labels: {sorted(duplicates)}")
-    return Lowered("".join(out), tuple(assertions), tuple(triggers))
+    return Lowered(
+        "".join(out), tuple(kept["assert"]), tuple(triggers), tuple(aside),
+        tuple(kept["assume"]), tuple(kept["cover"]), lines,
+    )  # fmt: skip
+
+
+class _Every:
+    def __contains__(self, _: object) -> bool:
+        return True
+
+
+EVERY: Container[str] = _Every()
+
+
+def without_statements(source: str, names: Container[str]) -> str:
+    """The source without these statements. Each line stays where it was."""
+    return _rewritten(source, lambda found, _: "" if found.label in names else None)
+
+
+def for_a_second_reader(source: str, names: Container[str]) -> str:
+    """The source for another front end, without the statements in ``names``.
+
+    One on ``$global_clock``, which Verilator does not know, stands there as the immediate
+    statement that it is lowered to.
+    """
+
+    def write(found: Statement, tokens: list[Token]) -> str | None:
+        if found.label in names:
+            return ""
+        if not any(t.text == GLOBAL_CLOCK for t in tokens[found.opening : found.close]):
+            return None
+        return _lowered(tokens, found, {}, _fail_at_line)[0]
+
+    return _rewritten(source, write)
+
+
+def _fail_at_line(token: Token, what: str) -> UnsupportedSVA:
+    return UnsupportedSVA(f"line {token.line}: {what}")
+
+
+def _rewritten(source: str, write: Callable[[Statement, list[Token]], str | None]) -> str:
+    """The source with some statements replaced. ``write`` gives the new text, or None."""
+    tokens = tokenize(source)
+    out, copied = [], 0
+    for i, token in enumerate(tokens[:-1]):
+        if token.text not in _DIRECTIVES or tokens[i + 1].text != "property":
+            continue
+        found = _statement(tokens, i, _fail_at_line)
+        text = write(found, tokens)
+        if text is None:
+            continue
+        start, stop = tokens[found.first].start, tokens[found.end].end
+        out += [source[copied:start], text, "\n" * source.count("\n", start, stop)]
+        copied = stop
+    return "".join([*out, source[copied:]])
+
+
+@dataclass(frozen=True)
+class Statement:
+    """One concurrent assertion in the text, as places in the list of tokens."""
+
+    directive: str
+    label: str
+    first: int  # its label, or the directive
+    opening: int  # the "(" after "property"
+    close: int
+    end: int  # its last token
+
+
+@dataclass(frozen=True)
+class Parsed:
+    """One statement with its clock, its disable condition and its property apart."""
+
+    label: str
+    directive: str
+    line: int
+    stop: int  # where its text ends in the source
+    clock: str
+    off: list[Token]
+    content: list[Token]
+
+
+def parsed(source: str, path: str = "<sva>") -> tuple[str, list[Parsed]]:
+    """(source, statements) with named properties and defaults written into each statement."""
+
+    def fail(token: Token, what: str) -> UnsupportedSVA:
+        return UnsupportedSVA(f"{path}:{token.line}: {what}")
+
+    source = inline(source, fail)
+    tokens = tokenize(source)
+    known, found = constants(tokens), []
+    for i, token in enumerate(tokens[:-1]):
+        if token.text not in _DIRECTIVES or tokens[i + 1].text != "property":
+            continue
+        one = _statement(tokens, i, fail)
+        clock, off, body = _split_spec(tokens, one.opening + 1, one.close, one.label, fail)
+        content = _unwrapped(_with_numbers(tokens[body : one.close], known))
+        stop = tokens[one.end].end
+        found.append(Parsed(one.label, one.directive, token.line, stop, clock, off, content))
+    return source, found
+
+
+def _statement(tokens: list[Token], i: int, fail: sequence.Fail) -> Statement:
+    """The statement whose directive is token ``i``."""
+    directive = tokens[i].text
+    if i + 2 >= len(tokens) or tokens[i + 2].text != "(":
+        raise fail(tokens[i], f"malformed '{directive} property'")
+    close = match_forward(tokens, i + 2)
+    labelled = i >= 2 and tokens[i - 1].text == ":" and tokens[i - 2].kind == "ident"
+    label = tokens[i - 2].text if labelled else f"{directive}_line_{tokens[i].line}"
+    first = i - 2 if labelled else i
+    end = close + 1
+    at = end + (end < len(tokens) and tokens[end].text == "else")
+    if at < len(tokens) and tokens[at].text == "begin":
+        depth = 0
+        for k in range(at, len(tokens)):
+            depth += (tokens[k].text == "begin") - (tokens[k].text == "end")
+            if depth == 0:
+                return Statement(directive, label, first, i + 2, close, k)
+        raise fail(tokens[i], f"'{label}' has an action block without its 'end'")
+    while end < len(tokens) and tokens[end].text != ";":
+        end += 1
+    if end == len(tokens):
+        raise fail(tokens[i], f"'{label}' has no closing ';'")
+    return Statement(directive, label, first, i + 2, close, end)
+
+
+def _only_reports(action: list[Token]) -> bool:
+    """True if an action block holds messages only, one or a block of them."""
+    words = [t.text for t in action]
+    if words[:1] == ["else"]:
+        words, action = words[1:], action[1:]
+    if words[:1] != ["begin"]:
+        return not words or words == [";"] or words[0] in _MESSAGES
+    depth, fresh = 0, True
+    for word in words[1:-1]:
+        if depth == 0 and fresh and word != ";" and word not in _MESSAGES:
+            return False
+        depth += (word in OPENERS) - (word in CLOSERS)
+        fresh = depth == 0 and word == ";"
+    return True
+
+
+def free_signals(source: str) -> tuple[str, tuple[str, ...]]:
+    """(source, names) with each ``logic`` signal that nothing drives declared as a net.
+
+    A formal tool lets such a signal take any value in any cycle, and suites use it to pick one
+    index out of many. yosys-slang gives a variable without a driver the value x, but it leaves
+    a net free. If a signal is driven after all, a net that is assigned in a process is an error
+    of the front end, so nothing can change its meaning without notice.
+    """
+    tokens = tokenize(source)
+    declared: list[tuple[int, list[str]]] = []
+    driven: set[str] = set()
+    depth = within = 0
+    skip_to = -1
+    for i, token in enumerate(tokens):
+        word, before = token.text, tokens[i - 1].text if i else ";"
+        within += (word in ("function", "task", "begin")) - (
+            word in ("endfunction", "endtask", "end")
+        )
+        if i <= skip_to:
+            continue
+        if word in _DIRECTIVES and i + 2 < len(tokens) and tokens[i + 1].text == "property":
+            if tokens[i + 2].text == "(":
+                skip_to = match_forward(tokens, i + 2)
+            continue
+        if word == "logic" and depth == 0 and not within and before in _STATEMENT_STARTS:
+            end = next((k for k in range(i, len(tokens)) if tokens[k].text == ";"), i)
+            names = _plain_names(tokens[i + 1 : end])
+            if names:
+                declared.append((token.start, names))
+        elif (word in _ASSIGNING and depth == 0) or word in ("++", "--"):
+            driven.update(_targets(tokens, i))
+        depth += (word in OPENERS) - (word in CLOSERS)
+    out, copied, found = [], 0, []
+    read = Counter(t.text for t in tokens if t.kind == "ident")
+    for start, names in declared:
+        free = [n for n in names if n not in driven and read[n] > 1]
+        if len(free) == len(names):
+            out += [source[copied:start], "wire "]
+            copied = start
+            found += free
+    return "".join([*out, source[copied:]]), tuple(found)
+
+
+def _plain_names(tokens: list[Token]) -> list[str]:
+    """The names in ``[1:0] a, b``, or [] if one of them has a value from the start."""
+    names, depth = [], 0
+    for k, token in enumerate(tokens):
+        if token.text == "=" and depth == 0:
+            return []
+        depth += (token.text in OPENERS) - (token.text in CLOSERS)
+        following = tokens[k + 1].text if k + 1 < len(tokens) else ","
+        if depth == 0 and token.kind == "ident" and following in (",", "["):
+            names.append(token.text)
+    return names
+
+
+def _targets(tokens: list[Token], at: int) -> set[str]:
+    """Every name between the start of a statement and its assignment."""
+    found, k = set(), at - 1
+    while k >= 0 and tokens[k].text not in (";", "begin", "end", "else", "assign", "always_comb"):
+        if tokens[k].kind == "ident":
+            found.add(tokens[k].text)
+        k -= 1
+    if tokens[at].text in ("++", "--") and at + 1 < len(tokens):
+        found.add(tokens[at + 1].text)
+    return found
+
+
+def constants(tokens: list[Token]) -> dict[str, str]:
+    """{name: number} of each ``localparam`` that is a plain number, for delays and counts.
+
+    A ``parameter`` is left out, because an instance can give it another value.
+    """
+    found: dict[str, str] = {}
+    twice = set()
+    for i, token in enumerate(tokens):
+        if token.text != "localparam":
+            continue
+        k = i + 1
+        while k + 3 < len(tokens) and tokens[k].text != "=" and tokens[k].text != ";":
+            k += 1
+        name, number, after = tokens[k - 1], tokens[k + 1], tokens[k + 2].text
+        if tokens[k].text == "=" and number.text.isdigit() and after in (";", ","):
+            if name.text in found:
+                twice.add(name.text)
+            found[name.text] = number.text
+    return {name: value for name, value in found.items() if name not in twice}
+
+
+def _with_numbers(part: list[Token], known: dict[str, str]) -> list[Token]:
+    """The names of constants in ``##N``, ``##[M:N]`` and ``[*N]`` written as numbers."""
+    if not known:
+        return part
+    out, inside, depth = [], 0, 0
+    for k, token in enumerate(part):
+        before = part[k - 1].text if k else ""
+        depth += (token.text in OPENERS) - (token.text in CLOSERS)
+        if token.text == "[*" or (token.text == "[" and before == "##"):
+            inside = depth
+        elif inside and depth < inside:
+            inside = 0
+        if token.kind == "ident" and token.text in known and (inside or before == "##"):
+            token = replace(token, kind="number", text=known[token.text])
+        out.append(token)
+    return out
+
+
+def _lowered(
+    tokens: list[Token], found: Statement, known: dict[str, str], fail: sequence.Fail,
+    multiclock: bool = False,
+) -> tuple[str, bool]:  # fmt: skip
+    """(the statement as the engine reads it, whether a cover of its trigger is with it)."""
+    directive, label, close = found.directive, found.label, found.close
+    # An action block only reports. It cannot change the verdict, and yosys has no use for it,
+    # but an unknown statement must not be dropped.
+    if not _only_reports(tokens[close + 1 : found.end + 1]):
+        raise fail(tokens[found.first], f"'{label}' has an action block that is not a message")
+
+    clock, off, body = _split_spec(tokens, found.opening + 1, close, label, fail)
+    content = sequence.unrolled(_with_numbers(tokens[body:close], known), label, fail)
+    content = _negation(_unwrapped(content))
+    depth = 0
+    implication = None
+    for j, token in enumerate(content):
+        word = token.text
+        if word in ("|->", "|=>") and depth == 0 and implication is None:
+            implication = j
+        elif word in _TEMPORAL:
+            raise fail(
+                token,
+                f"'{label}' uses '{word}', which the open-source engine cannot check here; "
+                "use one top-level |-> or |=>, bounded ## delays and boolean expressions",
+            )
+        depth += (word in OPENERS) - (word in CLOSERS)
+    if implication is not None and directive in ("cover", "restrict"):
+        raise fail(content[implication], f"'{label}': an implication in '{directive}'")
+
+    if clock == GLOBAL_CLOCK:
+        return _in_every_step(content, implication, off, directive, label, fail)
+
+    prelude, count = "", 0
+
+    def boolean(part: list[Token]) -> str:
+        """The text of an expression. A long $past in it becomes a register."""
+        nonlocal prelude, count
+        name, count = f"lemma_past_{label}_{count}", count + 1
+        registers, text = sequence.without_long_past(part, name, clock, label, fail)
+        prelude += registers
+        return text
+
+    disable = " ".join(t.text for t in off)
+    iff = f"disable iff ({disable}) " if disable else ""
+    clocking = f"@({clock}) {iff}"
+    ended = f"lemma_off_{label}" if multiclock and off and not any(
+        t.kind == "sys" for t in off) else ""  # fmt: skip
+    trigger = ""
+    if any(t.text == "##" for t in content):
+        sides = [[], content]
+        if implication is not None:
+            sides = [content[:implication], content[implication + 1 :]]
+        left, right = [sequence.parse(side, label, fail, boolean) for side in sides]
+        if not right or (implication is not None and not left):
+            raise fail(content[implication or 0], f"'{label}' has an empty operand")
+        if sequence.has_range(left):
+            raise fail(content[0], _range_on_the_left(label, left))
+        if sequence.has_range(right[:-1]):
+            raise fail(content[0], f"'{label}' has a range that is not the last delay, "
+                                   "which the open-source engine cannot check")  # fmt: skip
+        if any(t.kind == "sys" for t in off):
+            raise fail(content[0], f"'{label}' has a system function in 'disable iff' and "
+                                   "a delay, which the open-source engine cannot "
+                                   "check")  # fmt: skip
+        if implication is not None and content[implication].text == "|=>":
+            right[0] = sequence.later(right[0], 1, 1)
+        if ended:
+            prelude += sequence.disabled_since(ended, clock, disable)
+        monitor = sequence.monitor(f"lemma_seq_{label}", clock, disable, left, right, ended)
+        if directive == "cover":
+            expression = monitor.completed
+        else:
+            expression = f"!({monitor.violated})"
+            trigger = monitor.completed if directive == "assert" else ""
+        prelude += monitor.registers
+    elif implication is None:
+        expression = boolean(content)
+    else:
+        antecedent = boolean(content[:implication])
+        consequent = boolean(content[implication + 1 :])
+        if not antecedent or not consequent:
+            raise fail(content[implication], f"'{label}' has an empty implication operand")
+        if content[implication].text == "|->":
+            condition = antecedent
+        else:
+            valid = f"lemma_valid_{label}"
+            prelude += f"logic {valid} = 1'b0; always @({clock}) {valid} <= 1'b1; "
+            enabled = f"!({disable}) && " if disable else ""
+            condition = f"{valid} && $past({enabled}({antecedent}))"
+            if ended:
+                prelude += sequence.disabled_since(ended, clock, disable)
+                condition = f"!{ended} && {condition}"
+        expression = f"!({condition}) || ({consequent})"
+        if directive == "assert":
+            trigger = condition
+    trailer = ""
+    if trigger:
+        trailer = f" {TRIGGER_PREFIX}{label}: cover property ({clocking}({trigger}));"
+    return (
+        f"{prelude}{label}: {directive} property ({clocking}({expression}));{trailer}",
+        bool(trigger),
+    )
+
+
+def _in_every_step(
+    content: list[Token],
+    implication: int | None,
+    off: list[Token],
+    directive: str,
+    label: str,
+    fail: sequence.Fail,
+) -> tuple[str, bool]:
+    """A property on ``$global_clock``: it is looked at in every step, and not at a clock edge.
+
+    It suits an assumption about a signal that no clock samples, such as an asynchronous reset.
+    """
+    if any(t.text == "##" or t.kind == "sys" for t in content) or (
+        implication is not None and content[implication].text == "|=>"
+    ):
+        raise fail(content[0], f"'{label}' looks at more than one step of $global_clock, which "
+                               "the open-source engine cannot check; use a boolean "
+                               "expression")  # fmt: skip
+    text = " ".join(t.text for t in content)
+    trigger = ""
+    if implication is not None:
+        trigger = " ".join(t.text for t in content[:implication])
+        text = f"!({trigger}) || ({' '.join(t.text for t in content[implication + 1 :])})"
+    disable = " ".join(t.text for t in off)
+    joined, sign = ("&&", "!") if directive in ("cover", "restrict") else ("||", "")
+    if disable:
+        text = f"{sign}({disable}) {joined} ({text})"
+        trigger = trigger and f"!({disable}) && ({trigger})"
+    more = ""
+    if trigger and directive == "assert":
+        more = f" always_comb {TRIGGER_PREFIX}{label}: cover ({trigger});"
+    return f"always_comb {label}: {directive} ({text});{more}", bool(more)
+
+
+def _unwrapped(content: list[Token]) -> list[Token]:
+    """An implication without the parentheses around all of it, which a macro often adds."""
+    while content and content[0].text == "(" and match_forward(content, 0) == len(content) - 1:
+        depth = 0
+        for token in content[1:-1]:
+            if depth == 0 and token.text in ("|->", "|=>"):
+                break
+            depth += (token.text in OPENERS) - (token.text in CLOSERS)
+        else:
+            return content
+        content = content[1:-1]
+    return content
+
+
+def _negation(content: list[Token]) -> list[Token]:
+    """``not (e)`` of a boolean expression is ``!(e)``. Of a sequence it is left as it is."""
+    if not content or content[0].text != "not" or len(content) < 2:
+        return content
+    rest = content[1:]
+    whole = rest[0].text == "(" and match_forward(rest, 0) == len(rest) - 1
+    if not whole or any(t.text in _TEMPORAL or t.text == "##" for t in rest):
+        return content
+    return [replace(content[0], kind="op", text="!"), *rest]
 
 
 def _split_spec(tokens, index, close, label, fail):
@@ -218,7 +585,15 @@ def _split_spec(tokens, index, close, label, fail):
     if tokens[index].text != "@" or tokens[index + 1].text != "(":
         raise fail(tokens[index], f"'{label}' has no explicit clock; write @(posedge clk)")
     end = match_forward(tokens, index + 1)
-    clock = " ".join(t.text for t in tokens[index + 2 : end])
+    event = tokens[index + 2 : end]
+    clock = " ".join(t.text for t in event)
+    if clock == GLOBAL_CLOCK:
+        event = []
+    names = event[1:] if event and event[0].text in ("posedge", "negedge") else event
+    if any(t.kind != "ident" and t.text not in (".", "[", "]") and t.kind != "number"
+           for t in names):  # fmt: skip
+        raise fail(tokens[index], f"'{label}' is clocked by the expression '{clock}', "
+                                  "and not by a clock")  # fmt: skip
     index = end + 1
     disable: list[Token] = []
     if tokens[index].text == "disable":

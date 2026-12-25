@@ -1,4 +1,5 @@
-"""Command line: ``lemma-gate init``, ``check``, ``report``, ``export`` and ``sample-size``."""
+"""Command line: ``lemma-gate mirror``, ``init``, ``check``, ``report``, ``export`` and
+``sample-size``."""
 
 from __future__ import annotations
 
@@ -9,8 +10,8 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
-from . import __version__, executive, html_report, interop, onboard, pipeline, scaling
-from .config import ConfigError, load, with_strict_coverage
+from . import __version__, executive, html_report, interop, mirror, onboard, pipeline, scaling
+from .config import ConfigError, load, named_classes, with_strict_coverage
 from .html_report import ReportError
 from .lexer import LexError
 from .lowering import UnsupportedSVA
@@ -23,6 +24,8 @@ DESCRIPTION = """\
 Grade the assertions that you already have, written by a person or by a tool.
 lemma-gate plants faults in your RTL and counts how many your suite notices.
 It needs no language model, no API key and no network.
+
+  lemma-gate mirror rtl/ --sva sva/    all of it in one step: what do my assertions miss?
 
   lemma-gate init rtl/ --sva sva/      find the design, write lemma.yaml
   lemma-gate check                     grade the suite, write lemma-out/REPORT.md
@@ -40,6 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--version", action="version", version=f"lemma-gate {__version__}")
     commands = parser.add_subparsers(dest="command", required=True)
+    _add_mirror(commands)
     _add_init(commands)
     command = commands.add_parser(
         "check", help="grade the assertions of a lemma.yaml: the full gate",
@@ -71,12 +75,16 @@ def main(argv: list[str] | None = None) -> int:
     bridge.add_argument("--config", type=Path, help="lemma.yaml, if it is not near the attestation")
     bridge.add_argument(
         "--source-root",
-        help="path from the root of the repository to the inputs; default: seen from here",
+        help="path from the root of the repository to the inputs; default: found from here",
     )
     _add_sample_size(commands)
     args = parser.parse_args(argv)
     if args.command == "init":
         return _init(args)
+    if args.command == "mirror":
+        if args.max_workers < 1:
+            parser.error("--max-workers must be at least 1")
+        return _mirror(args)
     if args.command == "report":
         return _report(args)
     if args.command == "export":
@@ -110,6 +118,90 @@ def main(argv: list[str] | None = None) -> int:
 # ------------------------------------------------------------------------- init
 
 
+def _add_mirror(commands: argparse._SubParsersAction) -> None:
+    command = commands.add_parser(
+        "mirror", help="grade the assertions that you already have, in one command",
+        description="Find the design and its assertions, plant faults, and write what escaped: a "
+                    "two-page summary, a report with waveforms, SARIF, JUnit and an attestation. "
+                    "No assertion is written or changed, and no model and no network is used.",
+        epilog="Exit codes: 0 = the suite meets the thresholds, 1 = it does not, or it does not "
+               "pass on the design, 2 = the run did not start.",
+    )  # fmt: skip
+    command.add_argument("rtl", type=Path, nargs="+", help="directories or files with RTL")
+    command.add_argument("--sva", type=Path, nargs="+", default=[],
+                         help="your assertions; default: by 'bind', and in the RTL")  # fmt: skip
+    command.add_argument("--top", default="", help="the module to grade; default: found")
+    command.add_argument("--out-dir", type=Path, default=Path("lemma-mirror"))
+    command.add_argument("--clock", default="", help="one name or a list; default: found")
+    command.add_argument("--reset", default="",
+                         help="for example rst_n:low, or a list; default: found")  # fmt: skip
+    command.add_argument("-D", "--define", action="append", default=[], metavar="NAME[=VALUE]",
+                         help="a macro for every file")  # fmt: skip
+    command.add_argument("--sva-define", action="append", default=[], metavar="NAME",
+                         help="a macro for the assertions only, for example FPV_ON")  # fmt: skip
+    command.add_argument("--no-inline", action="store_true",
+                         help="do not grade the assertions that stand in the RTL")  # fmt: skip
+    command.add_argument("--strict-coverage", metavar="CLASSES", default="",
+                         help="grade every fault of these classes and sample none of them, for "
+                              "example cwe_1262,cwe_1280,cwe_1271,temporal")  # fmt: skip
+    command.add_argument("--target", action="append", default=[], metavar="FILE_OR_MODULE",
+                         help="plant faults only here, and use the rest as it is; default: every "
+                              "RTL file of the design")  # fmt: skip
+    command.add_argument("--max-mutants", type=int, default=0,
+                         help=f"faults to draw; default: {onboard.FIRST_RUN}")  # fmt: skip
+    command.add_argument("--depth", type=int, default=0, help="cycles of the bounded checks")
+    command.add_argument("--max-workers", "--jobs", type=int, default=default_jobs(),
+                         help="solvers that run at once; default: %(default)s here")  # fmt: skip
+
+
+def _mirror(args: argparse.Namespace) -> int:
+    def progress(text: str) -> None:
+        print(text, flush=True)
+
+    asked = args.strict_coverage.replace(",", " ").split()
+    try:
+        strict = named_classes(asked) if asked else ()
+    except ConfigError as error:
+        print(f"lemma-gate: error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    choices = onboard.Choices(
+        defines={n: v for n, _, v in (d.partition("=") for d in args.define)},
+        sva_defines=tuple(args.sva_define),
+        set_aside=True,
+        inline=not args.no_inline,
+        assurance=True,
+        strict=strict,
+        targets=tuple(args.target),
+        max_mutants=args.max_mutants,
+        depth=args.depth,
+    )
+    try:
+        found = onboard.discover(args.rtl, args.top, args.sva, args.clock, args.reset, choices)
+        if found.starter:
+            raise onboard.OnboardError(
+                "there are no assertions to grade; name them with --sva, or start with "
+                "lemma-gate init"
+            )
+        result = mirror.run(found, choices, args.out_dir, args.max_workers, progress)
+    except mirror.NotReady as error:
+        for problem in error.problems:
+            progress(f"stops at     {problem}")
+        return EXIT_ERROR
+    except (onboard.OnboardError, ConfigError, LexError, SaltError, UnsupportedSVA, ToolError,
+            ReportError, interop.InteropError) as error:  # fmt: skip
+        print(f"lemma-gate: error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    attestation = result.attestation
+    progress("")
+    for line in mirror.summary(attestation):
+        progress(line)
+    progress(f"\n{attestation['verdict']}  after {result.seconds / 60:.1f} minutes")
+    for path in result.files:
+        progress(f"  {path}")
+    progress(f"attestation sha256 {attestation[DIGEST]}")
+    return EXIT_PASS if attestation["verdict"] == "PASS" else EXIT_FAIL
+
+
 def _add_init(commands: argparse._SubParsersAction) -> None:
     command = commands.add_parser(
         "init", help="write a lemma.yaml for RTL and assertions that you already have",
@@ -124,6 +216,8 @@ def _add_init(commands: argparse._SubParsersAction) -> None:
         "--sva", type=Path, nargs="+", default=[],
         help="files or directories with assertions; default: found by 'bind'",
     )  # fmt: skip
+    command.add_argument("--inline", action="store_true",
+                         help="grade the assertions inside the RTL files too")  # fmt: skip
     command.add_argument("--clock", default="", help="default: found")
     command.add_argument("--reset", default="", help="for example rst_n:low; default: found")
     command.add_argument("--out", type=Path, default=Path("lemma.yaml"))
@@ -135,8 +229,9 @@ def _init(args: argparse.Namespace) -> int:
         print(text, flush=True)
 
     try:
-        found = onboard.discover(args.rtl, args.top, args.sva, args.clock, args.reset)
-        config = onboard.write(found, args.out, args.force, progress)
+        choices = onboard.Choices(inline=args.inline)
+        found = onboard.discover(args.rtl, args.top, args.sva, args.clock, args.reset, choices)
+        config = onboard.write(found, args.out, args.force, progress, choices)
     except (onboard.OnboardError, ConfigError, LexError, ToolError) as error:
         print(f"lemma-gate: error: {error}", file=sys.stderr)
         return EXIT_ERROR

@@ -15,6 +15,7 @@ from ..report import DIGEST, SCHEMA, digest
 
 SPLITS = ("tuning", "held_out")
 _PLACE = re.compile(r"(?P<file>.+?):(?P<line>\d+)\.(?P<column>\d+)-(?P<last>\d+)\.(?P<end>\d+)")
+_MACRO = re.compile(r"`(?:ASSERT|ASSUME|COVER)\w*\s*\(\s*")
 _CONTROL = re.compile(r"[^\t\n\r\x20-\ud7ff\ue000-\ufffd\U00010000-\U0010ffff]")
 
 
@@ -110,6 +111,11 @@ class Evidence:
         wanted = self.attestation["source"]["files_sha256"].get(name)
         return path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == wanted
 
+    @property
+    def macros(self) -> bool:
+        """The assertions are written with macros such as `ASSERT."""
+        return bool(self.attestation.get("suite", {}).get("macros_expanded"))
+
     @cached_property
     def sva(self) -> dict[str, str]:
         """{name: text} of the checkers that are there, with the text that was graded."""
@@ -120,7 +126,9 @@ class Evidence:
             for folder in (self.root, self.directory, self.directory / "proposal"):
                 if folder and self._matches(folder / name, name):
                     text = (folder / name).read_text(encoding="utf-8")
-                    if re.search(r"\b(assert|cover|assume)\s+property\b", text):
+                    if re.search(r"\b(assert|cover|assume)\s+property\b", text) or (
+                        self.macros and _MACRO.search(text)
+                    ):
                         found[name] = text
                     break
         return found
@@ -132,7 +140,10 @@ class Evidence:
         if match and match["file"] in known:
             return Place(match["file"], int(match["line"]), int(match["column"]))
         for name, text in self.sva.items():
-            if found := re.search(rf"(?<![\w$]){re.escape(label)}\s*:", text):
+            written = rf"(?<![\w$]){re.escape(label)}\s*:"
+            if self.macros:  # `ASSERT(Label_A, ...)
+                written += rf"|{_MACRO.pattern}{re.escape(label)}\b"
+            if found := re.search(written, text):
                 line = text.count("\n", 0, found.start()) + 1
                 return Place(name, line, found.start() - text.rfind("\n", 0, found.start()))
         return self.fallback

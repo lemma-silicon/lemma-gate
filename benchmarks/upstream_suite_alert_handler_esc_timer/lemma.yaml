@@ -1,0 +1,66 @@
+# Written by lemma-gate init. Run it with: lemma-gate check --config lemma.yaml
+version: 1
+top: alert_handler_esc_timer
+clock: clk_i
+reset: {signal: rst_ni, active: low}
+frontend: slang
+defines: {SYNTHESIS: ""}
+
+rtl:
+  - opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_reg_pkg.sv
+  - opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_pkg.sv
+  - opentitan/hw/ip/prim/rtl/prim_count_pkg.sv
+  - opentitan/hw/ip/prim_generic/rtl/prim_flop.sv
+  - opentitan/hw/ip/prim/rtl/prim_count.sv
+  - opentitan/hw/ip/prim/rtl/prim_sparse_fsm_flop.sv
+  - opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv
+headers:
+  - opentitan/hw/ip/prim/rtl/prim_assert.sv
+  - opentitan/hw/ip/prim/rtl/prim_assert_dummy_macros.svh
+  - opentitan/hw/ip/prim/rtl/prim_assert_sec_cm.svh
+  - opentitan/hw/ip/prim/rtl/prim_assert_standard_macros.svh
+  - opentitan/hw/ip/prim/rtl/prim_assert_yosys_macros.svh
+  - opentitan/hw/ip/prim/rtl/prim_fifo_assert.svh
+  - opentitan/hw/ip/prim/rtl/prim_flop_macros.sv
+
+# The assertions to grade, written by a person or by a tool. They are not changed.
+sva:
+  - opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/tb/alert_handler_esc_timer_bind_fpv.sv
+  - opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv
+
+suite:
+  expand_macros: true      # the assertions are written with macros
+  inline: true             # grade the assertions in the RTL files too
+  defines: [FPV_ON]
+  # Not read by the open-source engine. The reports name each of them.
+  set_aside:
+    # 'CrashdumpTrigger_A' is clocked by the expression 'posedge esc_state_o == FsmError', and not by a clock
+    - CrashdumpTrigger_A
+    # 'TerminalState_A' uses 'strong', which the open-source engine cannot check here; use one top-level |-> or |=>, bounded ## delays and boolean expressions
+    - TerminalState_A
+# Audit the assertions that pass: dead clauses, assumptions, kills of each one.
+assurance:
+  enabled: true
+lint:
+  # Verilator -Wall reports these rules on the RTL today. They are waived, so that the
+  # verdict is about the assertions. Remove one, and the gate fails until it is fixed.
+  waive: [PINCONNECTEMPTY, UNUSEDPARAM]
+formal:
+  depth: 24                # cycles that the bounded checks look at
+  timeout: 300
+  # Not reached within the depth. The reports show each one as never triggered.
+  known_unreached:
+    - lemma_trigger_DnCntIncrStable_A
+    - lemma_trigger_UpCntIncrStable_A
+mutation:
+  seed: 1
+  # A first answer in minutes. For a result to rely on, see "lemma-gate sample-size".
+  max_mutants: 300
+  # Faults are planted in these files only.
+  targets:
+    - opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv
+  fault_classes: [operator, temporal, cwe_1262, cwe_1280, cwe_1271]
+  # Grade every security and timing fault, however many there are:
+  strict_coverage_classes: [cwe_1262_lock_bypass, cwe_1280_access_guard, cwe_1271_reset_leak, temporal]
+  tuning_threshold: 0.9
+  held_out_threshold: 0.9

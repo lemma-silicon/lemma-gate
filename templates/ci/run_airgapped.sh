@@ -2,9 +2,9 @@
 # lemma-gate on a machine without a network.
 #
 #   On a machine with a network, in a checkout of lemma-gate:
-#     templates/ci/run_airgapped.sh pack lemma-gate-0.7.0.tar.gz
+#     templates/ci/run_airgapped.sh pack lemma-gate-0.8.0.tar.gz
 #   Carry the .tar.gz, its .sha256 and this script over. Then, in your project:
-#     run_airgapped.sh run lemma-gate-0.7.0.tar.gz path/to/lemma.yaml lemma-air
+#     run_airgapped.sh run lemma-gate-0.8.0.tar.gz path/to/lemma.yaml lemma-air
 #
 # "run" checks the hash, loads the image, and starts it with no network, a read-only file system,
 # no capabilities, and your own user. The project is mounted read-only. Only the last argument, a

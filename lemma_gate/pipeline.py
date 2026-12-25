@@ -10,20 +10,23 @@ from fractions import Fraction
 from pathlib import Path
 
 from . import (
+    assurance,
     equivalence,
     export,
     formal,
     lint,
+    multiclock,
     mutate,
     portability,
     ports,
     report,
     salt,
     scaling,
+    suite,
     tools,
     witness,
 )  # fmt: skip
-from .config import Config, Mutation
+from .config import Config, ConfigError, Mutation
 from .meter import METER
 
 NOT_RUN = {"status": "NOT_RUN"}
@@ -146,7 +149,7 @@ def run_check(
     written = tuple(workspace.add_proposal(name, text) for name, text in extra_sva.items())
 
     sva = {config.name(p): p.read_text(encoding="utf-8") for p in config.sva} | extra_sva
-    findings = portability.check(sva)
+    findings = portability.check(workspace.sva)
     portable = {
         "status": "FAIL" if any(f.severity == "error" for f in findings) else "PASS",
         "findings": [f.as_dict() for f in findings],
@@ -158,7 +161,8 @@ def run_check(
         stages["port_only"] = ports.check(config, sva, workspace.path)
         progress(f"port-only    {stages['port_only']['status']}")
 
-    linted = lint.check(config, written)
+    check_inline(workspace)
+    linted = lint.check(config, written, workspace.prepared())
     progress(f"lint         {linted['status']}")
 
     golden = {"soundness": NOT_RUN, "non_vacuity": NOT_RUN}
@@ -169,26 +173,55 @@ def run_check(
 
     mutation: dict = dict(NOT_RUN)
     shown: dict = {"widths": {}, "witnesses": []}
+    graded: dict[str, assurance.Graded] = {}
     ready = [*golden.values(), *stages.values()]
     if all(part["status"] == "PASS" for part in ready):
-        mutation, shown = _grade(workspace, jobs, progress)
+        mutation, shown, graded = _grade(workspace, jobs, progress)
+
+    assured = None
+    if config.assurance.enabled:
+        # It reads the triggers itself, so an assertion that is never triggered does not stop it.
+        assured = {"status": "NOT_RUN"}
+        if golden["soundness"]["status"] == "PASS":
+            assured = assurance.audit(workspace, graded, jobs)
+        progress(f"assurance    {assured['status']}")
 
     stages = {"lint": linted, "portability": portable, **stages, **golden, "mutation": mutation}
+    read_suite = suite.describe(workspace) if config.suite.used else None
     exports = export.write(workspace.path / "export", config, sva)
     scale, telemetry = None, None
     if config.mutation.scaled:
         scale = scaling.describe(config, workspace.path / "src")
         telemetry = METER.summary(jobs)
-    attestation = report.build(config, source, versions, stages, exports, scale, telemetry)
+    attestation = report.build(
+        config, source, versions, stages, exports, scale, telemetry, assured, read_suite
+    )
     report.write(workspace.path, attestation)
     report.write_witnesses(workspace.path, config, attestation, shown)
     return attestation
 
 
+def check_inline(workspace: formal.Workspace) -> None:
+    """The RTL that is graded with its assertions must be the same circuit as the RTL as it is.
+
+    To switch the assertions on can switch on other code too. Equal netlists settle it, and
+    otherwise an unbounded proof has to.
+    """
+    prover = equivalence.Prover(workspace)
+    for file, source in workspace.changed_by_assertions().items():
+        if not prover.same(file, source):
+            raise ConfigError(
+                f"'suite.inline': with its assertions switched on, {file} is not proven to be the "
+                "same circuit"
+            )
+
+
 def _grade(
     workspace: formal.Workspace, jobs: int, progress: Callable[[str], None]
-) -> tuple[dict, dict]:
-    """The stage ``mutation``, and a witness for each survivor that a checker could kill."""
+) -> tuple[dict, dict, dict[str, assurance.Graded]]:
+    """The stage ``mutation``, a witness for each survivor that a checker could kill, and the
+    mutants with their class.
+    """
     settings = workspace.config.mutation
     bank = build_bank(workspace, jobs)
     prover = equivalence.Prover(workspace)
@@ -216,7 +249,7 @@ def _grade(
         result["strict_coverage"] = bank.strict
     if settings.strict_ci_gate:
         result["strict_ci_gate"] = True
-    reasons, witnesses = [], []
+    reasons, witnesses, seen = [], [], {}
     layout = witness.Layout(workspace.config, workspace.path)
     for name, mutants, threshold in (
         ("tuning", bank.tuning, settings.tuning_threshold),
@@ -233,9 +266,12 @@ def _grade(
         reasons += shortfalls(name, graded, settings, threshold, is_census(bank.sampling))
         result[name] = graded
         by_id = {m.id: m for m in mutants}
+        seen |= {r["id"]: (name, by_id[r["id"]], r["class"]) for r in graded["mutants"]}
         for row in graded["mutants"]:
             path = prover.trace(by_id[row["id"]]) if row["class"] == equivalence.REAL else None
-            shown = witness.extract(path, layout, workspace.config.clock) if path else None
+            config = workspace.config
+            clocks = config.clocks if config.multiclock else ()
+            shown = witness.extract(path, layout, config.clock, clocks=clocks) if path else None
             if shown:
                 witnesses.append({"id": row["id"], "split": name, **shown})
         label = name.replace("_", "-")
@@ -246,7 +282,7 @@ def _grade(
         )
     return {"status": "FAIL" if reasons else "PASS", "reasons": reasons, **result}, {
         "widths": layout.widths, "witnesses": witnesses,
-    }  # fmt: skip
+    }, seen  # fmt: skip
 
 
 def is_census(sampling: dict) -> bool:
@@ -324,10 +360,13 @@ def describe_equivalence(config: Config) -> dict:
         method = equivalence.STEP_METHOD.format(outputs=seen)
     elif config.mutation.coi_targets:
         method = method.replace("all outputs", "coi_targets")
+    method = method.format(engine=config.mutation.equivalence_engine)
+    if config.multiclock:
+        method += "." + multiclock.METHOD
     return {
-        "method": method.format(engine=config.mutation.equivalence_engine),
+        "method": method,
         "timeout": config.mutation.equivalence_timeout,
-        "assumptions": equivalence.ASSUMPTIONS,
+        "assumptions": equivalence.assumptions(config),
     }
 
 

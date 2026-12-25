@@ -18,14 +18,25 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import __version__, equivalence, report, scaling
+from . import __version__, equivalence, panel, report, scaling
 from .classes import ACCESS_GUARD, LOCK_BYPASS, OPERATOR, RESET_LEAK, SECURITY, TEMPORAL
+from .config import OVER_CONSTRAINT
 from .html_report import CLASS_NAMES, Material, Trace, collect, escape, percent
 from .report import DIGEST, TELEMETRY, cross_host_digest, unfinished
 from .salt import guard
 
 RANK = (LOCK_BYPASS, ACCESS_GUARD, RESET_LEAK, TEMPORAL, OPERATOR)
 MOST = 5  # actions on page 2
+MOST_NAMES = 4  # of a finding about the assertions that pass
+PANEL_STYLE = """\
+.pass-side { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 18px; }
+.pass-side dt { font-size: 10px; color: var(--label); }
+.pass-side dd { font: 700 15px/1.3 var(--head); }
+.pass-side .flag dd { color: var(--amber); }
+.found { list-style: none; margin: 5px 0 0; padding: 0; font-size: 10.5px; line-height: 1.4; }
+.found li { padding: 2px 0; color: var(--text-2); }
+.found b { color: var(--text); }
+"""
 CYCLES, SIGNALS = 6, 2  # of a small waveform: its last cycles, and the inputs beside the outputs
 RISK = {
     LOCK_BYPASS: "Software could change a register that should be locked or write-protected.",
@@ -107,12 +118,12 @@ def _quiet(trace: Trace | None) -> bool:
         return False
     for name in trace.mutant:
         valid = _valid_of(trace, name)
-        if not valid or trace.golden[valid][-1] != "0" or valid in trace.mutant:
+        if not valid or trace.golden[valid][trace.at] != "0" or valid in trace.mutant:
             return False
     return True
 
 
-def _where(action: Action, clock: str) -> str:
+def _where(action: Action, clock: str, steps: bool = False) -> str:
     trace = action.trace
     if trace is None:
         if action.real:
@@ -122,18 +133,19 @@ def _where(action: Action, clock: str) -> str:
     name = _loudest(trace)
     more = len(trace.mutant) - 1
     also = f" and {more} more output{'s' * (more > 1)}" if more else ""
-    return (f"First seen in cycle {trace.differs} of {escape(clock)}: {_code(name)} is "
-            f"{_code(trace.mutant[name][-1])} and should be {_code(trace.golden[name][-1])}"
+    when = f"step {trace.differs}" if steps else f"cycle {trace.differs} of {escape(clock)}"
+    wrong, right = trace.mutant[name][trace.at], trace.golden[name][trace.at]
+    return (f"First seen in {when}: {_code(name)} is {_code(wrong)} and should be {_code(right)}"
             f"{also}.")  # fmt: skip
 
 
 def _loudest(trace: Trace) -> str:
     """The output to name: one that differs in the last cycle, a one-bit one before a bus."""
-    bad = [n for n, v in trace.mutant.items() if v[-1] != trace.golden[n][-1]]
-    return min(bad or trace.mutant, key=lambda n: (len(trace.golden[n][-1]) > 1, len(n), n))
+    bad = [n for n, v in trace.mutant.items() if v[trace.at] != trace.golden[n][trace.at]]
+    return min(bad or trace.mutant, key=lambda n: (len(trace.golden[n][trace.at]) > 1, len(n), n))
 
 
-def _fix(action: Action, clock: str) -> str:
+def _fix(action: Action, clocks: tuple[str, ...]) -> str:
     """What to write. A property is only spelled out if the trace is enough to suggest it."""
     trace = action.trace
     if trace is None:
@@ -141,7 +153,7 @@ def _fix(action: Action, clock: str) -> str:
             return "Write a property on the outputs that depend on this line, then grade again."
         return "Raise equivalence_timeout and grade again before you spend time on it."
     name = _loudest(trace)
-    should = trace.golden[name][-1]
+    should = trace.golden[name][trace.at]
     valid = _valid_of(trace, name) if _quiet(trace) else ""
     if valid and set(should) == {"0"}:
         return (
@@ -153,8 +165,8 @@ def _fix(action: Action, clock: str) -> str:
             f"{_field(valid)} is low here, so this may not matter. Decide if {_field(name)} has a "
             "meaning then, and assert it or record it as accepted."
         )
-    cause = [n for n in _moving(trace) if len(trace.inputs[n]) > 1
-             and trace.inputs[n][-1] != trace.inputs[n][-2]]  # fmt: skip
+    cause = [n for n in _moving(trace, clocks) if trace.at
+             and trace.inputs[n][trace.at] != trace.inputs[n][trace.at - 1]]  # fmt: skip
     after = f", when {_code(cause[0])} changes" if cause else ""
     if action.fault_class == TEMPORAL:
         return (f"Assert the exact cycle of {_code(name)}{after}: use {_code('|->')} or "
@@ -174,23 +186,29 @@ def _fix(action: Action, clock: str) -> str:
 CYCLE, ROW, TALL, HEAD, NAMES = 38, 16, 9, 13, 132
 
 
-def _moving(trace: Trace) -> list[str]:
+def _moving(trace: Trace, clocks: tuple[str, ...] = ()) -> list[str]:
     """The inputs that change in the last cycles, controls first."""
-    last = {n: v[-CYCLES:] for n, v in trace.inputs.items()}
+    last = {n: v[-CYCLES:] for n, v in trace.inputs.items() if n not in clocks}
     moving = [n for n, v in last.items() if len(set(v)) > 1]
     control = re.compile(r"(valid|ready|req|gnt|ack|we|en|wr|rd|rst|reset)(_n?i)?$")
     return sorted(moving, key=lambda n: (not control.search(n), len(last[n][-1]), len(n), n))
 
 
-def small_waveform(trace: Trace, clock: str) -> str:
-    """The last cycles before the difference: clock, two inputs, and the output in both circuits."""
+def small_waveform(trace: Trace, clock: str, clocks: tuple[str, ...] = ()) -> str:
+    """The last cycles before the difference: clock, two inputs, and the output in both circuits.
+
+    With several ``clocks`` these are steps, and each clock is drawn in place of an input.
+    """
     name = _loudest(trace)
     count = min(CYCLES, trace.length)
-    first = trace.differs - count + 1
+    first = trace.first + trace.length - count
     valid = _valid_of(trace, name)
-    rows = [(clock, "clock", ["0"] * count)]
+    rows = [(n, "clock-level", trace.inputs[n][-count:]) for n in clocks if n in trace.inputs]
+    others = max(1, SIGNALS + 1 - len(rows)) if rows else SIGNALS
+    rows = rows or [(clock, "clock", ["0"] * count)]
     rows += [
-        (n, "input", trace.inputs[n][-count:]) for n in _moving(trace)[: SIGNALS - bool(valid)]
+        (n, "input", trace.inputs[n][-count:])
+        for n in _moving(trace, clocks)[: others - bool(valid)]
     ]
     if valid:
         rows.append((valid, "input", trace.golden[valid][-count:]))
@@ -382,6 +400,34 @@ def _audit(mutation: dict) -> str:
     )
 
 
+def _pass_side(attestation: dict) -> str:
+    """The audit of the assertions that pass: three numbers, and one line for each kind."""
+    record = panel.record_of(attestation)
+    if record is None:
+        return ""
+    tiles = "".join(
+        f'<div class="{"flag" if t.bad else ""}"><dt>{escape(t.label)}</dt>'
+        f"<dd>{escape(t.value)}</dd></div>" for t in panel.tiles(record)
+    )  # fmt: skip
+    lines = []
+    for kind, title, meaning, rows in panel.grouped(record):
+        words = panel.named(rows, MOST_NAMES)
+        if kind == OVER_CONSTRAINT:
+            words = "; ".join(f"{f['name']}: {f['text']}" for f in rows[:2])
+        lines.append(
+            f"<li><b>{escape(title)}</b> {_code(words)} {escape(meaning)}</li>"
+            if kind != OVER_CONSTRAINT
+            else f"<li><b>{escape(title)}</b> {escape(_clip(words, 150))}</li>"
+        )
+    if aside := panel.set_aside(attestation):
+        lines.append(
+            f"<li><b>Not checked</b> {_code(panel.named(aside, MOST_NAMES))} Outside what the "
+            "open-source engine reads, and taken out by name.</li>"
+        )
+    found = f'<ul class="found">{"".join(lines)}</ul>' if lines else ""
+    return f'<h2>The assertions that pass</h2><dl class="pass-side">{tiles}</dl>{found}'
+
+
 def _cost(attestation: dict) -> str:
     scale, cost = attestation.get("design_scale"), attestation.get(TELEMETRY)
     mutation = attestation["stages"]["mutation"]
@@ -441,7 +487,7 @@ def _page_one(found: Material, open_: list[Action]) -> str:
 <div class="verdict {"pass" if passed else "fail"}"><p class="word">{a["verdict"]}</p>
 <div><h1>{escape(a["top"])}</h1><p>{escape(_headline(a, open_))}</p></div></div>
 {f'<ul class="why">{why}</ul>' if why else ""}
-{body}
+{body}{_pass_side(a)}
 <h2>Design and cost</h2>
 {_cost(a)}
 <dl class="facts">{listed}</dl>
@@ -487,15 +533,15 @@ def _item(number: int, action: Action, found: Material) -> str:
     state = "" if action.real else ' <span class="tag undecided">undecided</span>'
     if action.unfinished:
         state = ' <span class="tag undecided">check not finished</span>'
-    drawn = small_waveform(action.trace, found.clock) if action.trace else (
+    drawn = small_waveform(action.trace, found.clock, found.clocks) if action.trace else (
         '<p class="none">No trace</p>')  # fmt: skip
     return (
         f'<li class="{level}"><span class="rank" aria-hidden="true">{number}</span>'
         f'<h2><span class="tag {level}">{CLASS_NAMES[kind][0]}</span>{state} '
         f'{_change(row)}{also}</h2><div class="say">'
         f"<p><b>Risk</b> {escape(_risk(row, kind))}</p>"
-        f"<p><b>Shows</b> {_where(action, found.clock)}</p>"
-        f"<p><b>Fix</b> {_fix(action, found.clock)}</p></div>"
+        f"<p><b>Shows</b> {_where(action, found.clock, bool(found.clocks))}</p>"
+        f"<p><b>Fix</b> {_fix(action, found.clocks)}</p></div>"
         f'<div class="see">{drawn}</div></li>'
     )
 
@@ -547,7 +593,7 @@ def render(found: Material) -> str:
 <meta name="generator" content="lemma-gate {__version__}">
 <title>{escape(f"{a['top']}: {a['verdict']}, executive triage report")}</title>
 <style>
-{style}</style>
+{style}{PANEL_STYLE if panel.record_of(a) else ""}</style>
 </head>
 <body>
 <main>

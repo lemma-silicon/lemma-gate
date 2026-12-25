@@ -67,7 +67,7 @@ def material(rows: list[dict], traces: list[Trace], reasons: list[str] = []) -> 
     attestation = {
         "schema": report.SCHEMA, "top": LONG, "verdict": mutation["status"],
         "failed_stages": ["mutation"] if reasons else [], "stages": {"mutation": mutation},
-        "tools": {"lemma-gate": "0.7.0"}, "source": {"git_commit": "f" * 40}, "limits": [],
+        "tools": {"lemma-gate": "0.8.0"}, "source": {"git_commit": "f" * 40}, "limits": [],
         "design_scale": {"yosys_cell_count": 123456, "dff_count": 98765, "module_count": 1,
                          "instance_count": 1, "memory_bits": 0, "port_bits": 1},
         "telemetry": {"wall_s": 98765, "workers": 16, "peak_rss_mb": 65432.1},

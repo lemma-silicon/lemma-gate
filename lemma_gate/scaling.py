@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
-from . import equivalence, ports
+from . import equivalence, ports, suite
 from .classes import OPERATOR
 from .config import Config, ConfigError
 from .merge import union
@@ -352,6 +352,11 @@ def describe(config: Config, source: Path) -> dict:
     }
 
 
+def ports_of(config: Config, source: Path) -> dict[str, dict]:
+    """{port: {"direction", "bits"}} of the top module, as Yosys sees it."""
+    return _flat(config, source, [f"prep -top {config.top}"])["ports"]
+
+
 def _source_name(name: str) -> str:
     """The name in the source of a module that slang elaborated for one instance."""
     return name.removeprefix("\\").split("$", 1)[0]
@@ -371,7 +376,8 @@ def _read(config: Config, source: Path, steps: list[str], *options: str) -> dict
     """The modules of the staged design in ``source`` as Yosys JSON, after ``steps``."""
     target = source.parent / "scale.json"
     names = [config.name(p) for p in config.rtl]
-    words = [*read_slang(), *options, "--top", config.top, *ports.arguments(config), *names]
+    words = [*read_slang(), *suite.circuit_only(config), *options, "--top", config.top]
+    words += [*ports.arguments(config), *names]
     script = "; ".join([" ".join(words), *steps, f"write_json ../{target.name}"])
     code, output = run(["yosys", "-q", "-p", script], source, timeout=config.formal.timeout)
     if code != 0:

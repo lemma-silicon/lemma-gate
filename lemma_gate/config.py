@@ -6,6 +6,7 @@ import os
 import re
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field, fields, replace
+from functools import cached_property
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,8 @@ import yaml
 
 from .classes import CLASSES, OPERATOR, SHORT, in_full
 from .salt import SALT_VARIABLE
+
+_INCLUDE = re.compile(r'^\s*`include\s+"([\w./+-]+)"', re.MULTILINE)
 
 
 class ConfigError(ValueError):
@@ -38,6 +41,10 @@ class Formal:
     prove_engine: str = "abc pdr"
     cover_engine: str = "smtbmc z3"
     required_covers: tuple[str, ...] = ()
+    # Covers and triggers (lemma_trigger_<assertion>) that are known not to be reached within the
+    # depth, for example because a wide counter has to overflow first. The run goes on, and the
+    # reports show each of them as an assertion that was never triggered.
+    known_unreached: tuple[str, ...] = ()
     # Add a one-cycle history register for each register to the copy that is proven. See
     # history.py. It helps with checkers that follow the design one cycle later.
     history_registers: bool = False
@@ -101,6 +108,40 @@ class Mutation:
 
 
 @dataclass(frozen=True)
+class Suite:
+    """How a suite that was written for another tool is read. Each setting is off by default."""
+
+    # Expand the macros of the SVA files, such as `ASSERT, with the preprocessor of Verilator.
+    expand_macros: bool = False
+    # Macros that are defined for the SVA files only, for example FPV_ON.
+    defines: tuple[str, ...] = ()
+    # Statements that are taken out before the run. The attestation names each, with the reason.
+    # A statement that the engine cannot check and that is not named here stops the run.
+    set_aside: tuple[str, ...] = ()
+    # Grade the assertions that stand in the RTL files too. They are part of a suite if the
+    # authors of the design wrote them there. Without this setting they are checked, but a fault
+    # that only they notice counts as a survivor.
+    inline: bool = False
+
+    @property
+    def used(self) -> bool:
+        return self != Suite()
+
+
+@dataclass(frozen=True)
+class Assurance:
+    """The audit of the assertions that pass, see assurance.py."""
+
+    enabled: bool = False
+    # How many weakened or tightened copies of the assertions are checked. What is left out is
+    # counted in the record.
+    max_clauses: int = 200
+    timeout: int = 120  # of one solver job
+    # Findings that fail the gate. Without any, the record is for a person to read.
+    fail_on: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Agent:
     """Who may write the assertions: one model, named here before the run."""
 
@@ -143,6 +184,8 @@ EFFORTS = ("high", "xhigh", "max")
 # What an agent is shown of a surviving mutant: how the ports differ, and nothing else.
 WITNESS_MODES = ("port_miter_only",)
 BASES = ("effective", "raw")
+ZERO_KILL, DEAD_CLAUSE, OVER_CONSTRAINT = "zero_kill", "dead_clause", "over_constraint"
+FINDINGS = (ZERO_KILL, DEAD_CLAUSE, OVER_CONSTRAINT)
 SAMPLINGS = ("equal", "stratified")
 
 
@@ -164,11 +207,25 @@ class Config:
     formal: Formal = Formal()
     mutation: Mutation = Mutation()
     agent: Agent | None = None
+    # Several clocks that have no fixed relation to each other, see multiclock.py.
+    multiclock: bool = False
+    more_clocks: tuple[str, ...] = ()  # every clock besides ``clock``
+    more_resets: tuple[Reset, ...] = ()  # every reset besides ``reset``
+    suite: Suite = Suite()
+    assurance: Assurance = Assurance()
     options: tuple[str, ...] = ()  # of the command line, if they change the grade; no setting
 
     @property
     def inputs(self) -> tuple[Path, ...]:
         return (*self.rtl, *self.headers, *self.sva)
+
+    @property
+    def clocks(self) -> tuple[str, ...]:
+        return (self.clock, *self.more_clocks)
+
+    @property
+    def resets(self) -> tuple[Reset, ...]:
+        return (*([self.reset] if self.reset else []), *self.more_resets)
 
     @property
     def mutated(self) -> tuple[Path, ...]:
@@ -180,7 +237,27 @@ class Config:
     @property
     def root(self) -> Path:
         """The deepest directory that holds the config and every input file."""
-        return Path(os.path.commonpath([self.path.parent, *(p.parent for p in self.inputs)]))
+        folders = [self.path.parent, *(p.parent for p in self.inputs), *self.include_folders]
+        return Path(os.path.commonpath(folders))
+
+    @cached_property
+    def include_folders(self) -> tuple[Path, ...]:
+        """Where ```include`` is looked up: the folder of each header, and for a name with a path,
+        as in ``"common_cells/registers.svh"``, the folder that this path starts from."""
+        asked = set()
+        for path in self.inputs:
+            asked |= set(_INCLUDE.findall(path.read_text(encoding="utf-8", errors="replace")))
+        found = {header.parent for header in self.headers}
+        for name in asked:
+            for header in self.headers:
+                if "/" in name and header.as_posix().endswith("/" + name):
+                    found.add(header.parents[name.count("/")])
+        return tuple(sorted(found))
+
+    @property
+    def include_names(self) -> list[str]:
+        """The same folders as the tools see them, below ``root``."""
+        return sorted(folder.relative_to(self.root).as_posix() for folder in self.include_folders)
 
     def name(self, path: Path) -> str:
         """The stable name of an input file: its POSIX path below ``root``."""
@@ -206,10 +283,7 @@ def load(path: str | Path) -> Config:
     clock = _identifier(raw, "clock")
     reset = None
     if raw.get("reset") is not None:
-        reset = _section(raw, "reset", Reset)
-        _identifier({"reset.signal": reset.signal}, "reset.signal")
-        if reset.active not in ("low", "high"):
-            raise ConfigError("'reset.active' must be low or high")
+        reset = _reset(raw, "reset")
 
     frontend = raw.get("frontend", "slang")
     if frontend not in FRONTENDS:
@@ -220,6 +294,13 @@ def load(path: str | Path) -> Config:
     witness_mode = raw.get("witness_mode", WITNESS_MODES[0])
     if witness_mode not in WITNESS_MODES:
         raise ConfigError(f"'witness_mode' must be one of: {', '.join(WITNESS_MODES)}")
+
+    multiclock = raw.get("multiclock", False)
+    if not isinstance(multiclock, bool):
+        raise ConfigError("'multiclock' must be true or false")
+    more_clocks, more_resets = raw.get("more_clocks") or [], raw.get("more_resets") or []
+    if not isinstance(more_clocks, list) or not isinstance(more_resets, list):
+        raise ConfigError("'more_clocks' and 'more_resets' must be lists")
 
     config = Config(
         path=path,
@@ -238,6 +319,11 @@ def load(path: str | Path) -> Config:
         formal=_section(raw, "formal", Formal),
         mutation=_section(raw, "mutation", Mutation),
         agent=_section(raw, "agent", Agent) if raw.get("agent") is not None else None,
+        multiclock=multiclock,
+        more_clocks=tuple(_identifier({"more_clocks": c}, "more_clocks") for c in more_clocks),
+        more_resets=tuple(_reset({"more_resets": r}, "more_resets") for r in more_resets),
+        suite=_section(raw, "suite", Suite),
+        assurance=_section(raw, "assurance", Assurance),
     )
     mutation = config.mutation
     config = replace(
@@ -252,12 +338,17 @@ def load(path: str | Path) -> Config:
     return _security_targets(_make_strict(config))
 
 
+def named_classes(names: Iterable[str]) -> tuple[str, ...]:
+    """What follows ``--strict-coverage``, with the full names."""
+    asked = in_full(tuple(dict.fromkeys(names)))
+    if not asked or not set(asked) <= set(CLASSES):
+        raise ConfigError(f"--strict-coverage must name some of: {', '.join((*SHORT, *CLASSES))}")
+    return asked
+
+
 def with_strict_coverage(config: Config, names: Iterable[str]) -> Config:
     """``--strict-coverage``: grade every mutant of these classes too. It can only add classes."""
-    asked = in_full(tuple(dict.fromkeys(names)))
-    unknown = [n for n in asked if n not in CLASSES]
-    if unknown or not asked:
-        raise ConfigError(f"--strict-coverage must name some of: {', '.join((*SHORT, *CLASSES))}")
+    asked = named_classes(names)
     every = set(asked) | set(config.mutation.strict_coverage_classes)
     ordered = tuple(c for c in CLASSES if c in every)
     mutation = replace(config.mutation, strict_coverage_classes=ordered)
@@ -293,6 +384,14 @@ def _reject_unknown(raw: dict, known: set[str], where: str) -> None:
     unknown = sorted(str(key) for key in raw if key not in known)
     if unknown:
         raise ConfigError(f"{where}: unknown setting(s): {', '.join(unknown)}")
+
+
+def _reset(raw: dict, key: str) -> Reset:
+    reset = _section(raw, key, Reset)
+    _identifier({f"{key}.signal": reset.signal}, f"{key}.signal")
+    if reset.active not in ("low", "high"):
+        raise ConfigError(f"'{key}.active' must be low or high")
+    return reset
 
 
 def _names(raw: dict, key: str, pattern: str) -> dict[str, str]:
@@ -376,9 +475,21 @@ def _check_ranges(config: Config) -> None:
         ("mutation.max_mutants", m.max_mutants),
         ("mutation.timeout", m.timeout),
         ("mutation.equivalence_timeout", m.equivalence_timeout),
+        ("assurance.max_clauses", config.assurance.max_clauses),
+        ("assurance.timeout", config.assurance.timeout),
     ):
         if value < 1:
             raise ConfigError(f"'{name}' must be at least 1")
+    _check_clocks(config)
+    if not set(config.assurance.fail_on) <= set(FINDINGS):
+        raise ConfigError(f"'assurance.fail_on' must name some of: {', '.join(FINDINGS)}")
+    if config.assurance.fail_on and not config.assurance.enabled:
+        raise ConfigError("'assurance.fail_on' needs 'assurance.enabled: true'")
+    for name in ("defines", "inline"):
+        if getattr(config.suite, name) and not config.suite.expand_macros:
+            raise ConfigError(f"'suite.{name}' needs 'suite.expand_macros: true'")
+    if config.suite.inline and config.frontend != "slang":
+        raise ConfigError("'suite.inline' needs 'frontend: slang'")
     if config.agent:
         _check_agent(config.agent)
     for target in m.targets:
@@ -419,6 +530,22 @@ def _check_ranges(config: Config) -> None:
     ):
         if not 0 <= value <= 1:
             raise ConfigError(f"'{name}' must be from 0 to 1")
+
+
+def _check_clocks(config: Config) -> None:
+    if not config.multiclock:
+        if config.more_clocks or config.more_resets:
+            raise ConfigError("'more_clocks' and 'more_resets' need 'multiclock: true'")
+        return
+    signals = [*config.clocks, *(r.signal for r in config.resets)]
+    if len(set(signals)) != len(signals):
+        raise ConfigError("a clock or reset is named twice")
+    if config.frontend != "slang":
+        raise ConfigError("'multiclock' needs 'frontend: slang'")
+    if config.formal.history_registers or config.mutation.cone_slicing:
+        raise ConfigError(
+            "'multiclock' cannot be used with 'formal.history_registers' or 'mutation.cone_slicing'"
+        )
 
 
 def _check_agent(agent: Agent) -> None:

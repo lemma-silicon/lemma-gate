@@ -9,11 +9,14 @@ lemma-gate accepts a multi-cycle form only if its meaning was compared with a se
 | Fixed delay, either side | `a ##1 b ##2 c \|-> d ##1 e` | each `##k`: `k` from 0 to 16; one side: at most 32 cycles |
 | Range as the last delay of the right side | `req \|-> ##[1:3] ack` | the same |
 | Range as the last delay of a cover | `cover property (... req ##[1:3] ack)` | the same |
+| Repetition of an expression | `busy [*3] \|=> done` | from 1 to 16 times |
 | Long history | `$past(d, 4)` | from 1 to 8 cycles |
+
+A delay or a count can also be a `localparam` that is a plain number, such as `##LATENCY`. A `parameter` cannot, because an instance can give it another value.
 
 `|->` and `|=>`, `disable iff`, `$stable`, `$rose` and `$fell` work together with them.
 
-The open-source engine reads no sequence, so lemma-gate rewrites each of these forms to registers that follow every attempt. `tests/test_lowering_semantics.py` runs 48 properties next to Verilator's own implementation on random inputs, 50,000 cycles for each property, with resets in the middle of an attempt, overlapping attempts, and attempts that are never triggered. Both must fail in the same cycles.
+The open-source engine reads no sequence, so lemma-gate rewrites each of these forms to registers that follow every attempt. `tests/test_lowering_semantics.py` runs 54 properties next to Verilator's own implementation on random inputs, 50,000 cycles for each property, with resets in the middle of an attempt, overlapping attempts, and attempts that are never triggered. Both must fail in the same cycles.
 
 ## What is refused: a range on the left side
 
@@ -55,9 +58,11 @@ The separate assertions work in every tool, and a failure names the delay that b
 | Form | What to write |
 | --- | --- |
 | A range that is not the last delay of the right side | one assertion for each delay before it |
-| `[*n]`, `[->n]`, `[=n]` | `##1` chains, or a counter in the checker |
+| `[*m:n]`, `[*]`, `[->n]`, `[=n]` | `[*n]` with one number, or a counter in the checker |
 | `throughout`, `within`, `intersect` | a register in the checker that remembers the condition |
 | `s_eventually`, `##[m:$]` and other unbounded forms | a bounded range, or a counter with a limit |
 | `if (a) p else q` as a property | two assertions, `a \|-> p` and `!a \|-> q` |
 
-None of these forms can pass. lemma-gate names the assertion and stops, or, for `if`, the engine reports an error and the gate fails. It never skips a property.
+None of these forms can pass. lemma-gate names the assertion and stops, or, for `if`, the engine reports an error and the gate fails. It never skips a property on its own.
+
+A suite that was written for another tool can hold a few of these forms among many that work. Then name each such statement under `suite: set_aside` in `lemma.yaml`, or let `lemma-gate mirror` do it. It is taken out, and the attestation and every report list it with the file, the line and the reason.

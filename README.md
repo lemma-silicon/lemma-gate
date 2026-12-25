@@ -7,20 +7,39 @@ Grading needs no language model, no API key and no network. Every verdict comes 
 ## Grade your own assertions
 
 ```sh
-pip install git+https://github.com/lemma-silicon/lemma-gate@v0.7.0
-cd my_project
+pip install git+https://github.com/lemma-silicon/lemma-gate@v0.8.0
+lemma-gate mirror rtl/ --sva sva/ --top my_block --out-dir grade/
+```
+
+You need Python 3.12 or later, and [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-12-09) on your `PATH`.
+
+`mirror` holds up a mirror to the suite that is there. It writes no assertion, changes no file of yours and calls no model. In `grade/` you get:
+
+| File | What it is |
+| --- | --- |
+| `executive_triage.html` | two pages to hand on: the verdict, what the passing assertions are worth, and what to fix first |
+| `report.html` | the full report, with a waveform for each fault that escaped |
+| `attestation.json` | the record: every input with its hash, every tool with its version, every result |
+| `lemma-gate.sarif`, `junit.xml` | the same for a code host and for a CI server |
+| `lemma.yaml` | the config that it found. `lemma-gate check --config grade/lemma.yaml` repeats the grade |
+
+How long it takes depends on the block. OpenTitan's escalation timer with its complete upstream suite, 38 assertions and every one of its 265 faults, took 4 minutes with 5 workers on a laptop with 8 GB of memory. The first grade draws 60 faults, unless you set `--max-mutants`.
+
+It reads suites that were written for other tools: macros such as `` `ASSERT``, wrapper modules that hold only a `bind`, and assertions inside the RTL. A statement that the open-source engine cannot check, for example a liveness property, is taken out by name, and every report lists it with the reason. Nothing is left out without a word.
+
+### Step by step
+
+```sh
 lemma-gate init rtl/ --sva sva/    # finds the design and writes lemma.yaml
 lemma-gate check                   # writes lemma-out/REPORT.md
 lemma-gate report --executive --attestation lemma-out/attestation.json   # two pages to hand on
 ```
 
-You need Python 3.12 or later, and [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-12-09) on your `PATH`.
-
 `init` finds the top module, the files that it needs and their order, the clock, the reset, and the checkers. It tries which front end reads your RTL, and writes the Verilator rules that the RTL breaks today into the config as waivers. If it cannot decide something, it stops and names the option that does, such as `--top`. A checker that is not bound yet gets a `bind` file. If there are no assertions, you get a starter checker with every port, and a first report of what nothing covers.
 
 The first grade is small, 60 mutants, so that it ends soon. For the AXI-Lite example in this repository, `init` and `check` together took 3 minutes and 20 seconds with one solver on a busy laptop. For OpenTitan's `rv_timer`, `init` found its 38 files and wrote the config in 2 seconds. A large block takes longer to grade.
 
-What it cannot do: more than one clock, a design without a clock, and assertions that need an operator from [this list](#which-sva-you-can-write). It says so at once and not at the end.
+What it cannot do: a design without a clock, and assertions that need an operator from [this list](#which-sva-you-can-write). It says so at once and not at the end.
 
 To see it on an example first:
 
@@ -39,7 +58,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: lemma-silicon/lemma-gate@v0.7.0
+      - uses: lemma-silicon/lemma-gate@v0.8.0
         with:
           config: lemma.yaml
 ```
@@ -60,7 +79,7 @@ Nothing in lemma-gate needs GitHub at run time. Build the image once, push it to
 
 ### The offline appliance
 
-[`appliance/`](appliance) turns the image into something that a CAD team can check by itself. [`APPLIANCE_MANIFEST.json`](appliance/APPLIANCE_MANIFEST.json) names every tool with its version and the SHA-256 of its binaries. `appliance/verify_appliance.sh lemma-gate-0.7.0.tar.gz` compares the image with it, with no network, and grades an example whose result is known. [docs/APPLIANCE_SUPPORT.md](docs/APPLIANCE_SUPPORT.md) says what is pinned, what is not, and who keeps it working when the tools change.
+[`appliance/`](appliance) turns the image into something that a CAD team can check by itself. [`APPLIANCE_MANIFEST.json`](appliance/APPLIANCE_MANIFEST.json) names every tool with its version and the SHA-256 of its binaries. `appliance/verify_appliance.sh lemma-gate-0.8.0.tar.gz` compares the image with it, with no network, and grades an example whose result is known. [docs/APPLIANCE_SUPPORT.md](docs/APPLIANCE_SUPPORT.md) says what is pinned, what is not, and who keeps it working when the tools change.
 
 ## What the gate checks
 
@@ -73,6 +92,7 @@ Nothing in lemma-gate needs GitHub at run time. Build the image once, push it to
 | Non-vacuity | A cover is unreachable, a required cover is missing, or the left side of an implication can never be true |
 | Tuning kill rate | Too few visible mutants are killed |
 | Held-out kill rate | Too few held-out mutants are killed |
+| [Assurance](#the-assertions-that-pass) (option) | Only if you ask for it: an assertion has a dead clause or notices no fault, or an assumption hides a case |
 
 Both rates are judged without the mutants that are [proven equivalent](#equivalent-mutants) to the design. The raw rates, which count them, are always reported too.
 
@@ -106,6 +126,9 @@ headers: []                           # `include files
 defines: {}
 parameters: {}                        # of the top module
 frontend: slang                       # or verilog: convert the RTL with sv2v first
+multiclock: false                     # true: see "Several clocks"
+more_clocks: []                       # the clocks besides `clock`
+more_resets: []                       # for example [{signal: dst_rst_n, active: low}]
 port_only_sva: false                  # true: reject SVA that uses an internal signal
 lint:
   waive: []                           # Verilator rules, for example UNUSEDSIGNAL
@@ -117,6 +140,17 @@ formal:                               # the values below are the defaults
   cover_engine: smtbmc z3
   required_covers: []
   history_registers: false            # true: for checkers that follow the design one cycle late
+  known_unreached: []                 # covers that the depth does not reach; an error if one is reached
+suite:                                # for assertions that were written for another tool
+  expand_macros: false                # true: with macros such as `ASSERT
+  defines: []                         # for the assertions only, for example FPV_ON
+  inline: false                       # true: grade the assertions inside the RTL files too
+  set_aside: []                       # statements that the engine cannot check; every report names them
+assurance:                            # see "The assertions that pass"
+  enabled: false
+  max_clauses: 200
+  timeout: 120
+  fail_on: []                         # zero_kill, dead_clause, over_constraint
 mutation:
   seed: 1
   max_mutants: 100
@@ -151,6 +185,22 @@ register then lags behind, and an unbounded proof can run forever. With
 with a reset also has a register that holds its last value. They drive nothing in the design or in
 a checker, so a proof on the copy holds for the design. Bounded checks and mutants are not affected.
 
+### Several clocks
+
+```yaml
+clock: src_clk
+reset: {signal: src_rst_n, active: low}
+multiclock: true
+more_clocks: [dst_clk]
+more_resets: [{signal: dst_rst_n, active: low}]
+```
+
+The model then has steps of its own, and in each step every clock can rise, fall or stay. So one proof covers every ratio and every phase of the clocks, also a clock that stops. Every reset is active until each clock has risen once, and acts at once after that. `disable iff` ends an attempt at any time, as IEEE 1800 says, and not only at a clock edge. An assertion can use either clock, and an assumption about a reset can use `$global_clock`. Verilator does not read `$global_clock`, and other tools need a `global clocking` block for it, so the validation kit of such a checker does not get the label "dual-parser verified". `formal.depth` counts steps, and one clock period takes at least two, so choose about twice the depth.
+
+What this finds is an error of the protocol between two clocks: a pointer in the wrong code, a flag that comes too early, data that is read before it is there. **It does not model metastability.** It is no structural CDC check, and it says nothing about timing constraints. A synchronizer that is one stage too short still moves the data correctly in this model.
+
+`init` and `mirror` find the clocks of the top module by themselves. Use `--max-workers 2` on a small machine, because these proofs take more memory. [`benchmarks/multiclock_cdc_fifo_gray`](benchmarks/multiclock_cdc_fifo_gray/METHODOLOGY.md) is a complete example.
+
 ### Front ends
 
 `frontend: slang` reads the RTL and the SVA with `read_slang`: packages, structs, typedefs and `bind`. lemma-gate uses the slang plugin of OSS CAD Suite, or the `read_slang` that is built into Yosys 0.67 and later if there is no plugin.
@@ -180,10 +230,11 @@ a_data:  assert property (@(posedge clk) disable iff (!rst_n) done |-> q == $pas
 | `##k` | `k` from 0 to 16. All delays of a property together: at most 32 cycles |
 | `##[m:n]` | only as the last delay of the right side, or of a cover |
 | `$past(x, k)` | `k` from 1 to 8 |
+| `a [*n]` | `n` a number: the same as `a ##1 a ...` |
 
 Yosys cannot read an implication or a sequence, so lemma-gate rewrites it for the engine: to a boolean property, and for delays to a shift register that follows each attempt. Your file is not changed, and the export holds it as you wrote it. The test suite compares each of these forms with Verilator's own implementation on random stimulus, over 50,000 cycles for each property, with resets in the middle of an attempt, overlapping attempts, and attempts that are never triggered.
 
-Everything else stops the gate with an error and is never skipped: repetition (`[*n]`), `throughout`, liveness operators, unbounded delays, local variables, a clocking block with signals, and a range on the left side.
+Everything else stops the gate with an error and is never skipped: repetition with a range (`[*m:n]`), `throughout`, liveness operators, unbounded delays, local variables, a clocking block with signals, and a range on the left side. In a suite that you do not want to change, name such a statement in `suite.set_aside`. It is then taken out, and listed in every report.
 
 For `a ##[1:2] b |-> c`, write one assertion for each delay. IEEE 1800 asks for `c` after every match, and Verilator 5.055 misses matches that overlap, so there is no reference to compare a rewrite with. [docs/MULTI_CYCLE_SVA.md](docs/MULTI_CYCLE_SVA.md) shows this with a trace of four cycles, which a test repeats.
 
@@ -212,7 +263,7 @@ The numbers are those of the [Common Weakness Enumeration](https://cwe.mitre.org
 
 A high tuning rate with a low held-out rate means that the assertions were fitted to the mutants that were visible.
 
-Mutants that do not elaborate, or that leave the netlist unchanged (for example in a generate branch that the parameters switch off), are listed and not graded. An assertion inside the RTL never counts as a kill.
+Mutants that do not elaborate, or that leave the netlist unchanged (for example in a generate branch that the parameters switch off), are listed and not graded. An assertion inside the RTL counts as a kill only with `suite.inline: true`. lemma-gate then first proves that the RTL with its assertions is the same circuit as the RTL without them.
 
 The split can be computed by anyone who has the RTL and the seed. To keep it secret, set `LEMMA_GATE_HELD_OUT_SALT` to a random value of at least 16 characters and reveal it after grading. The salt is read from the environment only. It is not passed to the tools, and lemma-gate stops if it would appear in a response, a report or an attestation. The report names held-out survivors, so change the seed or the salt after you have acted on them.
 
@@ -235,6 +286,17 @@ The report and the attestation hold both. `mutation.threshold_basis` says which 
 A proof rests on three assumptions, which the attestation lists: your own `assume property` statements as the unmodified design sees them, the reset in the first cycle, and the same arbitrary power-up state in both circuits. An `assume` that is too strong can therefore make a mutant look equivalent. Each grade also runs two controls. The design must equal itself, and a killed mutant must differ. If one fails, no mutant counts as equivalent.
 
 `SURVIVED_REAL` is not always a missing check. The outputs may differ only where they have no meaning, such as data while `valid` is low. These mutants stay in both rates. And if the solver stopped before it had checked every assertion on such a mutant, the reports say so: it counts as a gap, although an assertion might still fail on it.
+
+### The assertions that pass
+
+A kill rate says how good a suite is. It does not say which assertion is worth its line. With `assurance.enabled: true`, which `mirror` sets, lemma-gate audits each assertion that passes:
+
+- **Dead clauses.** lemma-gate drops a condition from the left side, drops an alternative from the right side, makes a bound tighter or a window shorter, or takes a reason out of `disable iff`. Each change makes the property ask for more. If it is still proven, the clause does nothing: the assertion could say more than it does, or the design cannot do what the clause is about. The report shows the stronger property, and which surviving faults it would notice.
+- **Assertions without a kill.** Every killed fault runs against all assertions, not only until the first one fails. So the report says for each assertion which faults it notices, and which nobody else does. An assertion without a kill is not wrong. It says that none of these faults touches what it is about.
+- **Assumptions that hide something.** Each `assume` is taken out once. The report says which cases can happen only then, which input bits it holds still, and which assertions need it. The assumptions of a formal testbench are often there on purpose. Then this is the list to read before you say what was proven.
+- **Triggers.** An assertion whose left side is true only during reset, or never within the depth, is named.
+
+It all stands in `attestation.json` as `assertion_assurance_record`, and in all reports. These are questions to an engineer, so they do not change the verdict unless you name them in `assurance.fail_on`. [docs/ASSURANCE.md](docs/ASSURANCE.md) says how each check works and what it does not show.
 
 ### Large designs
 
@@ -403,6 +465,62 @@ lemma-agent run --config lemma.yaml --spec spec.md --out agent-out --preregistra
 
 The file fixes the model, the thresholds, the number of rounds, and the SHA-256 of the config, of every input, of both sets of mutants, of the salt and of lemma-gate itself. The run does not start if the file is not committed or if one of these is different.
 
+## Benchmark: an upstream suite that passes, and what escapes it
+
+[`benchmarks/upstream_suite_alert_handler_esc_timer`](benchmarks/upstream_suite_alert_handler_esc_timer/REPORT.md):
+OpenTitan's escalation timer with every assertion that upstream has for it. No assertion was written
+for this benchmark, no file was changed, and no model took part. One command made it, `lemma-gate
+mirror`.
+
+| | |
+| --- | ---: |
+| Upstream assertions, written / checked / set aside | 40 / 38 / 2 |
+| Of the checked ones, with an unbounded proof | 38 |
+| Faults graded, which is every fault that can be graded in the file | 107 |
+| Noticed | 59 |
+| Proven to change no output | 12 |
+| **Escaped, each with a waveform** | **36** |
+| Kill rate, raw | 59 / 107 (55.1 %) |
+| Kill rate, effective | 59 / 95 (62.1 %) |
+| Assertions that notice no fault | 5 of 28 |
+| Assertions with a clause that is not needed | 8 of 28 |
+| Assumptions that hide a case | 2 of 7, both on purpose |
+
+**The gate verdict is FAIL**, because the default threshold is 90 %. One of the 36 is a security
+fault (CWE-1280): the error flag of the state machine is always set, so all four escalation signals
+are always on. The assertions that forbid this make an exception for the same flag, so all of them pass. The block has no place for the CWE-1262, CWE-1271
+and timing faults that lemma-gate makes.
+
+This shows no bug in OpenTitan, and it is no review of its verification. OpenTitan also has
+simulation and larger formal testbenches, which may notice many of these faults. The two assertions
+that are set aside need a commercial tool.
+[METHODOLOGY.md](benchmarks/upstream_suite_alert_handler_esc_timer/METHODOLOGY.md) says what they could
+add. CI repeats the grade on x64 Linux.
+
+## Benchmark: a FIFO between two clocks
+
+[`benchmarks/multiclock_cdc_fifo_gray`](benchmarks/multiclock_cdc_fifo_gray/REPORT.md): the grey-code
+FIFO `cc_cdc_fifo_gray` of [pulp-platform/common_cells](https://github.com/pulp-platform/common_cells),
+unmodified, graded with `multiclock: true`. Its two clocks may tick at any time, and its two resets are
+released at any time. The checker was written for this benchmark, because upstream has none for this
+block.
+
+| | |
+| --- | ---: |
+| Assertions, all proven for unbounded time | 9 |
+| Faults graded, which is every fault that can be graded | 45 |
+| Noticed | 38 |
+| Proven to change no output | 3 |
+| Escaped | 4 |
+| Kill rate, raw / effective | 38 / 45 (84.4 %) / 38 / 42 (90.5 %) |
+
+**The gate verdict is FAIL**: the held-out half is at 14 of 17 (82.4 %), below the default threshold of
+90 %. We changed neither the checker nor the threshold after that. One of the four is a synchronizer
+with one stage less. It still follows the protocol, so this kind of proof cannot object, and a
+structural CDC check has to.
+[METHODOLOGY.md](benchmarks/multiclock_cdc_fifo_gray/METHODOLOGY.md) lists all four. It took 2 minutes
+with 2 workers, and CI repeats the grade on x64 Linux.
+
 ## Benchmark: a clean-room run on the OpenTitan crossbar `xbar_main`
 
 [`benchmarks/opentitan_xbar_main`](benchmarks/opentitan_xbar_main/REPORT.md): the main crossbar of
@@ -541,7 +659,8 @@ The agent never grades itself. A proposal can add assertions and covers. It cann
 - Mutants are graded up to `formal.depth`. A mutant that fails only later counts as survived.
 - A kill rate says nothing about faults that these mutants do not contain.
 - Held-out grading does not detect assertions that copy the RTL. Such assertions kill mutants in both sets. `port_only_sva` rules out internal signals, not a copy of the logic between the ports.
-- One clock per block. Asynchronous resets are modelled as synchronous.
+- Without `multiclock: true`, a block has one clock and asynchronous resets are modelled as synchronous. With it, every clock may tick at any time and resets act at once, but metastability is not modelled, and nothing checks the structure of a clock crossing. That stays the work of a CDC tool.
+- The audit of the passing assertions looks at one clause or one assumption at a time. It does not see two clauses that are only needed when the other is gone.
 - The portability check reads the source against IEEE 1800. It has not been validated by running JasperGold, VC Formal or Questa Formal.
 - The attestation is a hash, not a signature. To show who made it, sign the file, for example with `cosign` or GitHub artifact attestations.
 

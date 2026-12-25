@@ -1,0 +1,1073 @@
+{
+ "schema": "lemma-gate/witnesses/v1",
+ "top": "alert_handler_esc_timer",
+ "clock": "clk_i",
+ "attestation_sha256": "4318c1895ea1b83cf4d01a004572a22d5c8d600b6da82797653db88b1d20b658",
+ "widths": {
+  "clk_i": 1,
+  "rst_ni": 1,
+  "en_i": 1,
+  "clr_i": 1,
+  "accu_trig_i": 1,
+  "accu_fail_i": 1,
+  "timeout_en_i": 1,
+  "timeout_cyc_i": 32,
+  "esc_en_i": 4,
+  "esc_map_i": 8,
+  "phase_cyc_i": 128,
+  "crashdump_phase_i": 2,
+  "latch_crashdump_o": 1,
+  "esc_trig_o": 1,
+  "esc_cnt_o": 32,
+  "esc_sig_req_o": 4,
+  "esc_state_o": 3
+ },
+ "witnesses": [
+  {
+   "id": "92720e27f8cb",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 3,
+   "inputs": {
+    "accu_fail_i": "0 1 0 0",
+    "accu_trig_i": "0 0 0 0",
+    "clr_i": "0 1 0 0",
+    "crashdump_phase_i": "0 2 2 2",
+    "en_i": "0 1 0 0",
+    "esc_en_i": "0 0 0 0",
+    "esc_map_i": "00 00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000005 00000000000000000000000000000005 00000000000000000000000000000005",
+    "rst_ni": "0 1 1 1",
+    "timeout_cyc_i": "00000000 00000008 00000008 00000008",
+    "timeout_en_i": "0 1 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001",
+    "esc_sig_req_o": "0 f f f",
+    "esc_state_o": "0 0 2 2",
+    "esc_trig_o": "0 0 0 0",
+    "latch_crashdump_o": "0 0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000000"
+   }
+  },
+  {
+   "id": "1d7542a51ad8",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 2,
+   "inputs": {
+    "accu_fail_i": "0 0 0",
+    "accu_trig_i": "0 0 0",
+    "clr_i": "0 1 0",
+    "crashdump_phase_i": "0 0 0",
+    "en_i": "0 1 0",
+    "esc_en_i": "0 0 0",
+    "esc_map_i": "00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1",
+    "timeout_cyc_i": "00000000 00000008 00000008",
+    "timeout_en_i": "0 1 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001",
+    "esc_sig_req_o": "0 0 0",
+    "esc_state_o": "0 0 1",
+    "esc_trig_o": "0 0 0",
+    "latch_crashdump_o": "0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000000"
+   }
+  },
+  {
+   "id": "8dcf6478a00f",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 2,
+   "inputs": {
+    "accu_fail_i": "0 0 0",
+    "accu_trig_i": "0 0 0",
+    "clr_i": "0 1 0",
+    "crashdump_phase_i": "0 0 0",
+    "en_i": "0 1 0",
+    "esc_en_i": "0 0 0",
+    "esc_map_i": "00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1",
+    "timeout_cyc_i": "00000000 00000004 00000004",
+    "timeout_en_i": "0 1 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001",
+    "esc_sig_req_o": "0 0 0",
+    "esc_state_o": "0 0 1",
+    "esc_trig_o": "0 0 0",
+    "latch_crashdump_o": "0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000000"
+   }
+  },
+  {
+   "id": "c2ee2a993969",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 3,
+   "inputs": {
+    "accu_fail_i": "0 0 1 1",
+    "accu_trig_i": "0 1 0 0",
+    "clr_i": "0 0 0 0",
+    "crashdump_phase_i": "0 2 2 2",
+    "en_i": "0 1 0 0",
+    "esc_en_i": "0 0 0 c",
+    "esc_map_i": "00 00 00 50",
+    "phase_cyc_i": "00000000000000000000000000000001 00000000000000000000000000000008 00000000000000000000000000000008 00000000000000000000000000000008",
+    "rst_ni": "0 1 1 1",
+    "timeout_cyc_i": "00000000 00000008 00000008 00000008",
+    "timeout_en_i": "0 0 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000002",
+    "esc_sig_req_o": "0 0 f f",
+    "esc_state_o": "0 0 4 2",
+    "esc_trig_o": "0 1 0 0",
+    "latch_crashdump_o": "0 0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000003"
+   }
+  },
+  {
+   "id": "0a7abbd652c0",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 0,
+   "inputs": {
+    "accu_fail_i": "0",
+    "accu_trig_i": "0",
+    "clr_i": "0",
+    "crashdump_phase_i": "0",
+    "en_i": "0",
+    "esc_en_i": "0",
+    "esc_map_i": "00",
+    "phase_cyc_i": "00000000000000000000000000000000",
+    "rst_ni": "0",
+    "timeout_cyc_i": "00000000",
+    "timeout_en_i": "0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000",
+    "esc_sig_req_o": "0",
+    "esc_state_o": "0",
+    "esc_trig_o": "0",
+    "latch_crashdump_o": "0"
+   },
+   "mutant_outputs": {
+    "esc_sig_req_o": "f"
+   }
+  },
+  {
+   "id": "4956d73d858c",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 2,
+   "inputs": {
+    "accu_fail_i": "0 0 0",
+    "accu_trig_i": "0 0 0",
+    "clr_i": "0 1 0",
+    "crashdump_phase_i": "0 0 0",
+    "en_i": "0 1 0",
+    "esc_en_i": "0 0 0",
+    "esc_map_i": "00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1",
+    "timeout_cyc_i": "00000000 00000001 00000001",
+    "timeout_en_i": "0 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000000",
+    "esc_sig_req_o": "0 0 0",
+    "esc_state_o": "0 0 0",
+    "esc_trig_o": "0 0 0",
+    "latch_crashdump_o": "0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001",
+    "esc_state_o": "0 0 1"
+   }
+  },
+  {
+   "id": "d9625a03a254",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 2,
+   "inputs": {
+    "accu_fail_i": "0 0 0",
+    "accu_trig_i": "0 0 0",
+    "clr_i": "0 0 0",
+    "crashdump_phase_i": "0 0 0",
+    "en_i": "0 1 0",
+    "esc_en_i": "0 0 0",
+    "esc_map_i": "00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1",
+    "timeout_cyc_i": "00000000 00000000 00000000",
+    "timeout_en_i": "0 1 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000000",
+    "esc_sig_req_o": "0 0 0",
+    "esc_state_o": "0 0 0",
+    "esc_trig_o": "0 0 0",
+    "latch_crashdump_o": "0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001",
+    "esc_state_o": "0 0 1"
+   }
+  },
+  {
+   "id": "a446217523dd",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 2,
+   "inputs": {
+    "accu_fail_i": "0 0 0",
+    "accu_trig_i": "0 0 0",
+    "clr_i": "0 1 0",
+    "crashdump_phase_i": "0 0 0",
+    "en_i": "0 1 0",
+    "esc_en_i": "0 0 0",
+    "esc_map_i": "00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1",
+    "timeout_cyc_i": "00000000 00000008 00000008",
+    "timeout_en_i": "0 1 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001",
+    "esc_sig_req_o": "0 0 0",
+    "esc_state_o": "0 0 1",
+    "esc_trig_o": "0 0 0",
+    "latch_crashdump_o": "0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000000"
+   }
+  },
+  {
+   "id": "ffe49d6e1afd",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 2,
+   "inputs": {
+    "accu_fail_i": "0 0 0",
+    "accu_trig_i": "0 0 1",
+    "clr_i": "0 1 1",
+    "crashdump_phase_i": "0 0 0",
+    "en_i": "0 1 1",
+    "esc_en_i": "0 0 0",
+    "esc_map_i": "00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1",
+    "timeout_cyc_i": "00000000 00000001 00000001",
+    "timeout_en_i": "0 1 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001",
+    "esc_sig_req_o": "0 0 0",
+    "esc_state_o": "0 0 1",
+    "esc_trig_o": "0 0 0",
+    "latch_crashdump_o": "0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_trig_o": "0 0 1"
+   }
+  },
+  {
+   "id": "1b7995a422d0",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 3,
+   "inputs": {
+    "accu_fail_i": "0 0 1 0",
+    "accu_trig_i": "0 1 0 0",
+    "clr_i": "0 1 1 0",
+    "crashdump_phase_i": "0 2 2 2",
+    "en_i": "0 1 0 0",
+    "esc_en_i": "0 0 7 0",
+    "esc_map_i": "00 00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000002 00000000000000000000000000000002 00000000000000000000000000000002 00000000000000000000000000000002",
+    "rst_ni": "0 1 1 1",
+    "timeout_cyc_i": "00000000 00000001 00000001 00000001",
+    "timeout_en_i": "0 1 1 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001",
+    "esc_sig_req_o": "0 0 f f",
+    "esc_state_o": "0 0 1 2",
+    "esc_trig_o": "0 0 1 0",
+    "latch_crashdump_o": "0 0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000000"
+   }
+  },
+  {
+   "id": "9fe1cd2b32de",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 3,
+   "inputs": {
+    "accu_fail_i": "0 0 0 1",
+    "accu_trig_i": "0 1 0 0",
+    "clr_i": "0 1 1 0",
+    "crashdump_phase_i": "0 2 2 2",
+    "en_i": "0 1 0 0",
+    "esc_en_i": "0 0 7 0",
+    "esc_map_i": "00 00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000003 00000000000000000000000000000003 00000000000000000000000000000003",
+    "rst_ni": "0 1 1 1",
+    "timeout_cyc_i": "00000000 00000001 00000001 00000001",
+    "timeout_en_i": "0 1 1 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001",
+    "esc_sig_req_o": "0 0 0 f",
+    "esc_state_o": "0 0 1 4",
+    "esc_trig_o": "0 0 1 0",
+    "latch_crashdump_o": "0 0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000002"
+   }
+  },
+  {
+   "id": "9e2738d3cacd",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 3,
+   "inputs": {
+    "accu_fail_i": "0 0 1 1",
+    "accu_trig_i": "0 1 0 0",
+    "clr_i": "0 0 0 0",
+    "crashdump_phase_i": "0 0 0 0",
+    "en_i": "0 1 0 0",
+    "esc_en_i": "0 0 0 9",
+    "esc_map_i": "00 00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000008 00000000000000000000000000000008 00000000000000000000000000000008 00000000000000000000000000000008",
+    "rst_ni": "0 1 1 1",
+    "timeout_cyc_i": "00000000 00000000 00000000 00000000",
+    "timeout_en_i": "0 0 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000002",
+    "esc_sig_req_o": "0 0 f f",
+    "esc_state_o": "0 0 4 2",
+    "esc_trig_o": "0 1 0 0",
+    "latch_crashdump_o": "0 0 1 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001"
+   }
+  },
+  {
+   "id": "3ed443ac192d",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 2,
+   "inputs": {
+    "accu_fail_i": "0 0 0",
+    "accu_trig_i": "0 1 0",
+    "clr_i": "0 0 0",
+    "crashdump_phase_i": "0 0 0",
+    "en_i": "0 1 0",
+    "esc_en_i": "0 0 0",
+    "esc_map_i": "00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1",
+    "timeout_cyc_i": "00000000 00000000 00000000",
+    "timeout_en_i": "0 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001",
+    "esc_sig_req_o": "0 0 0",
+    "esc_state_o": "0 0 4",
+    "esc_trig_o": "0 1 0",
+    "latch_crashdump_o": "0 0 1"
+   },
+   "mutant_outputs": {
+    "latch_crashdump_o": "0 0 0"
+   }
+  },
+  {
+   "id": "db934428dfd9",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 3,
+   "inputs": {
+    "accu_fail_i": "0 0 1 0",
+    "accu_trig_i": "0 1 0 0",
+    "clr_i": "0 0 0 0",
+    "crashdump_phase_i": "0 0 0 0",
+    "en_i": "0 1 0 0",
+    "esc_en_i": "0 0 0 0",
+    "esc_map_i": "00 00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000003 00000000000000000000000000000003 00000000000000000000000000000003",
+    "rst_ni": "0 1 1 1",
+    "timeout_cyc_i": "00000000 00000001 00000001 00000001",
+    "timeout_en_i": "0 0 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000002",
+    "esc_sig_req_o": "0 0 f f",
+    "esc_state_o": "0 0 4 2",
+    "esc_trig_o": "0 1 0 0",
+    "latch_crashdump_o": "0 0 1 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001"
+   }
+  },
+  {
+   "id": "0d5f66bc3a09",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 3,
+   "inputs": {
+    "accu_fail_i": "0 0 0 1",
+    "accu_trig_i": "0 1 0 0",
+    "clr_i": "0 0 0 0",
+    "crashdump_phase_i": "0 2 2 2",
+    "en_i": "0 1 0 0",
+    "esc_en_i": "0 0 f 0",
+    "esc_map_i": "00 00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001",
+    "rst_ni": "0 1 1 1",
+    "timeout_cyc_i": "00000000 00000000 00000000 00000000",
+    "timeout_en_i": "0 0 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001",
+    "esc_sig_req_o": "0 0 f f",
+    "esc_state_o": "0 0 4 5",
+    "esc_trig_o": "0 1 0 0",
+    "latch_crashdump_o": "0 0 0 0"
+   },
+   "mutant_outputs": {
+    "latch_crashdump_o": "0 0 0 1"
+   }
+  },
+  {
+   "id": "a99c0148cf41",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 3,
+   "inputs": {
+    "accu_fail_i": "0 0 0 1",
+    "accu_trig_i": "0 1 1 0",
+    "clr_i": "0 0 0 0",
+    "crashdump_phase_i": "0 0 0 0",
+    "en_i": "0 1 1 0",
+    "esc_en_i": "0 0 2 f",
+    "esc_map_i": "00 00 08 15",
+    "phase_cyc_i": "00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001",
+    "rst_ni": "0 1 1 1",
+    "timeout_cyc_i": "00000000 00000001 00000001 00000001",
+    "timeout_en_i": "0 1 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001",
+    "esc_sig_req_o": "0 0 0 f",
+    "esc_state_o": "0 0 4 5",
+    "esc_trig_o": "0 1 0 0",
+    "latch_crashdump_o": "0 0 1 0"
+   },
+   "mutant_outputs": {
+    "latch_crashdump_o": "0 0 1 1"
+   }
+  },
+  {
+   "id": "1b17937070a9",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 4,
+   "inputs": {
+    "accu_fail_i": "0 0 0 0 1",
+    "accu_trig_i": "0 1 0 1 0",
+    "clr_i": "0 0 0 0 0",
+    "crashdump_phase_i": "0 0 0 0 0",
+    "en_i": "0 1 0 1 0",
+    "esc_en_i": "0 0 0 f f",
+    "esc_map_i": "00 00 00 00 aa",
+    "phase_cyc_i": "00000000000000000000000000000009 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1 1 1",
+    "timeout_cyc_i": "00000000 00000000 00000000 00000000 00000000",
+    "timeout_en_i": "0 0 0 1 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000001",
+    "esc_sig_req_o": "0 0 0 0 f",
+    "esc_state_o": "0 0 4 5 6",
+    "esc_trig_o": "0 1 0 0 0",
+    "latch_crashdump_o": "0 0 1 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000002"
+   }
+  },
+  {
+   "id": "d8db832774c4",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 5,
+   "inputs": {
+    "accu_fail_i": "0 0 0 0 1 1",
+    "accu_trig_i": "0 1 1 0 1 0",
+    "clr_i": "0 0 0 0 0 0",
+    "crashdump_phase_i": "0 0 0 0 0 0",
+    "en_i": "0 1 0 1 0 0",
+    "esc_en_i": "0 0 0 f f f",
+    "esc_map_i": "00 00 00 50 aa a9",
+    "phase_cyc_i": "00000000000000000000000000000009 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1 1 1 1",
+    "timeout_cyc_i": "00000000 00000000 00000000 00000000 00000000 00000000",
+    "timeout_en_i": "0 1 1 1 0 1"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000001 00000001",
+    "esc_sig_req_o": "0 0 0 c f f",
+    "esc_state_o": "0 0 4 5 6 2",
+    "esc_trig_o": "0 1 0 0 0 0",
+    "latch_crashdump_o": "0 0 1 0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000001 00000000"
+   }
+  },
+  {
+   "id": "735fae369423",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 4,
+   "inputs": {
+    "accu_fail_i": "0 0 0 0 1",
+    "accu_trig_i": "0 1 0 0 0",
+    "clr_i": "1 0 0 0 0",
+    "crashdump_phase_i": "0 3 3 3 3",
+    "en_i": "0 1 1 0 0",
+    "esc_en_i": "0 0 0 f 1",
+    "esc_map_i": "00 00 00 10 02",
+    "phase_cyc_i": "00000000000000000000000000000008 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1 1 1",
+    "timeout_cyc_i": "00000004 00000004 00000004 00000004 00000004",
+    "timeout_en_i": "0 1 0 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000001",
+    "esc_sig_req_o": "0 0 0 4 f",
+    "esc_state_o": "0 0 4 5 6",
+    "esc_trig_o": "0 1 0 0 0",
+    "latch_crashdump_o": "0 0 0 0 0"
+   },
+   "mutant_outputs": {
+    "latch_crashdump_o": "0 0 0 0 1"
+   }
+  },
+  {
+   "id": "b887dd9752c4",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 5,
+   "inputs": {
+    "accu_fail_i": "0 0 0 0 0 1",
+    "accu_trig_i": "0 1 1 1 0 0",
+    "clr_i": "0 0 0 0 0 0",
+    "crashdump_phase_i": "0 1 1 1 1 1",
+    "en_i": "0 1 0 1 0 0",
+    "esc_en_i": "0 0 0 3 4 e",
+    "esc_map_i": "00 00 00 15 b2 54",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1 1 1 1",
+    "timeout_cyc_i": "00000000 00000004 00000004 00000004 00000004 00000004",
+    "timeout_en_i": "0 0 1 0 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000001 00000001",
+    "esc_sig_req_o": "0 0 0 3 0 f",
+    "esc_state_o": "0 0 4 5 6 7",
+    "esc_trig_o": "0 1 0 0 0 0",
+    "latch_crashdump_o": "0 0 0 1 0 0"
+   },
+   "mutant_outputs": {
+    "latch_crashdump_o": "0 0 0 1 0 1"
+   }
+  },
+  {
+   "id": "1923afbe053d",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 6,
+   "inputs": {
+    "accu_fail_i": "0 0 0 0 0 0 0",
+    "accu_trig_i": "0 1 0 0 0 0 0",
+    "clr_i": "0 0 0 0 0 0 0",
+    "crashdump_phase_i": "0 2 2 2 2 2 2",
+    "en_i": "0 1 1 1 1 0 0",
+    "esc_en_i": "0 0 2 c f d f",
+    "esc_map_i": "00 00 00 55 55 a7 ff",
+    "phase_cyc_i": "00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001",
+    "rst_ni": "0 1 1 1 1 1 1",
+    "timeout_cyc_i": "00000000 00000003 00000003 00000003 00000003 00000003 00000003",
+    "timeout_en_i": "0 0 1 0 0 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000001 00000001 00000000",
+    "esc_sig_req_o": "0 0 2 c 0 1 0",
+    "esc_state_o": "0 0 4 5 6 7 3",
+    "esc_trig_o": "0 1 0 0 0 0 0",
+    "latch_crashdump_o": "0 0 0 0 1 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000001 00000001 00000001"
+   }
+  },
+  {
+   "id": "b3dddd40946c",
+   "split": "held_out",
+   "first_cycle": 0,
+   "differs_in_cycle": 2,
+   "inputs": {
+    "accu_fail_i": "0 0 0",
+    "accu_trig_i": "0 0 0",
+    "clr_i": "0 1 0",
+    "crashdump_phase_i": "0 0 0",
+    "en_i": "0 1 0",
+    "esc_en_i": "0 0 0",
+    "esc_map_i": "00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1",
+    "timeout_cyc_i": "00000000 00000008 00000008",
+    "timeout_en_i": "0 1 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001",
+    "esc_sig_req_o": "0 0 0",
+    "esc_state_o": "0 0 1",
+    "esc_trig_o": "0 0 0",
+    "latch_crashdump_o": "0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000002"
+   }
+  },
+  {
+   "id": "34dabc4756c5",
+   "split": "held_out",
+   "first_cycle": 0,
+   "differs_in_cycle": 0,
+   "inputs": {
+    "accu_fail_i": "0",
+    "accu_trig_i": "0",
+    "clr_i": "0",
+    "crashdump_phase_i": "0",
+    "en_i": "0",
+    "esc_en_i": "0",
+    "esc_map_i": "00",
+    "phase_cyc_i": "00000000000000000000000000000000",
+    "rst_ni": "0",
+    "timeout_cyc_i": "00000000",
+    "timeout_en_i": "0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000",
+    "esc_sig_req_o": "0",
+    "esc_state_o": "0",
+    "esc_trig_o": "0",
+    "latch_crashdump_o": "0"
+   },
+   "mutant_outputs": {
+    "latch_crashdump_o": "1"
+   }
+  },
+  {
+   "id": "e7bea83202c5",
+   "split": "held_out",
+   "first_cycle": 0,
+   "differs_in_cycle": 0,
+   "inputs": {
+    "accu_fail_i": "0",
+    "accu_trig_i": "1",
+    "clr_i": "1",
+    "crashdump_phase_i": "0",
+    "en_i": "1",
+    "esc_en_i": "0",
+    "esc_map_i": "00",
+    "phase_cyc_i": "00000000000000000000000000000000",
+    "rst_ni": "0",
+    "timeout_cyc_i": "00000000",
+    "timeout_en_i": "0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000",
+    "esc_sig_req_o": "0",
+    "esc_state_o": "0",
+    "esc_trig_o": "0",
+    "latch_crashdump_o": "0"
+   },
+   "mutant_outputs": {
+    "esc_trig_o": "1"
+   }
+  },
+  {
+   "id": "add7031d6383",
+   "split": "held_out",
+   "first_cycle": 0,
+   "differs_in_cycle": 2,
+   "inputs": {
+    "accu_fail_i": "0 0 0",
+    "accu_trig_i": "0 1 0",
+    "clr_i": "0 0 0",
+    "crashdump_phase_i": "1 1 1",
+    "en_i": "0 1 0",
+    "esc_en_i": "0 0 0",
+    "esc_map_i": "00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1",
+    "timeout_cyc_i": "00000000 00000000 00000000",
+    "timeout_en_i": "0 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001",
+    "esc_sig_req_o": "0 0 0",
+    "esc_state_o": "0 0 4",
+    "esc_trig_o": "0 1 0",
+    "latch_crashdump_o": "0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000000"
+   }
+  },
+  {
+   "id": "32306e68031a",
+   "split": "held_out",
+   "first_cycle": 0,
+   "differs_in_cycle": 2,
+   "inputs": {
+    "accu_fail_i": "0 0 0",
+    "accu_trig_i": "0 0 1",
+    "clr_i": "0 1 0",
+    "crashdump_phase_i": "0 0 0",
+    "en_i": "0 1 0",
+    "esc_en_i": "0 0 0",
+    "esc_map_i": "00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1",
+    "timeout_cyc_i": "00000000 00000002 00000002",
+    "timeout_en_i": "0 1 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001",
+    "esc_sig_req_o": "0 0 0",
+    "esc_state_o": "0 0 1",
+    "esc_trig_o": "0 0 0",
+    "latch_crashdump_o": "0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_trig_o": "0 0 1"
+   }
+  },
+  {
+   "id": "3f5bbb515a71",
+   "split": "held_out",
+   "first_cycle": 0,
+   "differs_in_cycle": 3,
+   "inputs": {
+    "accu_fail_i": "0 0 1 0",
+    "accu_trig_i": "0 1 0 0",
+    "clr_i": "0 0 0 0",
+    "crashdump_phase_i": "0 2 2 2",
+    "en_i": "0 1 0 0",
+    "esc_en_i": "0 0 0 0",
+    "esc_map_i": "00 00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000004 00000000000000000000000000000004 00000000000000000000000000000004 00000000000000000000000000000004",
+    "rst_ni": "0 1 1 1",
+    "timeout_cyc_i": "00000000 00000003 00000003 00000003",
+    "timeout_en_i": "0 1 1 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000002",
+    "esc_sig_req_o": "0 0 f f",
+    "esc_state_o": "0 0 4 2",
+    "esc_trig_o": "0 1 0 0",
+    "latch_crashdump_o": "0 0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001"
+   }
+  },
+  {
+   "id": "3bb0fd028f20",
+   "split": "held_out",
+   "first_cycle": 0,
+   "differs_in_cycle": 2,
+   "inputs": {
+    "accu_fail_i": "0 0 0",
+    "accu_trig_i": "0 1 0",
+    "clr_i": "0 0 0",
+    "crashdump_phase_i": "1 1 1",
+    "en_i": "0 1 0",
+    "esc_en_i": "0 0 0",
+    "esc_map_i": "00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1",
+    "timeout_cyc_i": "00000000 00000000 00000000",
+    "timeout_en_i": "0 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001",
+    "esc_sig_req_o": "0 0 0",
+    "esc_state_o": "0 0 4",
+    "esc_trig_o": "0 1 0",
+    "latch_crashdump_o": "0 0 0"
+   },
+   "mutant_outputs": {
+    "latch_crashdump_o": "0 0 1"
+   }
+  },
+  {
+   "id": "09bf4de636ae",
+   "split": "held_out",
+   "first_cycle": 0,
+   "differs_in_cycle": 3,
+   "inputs": {
+    "accu_fail_i": "0 0 0 0",
+    "accu_trig_i": "0 1 0 0",
+    "clr_i": "0 0 0 0",
+    "crashdump_phase_i": "0 0 0 0",
+    "en_i": "0 1 0 0",
+    "esc_en_i": "0 0 0 0",
+    "esc_map_i": "00 00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1 1",
+    "timeout_cyc_i": "00000000 00000002 00000002 00000002",
+    "timeout_en_i": "0 0 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001",
+    "esc_sig_req_o": "0 0 0 0",
+    "esc_state_o": "0 0 4 5",
+    "esc_trig_o": "0 1 0 0",
+    "latch_crashdump_o": "0 0 1 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000002"
+   }
+  },
+  {
+   "id": "e54f540316cc",
+   "split": "held_out",
+   "first_cycle": 0,
+   "differs_in_cycle": 3,
+   "inputs": {
+    "accu_fail_i": "0 0 0 1",
+    "accu_trig_i": "0 1 0 0",
+    "clr_i": "0 0 0 0",
+    "crashdump_phase_i": "0 0 0 0",
+    "en_i": "0 1 0 0",
+    "esc_en_i": "0 0 0 0",
+    "esc_map_i": "00 00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001",
+    "rst_ni": "0 1 1 1",
+    "timeout_cyc_i": "00000000 00000000 00000000 00000000",
+    "timeout_en_i": "0 0 1 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001",
+    "esc_sig_req_o": "0 0 0 f",
+    "esc_state_o": "0 0 4 5",
+    "esc_trig_o": "0 1 0 0",
+    "latch_crashdump_o": "0 0 1 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000000"
+   }
+  },
+  {
+   "id": "f7d4d5dabde7",
+   "split": "held_out",
+   "first_cycle": 0,
+   "differs_in_cycle": 4,
+   "inputs": {
+    "accu_fail_i": "0 0 0 1 1",
+    "accu_trig_i": "0 1 0 0 0",
+    "clr_i": "0 0 0 0 0",
+    "crashdump_phase_i": "0 2 2 2 2",
+    "en_i": "0 1 1 1 0",
+    "esc_en_i": "0 0 0 f 9",
+    "esc_map_i": "00 00 00 00 00",
+    "phase_cyc_i": "00000000000000000000000000000002 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1 1 1",
+    "timeout_cyc_i": "00000000 00000004 00000004 00000004 00000004",
+    "timeout_en_i": "0 1 0 1 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000001",
+    "esc_sig_req_o": "0 0 0 f f",
+    "esc_state_o": "0 0 4 5 2",
+    "esc_trig_o": "0 1 0 0 0",
+    "latch_crashdump_o": "0 0 0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000000"
+   }
+  },
+  {
+   "id": "d5f83d4a4cfc",
+   "split": "held_out",
+   "first_cycle": 0,
+   "differs_in_cycle": 4,
+   "inputs": {
+    "accu_fail_i": "0 0 0 0 1",
+    "accu_trig_i": "0 1 1 0 0",
+    "clr_i": "0 0 0 0 0",
+    "crashdump_phase_i": "0 0 0 0 0",
+    "en_i": "0 1 0 1 0",
+    "esc_en_i": "0 0 1 7 f",
+    "esc_map_i": "00 00 00 14 31",
+    "phase_cyc_i": "00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1 1 1",
+    "timeout_cyc_i": "00000000 00000002 00000002 00000002 00000002",
+    "timeout_en_i": "0 1 0 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000001",
+    "esc_sig_req_o": "0 0 1 6 f",
+    "esc_state_o": "0 0 4 5 6",
+    "esc_trig_o": "0 1 0 0 0",
+    "latch_crashdump_o": "0 0 1 0 0"
+   },
+   "mutant_outputs": {
+    "latch_crashdump_o": "0 0 1 0 1"
+   }
+  },
+  {
+   "id": "b227d4961882",
+   "split": "held_out",
+   "first_cycle": 0,
+   "differs_in_cycle": 5,
+   "inputs": {
+    "accu_fail_i": "0 0 0 0 1 1",
+    "accu_trig_i": "0 1 1 1 0 0",
+    "clr_i": "1 0 0 0 0 0",
+    "crashdump_phase_i": "0 0 0 0 0 0",
+    "en_i": "0 1 0 1 0 0",
+    "esc_en_i": "0 0 0 f f 8",
+    "esc_map_i": "00 00 00 00 00 c0",
+    "phase_cyc_i": "00000000000000000000000000000001 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1 1 1 1",
+    "timeout_cyc_i": "00000002 00000002 00000002 00000002 00000002 00000002",
+    "timeout_en_i": "0 1 1 1 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000001 00000001",
+    "esc_sig_req_o": "0 0 0 0 f f",
+    "esc_state_o": "0 0 4 5 6 2",
+    "esc_trig_o": "0 1 0 0 0 0",
+    "latch_crashdump_o": "0 0 1 0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000001 00000002"
+   }
+  },
+  {
+   "id": "f840d1a920b1",
+   "split": "held_out",
+   "first_cycle": 0,
+   "differs_in_cycle": 5,
+   "inputs": {
+    "accu_fail_i": "0 0 0 0 0 0",
+    "accu_trig_i": "0 1 0 0 0 0",
+    "clr_i": "0 0 0 0 0 0",
+    "crashdump_phase_i": "0 2 2 2 2 2",
+    "en_i": "0 1 1 0 0 0",
+    "esc_en_i": "0 0 0 b d 0",
+    "esc_map_i": "00 00 00 10 32 00",
+    "phase_cyc_i": "00000000000000000000000000000008 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1 1 1 1",
+    "timeout_cyc_i": "00000000 00000000 00000000 00000000 00000000 00000000",
+    "timeout_en_i": "0 1 0 0 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000001 00000001",
+    "esc_sig_req_o": "0 0 0 0 1 0",
+    "esc_state_o": "0 0 4 5 6 7",
+    "esc_trig_o": "0 1 0 0 0 0",
+    "latch_crashdump_o": "0 0 0 0 1 0"
+   },
+   "mutant_outputs": {
+    "latch_crashdump_o": "0 0 0 0 1 1"
+   }
+  },
+  {
+   "id": "2fbc0395f3ef",
+   "split": "held_out",
+   "first_cycle": 0,
+   "differs_in_cycle": 6,
+   "inputs": {
+    "accu_fail_i": "0 0 0 0 0 1 0",
+    "accu_trig_i": "0 1 0 0 1 0 0",
+    "clr_i": "0 0 0 0 0 0 0",
+    "crashdump_phase_i": "0 0 0 0 0 0 0",
+    "en_i": "0 1 1 1 0 1 0",
+    "esc_en_i": "0 0 0 b f f a",
+    "esc_map_i": "00 00 00 11 00 00 98",
+    "phase_cyc_i": "00000000000000000000000000000002 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000 00000000000000000000000000000000",
+    "rst_ni": "0 1 1 1 1 1 1",
+    "timeout_cyc_i": "00000000 00000000 00000000 00000000 00000000 00000000 00000000",
+    "timeout_en_i": "0 1 0 0 0 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000001 00000001 00000000",
+    "esc_sig_req_o": "0 0 0 1 0 f f",
+    "esc_state_o": "0 0 4 5 6 7 2",
+    "esc_trig_o": "0 1 0 0 0 0 0",
+    "latch_crashdump_o": "0 0 1 0 0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000001 00000001 00000001"
+   }
+  },
+  {
+   "id": "619091710044",
+   "split": "held_out",
+   "first_cycle": 0,
+   "differs_in_cycle": 7,
+   "inputs": {
+    "accu_fail_i": "0 0 0 0 0 0 0 1",
+    "accu_trig_i": "0 1 1 1 0 0 0 0",
+    "clr_i": "0 0 0 0 0 0 0 0",
+    "crashdump_phase_i": "0 0 0 0 0 0 0 0",
+    "en_i": "0 1 1 1 1 0 0 0",
+    "esc_en_i": "0 0 2 7 f b f f",
+    "esc_map_i": "00 00 04 01 92 73 8a a5",
+    "phase_cyc_i": "00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001 00000000000000000000000000000001",
+    "rst_ni": "0 1 1 1 1 1 1 1",
+    "timeout_cyc_i": "00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000",
+    "timeout_en_i": "0 1 0 0 1 1 0 0"
+   },
+   "golden_outputs": {
+    "esc_cnt_o": "00000000 00000000 00000001 00000001 00000001 00000001 00000000 00000000",
+    "esc_sig_req_o": "0 0 0 1 9 1 0 f",
+    "esc_state_o": "0 0 4 5 6 7 3 3",
+    "esc_trig_o": "0 1 0 0 0 0 0 0",
+    "latch_crashdump_o": "0 0 1 0 0 0 0 0"
+   },
+   "mutant_outputs": {
+    "esc_state_o": "0 0 4 5 6 7 3 0"
+   }
+  }
+ ]
+}

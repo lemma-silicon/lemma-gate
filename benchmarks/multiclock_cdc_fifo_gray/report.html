@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0C1017">
+<meta name="generator" content="lemma-gate 0.8.0">
+<title>cc_cdc_fifo_gray: FAIL, lemma-gate report</title>
+<style>
+:root {
+  color-scheme: dark;
+  --canvas: #0C1017; --surface: #131924; --surface-2: #182030;
+  --border: rgba(148, 163, 184, 0.14); --border-strong: rgba(148, 163, 184, 0.28);
+  --text: #E2E8F0; --text-2: #94A3B8; --label: #8291A8;
+  --accent: #2EC4B6; --accent-soft: rgba(46, 196, 182, 0.10);
+  --amber: #E5A93B; --amber-soft: rgba(229, 169, 59, 0.13);
+  --fail: #F08A84; --fail-soft: rgba(240, 138, 132, 0.12);
+  --effective: #1FAE9F; --raw: #6F8FEA; --quiet: #56647A;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #F7F8FA; --surface: #FFFFFF; --surface-2: #EEF1F5;
+  --border: rgba(15, 23, 42, 0.10); --border-strong: rgba(15, 23, 42, 0.22);
+  --text: #0F172A; --text-2: #475569; --label: #566479;
+  --accent: #0F766E; --accent-soft: rgba(15, 118, 110, 0.08);
+  --amber: #B45309; --amber-soft: rgba(180, 83, 9, 0.10);
+  --fail: #B42318; --fail-soft: rgba(180, 35, 24, 0.08);
+  --effective: #008C7E; --raw: #3B5BDB; --quiet: #94A3B8;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--canvas); color: var(--text);
+  font: 16px/1.6 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  overflow-wrap: break-word; -webkit-font-smoothing: antialiased;
+}
+header, main { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+header { display: flex; justify-content: space-between; align-items: center; height: 68px; }
+.brand { font-weight: 700; }
+.brand small { margin-left: 8px; font-weight: 400; font-size: 14px; color: var(--text-2); }
+section { margin: 0 0 56px; }
+h1, h2, .verdict { font-family: "Plus Jakarta Sans", "Inter", system-ui, sans-serif; }
+h1 { display: inline-block; margin: 0 14px 0 0; font-size: 30px; line-height: 1.2; }
+h2 { margin: 0 0 8px; font-size: 22px; line-height: 1.3; }
+h3 { margin: 24px 0 8px; font-size: 16px; line-height: 1.4; }
+p { max-width: 74ch; margin: 0 0 16px; color: var(--text-2); }
+p strong { color: var(--text); }
+code, .facts dd { font-family: var(--mono); font-size: 13px; }
+small { font-size: 13px; }
+button, select {
+  font: inherit; font-size: 14px; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px 12px; cursor: pointer;
+}
+button:hover, select:hover { border-color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.needs-js { display: none; }
+.js .needs-js { display: revert; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.empty { padding: 16px; background: var(--surface); border-radius: 10px; }
+
+#verdict { padding: 28px; background: var(--surface); border-radius: 14px; }
+.verdict { margin: 0 0 4px; font-size: 52px; font-weight: 700; line-height: 1.1; }
+.pass .verdict { color: var(--accent); }
+.fail .verdict { color: var(--fail); }
+.badge {
+  display: inline-block; padding: 3px 12px; border-radius: 99px; font-size: 14px;
+  background: var(--surface-2); color: var(--text-2); vertical-align: 5px;
+}
+.badge-clean { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+dl, dd { margin: 0; }
+.tiles { display: flex; flex-wrap: wrap; gap: 20px 40px; margin: 26px 0; }
+.tiles dt { font-size: 14px; color: var(--text-2); }
+.tiles dd { font-size: 28px; font-weight: 600; line-height: 1.25; }
+.tiles dd small { display: block; font-weight: 400; color: var(--label); line-height: 1.5; }
+.facts { border-top: 1px solid var(--border); padding-top: 18px; }
+.facts div { display: grid; grid-template-columns: 250px 1fr; gap: 2px 16px; padding: 3px 0; }
+.facts dt { font-size: 14px; color: var(--text-2); }
+.facts dd { overflow-wrap: anywhere; line-height: 1.7; }
+.checks {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 6px 24px;
+  list-style: none; margin: 18px 0 0; padding: 18px 0 0; border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+.checks li { display: flex; gap: 8px; line-height: 1.5; }
+.checks .yes > :first-child { color: var(--accent); }
+.checks .no > :first-child { color: var(--fail); }
+
+.controls { margin: 0 0 14px; }
+.js .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.controls label { font-size: 14px; color: var(--text-2); }
+.controls select { flex: 1 1 260px; min-width: 0; max-width: 620px; text-overflow: ellipsis; }
+.buttons { display: inline-flex; gap: 6px; }
+figure { margin: 0 0 24px; padding: 20px; background: var(--surface); border-radius: 14px; }
+.js figure:not(.current) { display: none; }
+figcaption { margin-bottom: 16px; }
+figcaption code { color: var(--label); }
+.group, .note { display: block; font-size: 14px; color: var(--text-2); }
+.wave { display: flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+.names {
+  flex: 0 0 auto; width: 250px; margin: 0; padding: 0; list-style: none;
+  border-right: 1px solid var(--border-strong); background: var(--surface-2);
+}
+.names li {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 28px;
+  padding: 0 10px; font: 12px/1 var(--mono);
+}
+.signal { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
+.tag { flex: none; font: 12px/1 system-ui, sans-serif; color: var(--text-2); }
+.tag-other { color: var(--fail); font-weight: 600; }
+.scroll { flex: 1 1 0; min-width: 0; overflow-x: auto; cursor: crosshair; }
+.plot { display: block; }
+.w-grid { stroke: var(--border); }
+.w-line { fill: none; stroke: var(--text-2); stroke-width: 1.5; stroke-linejoin: round; }
+.stretch * { vector-effect: non-scaling-stroke; }
+.w-clock { stroke: var(--quiet); }
+.w-golden { stroke: var(--accent); stroke-width: 2; }
+.w-other { stroke: var(--text-2); stroke-width: 2; }
+.w-wrong { stroke: var(--fail); stroke-width: 2.5; }
+.w-bus { fill: var(--surface-2); }
+.w-bus.w-wrong { fill: var(--fail-soft); }
+.w-unknown, .w-hatched { fill: var(--border-strong); }
+.w-differs { fill: var(--amber-soft); }
+.w-cursor { fill: none; stroke: none; pointer-events: none; }
+.w-cursor.on { stroke: var(--accent); stroke-width: 1.5; }
+.w-value, .w-cycle { font: 11px/1 var(--mono); text-anchor: middle; fill: var(--text); }
+.w-cycle { fill: var(--label); }
+.w-cycle.w-bad { fill: var(--amber); font-weight: 700; }
+.w-value.w-bad { fill: var(--fail); font-weight: 700; }
+.readout { margin: 14px 0 0; font-size: 14px; }
+.readout ul {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 2px 24px;
+  margin: 6px 0 0; padding: 0; list-style: none;
+}
+.readout li { display: flex; justify-content: space-between; gap: 12px; }
+.readout li span { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; }
+.readout li b { font: 600 13px/1.7 var(--mono); }
+.readout .differs b { color: var(--fail); }
+.still { columns: 3 280px; padding: 0; list-style: none; font-size: 13px; color: var(--text-2); }
+.hint { font-size: 14px; }
+details { margin-top: 14px; font-size: 14px; color: var(--text-2); }
+summary { cursor: pointer; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0 0 10px; padding: 0;
+  list-style: none; font-size: 14px; color: var(--text-2); }
+.key { display: inline-block; width: 14px; height: 10px; margin-right: 8px; border-radius: 3px; }
+.key-effective { height: 3px; vertical-align: 4px; background: var(--effective); }
+.key-raw { height: 3px; vertical-align: 4px; background: var(--raw); }
+.key-bar { background: var(--amber); }
+.chart { overflow-x: auto; margin-bottom: 16px; }
+.c-grid { stroke: var(--border); }
+.c-axis { stroke: var(--border-strong); }
+.c-limit { stroke: var(--text-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.c-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.c-line.c-effective { stroke: var(--effective); }
+.c-line.c-raw { stroke: var(--raw); }
+.c-dot { stroke: var(--canvas); stroke-width: 2; }
+.c-dot.c-effective { fill: var(--effective); }
+.c-dot.c-raw { fill: var(--raw); }
+.c-bar { fill: var(--amber); }
+.c-hit { fill: transparent; }
+.c-hit:hover, .c-hit:focus { fill: var(--accent-soft); }
+.chart text { font-size: 13px; fill: var(--text-2); }
+.chart .c-end, .chart .c-count { fill: var(--text); font-weight: 600; }
+.c-count, .c-label { text-anchor: middle; }
+#tip {
+  position: fixed; z-index: 9; max-width: 300px; padding: 10px 14px; border-radius: 8px;
+  background: var(--surface-2); border: 1px solid var(--border-strong); font-size: 14px;
+  line-height: 1.55; white-space: pre-line; pointer-events: none;
+}
+#tip[hidden] { display: none; }
+
+.table { overflow-x: auto; margin: 0 0 16px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+th { font-weight: 500; color: var(--text-2); }
+thead th { vertical-align: bottom; border-color: var(--border-strong); }
+th strong { color: var(--text); }
+th small { display: block; color: var(--label); line-height: 1.4; }
+#matrix td, #matrix thead th:not(:first-child) { text-align: right; }
+#matrix th[colspan] { text-align: center !important; color: var(--text); font-weight: 600; }
+#matrix tbody th { min-width: 210px; }
+#matrix .none { text-align: center; color: var(--label); }
+#matrix .gap { color: var(--amber); font-weight: 700; }
+#matrix .rate { min-width: 96px; font-weight: 600; border-right: 1px solid var(--border); }
+#matrix td:last-child { border-right: 0; }
+#matrix tfoot td, #matrix tfoot th { border-bottom: 0; }
+.parts { display: flex; gap: 2px; height: 4px; margin-top: 5px; }
+.parts i { border-radius: 2px; min-width: 2px; }
+.part-killed { background: var(--effective); }
+.part-equal { background: var(--quiet); }
+.part-real { background: var(--amber); }
+#limits ul { padding-left: 20px; color: var(--text-2); max-width: 80ch; }
+
+@media (max-width: 700px) {
+  header, main { padding: 0 16px; }
+  #verdict, figure { padding: 16px; }
+  .facts div { grid-template-columns: 1fr; }
+  .names { width: 132px; }
+  .names li { padding: 0 6px; }
+}
+@media print {
+  @page { margin: 14mm; }
+  body { background: #FFFFFF; font-size: 12px; }
+  header button, .controls, .hint, #tip { display: none !important; }
+  section, figure, tr { break-inside: avoid; }
+  #verdict, figure { padding: 0; }
+  .scroll, .chart, .table { overflow: visible; }
+  table { font-size: 10px; }
+  th, td { padding-left: 5px !important; padding-right: 5px !important; }
+  .w-cursor { display: none; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}
+.finding { padding: 14px 18px; margin: 0 0 12px; background: var(--surface); border-radius: 10px; }
+.finding summary { cursor: pointer; }
+#assurance details:not(.finding) { margin: 14px 0; }
+#assurance .tiles .flag dd { color: var(--amber); }
+#assurance td:first-child { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+#assurance .finding td:nth-child(2) { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<header><span class="brand">Lemma Silicon <small>lemma-gate report</small></span>
+<button type="button" id="theme" class="needs-js">Theme</button></header>
+<main>
+<section id="verdict" class="fail"><p class="verdict"><span aria-hidden="true">✕</span> FAIL</p><h1>cc_cdc_fifo_gray</h1><dl class="tiles"><div><dt>Held-out, effective</dt><dd>82.4%<small>14 of 17</small></dd></div><div><dt>Held-out, raw</dt><dd>82.4%<small>14 of 17</small></dd></div><div><dt>Tuning, effective</dt><dd>96.0%<small>raw 85.7%</small></dd></div><div><dt>Assertions</dt><dd>9<small>in the suite</small></dd></div></dl><dl class="facts"><div><dt>Design</dt><dd>cc_cdc_fifo_gray</dd></div><div><dt>Attestation SHA-256, this run</dt><dd>77154dd3a147095af93c93e24a03032f00427514da8031c3e37670442af9039d</dd></div><div><dt>Gate</dt><dd>lemma-gate 0.8.0</dd></div><div><dt>Failed</dt><dd>mutation</dd></div></dl></section>
+
+
+<section id="waveforms"><h2>Waveforms at the ports</h2><p>Both circuits get the same inputs. The marked step is the first one in which an output differs. Every signal is a port. Nothing here was read from inside the design.</p><p>A column is one step of the model, and not one clock cycle. In each step every clock can rise, fall or stay. An output that differs counts at the next rising edge of a clock, where a receiver would sample it.</p><div class="controls needs-js"><label for="pick">Trace</label><select id="pick"><optgroup label="Survivors of the final suite: Tuning (1)"><option value="0">cc_spill_register_flushable.sv:72, || → &amp;&amp; [87d77d28fe8c]</option></optgroup><optgroup label="Survivors of the final suite: Held-out (3)"><option value="1">cc_binary_to_gray.sv:23, 1&#x27;b0 → 1&#x27;b1 [720bdb645460]</option><option value="2">cc_spill_register_flushable.sv:37, Bypass → 1&#x27;b1 [df596b953edf]</option><option value="3">tc_sync.sv:38, 1 → 2 [5b0cfc7a526e]</option></optgroup></select><span class="buttons"><button type="button" id="previous">Previous</button><button type="button" id="next">Next</button></span><span class="buttons" role="group" aria-label="Zoom"><button type="button" id="zoom-out" aria-label="Zoom out">−</button><button type="button" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="zoom-fit">Fit</button></span></div><figure class="trace" id="trace-0"><figcaption><span class="group">Survivors of the final suite: Tuning</span><strong>cc_spill_register_flushable.sv:72, || → &amp;&amp;</strong> <code>87d77d28fe8c</code><span class="note">No assertion of the final suite notices this mutant. First difference: step 10, at dst_data_o, dst_valid_o.</span></figcaption><div class="wave"><ol class="names" style="padding-top:26px"><li title="src_clk_i"><span class="signal">src_clk_i</span></li><li title="dst_clk_i"><span class="signal">dst_clk_i</span></li><li title="dst_ready_i"><span class="signal">dst_ready_i</span></li><li title="dst_rst_ni"><span class="signal">dst_rst_ni</span></li><li title="src_data_i"><span class="signal">src_data_i</span></li><li title="src_rst_ni"><span class="signal">src_rst_ni</span></li><li title="src_valid_i"><span class="signal">src_valid_i</span></li><li title="dst_data_o"><span class="signal">dst_data_o</span><span class="tag tag-golden">golden</span></li><li title="dst_data_o"><span class="signal">dst_data_o</span><span class="tag tag-other">mutant</span></li><li title="dst_valid_o"><span class="signal">dst_valid_o</span><span class="tag tag-golden">golden</span></li><li title="dst_valid_o"><span class="signal">dst_valid_o</span><span class="tag tag-other">mutant</span></li><li title="src_ready_o"><span class="signal">src_ready_o</span></li></ol><div class="scroll" tabindex="0" role="group" aria-label="Timing diagram, use the arrow keys"><svg class="plot" role="img" width="912" height="362" viewBox="0 0 912 362" data-cycles="12" data-first="0" data-unit="Step" aria-label="Timing diagram of cc_spill_register_flushable.sv:72, || → &amp;&amp;"><g class="stretch"><rect class="w-differs" x="760" y="0" width="76" height="362"/><rect class="w-differs" x="836" y="0" width="76" height="362"/><path class="w-grid" d="M0 20V362"/><path class="w-grid" d="M76 20V362"/><path class="w-grid" d="M152 20V362"/><path class="w-grid" d="M228 20V362"/><path class="w-grid" d="M304 20V362"/><path class="w-grid" d="M380 20V362"/><path class="w-grid" d="M456 20V362"/><path class="w-grid" d="M532 20V362"/><path class="w-grid" d="M608 20V362"/><path class="w-grid" d="M684 20V362"/><path class="w-grid" d="M760 20V362"/><path class="w-grid" d="M836 20V362"/><path class="w-grid" d="M912 20V362"/><path class="w-line w-input" d="M0 48H76V32H152V48H228V32H304V48H380V32H456V48H532V32H608H684H760V48H836V32H912"/><path class="w-line w-input" d="M0 76H76V60H152V76H228H304V60H380V76H456V60H532V76H608V60H684V76H760V60H836V76H912"/><path class="w-line w-input" d="M0 104H76H152H228H304H380H456H532V88H608H684H760V104H836H912"/><path class="w-line w-input" d="M0 132H76H152V116H228H304H380H456H532H608H684H760H836H912"/><path class="w-line w-bus w-input" d="M0 152L4 144H148L152 152L148 160H4Z"/><path class="w-line w-bus w-input" d="M152 152L156 144H224L228 152L224 160H156Z"/><path class="w-line w-bus w-input" d="M228 152L232 144H300L304 152L300 160H232Z"/><path class="w-line w-bus w-input" d="M304 152L308 144H376L380 152L376 160H308Z"/><path class="w-line w-bus w-input" d="M380 152L384 144H452L456 152L452 160H384Z"/><path class="w-line w-bus w-input" d="M456 152L460 144H908L912 152L908 160H460Z"/><path class="w-line w-input" d="M0 188H76H152V172H228H304H380H456H532H608H684H760H836H912"/><path class="w-line w-input" d="M0 216H76H152V200H228H304H380H456H532V216H608H684H760H836H912"/><path class="w-line w-bus w-golden" d="M0 236L4 228H604L608 236L604 244H4Z"/><path class="w-line w-bus w-golden" d="M608 236L612 228H756L760 236L756 244H612Z"/><path class="w-line w-bus w-golden" d="M760 236L764 228H908L912 236L908 244H764Z"/><path class="w-line w-bus w-other" d="M0 264L4 256H604L608 264L604 272H4Z"/><path class="w-line w-bus w-other" d="M608 264L612 256H756L760 264L756 272H612Z"/><path class="w-line w-bus w-wrong" d="M760 264L764 256H908L912 264L908 272H764Z"/><path class="w-line w-golden" d="M0 300H76H152H228H304H380H456H532H608V284H684H760H836H912"/><path class="w-line w-other" d="M0 328H76H152H228H304H380H456H532H608V312H684H760V328H836H912"/><path class="w-line w-wrong" d="M760 312V328H836"/><path class="w-line w-wrong" d="M836 328V328H912"/><path class="w-line w-output" d="M0 340H76H152H228H304H380V356H456H532H608H684H760H836H912"/><rect class="w-cursor" x="0" y="0" width="76" height="362"/></g><text class="w-cycle" x="38" y="15" data-x="38">0</text><text class="w-cycle" x="114" y="15" data-x="114">1</text><text class="w-cycle" x="190" y="15" data-x="190">2</text><text class="w-cycle" x="266" y="15" data-x="266">3</text><text class="w-cycle" x="342" y="15" data-x="342">4</text><text class="w-cycle" x="418" y="15" data-x="418">5</text><text class="w-cycle" x="494" y="15" data-x="494">6</text><text class="w-cycle" x="570" y="15" data-x="570">7</text><text class="w-cycle" x="646" y="15" data-x="646">8</text><text class="w-cycle" x="722" y="15" data-x="722">9</text><text class="w-cycle w-bad" x="798" y="15" data-x="798">10</text><text class="w-cycle w-bad" x="874" y="15" data-x="874">11</text><text class="w-value" x="76" y="156" data-x="76" data-room="152" data-full="0">0</text><text class="w-value" x="190" y="156" data-x="190" data-room="76" data-full="3">3</text><text class="w-value" x="266" y="156" data-x="266" data-room="76" data-full="1">1</text><text class="w-value" x="342" y="156" data-x="342" data-room="76" data-full="2">2</text><text class="w-value" x="418" y="156" data-x="418" data-room="76" data-full="1">1</text><text class="w-value" x="684" y="156" data-x="684" data-room="456" data-full="0">0</text><text class="w-value" x="304" y="240" data-x="304" data-room="608" data-full="0">0</text><text class="w-value" x="684" y="240" data-x="684" data-room="152" data-full="3">3</text><text class="w-value" x="836" y="240" data-x="836" data-room="152" data-full="2">2</text><text class="w-value" x="304" y="268" data-x="304" data-room="608" data-full="0">0</text><text class="w-value" x="684" y="268" data-x="684" data-room="152" data-full="3">3</text><text class="w-value w-bad" x="836" y="268" data-x="836" data-room="152" data-full="3">3</text></svg></div></div><div class="readout needs-js" aria-live="polite"></div><script type="application/json" class="values">[{"name":"src_clk_i","kind":"input","tag":"","values":["0","1","0","1","0","1","0","1","1","1","0","1"]},{"name":"dst_clk_i","kind":"input","tag":"","values":["0","1","0","0","1","0","1","0","1","0","1","0"]},{"name":"dst_ready_i","kind":"input","tag":"","values":["0","0","0","0","0","0","0","1","1","1","0","0"]},{"name":"dst_rst_ni","kind":"input","tag":"","values":["0","0","1","1","1","1","1","1","1","1","1","1"]},{"name":"src_data_i","kind":"input","tag":"","values":["0","0","3","1","2","1","0","0","0","0","0","0"]},{"name":"src_rst_ni","kind":"input","tag":"","values":["0","0","1","1","1","1","1","1","1","1","1","1"]},{"name":"src_valid_i","kind":"input","tag":"","values":["0","0","1","1","1","1","1","0","0","0","0","0"]},{"name":"dst_data_o","kind":"golden","tag":"golden","values":["0","0","0","0","0","0","0","0","3","3","2","2"]},{"name":"dst_data_o","kind":"other","tag":"mutant","values":["0","0","0","0","0","0","0","0","3","3","3","3"]},{"name":"dst_valid_o","kind":"golden","tag":"golden","values":["0","0","0","0","0","0","0","0","1","1","1","1"]},{"name":"dst_valid_o","kind":"other","tag":"mutant","values":["0","0","0","0","0","0","0","0","1","1","0","0"]},{"name":"src_ready_o","kind":"output","tag":"","values":["1","1","1","1","1","0","0","0","0","0","0","0"]}]</script></figure><figure class="trace" id="trace-1"><figcaption><span class="group">Survivors of the final suite: Held-out</span><strong>cc_binary_to_gray.sv:23, 1&#x27;b0 → 1&#x27;b1</strong> <code>720bdb645460</code><span class="note">No assertion of the final suite notices this mutant. First difference: step 3, at src_ready_o.</span></figcaption><div class="wave"><ol class="names" style="padding-top:26px"><li title="src_clk_i"><span class="signal">src_clk_i</span></li><li title="dst_clk_i"><span class="signal">dst_clk_i</span></li><li title="dst_rst_ni"><span class="signal">dst_rst_ni</span></li><li title="src_rst_ni"><span class="signal">src_rst_ni</span></li><li title="src_valid_i"><span class="signal">src_valid_i</span></li><li title="src_ready_o"><span class="signal">src_ready_o</span><span class="tag tag-golden">golden</span></li><li title="src_ready_o"><span class="signal">src_ready_o</span><span class="tag tag-other">mutant</span></li></ol><div class="scroll" tabindex="0" role="group" aria-label="Timing diagram, use the arrow keys"><svg class="plot" role="img" width="380" height="222" viewBox="0 0 380 222" data-cycles="5" data-first="0" data-unit="Step" aria-label="Timing diagram of cc_binary_to_gray.sv:23, 1&#x27;b0 → 1&#x27;b1"><g class="stretch"><rect class="w-differs" x="228" y="0" width="76" height="222"/><rect class="w-differs" x="304" y="0" width="76" height="222"/><path class="w-grid" d="M0 20V222"/><path class="w-grid" d="M76 20V222"/><path class="w-grid" d="M152 20V222"/><path class="w-grid" d="M228 20V222"/><path class="w-grid" d="M304 20V222"/><path class="w-grid" d="M380 20V222"/><path class="w-line w-input" d="M0 48H76V32H152V48H228V32H304V48H380"/><path class="w-line w-input" d="M0 76H76V60H152V76H228H304V60H380"/><path class="w-line w-input" d="M0 104H76H152V88H228V104H304H380"/><path class="w-line w-input" d="M0 132H76H152V116H228H304H380"/><path class="w-line w-input" d="M0 160H76H152V144H228V160H304H380"/><path class="w-line w-golden" d="M0 172H76H152H228H304H380"/><path class="w-line w-other" d="M0 200H76H152H228V216H304H380"/><path class="w-line w-wrong" d="M228 200V216H304"/><path class="w-line w-wrong" d="M304 216V216H380"/><rect class="w-cursor" x="0" y="0" width="76" height="222"/></g><text class="w-cycle" x="38" y="15" data-x="38">0</text><text class="w-cycle" x="114" y="15" data-x="114">1</text><text class="w-cycle" x="190" y="15" data-x="190">2</text><text class="w-cycle w-bad" x="266" y="15" data-x="266">3</text><text class="w-cycle w-bad" x="342" y="15" data-x="342">4</text></svg></div></div><div class="readout needs-js" aria-live="polite"></div><script type="application/json" class="values">[{"name":"src_clk_i","kind":"input","tag":"","values":["0","1","0","1","0"]},{"name":"dst_clk_i","kind":"input","tag":"","values":["0","1","0","0","1"]},{"name":"dst_rst_ni","kind":"input","tag":"","values":["0","0","1","0","0"]},{"name":"src_rst_ni","kind":"input","tag":"","values":["0","0","1","1","1"]},{"name":"src_valid_i","kind":"input","tag":"","values":["0","0","1","0","0"]},{"name":"src_ready_o","kind":"golden","tag":"golden","values":["1","1","1","1","1"]},{"name":"src_ready_o","kind":"other","tag":"mutant","values":["1","1","1","0","0"]}]</script><details><summary>4 signals do not change in this trace</summary><ul class="still"><li><code>dst_ready_i</code> 0</li><li><code>src_data_i</code> 0</li><li><code>dst_data_o</code> 0</li><li><code>dst_valid_o</code> 0</li></ul></details></figure><figure class="trace" id="trace-2"><figcaption><span class="group">Survivors of the final suite: Held-out</span><strong>cc_spill_register_flushable.sv:37, Bypass → 1&#x27;b1</strong> <code>df596b953edf</code><span class="note">No assertion of the final suite notices this mutant. First difference: step 3, at dst_data_o.</span></figcaption><div class="wave"><ol class="names" style="padding-top:26px"><li title="src_clk_i"><span class="signal">src_clk_i</span></li><li title="dst_clk_i"><span class="signal">dst_clk_i</span></li><li title="src_data_i"><span class="signal">src_data_i</span></li><li title="src_rst_ni"><span class="signal">src_rst_ni</span></li><li title="src_valid_i"><span class="signal">src_valid_i</span></li><li title="dst_data_o"><span class="signal">dst_data_o</span><span class="tag tag-golden">golden</span></li><li title="dst_data_o"><span class="signal">dst_data_o</span><span class="tag tag-other">mutant</span></li></ol><div class="scroll" tabindex="0" role="group" aria-label="Timing diagram, use the arrow keys"><svg class="plot" role="img" width="380" height="222" viewBox="0 0 380 222" data-cycles="5" data-first="0" data-unit="Step" aria-label="Timing diagram of cc_spill_register_flushable.sv:37, Bypass → 1&#x27;b1"><g class="stretch"><rect class="w-differs" x="228" y="0" width="76" height="222"/><rect class="w-differs" x="304" y="0" width="76" height="222"/><path class="w-grid" d="M0 20V222"/><path class="w-grid" d="M76 20V222"/><path class="w-grid" d="M152 20V222"/><path class="w-grid" d="M228 20V222"/><path class="w-grid" d="M304 20V222"/><path class="w-grid" d="M380 20V222"/><path class="w-line w-input" d="M0 48H76V32H152V48H228V32H304V48H380"/><path class="w-line w-input" d="M0 76H76H152V60H228V76H304V60H380"/><path class="w-line w-bus w-input" d="M0 96L4 88H148L152 96L148 104H4Z"/><path class="w-line w-bus w-input" d="M152 96L156 88H224L228 96L224 104H156Z"/><path class="w-line w-bus w-input" d="M228 96L232 88H376L380 96L376 104H232Z"/><path class="w-line w-input" d="M0 132H76H152V116H228H304H380"/><path class="w-line w-input" d="M0 160H76H152V144H228V160H304H380"/><path class="w-line w-golden" d="M0 188H76H152H228H304H380"/><path class="w-line w-bus w-other" d="M0 208L4 200H224L228 208L224 216H4Z"/><path class="w-line w-bus w-wrong" d="M228 208L232 200H376L380 208L376 216H232Z"/><rect class="w-cursor" x="0" y="0" width="76" height="222"/></g><text class="w-cycle" x="38" y="15" data-x="38">0</text><text class="w-cycle" x="114" y="15" data-x="114">1</text><text class="w-cycle" x="190" y="15" data-x="190">2</text><text class="w-cycle w-bad" x="266" y="15" data-x="266">3</text><text class="w-cycle w-bad" x="342" y="15" data-x="342">4</text><text class="w-value" x="76" y="100" data-x="76" data-room="152" data-full="0">0</text><text class="w-value" x="190" y="100" data-x="190" data-room="76" data-full="2">2</text><text class="w-value" x="304" y="100" data-x="304" data-room="152" data-full="0">0</text><text class="w-value" x="114" y="212" data-x="114" data-room="228" data-full="0">0</text><text class="w-value w-bad" x="304" y="212" data-x="304" data-room="152" data-full="2">2</text></svg></div></div><div class="readout needs-js" aria-live="polite"></div><script type="application/json" class="values">[{"name":"src_clk_i","kind":"input","tag":"","values":["0","1","0","1","0"]},{"name":"dst_clk_i","kind":"input","tag":"","values":["0","0","1","0","1"]},{"name":"src_data_i","kind":"input","tag":"","values":["0","0","2","0","0"]},{"name":"src_rst_ni","kind":"input","tag":"","values":["0","0","1","1","1"]},{"name":"src_valid_i","kind":"input","tag":"","values":["0","0","1","0","0"]},{"name":"dst_data_o","kind":"golden","tag":"golden","values":["0","0","0","0","0"]},{"name":"dst_data_o","kind":"other","tag":"mutant","values":["0","0","0","2","2"]}]</script><details><summary>4 signals do not change in this trace</summary><ul class="still"><li><code>dst_ready_i</code> 0</li><li><code>dst_rst_ni</code> 0</li><li><code>dst_valid_o</code> 0</li><li><code>src_ready_o</code> 1</li></ul></details></figure><figure class="trace" id="trace-3"><figcaption><span class="group">Survivors of the final suite: Held-out</span><strong>tc_sync.sv:38, 1 → 2</strong> <code>5b0cfc7a526e</code><span class="note">No assertion of the final suite notices this mutant. First difference: step 6, at dst_valid_o.</span></figcaption><div class="wave"><ol class="names" style="padding-top:26px"><li title="src_clk_i"><span class="signal">src_clk_i</span></li><li title="dst_clk_i"><span class="signal">dst_clk_i</span></li><li title="dst_rst_ni"><span class="signal">dst_rst_ni</span></li><li title="src_rst_ni"><span class="signal">src_rst_ni</span></li><li title="src_valid_i"><span class="signal">src_valid_i</span></li><li title="dst_valid_o"><span class="signal">dst_valid_o</span><span class="tag tag-golden">golden</span></li><li title="dst_valid_o"><span class="signal">dst_valid_o</span><span class="tag tag-other">mutant</span></li></ol><div class="scroll" tabindex="0" role="group" aria-label="Timing diagram, use the arrow keys"><svg class="plot" role="img" width="608" height="222" viewBox="0 0 608 222" data-cycles="8" data-first="0" data-unit="Step" aria-label="Timing diagram of tc_sync.sv:38, 1 → 2"><g class="stretch"><rect class="w-differs" x="456" y="0" width="76" height="222"/><rect class="w-differs" x="532" y="0" width="76" height="222"/><path class="w-grid" d="M0 20V222"/><path class="w-grid" d="M76 20V222"/><path class="w-grid" d="M152 20V222"/><path class="w-grid" d="M228 20V222"/><path class="w-grid" d="M304 20V222"/><path class="w-grid" d="M380 20V222"/><path class="w-grid" d="M456 20V222"/><path class="w-grid" d="M532 20V222"/><path class="w-grid" d="M608 20V222"/><path class="w-line w-input" d="M0 48H76V32H152V48H228V32H304H380V48H456H532V32H608"/><path class="w-line w-input" d="M0 76H76V60H152V76H228H304V60H380V76H456V60H532H608"/><path class="w-line w-input" d="M0 104H76H152V88H228H304H380H456H532H608"/><path class="w-line w-input" d="M0 132H76H152V116H228H304H380H456H532H608"/><path class="w-line w-input" d="M0 160H76H152V144H228V160H304V144H380H456V160H532H608"/><path class="w-line w-golden" d="M0 188H76H152H228H304H380H456H532H608"/><path class="w-line w-other" d="M0 216H76H152H228H304H380H456V200H532H608"/><path class="w-line w-wrong" d="M456 216V200H532"/><path class="w-line w-wrong" d="M532 200V200H608"/><rect class="w-cursor" x="0" y="0" width="76" height="222"/></g><text class="w-cycle" x="38" y="15" data-x="38">0</text><text class="w-cycle" x="114" y="15" data-x="114">1</text><text class="w-cycle" x="190" y="15" data-x="190">2</text><text class="w-cycle" x="266" y="15" data-x="266">3</text><text class="w-cycle" x="342" y="15" data-x="342">4</text><text class="w-cycle" x="418" y="15" data-x="418">5</text><text class="w-cycle w-bad" x="494" y="15" data-x="494">6</text><text class="w-cycle w-bad" x="570" y="15" data-x="570">7</text></svg></div></div><div class="readout needs-js" aria-live="polite"></div><script type="application/json" class="values">[{"name":"src_clk_i","kind":"input","tag":"","values":["0","1","0","1","1","0","0","1"]},{"name":"dst_clk_i","kind":"input","tag":"","values":["0","1","0","0","1","0","1","1"]},{"name":"dst_rst_ni","kind":"input","tag":"","values":["0","0","1","1","1","1","1","1"]},{"name":"src_rst_ni","kind":"input","tag":"","values":["0","0","1","1","1","1","1","1"]},{"name":"src_valid_i","kind":"input","tag":"","values":["0","0","1","0","1","1","0","0"]},{"name":"dst_valid_o","kind":"golden","tag":"golden","values":["0","0","0","0","0","0","0","0"]},{"name":"dst_valid_o","kind":"other","tag":"mutant","values":["0","0","0","0","0","0","1","1"]}]</script><details><summary>4 signals do not change in this trace</summary><ul class="still"><li><code>dst_ready_i</code> 0</li><li><code>src_data_i</code> 0</li><li><code>dst_data_o</code> 0</li><li><code>src_ready_o</code> 1</li></ul></details></figure><p class="hint needs-js">Point at a step to read all values. Click to hold it. With the diagram in focus, the arrow keys move and + or − zoom.</p></section>
+<section id="assurance"><h2>The assertions that pass</h2><p>A kill rate says what the suite misses. This says which of its assertions are worth their place. Each answer comes from a solver, not from a reading of the text.</p><dl class="tiles"><div class="flag"><dt>Assertions without a kill</dt><dd>1 of 9<small>38 killed faults, each run against all assertions</small></dd></div><div class=""><dt>Assertions with a dead clause</dt><dd>0 of 9<small>0 of 11 clauses</small></dd></div><div class=""><dt>Assumptions that hide something</dt><dd>0 of 2<small>each one taken out once</small></dd></div></dl><details class="finding" id="found-zero_kill" open><summary><strong>Zero kills</strong> 1 finding</summary><p>Proven, and broken by none of the faults that the suite kills.</p><div class="table"><table><thead><tr><th scope="col">Name</th><th scope="col">Location</th><th scope="col">What was seen</th></tr></thead><tbody><tr><td>a_dst_reset</td><td>sva/cc_cdc_fifo_gray_sva.sv:62</td><td>notices none of the 38 faults that the suite kills</td></tr></tbody></table></div></details><details><summary>All 9 assertions, with their kills</summary><div class="table"><table><thead><tr><th scope="col">Assertion</th><th scope="col">Trigger</th><th scope="col">Kills</th><th scope="col">Clauses checked</th><th scope="col">Dead</th><th scope="col">Note</th></tr></thead><tbody><tr><td>a_no_underflow</td><td>reached</td><td>21</td><td>1</td><td>0</td><td></td></tr><tr><td>a_no_overflow</td><td>always</td><td>23</td><td>1</td><td>0</td><td></td></tr><tr><td>a_data</td><td>reached</td><td>31 (4 by it alone)</td><td>1</td><td>0</td><td></td></tr><tr><td>a_dst_hold</td><td>reached</td><td>11</td><td>2</td><td>0</td><td></td></tr><tr><td>a_src_ready_hold</td><td>reached</td><td>8</td><td>2</td><td>0</td><td></td></tr><tr><td>a_dst_reset</td><td>reached</td><td>0</td><td>0</td><td>0</td><td></td></tr><tr><td>a_src_reset</td><td>reached</td><td>2</td><td>0</td><td>0</td><td></td></tr><tr><td>a_dst_sees_item</td><td>reached</td><td>23 (3 by it alone)</td><td>2</td><td>0</td><td></td></tr><tr><td>a_src_sees_room</td><td>reached</td><td>24</td><td>2</td><td>0</td><td></td></tr></tbody></table></div></details><details><summary>2 assumptions, and what rests on each</summary><div class="table"><table><thead><tr><th scope="col">Assumption</th><th scope="col">Location</th><th scope="col">Assertions that fail without it</th></tr></thead><tbody><tr><td>m_no_warm_reset_src</td><td>sva/cc_cdc_fifo_gray_sva.sv:44</td><td>a_data, a_no_overflow, a_no_underflow, a_src_ready_hold, a_src_sees_room</td></tr><tr><td>m_no_warm_reset_dst</td><td>sva/cc_cdc_fifo_gray_sva.sv:45</td><td>a_data, a_dst_sees_item, a_no_overflow, a_src_ready_hold</td></tr></tbody></table></div></details><ul class="hint"><li>A dead clause is one without which an unbounded proof still succeeds. A clause that is needed has a counterexample.</li><li>What can be reached, what rests on an assumption and what an assertion notices is checked up to formal.depth steps. A case that happens only later counts as one that does not happen.</li><li>An assertion in an RTL file in which no fault is planted belongs to a library cell. It runs and can notice a fault, and it is not audited.</li><li>An assertion without a kill notices none of the faults that were graded. Another fault may still break it.</li></ul></section>
+<section id="rounds"><h2>Round by round</h2><p class="empty">There is no evidence.json beside this attestation, so there are no rounds to show.</p></section>
+<section id="faults"><h2>Fault classes</h2><p>Each mutant is one deliberate fault. A proven equivalent mutant cannot be noticed at any output, so the effective rate leaves it out. Undecided ones count as gaps.</p><ul class="legend"><li><i class="key part-killed"></i>Killed</li><li><i class="key part-equal"></i>Proven equivalent</li><li><i class="key part-real"></i>Real survivor or undecided</li></ul><div class="table"><table id="matrix"><thead><tr><th rowspan="2" scope="col">Class</th><th colspan="5" scope="colgroup">Tuning</th><th colspan="5" scope="colgroup">Held-out</th></tr><tr><th scope='col'>Killed</th><th scope='col'>Proven equivalent</th><th scope='col'>Real survivors</th><th scope='col'>Undecided</th><th scope='col'>Effective</th><th scope='col'>Killed</th><th scope='col'>Proven equivalent</th><th scope='col'>Real survivors</th><th scope='col'>Undecided</th><th scope='col'>Effective</th></tr></thead><tbody><tr><th scope="row"><strong>Operator</strong><small>One wrong operator, guard or constant</small></th><td>21</td><td>3</td><td class='gap'>1</td><td>0</td><td class="rate">95.5%<span class="parts" aria-hidden="true"><i class="part-killed" style="flex:21"></i><i class="part-equal" style="flex:3"></i><i class="part-real" style="flex:1"></i></span></td><td>13</td><td>0</td><td class='gap'>3</td><td>0</td><td class="rate">81.2%<span class="parts" aria-hidden="true"><i class="part-killed" style="flex:13"></i><i class="part-real" style="flex:3"></i></span></td></tr><tr><th scope="row"><strong>Temporal</strong><small>An output one cycle late, or a pulse cut short</small></th><td>2</td><td>0</td><td>0</td><td>0</td><td class="rate">100.0%<span class="parts" aria-hidden="true"><i class="part-killed" style="flex:2"></i></span></td><td>1</td><td>0</td><td>0</td><td>0</td><td class="rate">100.0%<span class="parts" aria-hidden="true"><i class="part-killed" style="flex:1"></i></span></td></tr><tr><th scope="row"><strong>CWE-1262</strong><small>A register lock or write enable that does not hold</small></th><td colspan="5" class="none">none in this split</td><td colspan="5" class="none">none in this split</td></tr><tr><th scope="row"><strong>CWE-1280</strong><small>An error, privilege or address check, weakened or late</small></th><td colspan="5" class="none">none in this split</td><td colspan="5" class="none">none in this split</td></tr><tr><th scope="row"><strong>CWE-1271</strong><small>A register with a wrong value after reset</small></th><td>1</td><td>0</td><td>0</td><td>0</td><td class="rate">100.0%<span class="parts" aria-hidden="true"><i class="part-killed" style="flex:1"></i></span></td><td colspan="5" class="none">none in this split</td></tr></tbody><tfoot><tr><th scope="row"><strong>All</strong></th><td>24</td><td>3</td><td class='gap'>1</td><td>0</td><td class="rate">96.0%<span class="parts" aria-hidden="true"><i class="part-killed" style="flex:24"></i><i class="part-equal" style="flex:3"></i><i class="part-real" style="flex:1"></i></span></td><td>14</td><td>0</td><td class='gap'>3</td><td>0</td><td class="rate">82.4%<span class="parts" aria-hidden="true"><i class="part-killed" style="flex:14"></i><i class="part-real" style="flex:3"></i></span></td></tr></tfoot></table></div><details><summary>4 mutants count as gaps</summary><div class="table"><table><thead><tr><th scope="col">Split</th><th scope="col">Id</th><th scope="col">Class</th><th scope="col">Change</th><th scope="col">Result</th></tr></thead><tbody><tr><td>Tuning</td><td>87d77d28fe8c</td><td>Operator</td><td>cc_spill_register_flushable.sv:72, || → &amp;&amp;</td><td>real survivor</td></tr><tr><td>Held-out</td><td>720bdb645460</td><td>Operator</td><td>cc_binary_to_gray.sv:23, 1&#x27;b0 → 1&#x27;b1</td><td>real survivor</td></tr><tr><td>Held-out</td><td>df596b953edf</td><td>Operator</td><td>cc_spill_register_flushable.sv:37, Bypass → 1&#x27;b1</td><td>real survivor</td></tr><tr><td>Held-out</td><td>5b0cfc7a526e</td><td>Operator</td><td>tc_sync.sv:38, 1 → 2</td><td>real survivor</td></tr></tbody></table></div></details></section>
+<section id="limits"><h2>What this does not show</h2><ul><li>The checker was written for this benchmark, with the RTL in sight. It is not from pulp-platform, and no endorsement is implied.</li><li>Metastability is not modelled, and nothing here checks the structure of a crossing. That stays the work of a CDC tool.</li><li>The proofs hold for a FIFO of two items, 2 bits wide, with two synchronizer stages.</li><li>BMC and mutant grading are bounded by formal.depth. A mutant that fails only later counts as survived.</li><li>PROVEN_EQUIVALENT rests on an unbounded proof under the assumptions listed with it. The effective kill rate leaves these mutants out and the raw kill rate counts them. A mutant that is undecided counts as a gap in both.</li><li>A kill rate measures these operators on this RTL. It is not a proof that the assertions are complete.</li><li>Every clock can rise in any step of the model, so all ratios and phases of the clocks are covered, and asynchronous resets act at once. formal.depth counts these steps, and one period of a clock takes at least two. Metastability is not modelled: this is no structural CDC check and says nothing about timing constraints.</li><li>The portability check reads the source against IEEE 1800. No commercial tool was run.</li><li>A port-only check shows that the SVA uses no internal signal. It does not show that its author did not read the RTL.</li><li>The digest shows that the content is unchanged. It is not a signature and does not show who made it.</li><li>Strict coverage means that every mutant which lemma-gate makes for these classes was graded and none was sampled. It does not mean that every weakness of that kind was tried: locks, enables and checks are found by their names.</li></ul><h2>Checks and tools</h2><div class="table"><table><thead><tr><th scope="col">Stage</th><th scope="col">Result</th><th scope="col">Reasons</th></tr></thead><tbody><tr><td>lint</td><td>PASS</td><td></td></tr><tr><td>mutation</td><td>FAIL</td><td>held_out effective kill rate 82.35% is below 90.00%</td></tr><tr><td>non vacuity</td><td>PASS</td><td></td></tr><tr><td>portability</td><td>PASS</td><td></td></tr><tr><td>soundness</td><td>PASS</td><td></td></tr></tbody></table></div><details><summary>Tool versions</summary><ul><li>bitwuzla: 0.9.1</li><li>lemma-gate: 0.8.0</li><li>sby: SBY v0.71-7-gb21f778</li><li>verilator: Verilator 5.055 devel rev v5.054-582-g3b026d650 (mod)</li><li>yosys: Yosys 0.71+220 (git sha1 0717fcbab, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)</li><li>z3: Z3 version 4.15.5 - 64 bit</li></ul></details></section>
+</main>
+<div id="tip" role="status" hidden></div>
+<script>
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var KEY = "lemma-theme"; // the same as on lemmasilicon.dev
+
+  function stored() {
+    try { return window.localStorage.getItem(KEY); } catch (error) { return null; }
+  }
+  function theme(name) {
+    root.setAttribute("data-theme", name);
+    document.querySelector('meta[name="theme-color"]')
+      .setAttribute("content", name === "light" ? "#F7F8FA" : "#0C1017");
+    toggle.textContent = name === "light" ? "Dark theme" : "Light theme";
+  }
+  root.classList.add("js");
+  var toggle = document.getElementById("theme");
+  var light = window.matchMedia("(prefers-color-scheme: light)").matches;
+  var first = stored();
+  theme(first === "light" || first === "dark" ? first : light ? "light" : "dark");
+  toggle.addEventListener("click", function () {
+    var next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+    theme(next);
+    try { window.localStorage.setItem(KEY, next); } catch (error) { /* a file without storage */ }
+  });
+
+  // ------------------------------------------------------------------ Waveforms
+  var CYCLE = 76, DIGIT = 6.7, LEAST = 0.25, MOST = 6;
+
+  function Wave(figure) {
+    this.figure = figure;
+    this.scroll = figure.querySelector(".scroll");
+    this.svg = figure.querySelector(".plot");
+    this.group = figure.querySelector(".stretch");
+    this.cursor = figure.querySelector(".w-cursor");
+    this.readout = figure.querySelector(".readout");
+    this.rows = JSON.parse(figure.querySelector(".values").textContent);
+    this.cycles = Number(this.svg.dataset.cycles);
+    this.start = Number(this.svg.dataset.first);
+    this.height = Number(this.svg.getAttribute("height"));
+    this.zoom = 1;
+    this.held = this.firstDifference();
+    this.listen();
+    this.show(this.held);
+    var room = this.scroll.clientWidth / (this.cycles * CYCLE);
+    if (room > 1) this.scale(Math.min(room, 2)); // a short trace may use the width
+    this.hold(this.held);
+  }
+  Wave.prototype.firstDifference = function () {
+    for (var c = 0; c < this.cycles; c++) if (this.differs(c).length) return c;
+    return this.cycles - 1;
+  };
+  Wave.prototype.differs = function (cycle) {
+    var golden = {}, found = [];
+    this.rows.forEach(function (row) {
+      if (row.kind === "golden") golden[row.name] = row.values[cycle];
+      if (row.kind === "other" && golden[row.name] !== row.values[cycle]) found.push(row.name);
+    });
+    return found;
+  };
+  Wave.prototype.show = function (cycle) {
+    this.cursor.setAttribute("x", cycle * CYCLE);
+    this.cursor.classList.add("on");
+    var wrong = this.differs(cycle);
+    var title = document.createElement("strong");
+    title.textContent = (this.svg.dataset.unit || "Cycle") + " " + (this.start + cycle) +
+      (wrong.length ? ": " + wrong.join(", ") + (wrong.length > 1 ? " differ" : " differs") : "");
+    var list = document.createElement("ul");
+    this.rows.forEach(function (row) {
+      var item = document.createElement("li");
+      var name = document.createElement("span"), value = document.createElement("b");
+      name.textContent = row.name + (row.tag ? " (" + row.tag + ")" : "");
+      value.textContent = row.values[cycle];
+      if (row.kind === "other" && wrong.indexOf(row.name) >= 0) item.className = "differs";
+      item.append(name, value);
+      list.append(item);
+    });
+    this.readout.replaceChildren(title, list);
+  };
+  Wave.prototype.scale = function (zoom) {
+    var middle = (this.held + 0.5) * CYCLE, before = middle * this.zoom - this.scroll.scrollLeft;
+    this.zoom = zoom = Math.min(MOST, Math.max(LEAST, zoom));
+    var width = this.cycles * CYCLE * zoom;
+    this.svg.setAttribute("width", width);
+    this.svg.setAttribute("viewBox", "0 0 " + width + " " + this.height);
+    this.group.setAttribute("transform", "scale(" + zoom + " 1)");
+    Array.prototype.forEach.call(this.svg.querySelectorAll("text"), function (text) {
+      text.setAttribute("x", Number(text.dataset.x) * zoom);
+      if (!text.dataset.full) return;
+      var most = Math.floor((Number(text.dataset.room) * zoom - 14) / DIGIT);
+      var full = text.dataset.full;
+      text.textContent = full.length <= most ? full : most > 2 ? full.slice(0, most - 1) + "…" : "";
+    });
+    this.scroll.scrollLeft = middle * zoom - before;
+  };
+  Wave.prototype.fit = function () {
+    this.scale(this.scroll.clientWidth / (this.cycles * CYCLE));
+  };
+  Wave.prototype.hold = function (cycle) {
+    this.held = Math.min(this.cycles - 1, Math.max(0, cycle));
+    this.show(this.held);
+    var left = this.held * CYCLE * this.zoom, right = left + CYCLE * this.zoom;
+    if (left < this.scroll.scrollLeft) this.scroll.scrollLeft = left;
+    if (right > this.scroll.scrollLeft + this.scroll.clientWidth) {
+      this.scroll.scrollLeft = right - this.scroll.clientWidth;
+    }
+  };
+  Wave.prototype.listen = function () {
+    var wave = this;
+    function at(event) {
+      var x = event.clientX - wave.svg.getBoundingClientRect().left;
+      return Math.min(wave.cycles - 1, Math.max(0, Math.floor(x / (CYCLE * wave.zoom))));
+    }
+    this.svg.addEventListener("pointermove", function (event) { wave.show(at(event)); });
+    this.svg.addEventListener("pointerleave", function () { wave.show(wave.held); });
+    this.svg.addEventListener("click", function (event) { wave.hold(at(event)); });
+    this.scroll.addEventListener("keydown", function (event) {
+      var moves = { ArrowLeft: -1, ArrowRight: 1 };
+      if (event.key in moves) wave.hold(wave.held + moves[event.key]);
+      else if (event.key === "Home") wave.hold(0);
+      else if (event.key === "End") wave.hold(wave.cycles - 1);
+      else if (event.key === "+" || event.key === "=") wave.scale(wave.zoom * 1.4);
+      else if (event.key === "-") wave.scale(wave.zoom / 1.4);
+      else return;
+      event.preventDefault();
+    });
+  };
+
+  var figures = Array.prototype.slice.call(document.querySelectorAll("figure.trace"));
+  if (figures.length) {
+    var waves = [], current = 0, pick = document.getElementById("pick");
+    var choose = function (number) {
+      figures[current].classList.remove("current");
+      current = (number + figures.length) % figures.length;
+      figures[current].classList.add("current");
+      pick.value = String(current);
+      if (!waves[current]) waves[current] = new Wave(figures[current]);
+    };
+    pick.addEventListener("change", function () { choose(Number(pick.value)); });
+    var on = function (id, act) { document.getElementById(id).addEventListener("click", act); };
+    on("previous", function () { choose(current - 1); });
+    on("next", function () { choose(current + 1); });
+    on("zoom-in", function () { waves[current].scale(waves[current].zoom * 1.4); });
+    on("zoom-out", function () { waves[current].scale(waves[current].zoom / 1.4); });
+    on("zoom-fit", function () { waves[current].fit(); });
+    var before = 1, was = "dark";
+    window.addEventListener("beforeprint", function () {
+      before = waves[current].zoom;
+      was = root.getAttribute("data-theme");
+      root.setAttribute("data-theme", "light");
+      waves[current].fit();
+    });
+    window.addEventListener("afterprint", function () {
+      waves[current].scale(before);
+      root.setAttribute("data-theme", was);
+    });
+    choose(0);
+  }
+
+  // ------------------------------------------------------------- Rounds, tooltips
+  var tip = document.getElementById("tip");
+  Array.prototype.forEach.call(document.querySelectorAll("[data-tip]"), function (mark) {
+    function open(x, y) {
+      tip.textContent = mark.dataset.tip;
+      tip.hidden = false;
+      tip.style.left = Math.min(x + 14, window.innerWidth - tip.offsetWidth - 8) + "px";
+      tip.style.top = Math.min(y + 14, window.innerHeight - tip.offsetHeight - 8) + "px";
+    }
+    function close() { tip.hidden = true; }
+    mark.addEventListener("pointermove", function (event) { open(event.clientX, event.clientY); });
+    mark.addEventListener("pointerleave", close);
+    mark.addEventListener("focus", function () {
+      var box = mark.getBoundingClientRect();
+      open(box.left + box.width / 2, box.top);
+    });
+    mark.addEventListener("blur", close);
+  });
+})();
+</script>
+</body>
+</html>

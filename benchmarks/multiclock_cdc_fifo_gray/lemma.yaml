@@ -1,0 +1,41 @@
+# The grey-code clock domain crossing FIFO of pulp-platform/common_cells, with two clocks that
+# have nothing to do with each other. See METHODOLOGY.md.
+version: 1
+top: cc_cdc_fifo_gray
+multiclock: true           # each clock may tick whenever it likes, also at the same time
+clock: src_clk_i
+more_clocks: [dst_clk_i]
+reset: {signal: src_rst_ni, active: low}
+more_resets: [{signal: dst_rst_ni, active: low}]
+frontend: slang
+parameters: {Width: 2, LogDepth: 1}
+# Upstream has three assertions of its own here: two about parameters and one about a flush input
+# that this FIFO ties to 0. They are switched off, so only the checker in sva/ is graded.
+defines: {SYNTHESIS: "", COMMON_CELLS_ASSERTS_OFF: ""}
+
+rtl:
+  - pulp/tech_cells_generic/src/rtl/tc_sync.sv
+  - pulp/common_cells/src/cc_gray_to_binary.sv
+  - pulp/common_cells/src/cc_binary_to_gray.sv
+  - pulp/common_cells/src/cc_spill_register_flushable.sv
+  - pulp/common_cells/src/cc_spill_register.sv
+  - pulp/common_cells/src/cc_cdc_fifo_gray.sv
+headers:
+  - pulp/common_cells/include/common_cells/registers.svh
+  - pulp/common_cells/include/common_cells/assertions.svh
+  - pulp/common_cells/include/common_cells/deprecated/registers.svh
+sva:
+  - sva/cc_cdc_fifo_gray_sva.sv
+
+lint:
+  # What Verilator -Wall reports on the RTL as it is upstream.
+  waive: [DECLFILENAME, UNUSEDSIGNAL, GENUNNAMED]
+formal:
+  depth: 24                # steps of the solver, not cycles of one clock
+  timeout: 300
+assurance:
+  enabled: true
+mutation:
+  max_mutants: 60          # more than there are, so every fault is taken
+  fault_classes: [operator, temporal, cwe_1262, cwe_1280, cwe_1271]
+  strict_coverage_classes: [cwe_1262_lock_bypass, cwe_1280_access_guard, cwe_1271_reset_leak, temporal]

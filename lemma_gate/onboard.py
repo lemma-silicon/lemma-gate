@@ -23,10 +23,10 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import faults, formal, lint, ports, tools
-from .config import Config, ConfigError, Formal, Lint, Mutation, Reset, load
+from . import faults, formal, lint, ports, suite, tools
+from .config import Assurance, Config, ConfigError, Formal, Lint, Mutation, Reset, Suite, load
 from .lexer import CLOSERS, OPENERS, LexError, Token, match_forward, tokenize
-from .lowering import UnsupportedSVA, lower
+from .lowering import Aside, UnsupportedSVA, lower, parsed
 from .tools import ToolError
 
 SOURCES, HEADERS = (".sv", ".v", ".sva"), (".svh", ".vh")
@@ -37,6 +37,15 @@ _RESET = re.compile(r"(rst|reset)")
 _LOW = re.compile(r"(rst|reset)(_?n|_?ni|_?b|_?l)(_i|\d)?$|_n(i)?$|_b$")
 _SIMULATION = {"$finish", "$stop", "$dumpfile", "$dumpvars", "$monitor"}
 _ASSERTING = {"assert", "assume", "cover", "restrict"}
+# A macro with such a name holds an assertion in most code bases, as `ASSERT(name, property) does.
+_ASSERTING_MACRO = re.compile(r"`\w*(ASSERT|ASSUME|COVER|CHECK_PROP)\w*", re.IGNORECASE)
+_DIRECTIVES = {
+    "`include", "`define", "`undef", "`undefineall", "`ifdef", "`ifndef", "`elsif", "`else",
+    "`endif", "`timescale", "`default_nettype", "`resetall", "`line", "`pragma", "`celldefine",
+    "`endcelldefine", "`begin_keywords", "`end_keywords",
+}  # fmt: skip
+_DEFINE = re.compile(r"^[ \t]*`define[ \t]+(\w+)((?:\\\r?\n|[^\n])*)", re.MULTILINE)
+MIRROR_MARKER = ".lemma-mirror"  # a folder with what lemma-gate mirror wrote
 # How many mutants a first run grades. It should end while the user still watches.
 FIRST_RUN = 60
 LARGE = 1500  # word-level cells from which on the settings for large designs help
@@ -44,6 +53,21 @@ LARGE = 1500  # word-level cells from which on the settings for large designs he
 
 class OnboardError(ValueError):
     """The files do not say enough. The message names the option that does."""
+
+
+@dataclass(frozen=True)
+class Choices:
+    """What the user decides. The defaults are those of ``init``."""
+
+    defines: dict[str, str] = field(default_factory=dict)  # for every file
+    sva_defines: tuple[str, ...] = ()  # for the assertions only
+    set_aside: bool = False  # take out what the engine cannot check, and name it
+    inline: bool = False  # grade the assertions in the RTL too
+    assurance: bool = False
+    strict: tuple[str, ...] = ()  # fault classes that are graded in full
+    targets: tuple[str, ...] = ()  # files or modules in which faults are planted; none: all
+    max_mutants: int = 0  # 0: FIRST_RUN
+    depth: int = 0
 
 
 @dataclass(frozen=True)
@@ -70,6 +94,7 @@ class Source:
     interfaces: list[str] = field(default_factory=list)
     binds: list[tuple[str, str]] = field(default_factory=list)  # (target, checker)
     includes: set[str] = field(default_factory=set)
+    macros: set[str] = field(default_factory=set)  # that the file uses
     asserts: int = 0
     immediate: int = 0
 
@@ -90,6 +115,11 @@ class Found:
     sva: list[Path]
     starter: str = ""  # the text of a new checker, if there are no assertions
     binding: str = ""  # the text of a new bind file, if a checker is not bound
+    more_clocks: list[str] = field(default_factory=list)
+    more_resets: list[Reset] = field(default_factory=list)
+    macros: bool = False  # the assertions, or some of them, come from macros
+    inner: int = 0  # assertions in the RTL
+    aside: dict[str, Aside] = field(default_factory=dict)  # what was taken out, by name
     notes: list[str] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)  # the gate stops at these
 
@@ -108,7 +138,8 @@ def collect(paths: Iterable[Path]) -> list[Path]:
                 here = Path(folder)
                 inner[:] = sorted(
                     d for d in inner
-                    if not d.startswith(".") and not (here / d / formal.MARKER).is_file()
+                    if not d.startswith(".")
+                    and not any((here / d / m).is_file() for m in (formal.MARKER, MIRROR_MARKER))
                 )  # fmt: skip
                 for name in sorted(names):
                     if name.endswith((*SOURCES, *HEADERS)) and not name.startswith("."):
@@ -136,6 +167,9 @@ def read(path: Path) -> Source:
             source.asserts += word == "assert"
         elif word == "assert" and after in ("(", "#", "final"):
             source.immediate += 1
+        elif word.startswith("`") and word not in _DIRECTIVES and before not in ("`define",):
+            source.macros.add(word)
+            source.asserts += bool(_ASSERTING_MACRO.fullmatch(word)) and after == "("
     return source
 
 
@@ -223,10 +257,38 @@ def _slice(text: str, part: list[Token]) -> str:
     return " ".join(text[part[0].start : part[-1].end].split()) if part else ""
 
 
-def uses(source: Source, names: set[str]) -> set[str]:
-    """Which of these modules, packages and interfaces the text of a file refers to."""
+def macro_bodies(sources: list[Source]) -> dict[str, list[Token]]:
+    """{`NAME: the tokens of all its definitions, and of those of the macros that it uses}."""
+    direct: dict[str, list[Token]] = {}
+    for source in sources:
+        for name, body in _DEFINE.findall(source.text):
+            try:
+                direct.setdefault(f"`{name}", []).extend(tokenize(body.replace("\\\n", "\n")))
+            except LexError:
+                continue  # half a string or a comment, which only the preprocessor can read
+
+    def whole(name: str, seen: tuple[str, ...]) -> list[Token]:
+        tokens = list(direct[name])
+        for inner in {t.text for t in direct[name]} & set(direct) - {*seen, name}:
+            tokens += whole(inner, (*seen, name))
+        return tokens
+
+    return {name: whole(name, ()) for name in direct}
+
+
+def uses(source: Source, names: set[str], bodies: dict[str, list[Token]] | None = None) -> set[str]:
+    """Which of these modules, packages and interfaces the text of a file refers to.
+
+    A macro can hold an instance too. ``bodies`` are the macros of the project.
+    """
+    found = _named(source.tokens, names)
+    for macro in sorted(source.macros & set(bodies or {})):
+        found |= _named(bodies[macro], names)
+    return found
+
+
+def _named(tokens: list[Token], names: set[str]) -> set[str]:
     found = set()
-    tokens = source.tokens
     for i, token in enumerate(tokens[:-1]):
         if token.kind != "ident" or token.text not in names:
             continue
@@ -249,8 +311,9 @@ def _is_test(source: Source, name: str) -> bool:
 
 
 def discover(
-    paths: list[Path], top: str = "", sva: Iterable[Path] = (), clock: str = "", reset: str = ""
-) -> Found:
+    paths: list[Path], top: str = "", sva: Iterable[Path] = (), clock: str = "", reset: str = "",
+    choices: Choices = Choices(),
+) -> Found:  # fmt: skip
     """Everything that the config needs. ``paths`` and ``sva`` are what the user named."""
     given = {p.resolve() for p in collect(sva)}
     sources, notes = read_all(collect([*paths, *sva]))
@@ -258,7 +321,12 @@ def discover(
     included = {name for s in sources for name in s.includes}
 
     def is_sva(s: Source) -> bool:
-        return s.path in given or bool(s.binds) or bool(checkers & set(s.modules))
+        if s.path in given:
+            return True
+        if given:  # then only a checker that a given file binds is one too
+            named = {c for g in sources if g.path in given for _, c in g.binds}
+            return bool(named & set(s.modules))
+        return bool(s.binds) or bool(checkers & set(s.modules))
 
     headers = [
         s.path for s in sources if s.path.suffix in HEADERS or s.path.name in included
@@ -274,24 +342,43 @@ def discover(
             _refuse_mixed(mixed, top)
         raise OnboardError(f"no file declares module {top}")
     loose = []
-    if not asserting:
-        asserting, loose = _unbound(design, owner, top)
+    bodies = macro_bodies(sources)
+    if any(s.binds for s in asserting):
+        # A directory can hold the checkers of several blocks. Those of other blocks stay out.
+        inside = set(_closure(design, owner, [], bodies))
+        modules = {m for s in design if s.path in inside for m in s.modules}
+        asserting, others = _of_this_design(asserting, modules)
+        if others:
+            notes.append(f"not bound to {top}, and left out: {_listed(others)}")
+        if not asserting:
+            raise OnboardError(f"no 'bind' among the assertions names {top} or a module below it")
+    else:
+        # With no 'bind' at all, a checker whose ports have the names of the design is bound here.
+        asserting, loose = _unbound([*design, *asserting], owner, top)
+        if given and not asserting:
+            raise OnboardError(
+                f"nothing binds the files of --sva to {top}, and no module in them has only ports "
+                "with the names of the design"
+            )
         design = [s for s in design if s not in asserting]
-    rtl = _closure([*design, *asserting], owner, asserting)
-    unused = [s.path.name for s in design if s.path not in rtl]
+    rtl = _closure([*design, *asserting], owner, asserting, bodies)
+    unused = [s for s in design if s.path not in rtl]
     if unused:
-        shown = ", ".join(unused[:6]) + (f" and {len(unused) - 6} more" if len(unused) > 6 else "")
-        notes.append(f"not needed by {top}, and left out: {shown}")
+        notes.append(f"not needed by {top}, and left out: {_listed(unused)}")
     _, parameters, found_ports = port_list(owner, top)
     clock_name, others = _find_clock(owner, top, found_ports, clock)
+    first, *more = _find_resets(owner, top, found_ports, reset, [clock_name, *others]) or [None]
     if others:
         notes.append(
-            f"{top} also has the clock(s) {', '.join(others)}. lemma-gate models one clock, so it "
-            "says nothing about crossings between them"
+            f"{top} has {len(others) + 1} clocks, so the config says multiclock: true. Each clock "
+            "can then rise in any step. Metastability is not modelled"
         )
+    chosen = [s for s in design if s.path in rtl]
     found = Found(
-        top, clock_name, _find_reset(owner, top, found_ports, reset, clock_name), rtl,
-        headers, [s.path for s in asserting], notes=notes,
+        top, clock_name, first, rtl, headers, [s.path for s in asserting], notes=notes,
+        more_clocks=others, more_resets=more,
+        macros=any(_ASSERTING_MACRO.fullmatch(m) for s in asserting for m in s.macros),
+        inner=sum(s.asserts for s in chosen),
     )  # fmt: skip
     if ports.ansi(owner.text, top) != owner.text:
         found.notes.append(
@@ -300,14 +387,36 @@ def discover(
         )
     if found.reset is None:
         found.notes.append("no reset was found; name it with --reset if there is one")
-    _look_at_assertions(found, asserting, [s for s in design if s.path in rtl])
+    _look_at_assertions(found, asserting, chosen, choices)
     if loose:
         found.binding = _bind(top, loose, parameters)
         found.notes.append(f"{', '.join(s.modules[0] for s, _ in loose)} was not bound to {top}; "
                            "a bind file connects its ports by name")  # fmt: skip
-    if not asserting:
+    if not asserting and not (choices.inline and found.inner):
         found.starter = starter(owner, top, clock_name, found.reset)
     return found
+
+
+def _listed(sources: list[Source]) -> str:
+    names = [s.path.name for s in sources]
+    return ", ".join(names[:6]) + (f" and {len(names) - 6} more" if len(names) > 6 else "")
+
+
+def _of_this_design(
+    asserting: list[Source], modules: set[str]
+) -> tuple[list[Source], list[Source]]:
+    """(files that bind a checker to one of these modules, with those checkers; the others)"""
+    kept = [s for s in asserting if any(target in modules for target, _ in s.binds)]
+    wanted = {checker for s in kept for target, checker in s.binds if target in modules}
+    names = {m for s in asserting for m in s.declares}
+    while True:
+        more = [s for s in asserting if s not in kept and wanted & set(s.declares)]
+        if not more:
+            break
+        kept += more
+        wanted |= set().union(*(uses(s, names) for s in more))  # a checker can use another one
+    kept = [s for s in asserting if s in kept]
+    return kept, [s for s in asserting if s not in kept]
 
 
 def _refuse_mixed(source: Source, top: str) -> None:
@@ -363,7 +472,9 @@ def _find_top(design: list[Source], asserting: list[Source]) -> str:
                        "choose with --top")  # fmt: skip
 
 
-def _closure(sources: list[Source], owner: Source, asserting: list[Source]) -> list[Path]:
+def _closure(
+    sources: list[Source], owner: Source, asserting: list[Source], bodies: dict[str, list[Token]]
+) -> list[Path]:
     """The files that the design and its checkers need, each after those that it needs."""
     names: dict[str, list[Source]] = {}
     for s in sources:
@@ -376,7 +487,7 @@ def _closure(sources: list[Source], owner: Source, asserting: list[Source]) -> l
         if source.path in ordered or source.path in open_:
             return
         open_.add(source.path)
-        for name in sorted(uses(source, set(names))):
+        for name in sorted(uses(source, set(names), bodies)):
             owners = [s for s in names[name] if s is not source]
             if len(owners) > 1:
                 raise OnboardError(
@@ -419,9 +530,11 @@ def _find_clock(
 ) -> tuple[str, list[str]]:  # fmt: skip
     inputs = [p.name for p in found if p.direction == "input" and p.one_bit]
     if given:
-        if given not in [p.name for p in found]:
-            raise OnboardError(f"--clock: {given} is not a port of {top}")
-        return given, []
+        first, *more = given.replace(",", " ").split()
+        for name in (first, *more):
+            if name not in [p.name for p in found]:
+                raise OnboardError(f"--clock: {name} is not a port of {top}")
+        return first, more
     counts: Counter[str] = Counter()
     for event, condition in _blocks(owner, top):
         for _, name in _edges(event):
@@ -460,6 +573,24 @@ def _find_reset(owner: Source, top: str, found: list[Port], given: str, clock: s
         return Reset(name, level)
     named = [n for n in inputs if _RESET.search(n.lower()) and n != clock]
     return Reset(named[0], _level(named[0])) if named else None
+
+
+def _find_resets(
+    owner: Source, top: str, found: list[Port], given: str, clocks: list[str]
+) -> list[Reset]:
+    """One reset, or with several clocks every input that is named like one."""
+    if given:
+        words = given.replace(",", " ").split()
+        return [r for w in words if (r := _find_reset(owner, top, found, w, clocks[0]))]
+    first = _find_reset(owner, top, found, "", clocks[0])
+    if first is None or len(clocks) == 1:
+        return [first] if first else []
+    named = [
+        p.name for p in found
+        if p.direction == "input" and p.one_bit and _RESET.search(p.name.lower())
+        and p.name not in (first.signal, *clocks)
+    ]  # fmt: skip
+    return [first, *(Reset(n, _level(n)) for n in named)]
 
 
 def _level(name: str) -> str:
@@ -511,26 +642,31 @@ def _parameter_names(parameters: str) -> list[str]:
     return names
 
 
-def _look_at_assertions(found: Found, asserting: list[Source], design: list[Source]) -> None:
+def _look_at_assertions(
+    found: Found, asserting: list[Source], design: list[Source], choices: Choices
+) -> None:
     """Say now what the gate would say later about each suite."""
     count = 0
     for source in asserting:
-        try:
-            count += len(lower(source.text, source.path.name).assertions)
-        except UnsupportedSVA as error:
-            found.problems.append(str(error))
+        # What is made by a macro is read later, when the tools have expanded it.
+        if not found.macros and not choices.set_aside:
+            try:
+                count += len(lower(source.text, source.path.name).assertions)
+            except UnsupportedSVA as error:
+                found.problems.append(str(error))
         if source.immediate:
             found.notes.append(
                 f"{source.path.name} has {source.immediate} immediate assertion(s). Only "
                 "'assert property' is graded"
             )
-    if asserting and not count and not found.problems:
+    later = found.macros or choices.set_aside
+    if asserting and not count and not found.problems and not later:
         found.problems.append("the SVA files hold no 'assert property'")
     inner = sum(s.asserts + s.immediate for s in design)
-    if inner:
+    if inner and not choices.inline:
         found.notes.append(
             f"{inner} assertion(s) stand inside the RTL. They are checked, and they never count "
-            "as the reason for a kill; move them to a checker to grade them"
+            "as the reason for a kill; to grade them, use --inline or move them to a checker"
         )
 
 
@@ -593,7 +729,7 @@ def choose_frontend(
     if "SYNTHESIS" not in config.defines:
         # Many designs hide simulation code, and assertions that no engine reads, behind it.
         attempts.append(replace(attempts[0], defines={**config.defines, "SYNTHESIS": ""}))
-    if tools.shutil.which("sv2v"):
+    if tools.shutil.which("sv2v") and not (config.suite.inline or config.multiclock):
         attempts.append(replace(config, frontend="verilog"))
     first = ""
     for attempt in attempts:
@@ -611,8 +747,11 @@ def elaborate(config: Config) -> str:
     with tempfile.TemporaryDirectory(prefix="lemma-init-") as scratch:
         try:
             workspace = formal.Workspace(config, Path(scratch) / "work")
-            words = [*tools.read_slang(), "--top", config.top, *ports.arguments(config)]
-            words += workspace.job_sources()
+            words = [*workspace.reader(), *workspace.tops(), *ports.arguments(config)]
+            staged = dict(workspace.job_files(None))
+            words += [
+                f"../{staged[n]}" if n in workspace.inline else n for n in workspace.job_sources()
+            ]
             script = f"{' '.join(words)}; hierarchy -check -top {config.top}"
             code, output = tools.run(["yosys", "-q", "-p", script], workspace.path / "src", 300)
         except (ToolError, UnsupportedSVA, ConfigError) as error:
@@ -639,7 +778,67 @@ def waivers(config: Config) -> tuple[tuple[str, ...], list[str]]:
 # ------------------------------------------------------------------------ Writing
 
 
-def write(found: Found, out: Path, force: bool, progress: Callable[[str], None]) -> Config:
+def _targets(found: Found, named: tuple[str, ...]) -> list[Path]:
+    """The RTL files that ``--target`` names, by a path, a file name or a module."""
+    chosen = {}
+    for name in named:
+        owners = [
+            p for p in found.rtl if p == Path(name).resolve() or p.name == name
+            or name in read(p).modules
+        ]  # fmt: skip
+        if len(owners) != 1:
+            raise OnboardError(f"--target: {name} names {len(owners)} RTL files of the design")
+        chosen[owners[0]] = None
+    return [p for p in found.rtl if p in chosen]
+
+
+def read_suite(found: Found, config: Config, choices: Choices) -> Config:
+    """The config with the section ``suite`` that these assertions need.
+
+    The macros are expanded here for the first time. So this is where it shows which statements
+    the engine cannot check. With ``set_aside`` each of them is named in the config, and
+    otherwise each is a problem.
+    """
+    inline = choices.inline and bool(found.inner)
+    expanded = found.macros or inline
+    settings = Suite(expanded, choices.sva_defines if expanded else (), (), inline)
+    config = replace(config, suite=settings)
+    if not settings.expand_macros and not choices.set_aside:
+        return config
+    count, inner = 0, 0
+    with tempfile.TemporaryDirectory(prefix="lemma-init-") as scratch:
+        for path in config.inputs:
+            staged = Path(scratch) / config.name(path)
+            staged.parent.mkdir(parents=True, exist_ok=True)
+            staged.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+        for path in (*config.sva, *(config.rtl if inline else ())):
+            name, rtl = config.name(path), path in config.rtl
+            try:
+                text = suite.expand(config, name, Path(scratch))
+                if rtl and not parsed(text, name)[1]:
+                    continue
+                read = lower(text, name, set_aside=True, rtl=rtl)
+            except (ToolError, UnsupportedSVA) as error:
+                found.problems.append(str(error))
+                continue
+            count += len(read.assertions)
+            inner += len(read.assertions) if rtl else 0
+            for aside in read.aside:
+                if choices.set_aside:
+                    found.aside[aside.name] = aside
+                else:
+                    found.problems.append(f"{name}:{aside.line}: {aside.reason}")
+    if not count and not found.problems:
+        found.problems.append("no assertion is left that can be graded")
+    if inline and not inner:  # the macros in the RTL made something else
+        settings = replace(settings, inline=False)
+    return replace(config, suite=replace(settings, set_aside=tuple(sorted(found.aside))))
+
+
+def write(
+    found: Found, out: Path, force: bool, progress: Callable[[str], None],
+    choices: Choices = Choices(),
+) -> Config:  # fmt: skip
     """Write lemma.yaml, and the starter or bind file that it needs. Return the config."""
     folder = out.resolve().parent
     new = {out.resolve(): ""}
@@ -662,9 +861,21 @@ def write(found: Found, out: Path, force: bool, progress: Callable[[str], None])
     config = Config(
         path=out.resolve(), top=found.top, clock=found.clock, reset=found.reset,
         rtl=tuple(found.rtl), sva=tuple(found.sva), headers=tuple(found.headers),
-        formal=Formal(), lint=Lint(), mutation=Mutation(),
+        formal=Formal(depth=choices.depth or (24 if found.more_clocks else Formal.depth)),
+        lint=Lint(), defines=dict(choices.defines),
+        mutation=Mutation(
+            targets=tuple(
+                Path(os.path.relpath(p, folder)).as_posix()
+                for p in _targets(found, choices.targets)
+            ),
+            max_mutants=choices.max_mutants or FIRST_RUN, strict_coverage_classes=choices.strict
+        ),
+        multiclock=bool(found.more_clocks), more_clocks=tuple(found.more_clocks),
+        more_resets=tuple(found.more_resets), assurance=Assurance(enabled=choices.assurance),
     )  # fmt: skip
     checked = bool(tools.shutil.which("yosys") and tools.shutil.which("verilator"))
+    if checked and not found.problems:
+        config = read_suite(found, config, choices)
     if checked and not found.problems:
         config, error = choose_frontend(config, progress)
         if error:
@@ -676,12 +887,12 @@ def write(found: Found, out: Path, force: bool, progress: Callable[[str], None])
     elif not checked:
         found.notes.append("Verilator and Yosys are not on PATH, so nothing was elaborated. See "
                            "the README for OSS CAD Suite, or use the Docker image")  # fmt: skip
-    cells = _cells(config) if checked and not found.problems else 0
-    out.write_text(render(config, cells), encoding="utf-8")
+    cells = cells_of(config) if checked and not found.problems else 0
+    out.write_text(render(config, cells, found.aside), encoding="utf-8")
     return load(out)
 
 
-def _cells(config: Config) -> int:
+def cells_of(config: Config) -> int:
     from . import scaling
 
     if config.frontend != "slang":
@@ -691,8 +902,9 @@ def _cells(config: Config) -> int:
         return scaling.describe(config, workspace.path / "src")["yosys_cell_count"]
 
 
-def render(config: Config, cells: int = 0) -> str:
+def render(config: Config, cells: int = 0, aside: dict[str, Aside] | None = None) -> str:
     """The text of lemma.yaml, with a line on each choice that the user may want to change."""
+    aside = aside or {}
     base = config.path.parent
 
     def files(name: str, paths: tuple[Path, ...]) -> str:
@@ -704,6 +916,12 @@ def render(config: Config, cells: int = 0) -> str:
     reset = "# reset: {signal: rst_n, active: low}   # none was found\n"
     if config.reset:
         reset = f"reset: {{signal: {config.reset.signal}, active: {config.reset.active}}}\n"
+    if config.multiclock:
+        more = ", ".join(f"{{signal: {r.signal}, active: {r.active}}}" for r in config.more_resets)
+        reset += (
+            "# Each clock can rise in any step of the model, whatever the others do.\n"
+            f"multiclock: true\nmore_clocks: [{', '.join(config.more_clocks)}]\n"
+        ) + (f"more_resets: [{more}]\n" if more else "")
     defines = ", ".join(f'{k}: "{v}"' for k, v in config.defines.items())
     waived = ", ".join(config.lint.waive)
     why = (
@@ -712,6 +930,24 @@ def render(config: Config, cells: int = 0) -> str:
         if waived
         else ""
     )
+    classes = ", ".join(config.mutation.strict_coverage_classes)
+    strict = f"  strict_coverage_classes: [{classes}]\n" if classes else (
+        "  # strict_coverage_classes: [cwe_1262, cwe_1280, cwe_1271, temporal]\n"
+    )  # fmt: skip
+    targets = "".join(f"    - {name}\n" for name in config.mutation.targets)
+    if targets:
+        targets = "  # Faults are planted in these files only.\n  targets:\n" + targets
+    unreached = "".join(f"    - {name}\n" for name in config.formal.known_unreached)
+    if unreached:
+        unreached = (
+            "  # Not reached within the depth. The reports show each one as never triggered.\n"
+            f"  known_unreached:\n{unreached}"
+        )
+    steps = "steps" if config.multiclock else "cycles"
+    extra = _render_suite(config.suite, aside)
+    if config.assurance.enabled:
+        extra += "# Audit the assertions that pass: dead clauses, assumptions, kills of each one.\n"
+        extra += "assurance:\n  enabled: true\n"
     large = ""
     if cells >= LARGE:
         large = (
@@ -728,18 +964,40 @@ clock: {config.clock}
 {files("rtl", config.rtl)}{files("headers", config.headers) if config.headers else ""}
 # The assertions to grade, written by a person or by a tool. They are not changed.
 {files("sva", config.sva)}
-lint:
+{extra}lint:
 {why}  waive: [{waived}]
 formal:
-  depth: {config.formal.depth}                # cycles that the bounded checks look at
+  depth: {config.formal.depth}                # {steps} that the bounded checks look at
   timeout: 300
+{unreached}\
 mutation:
   seed: 1
   # A first answer in minutes. For a result to rely on, see "lemma-gate sample-size".
-  max_mutants: {FIRST_RUN}
+  max_mutants: {config.mutation.max_mutants}
+{targets}\
   fault_classes: [operator, temporal, cwe_1262, cwe_1280, cwe_1271]
   # Grade every security and timing fault, however many there are:
-  # strict_coverage_classes: [cwe_1262, cwe_1280, cwe_1271, temporal]
-  tuning_threshold: 0.9
+{strict}  tuning_threshold: 0.9
   held_out_threshold: 0.9
 {large}"""
+
+
+def _render_suite(settings: Suite, aside: dict[str, Aside]) -> str:
+    """The section ``suite``, with the reason next to each statement that is taken out."""
+    if not settings.used:
+        return ""
+    lines = ["suite:"]
+    if settings.expand_macros:
+        lines.append("  expand_macros: true      # the assertions are written with macros")
+    if settings.inline:
+        lines.append("  inline: true             # grade the assertions in the RTL files too")
+    if settings.defines:
+        lines.append(f"  defines: [{', '.join(settings.defines)}]")
+    if settings.set_aside:
+        lines.append("  # Not read by the open-source engine. The reports name each of them.")
+        lines.append("  set_aside:")
+        for name in settings.set_aside:
+            reason = " ".join(aside[name].reason.split()) if name in aside else ""
+            lines += [f"    # {reason}"] if reason else []
+            lines.append(f"    - {name}")
+    return "\n".join(lines) + "\n"

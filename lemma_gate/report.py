@@ -11,7 +11,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from . import __version__, equivalence
+from . import __version__, assurance, equivalence, multiclock, panel
 from .config import Config
 from .formal import RESET_ENVIRONMENT
 from .salt import guard
@@ -29,6 +29,7 @@ TELEMETRY_NOTE = (
     "process, and a solver time includes the preparation by Yosys and SBY"
 )
 
+ONE_CLOCK = "Asynchronous resets are modelled as synchronous (the SBY default), with one clock."
 LIMITS = [
     "BMC and mutant grading are bounded by formal.depth. A mutant that fails only later "
     "counts as survived.",
@@ -37,7 +38,7 @@ LIMITS = [
     "that is undecided counts as a gap in both.",
     "A kill rate measures these operators on this RTL. It is not a proof that the "
     "assertions are complete.",
-    "Asynchronous resets are modelled as synchronous (the SBY default), with one clock.",
+    ONE_CLOCK,
     "The portability check reads the source against IEEE 1800. No commercial tool was run.",
     "A port-only check shows that the SVA uses no internal signal. It does not show that its "
     "author did not read the RTL.",
@@ -136,10 +137,17 @@ def build(
     exports: dict[str, str],
     scale: dict | None = None,
     telemetry: dict | None = None,
+    assured: dict | None = None,
+    read_suite: dict | None = None,
 ) -> dict:
     failed = [name for name, stage in stages.items() if stage["status"] != "PASS"]
+    if assured and assured["status"] == "FAIL":
+        failed.append("assurance")
     assumptions = []
-    if config.reset:
+    if config.multiclock and config.resets:
+        words = multiclock.assumption(config)
+        assumptions.append(f"{words} (generated: src/{RESET_ENVIRONMENT}.sv)")
+    elif config.reset:
         assumptions.append(
             f"{config.reset.signal} is active ({config.reset.active}) in the first cycle "
             f"(generated: src/{RESET_ENVIRONMENT}.sv)"
@@ -166,9 +174,23 @@ def build(
         },
         "stages": stages,
         "exports_sha256": exports,
-        "limits": LIMITS,
+        "limits": _with_clocks(LIMITS) if config.multiclock else LIMITS,
         "replay": _replay(config, stages),
     }
+    if config.multiclock:
+        attestation["settings"]["multiclock"] = {
+            "clocks": list(config.clocks),
+            "resets": [{"signal": r.signal, "active": r.active} for r in config.resets],
+        }
+    if read_suite:
+        attestation["suite"] = read_suite
+    if assured:
+        attestation[assurance.RECORD] = assured
+        attestation["settings"]["assurance"] = {
+            "max_clauses": config.assurance.max_clauses,
+            "timeout": config.assurance.timeout,
+            "fail_on": list(config.assurance.fail_on),
+        }
     if config.formal.history_registers:
         attestation["settings"]["history_registers"] = True
     if strict := config.mutation.strict_coverage_classes:
@@ -194,6 +216,11 @@ def build(
     if telemetry:
         attestation[TELEMETRY] = {**telemetry, "note": TELEMETRY_NOTE}
     return attestation
+
+
+def _with_clocks(limits: list[str]) -> list[str]:
+    """The limits of a run with several clocks: how time and resets are modelled is different."""
+    return [multiclock.LIMIT if line == ONE_CLOCK else line for line in limits]
 
 
 def _scaling_limits(config: Config) -> list[str]:
@@ -257,10 +284,12 @@ def write_witnesses(directory: Path, config: Config, attestation: dict, shown: d
     The file is not part of the attestation. A solver may find another input that shows the same
     difference, so two platforms can write different files for one result.
     """
+    clocks = {"clocks": list(config.clocks)} if config.multiclock else {}
     data = {
         "schema": WITNESS_SCHEMA,
         "top": config.top,
         "clock": config.clock,
+        **clocks,
         DIGEST: attestation[DIGEST],
         **shown,
     }
@@ -347,6 +376,8 @@ def render(attestation: dict) -> str:
             *(f"- Assumes: {a}." for a in mutation["equivalence"]["assumptions"]),
         ]
 
+    lines += _assurance(attestation)
+    lines += _suite(attestation)
     if agent := attestation.get("agent"):
         lines += ["", "## Author of the assertions, as named in the config", ""]
         lines += _table(("Setting", "Value"), sorted(agent.items()))
@@ -377,6 +408,63 @@ def render(attestation: dict) -> str:
     )
     lines += ["", "## Limits", "", *(f"- {limit}" for limit in attestation["limits"]), ""]
     return "\n".join(lines)
+
+
+def _assurance(attestation: dict) -> list[str]:
+    """What the audit of the passing assertions found."""
+    record = panel.record_of(attestation)
+    if record is None:
+        return []
+    lines = ["", "## Assurance of the assertions that pass", ""]
+    lines += _table(("Question", "Result", "Detail"),
+                    [(t.label, t.value, t.detail) for t in panel.tiles(record)])  # fmt: skip
+    if record["findings"]:
+        lines += ["", *_table(
+            ("Finding", "Name", "Location", "What was seen"),
+            [(panel.TITLES[f["kind"]], f"`{f['name']}`", panel.place(f), f["text"])
+             for f in record["findings"]],
+        )]  # fmt: skip
+    lines += ["", *_table(
+        ("Assertion", "Trigger", "Kills", "Clauses checked", "Dead"),
+        [(f"`{r['name']}`", r["trigger"], panel.kills_of(r), r["clauses_checked"],
+          r["clauses_dead"]) for r in record["assertions"]],
+    )]  # fmt: skip
+    if stronger := [d for d in record["clauses"]["dead"] if d["stronger"]]:
+        lines += ["", "Each of these stronger properties is proven for the design as it is:", ""]
+        lines += _table(
+            ("Assertion", "Stronger property", "Survivors that it would catch"),
+            [(f"`{d['assertion']}`", _code(d["stronger"]),
+              ", ".join(f"`{i}`" for i in d["would_catch"]) or "none") for d in stronger],
+        )  # fmt: skip
+    if record["assumptions"]:
+        lines += ["", *_table(
+            ("Assumption", "Location", "Assertions that fail without it"),
+            [(f"`{a['name']}`", panel.place(a), panel.resting_on(a))
+             for a in record["assumptions"]],
+        )]  # fmt: skip
+    return [*lines, "", *(f"- {limit}" for limit in record["limits"])]
+
+
+def _suite(attestation: dict) -> list[str]:
+    """How a suite was read that was written for another tool."""
+    read = attestation.get("suite")
+    if not read:
+        return []
+    lines = ["", "## The suite as it was read", ""]
+    lines.append(
+        f"{read['assertions_checked']} of {read['assertions_written']} assertions were checked, "
+        f"with {read['assumptions']} assumptions and {read['covers']} covers."
+    )
+    if read["free_signals"]:
+        names = ", ".join(f"`{n}`" for n in read["free_signals"])
+        lines.append(f"These signals of the suite have no driver and take any value: {names}.")
+    if read["set_aside"]:
+        lines += ["", "Taken out by name in lemma.yaml, and not counted as checked:", ""]
+        lines += _table(
+            ("Statement", "Location", "Reason"),
+            [(f"`{a['name']}`", panel.place(a), a["reason"]) for a in read["set_aside"]],
+        )
+    return lines
 
 
 def _scale_and_cost(attestation: dict) -> list[str]:
@@ -434,7 +522,8 @@ def strict_rows(mutation: dict) -> list[tuple]:
     """(class, generated, outside the cone, not gradable, graded, killed, equivalent, gaps) of
     each class with strict coverage, over both splits. Nothing if there is none."""
     rows = []
-    for name, made in mutation.get("strict_coverage", {}).get("by_fault_class", {}).items():
+    # Sorted, as in the file, so a report made from the file is the same as the first one.
+    for name, made in sorted(mutation.get("strict_coverage", {}).get("by_fault_class", {}).items()):
         scores = [mutation[s].get("by_fault_class", {}).get(name) for s in ("tuning", "held_out")]
         if "fault_classes" not in mutation:  # operator mutants only
             scores = [mutation[s] for s in ("tuning", "held_out")]

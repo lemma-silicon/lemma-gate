@@ -7,3 +7,6 @@ dist/
 !benchmarks/*/dist/
 lemma-out/
 benchmarks/*/opentitan/
+benchmarks/*/pulp/
+benchmarks/*/run/
+benchmarks/*/.lemma-mirror

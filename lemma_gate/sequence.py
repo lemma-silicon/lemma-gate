@@ -100,6 +100,54 @@ def parse(tokens: list[Token], label: str, fail: Fail, boolean: Boolean) -> list
     return elements
 
 
+def unrolled(tokens: list[Token], label: str, fail: Fail) -> list[Token]:
+    """``b [*3]`` as ``(b ##1 b ##1 b)``. ``b`` is an expression between two delays.
+
+    IEEE 1800 defines the repetition of a boolean in this way. A range such as ``[*1:3]`` is left
+    in place, and the lowering refuses it.
+    """
+    while (at := next((k for k, t in enumerate(tokens) if t.text == "[*"), None)) is not None:
+        words = [t.text for t in tokens[at + 1 : at + 3]]
+        if len(words) < 2 or not words[0].isdigit() or words[1] != "]":
+            break
+        count, depth, start = int(words[0]), 0, at
+        while start > 0:
+            before = tokens[start - 1].text
+            if depth == 0 and (before in OPENERS or before in ("|->", "|=>")):
+                break
+            if depth == 0 and (delay := _delay_that_ends(tokens, start - 1)) is not None:
+                start = delay
+                break
+            depth += (before in CLOSERS) - (before in OPENERS)
+            start -= 1
+        item = tokens[start:at]
+        if not item or not 1 <= count <= MAX_DELAY or any(t.text == "##" for t in item):
+            raise fail(
+                tokens[at],
+                f"'{label}' has a repetition that the open-source engine cannot check; "
+                f"repeat an expression, 1 to {MAX_DELAY} times",
+            )
+        line = tokens[at]
+
+        def op(text: str, kind: str = "op", line: Token = line) -> Token:
+            return Token(kind, text, line.start, line.line)
+
+        whole = [op("("), *item, op(")")]
+        more = [op("##"), op("1", "number"), *whole] * (count - 1)
+        tokens = [*tokens[:start], op("("), *whole, *more, op(")"), *tokens[at + 3 :]]
+    return tokens
+
+
+def _delay_that_ends(tokens: list[Token], last: int) -> int | None:
+    """The place after a delay whose last token is ``last``, or None."""
+    if last >= 1 and tokens[last - 1].text == "##" and tokens[last].text.isdigit():
+        return last + 1
+    words = [t.text for t in tokens[max(0, last - 5) : last + 1]]
+    if len(words) == 6 and words[:2] == ["##", "["] and words[-1] == "]":  # ##[m:n]
+        return last + 1
+    return None
+
+
 def later(element: Element, low: int, high: int) -> Element:
     """The same element after ``low`` to ``high`` more cycles."""
     return Element(element.low + low, element.high + high, element.text)
@@ -139,15 +187,20 @@ def _text(tokens: list[Token]) -> str:
 
 
 class _Registers:
-    """One vector. Every bit takes its next value in each cycle, or 0 while disabled."""
+    """One vector. Every bit takes its next value in each cycle, or 0 while disabled.
 
-    def __init__(self, name: str):
+    ``ended`` is a signal that says at a clock edge that the bits of the last cycle do not count.
+    """
+
+    def __init__(self, name: str, ended: str = ""):
         self.name = name
+        self._ended = ended
         self._following: list[str] = []
 
     def add(self, following: str) -> str:
         self._following.append(following)
-        return f"{self.name}[{len(self._following) - 1}]"
+        bit = f"{self.name}[{len(self._following) - 1}]"
+        return f"({bit} && !{self._ended})" if self._ended else bit
 
     def render(self, clock: str, disable: str) -> str:
         if not self._following:
@@ -159,11 +212,12 @@ class _Registers:
 
 
 def monitor(
-    name: str, clock: str, disable: str, left: list[Element], right: list[Element]
-) -> Monitor:
+    name: str, clock: str, disable: str, left: list[Element], right: list[Element],
+    ended: str = "",
+) -> Monitor:  # fmt: skip
     """The registers and the verdict of ``left |-> right``. If ``left`` is empty, an attempt
-    starts in every cycle."""
-    registers = _Registers(name)
+    starts in every cycle. ``ended`` is the signal of ``disabled_since``."""
+    registers = _Registers(name, ended)
     open_ = "1'b1"
     for element in left:
         for _ in range(element.low):
@@ -186,6 +240,17 @@ def monitor(
             unmet = [f"!({last.text})"] if age >= first else []
             open_ = registers.add(" && ".join([open_, *true, *unmet]))
     return Monitor(registers.render(clock, disable), " || ".join(violated), " || ".join(completed))
+
+
+def disabled_since(name: str, clock: str, disable: str) -> str:
+    """The register ``name``: at a clock edge it says whether ``disable`` was true after the last.
+
+    ``disable iff`` ends an attempt at any time, and not only at a clock edge. With one clock
+    nothing changes between two edges. With several, an asynchronous reset can come and go there.
+    """
+    return (f"wire {name}_now = ({disable}) ? 1'b1 : 1'b0; logic {name} = 1'b0; "
+            f"always @({clock} or posedge {name}_now) "
+            f"if ({name}_now) {name} <= 1'b1; else {name} <= 1'b0; ")  # fmt: skip
 
 
 # -------------------------------------------------------------------------- $past

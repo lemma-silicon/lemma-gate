@@ -22,11 +22,12 @@ from __future__ import annotations
 
 import html
 import json
+import re
 import tarfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import __version__, equivalence
+from . import __version__, equivalence, panel
 from .classes import ACCESS_GUARD, CLASSES, LOCK_BYPASS, OPERATOR, RESET_LEAK, TEMPORAL
 from .report import (
     DIGEST,
@@ -60,6 +61,16 @@ REJECTED = {
 }  # fmt: skip
 
 
+PANEL_STYLE = """\
+.finding { padding: 14px 18px; margin: 0 0 12px; background: var(--surface); border-radius: 10px; }
+.finding summary { cursor: pointer; }
+#assurance details:not(.finding) { margin: 14px 0; }
+#assurance .tiles .flag dd { color: var(--amber); }
+#assurance td:first-child { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+#assurance .finding td:nth-child(2) { overflow-wrap: anywhere; }
+"""
+
+
 class ReportError(RuntimeError):
     """The files do not give one consistent report."""
 
@@ -83,6 +94,11 @@ class Trace:
     def length(self) -> int:
         return len(next(iter((self.golden or self.inputs).values())))
 
+    @property
+    def at(self) -> int:
+        """The column of the difference. A trace of several clocks goes on for one step."""
+        return self.differs - self.first
+
     def differing(self) -> list[int]:
         """The columns in which an output differs."""
         return [
@@ -99,6 +115,7 @@ class Material:
     x64: dict | None = None
     bugs: dict | None = None
     clock: str = "clk"
+    clocks: tuple[str, ...] = ()  # all of them, if there is more than one
     widths: dict[str, int] = field(default_factory=dict)
     traces: list[Trace] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
@@ -126,6 +143,7 @@ def collect(path: Path) -> Material:
     shown = _load(folder / WITNESSES)
     if shown:
         found.clock, found.widths = shown["clock"], shown.get("widths", {})
+        found.clocks = tuple(shown.get("clocks", ()))
     found.bugs = _load(folder / BUGS)
     if found.bugs:
         if found.evidence and found.bugs["suite_sha256"] != found.evidence["suite_sha256"]:
@@ -203,6 +221,14 @@ def _bug_note(bug: dict) -> str:
     return f"{bug['assertion']} fails in cycle {bug['cycle']}{also}."
 
 
+def _splits(mutation: dict) -> dict[str, str]:
+    """The name of each split. One that anybody can work out is not called sealed."""
+    names = dict(SPLITS)
+    if mutation.get("salted") is False:
+        names["held_out"] = "Held-out"
+    return names
+
+
 def _rows(attestation: dict) -> dict[str, tuple[str, dict]]:
     mutation = attestation["stages"]["mutation"]
     return {row["id"]: (split, row) for split, _ in SPLITS
@@ -211,11 +237,12 @@ def _rows(attestation: dict) -> dict[str, tuple[str, dict]]:
 
 def _survivors(shown: dict | None, attestation: dict) -> list[Trace]:
     rows, found = _rows(attestation), []
+    splits = _splits(attestation["stages"]["mutation"])
     for witness in (shown or {"witnesses": []})["witnesses"]:
         split, row = rows.get(witness["id"], ("", {}))
         if row.get("class") != equivalence.REAL:
             raise ReportError(f"{WITNESSES} shows {witness['id']}, which is not a survivor here")
-        name = dict(SPLITS)[split]
+        name = splits[split]
         note = "No assertion of the final suite notices this mutant."
         if unfinished(row):
             note = ("No assertion of the final suite was seen to fail on this mutant. The solver "
@@ -277,13 +304,17 @@ CYCLE, ROW, TALL, HEAD = 76, 28, 16, 26  # pixels: one cycle, one signal, its sw
 DIGIT = 6.7  # width of a digit of the font of the values
 
 
-def waveform(trace: Trace, clock: str, widths: dict[str, int]) -> tuple[str, list[tuple]]:
+def waveform(
+    trace: Trace, clock: str, widths: dict[str, int], clocks: tuple[str, ...] = ()
+) -> tuple[str, list[tuple]]:
     """The SVG of a trace, and its rows as (name, kind, values).
 
     Lengths along the time axis are in units of one cycle at zoom 1. The script stretches the
     group "stretch" and moves the texts, so a line keeps its width at every zoom.
+
+    With several ``clocks`` a column is a step of the model, and each clock is drawn as it was.
     """
-    rows = _wave_rows(trace, clock)
+    rows = _wave_rows(trace, clock, clocks)
     wide, high = trace.length * CYCLE, HEAD + len(rows) * ROW
     bad = trace.differing()
     shapes = [
@@ -315,6 +346,7 @@ def waveform(trace: Trace, clock: str, widths: dict[str, int]) -> tuple[str, lis
     svg = (
         f'<svg class="plot" role="img" width="{wide}" height="{high}" viewBox="0 0 {wide} {high}" '
         f'data-cycles="{trace.length}" data-first="{trace.first}" '
+        f"{'data-unit="Step" ' * bool(clocks)}"
         f'aria-label="{escape(f"Timing diagram of {trace.title}")}">'
         f'<g class="stretch">{"".join(shapes)}<rect class="w-cursor" x="0" y="0" '
         f'width="{CYCLE}" height="{high}"/></g>{"".join(texts)}</svg>'
@@ -322,10 +354,15 @@ def waveform(trace: Trace, clock: str, widths: dict[str, int]) -> tuple[str, lis
     return svg, rows
 
 
-def _wave_rows(trace: Trace, clock: str) -> list[tuple[str, str, list[str]]]:
+def _wave_rows(
+    trace: Trace, clock: str, clocks: tuple[str, ...] = ()
+) -> list[tuple[str, str, list[str]]]:
     """What is drawn: the clock, what moves, and each output that differs, in both versions."""
-    rows = [(clock, "clock", [])]
-    rows += [(n, "input", v) for n, v in trace.inputs.items() if len(set(v)) > 1]
+    rows = [(n, "input", trace.inputs[n]) for n in clocks if n in trace.inputs]
+    rows = rows or [(clock, "clock", [])]
+    rows += [
+        (n, "input", v) for n, v in trace.inputs.items() if len(set(v)) > 1 and n not in clocks
+    ]
     for name, values in trace.mutant.items():
         rows += [(name, "golden", trace.golden[name]), (name, "other", values)]
     return rows + [(n, "output", v) for n, v in trace.golden.items()
@@ -403,11 +440,18 @@ def _names(rows: list[tuple], other: str) -> str:
 
 
 def _viewer(found: Material) -> str:
+    unit = "step" if found.clocks else "cycle"
     head = (
         '<section id="waveforms"><h2>Waveforms at the ports</h2>'
-        "<p>Both circuits get the same inputs. The marked cycle is the first one in which an "
+        f"<p>Both circuits get the same inputs. The marked {unit} is the first one in which an "
         "output differs. Every signal is a port. Nothing here was read from inside the design.</p>"
     )
+    if found.clocks:
+        head += (
+            "<p>A column is one step of the model, and not one clock cycle. In each step every "
+            "clock can rise, fall or stay. An output that differs counts at the next rising edge "
+            "of a clock, where a receiver would sample it.</p>"
+        )
     if not found.traces:
         return head + '<p class="empty">There is no trace beside this attestation.</p></section>'
     groups: dict[str, list[tuple[int, Trace]]] = {}
@@ -436,14 +480,16 @@ def _viewer(found: Material) -> str:
         + bar
         + "".join(_figure(n, t, found) for n, t in enumerate(found.traces))
         + (
-            '<p class="hint needs-js">Point at a cycle to read all values. Click to hold it. With '
-            "the diagram in focus, the arrow keys move and + or \N{MINUS SIGN} zoom.</p></section>"
+            f'<p class="hint needs-js">Point at a {unit} to read all values. Click to hold it. '
+            "With the diagram in focus, the arrow keys move and + or \N{MINUS SIGN} zoom.</p>"
+            "</section>"
         )
     )
 
 
 def _figure(number: int, trace: Trace, found: Material) -> str:
-    svg, rows = waveform(trace, found.clock, found.widths)
+    svg, rows = waveform(trace, found.clock, found.widths, found.clocks)
+    unit = "step" if found.clocks else "cycle"
     drawn = {name for name, _, _ in rows}
     still = [(n, v[0]) for table in (trace.inputs, trace.golden) for n, v in table.items()
              if n not in drawn]  # fmt: skip
@@ -462,7 +508,7 @@ def _figure(number: int, trace: Trace, found: Material) -> str:
         f'<figure class="trace" id="trace-{number}">'
         f'<figcaption><span class="group">{escape(trace.group)}</span>'
         f"<strong>{escape(trace.title)}</strong> <code>{escape(trace.id)}</code>"
-        f'<span class="note">{escape(trace.note)} First difference: cycle {trace.differs}, at '
+        f'<span class="note">{escape(trace.note)} First difference: {unit} {trace.differs}, at '
         f"{escape(outputs)}.</span></figcaption>"
         f'<div class="wave">{_names(rows, trace.other)}'
         f'<div class="scroll" tabindex="0" role="group" aria-label="Timing diagram, use the arrow '
@@ -619,7 +665,9 @@ def _matrix(attestation: dict) -> str:
         body.append(f"<tr>{cells}</tr>")
     total = '<th scope="row"><strong>All</strong></th>'
     total += "".join(_score_cells(mutation[split]) for split, _ in SPLITS)
-    spans = "".join(f'<th colspan="5" scope="colgroup">{title}</th>' for _, title in SPLITS)
+    spans = "".join(
+        f'<th colspan="5" scope="colgroup">{title}</th>' for title in _splits(mutation).values()
+    )
     columns = "".join(f"<th scope='col'>{c}</th>" for c in
                       ("Killed", "Proven equivalent", "Real survivors", "Undecided", "Effective")
                       * len(SPLITS))  # fmt: skip
@@ -648,8 +696,9 @@ def _score_cells(score: dict) -> str:
 
 def _open(attestation: dict) -> str:
     """The mutants that count as gaps, by name."""
+    splits = _splits(attestation["stages"]["mutation"])
     rows = [
-        (dict(SPLITS)[split], row["id"], CLASS_NAMES[row.get("fault_class", OPERATOR)][0],
+        (splits[split], row["id"], CLASS_NAMES[row.get("fault_class", OPERATOR)][0],
          _change(row),
          "real difference, assertions not all checked" if unfinished(row)
          else "real survivor" if row["class"] == equivalence.REAL else "undecided")
@@ -700,17 +749,22 @@ def _banner(found: Material) -> str:
     tiles = []
     if "held_out" in mutation:
         held, tuned = mutation["held_out"], mutation["tuning"]
+        title = _splits(mutation)["held_out"]
         tiles += [
-            ("Sealed held-out, effective", percent(_effective(held)),
+            (f"{title}, effective", percent(_effective(held)),
              f"{held['killed']} of {held['total'] - held['proven_equivalent']}"),
-            ("Sealed held-out, raw", percent(_raw(held)),
+            (f"{title}, raw", percent(_raw(held)),
              f"{held['killed']} of {held['total']}"),
             ("Tuning, effective", percent(_effective(tuned)),
              f"raw {percent(_raw(tuned))}"),
         ]  # fmt: skip
-    proven = a["stages"].get("soundness", {}).get("assertions", {})
-    tiles.append(("Assertions proven", str(len(proven)), "for unbounded time") if passed
-                 else ("Assertions", str(len(proven)), "in the suite"))  # fmt: skip
+    proven = len(a["stages"].get("soundness", {}).get("assertions", {}))
+    if read := a.get("suite"):
+        checked, written = read["assertions_checked"], read["assertions_written"]
+        tiles.append(("Assertions checked", str(checked), f"of {written} in the suite"))
+    else:
+        tiles.append(("Assertions proven", str(proven), "for unbounded time") if passed
+                     else ("Assertions", str(proven), "in the suite"))  # fmt: skip
     if found.bugs:
         bugs = found.bugs["bugs"]
         tiles.append(("Planted bugs found", f"{sum(b['detected'] for b in bugs)} of {len(bugs)}",
@@ -842,7 +896,7 @@ def _intervals(mutation: dict) -> str:
     rows = [
         (f"{title}, {name}", name, _effective(part) if name == "effective" else _raw(part),
          score["confidence_intervals"][name], score["threshold"])
-        for split, title in reversed(SPLITS)
+        for split, title in reversed(_splits(mutation).items())
         for score in [mutation.get(split, {})] if score.get("confidence_intervals")
         for part in [sampled(score)]
         for name in ("effective", "raw")
@@ -887,6 +941,88 @@ def _intervals(mutation: dict) -> str:
     )
 
 
+# ------------------------------------------------------------ The assertions that pass
+
+
+def _assurance(attestation: dict) -> str:
+    """The audit of the passing assertions, and how the suite was read."""
+    record = panel.record_of(attestation)
+    parts = [_assurance_record(record)] if record else []
+    if read := attestation.get("suite"):
+        parts.append(_suite(read))
+    return "\n".join(parts)
+
+
+def _assurance_record(record: dict) -> str:
+    tiles = "".join(
+        f'<div class="{"flag" if t.bad else ""}"><dt>{escape(t.label)}</dt>'
+        f"<dd>{escape(t.value)}<small>{escape(t.detail)}</small></dd></div>"
+        for t in panel.tiles(record)
+    )
+    parts = [
+        '<section id="assurance"><h2>The assertions that pass</h2>'
+        "<p>A kill rate says what the suite misses. This says which of its assertions are worth "
+        "their place. Each answer comes from a solver, not from a reading of the text.</p>"
+        f'<dl class="tiles">{tiles}</dl>'
+    ]
+    for kind, title, meaning, rows in panel.grouped(record):
+        count = panel.counted(rows, "finding")
+        table = _table(
+            ("Name", "Location", "What was seen"), [(f["name"], panel.place(f), f["text"])
+                                                    for f in rows], code=True
+        )  # fmt: skip
+        parts.append(
+            f'<details class="finding" id="found-{kind}"{" open" * (len(rows) <= 12)}>'
+            f"<summary><strong>{escape(title)}</strong> {count}</summary>"
+            f"<p>{escape(meaning)}</p>{table}</details>"
+        )
+    if stronger := [d for d in record["clauses"]["dead"] if d["stronger"]]:
+        rows = [(d["assertion"], d["stronger"], ", ".join(d["would_catch"]) or "none")
+                for d in stronger]  # fmt: skip
+        count = panel.counted(stronger, "stronger property", "stronger properties")
+        parts.append(
+            f"<details><summary>{count}, each proven for the design as it is</summary>"
+            f"{_table(('Assertion', 'Stronger property', 'Survivors that it would catch'), rows)}"
+            "</details>"
+        )
+    rows = [(r["name"], r["trigger"], panel.kills_of(r), r["clauses_checked"], r["clauses_dead"],
+             "library cell" if r.get("library") else "") for r in record["assertions"]]  # fmt: skip
+    parts.append(
+        f"<details><summary>All {len(rows)} assertions, with their kills</summary>"
+        f"{_table(('Assertion', 'Trigger', 'Kills', 'Clauses checked', 'Dead', 'Note'), rows)}"
+        "</details>"
+    )
+    if record["assumptions"]:
+        rows = [(a["name"], panel.place(a), panel.resting_on(a)) for a in record["assumptions"]]
+        table = _table(("Assumption", "Location", "Assertions that fail without it"), rows)
+        count = panel.counted(rows, "assumption")
+        parts.append(
+            f"<details><summary>{count}, and what rests on each</summary>{table}</details>"
+        )
+    limits = "".join(f"<li>{escape(line)}</li>" for line in record["limits"])
+    return "".join([*parts, f'<ul class="hint">{limits}</ul></section>'])
+
+
+def _suite(read: dict) -> str:
+    checked, written = read["assertions_checked"], read["assertions_written"]
+    text = (f"{checked} of {written} assertions were checked, with {read['assumptions']} "
+            f"assumptions and {read['covers']} covers.")  # fmt: skip
+    if inline := read.get("inline"):
+        inner = sum(inline["assertions"].values())
+        text += f" {inner} of them stand in the RTL files."
+        if left := inline["not_in_this_configuration"]:
+            text += (f" {len(left)} more are in generate blocks that these parameters leave out, "
+                     "so they are not in the design and not counted.")  # fmt: skip
+    aside = ""
+    if read["set_aside"]:
+        rows = [(a["name"], panel.place(a), a["reason"]) for a in read["set_aside"]]
+        aside = "<p>These were taken out by name, and are not counted as checked:</p>" + _table(
+            ("Statement", "Location", "Reason"), rows
+        )
+    head = '<section id="suite"><h2>The suite as it was read</h2>'
+    return f"{head}<p>{escape(text)}</p>{aside}</section>"
+
+
 def _limits(found: Material) -> str:
     stages = [(name.replace("_", " "), stage["status"], "; ".join(stage.get("reasons", [])))
               for name, stage in found.attestation["stages"].items()]  # fmt: skip
@@ -922,7 +1058,7 @@ def render(found: Material) -> str:
 <meta name="generator" content="lemma-gate {__version__}">
 <title>{escape(title)}, lemma-gate report</title>
 <style>
-{style}</style>
+{style}{PANEL_STYLE if panel.record_of(found.attestation) else ""}</style>
 </head>
 <body>
 <header><span class="brand">Lemma Silicon <small>lemma-gate report</small></span>
@@ -932,6 +1068,7 @@ def render(found: Material) -> str:
 {_scale(found.attestation)}
 {_hunt(found)}
 {_viewer(found)}
+{_assurance(found.attestation)}
 {_convergence(found)}
 {_matrix(found.attestation)}
 {_limits(found)}
@@ -951,9 +1088,12 @@ def write(attestation: Path, out: Path) -> None:
     out.write_text(text, encoding="utf-8")
 
 
-def _table(header: tuple, rows: list[tuple]) -> str:
+def _table(header: tuple, rows: list[tuple], code: bool = False) -> str:
+    """With ``code``, what stands between backticks is shown as code."""
     head = "".join(f'<th scope="col">{escape(h)}</th>' for h in header)
     body = "".join("<tr>" + "".join(f"<td>{escape(c)}</td>" for c in row) + "</tr>" for row in rows)
+    if code:
+        body = re.sub(r"`([^`<]+)`", r"<code>\1</code>", body)
     return (f'<div class="table"><table><thead><tr>{head}</tr></thead>'
             f"<tbody>{body}</tbody></table></div>")  # fmt: skip
 

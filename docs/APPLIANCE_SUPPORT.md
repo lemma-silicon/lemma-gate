@@ -20,14 +20,14 @@ server or a connection to anything.
 On a machine with a network, in a checkout of the release:
 
 ```sh
-templates/ci/run_airgapped.sh pack lemma-gate-0.7.0.tar.gz
+templates/ci/run_airgapped.sh pack lemma-gate-0.8.0.tar.gz
 ```
 
 Carry the archive, its `.sha256` and the folder `appliance/` over. Then, on the machine without a
 network:
 
 ```sh
-appliance/verify_appliance.sh lemma-gate-0.7.0.tar.gz
+appliance/verify_appliance.sh lemma-gate-0.8.0.tar.gz
 ```
 
 It loads the image and starts it with `--network none`, a read-only file system, no capabilities
