@@ -16,6 +16,9 @@ Bounded sequences (``##k``, ``##[m:n]``) on either side become shift registers, 
 sequence.py, and ``$past(e, k)`` with k > 1 does too. The cover of such an assertion asks for
 one attempt that completes.
 
+Named properties and sequences, ``default clocking`` and ``default disable iff`` are written into
+each assertion first, see inline.py.
+
 Anything else that is temporal is an error. A property is never dropped and
 never weakened silently. Line numbers are kept, so tool messages point at the
 file that the user wrote. The hand-over files hold the SVA as written, see export.py.
@@ -26,6 +29,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from . import sequence
+from .inline import inline
 from .lexer import CLOSERS, OPENERS, Token, match_forward, tokenize
 
 TRIGGER_PREFIX = "lemma_trigger_"
@@ -71,15 +75,15 @@ class Lowered:
 
 
 def lower(source: str, path: str = "<sva>") -> Lowered:
+    def fail(token: Token, what: str) -> UnsupportedSVA:
+        return UnsupportedSVA(f"{path}:{token.line}: {what}")
+
+    source = inline(source, fail)
     tokens = tokenize(source)
     out: list[str] = []
     copied = 0
     assertions: list[str] = []
     triggers: list[str] = []
-
-    def fail(token: Token, what: str) -> UnsupportedSVA:
-        return UnsupportedSVA(f"{path}:{token.line}: {what}")
-
     i = 0
     while i < len(tokens):
         token = tokens[i]

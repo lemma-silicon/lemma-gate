@@ -23,7 +23,7 @@ from . import (
     tools,
     witness,
 )  # fmt: skip
-from .config import Config
+from .config import Config, Mutation
 from .meter import METER
 
 NOT_RUN = {"status": "NOT_RUN"}
@@ -42,6 +42,7 @@ class Bank:
     salted: bool  # the salt itself is not kept
     sampling: dict = field(default_factory=dict)  # with stratified sampling only
     coi: dict = field(default_factory=dict)  # with coi_targets only
+    strict: dict = field(default_factory=dict)  # with strict_coverage_classes only
 
     def sizes(self) -> dict[str, dict[str, int]]:
         """{split: {fault class: number of mutants}}."""
@@ -80,21 +81,43 @@ def build_bank(workspace: formal.Workspace, jobs: int) -> Bank:
         sources = {config.name(p): p.read_text(encoding="utf-8") for p in config.mutated}
         population = scaling.prune(everything, found, sources)
         coi = found.record(len(everything), len(population))
+    # Every mutant of a class with strict coverage is taken. The limits are for the others.
+    classes = settings.strict_coverage_classes
+    every, rest = _by_coverage(population, classes)
     if settings.stratified:
         # The order is public. What is secret is which of these mutants are held out.
-        ordered = scaling.stratified_order(population, settings.seed, "")
+        ordered = scaling.stratified_order(rest, settings.seed, "")
         size = scaling.sample_size(settings.max_mutants_per_split, settings.held_out_fraction)
-        parts = formal.draw(workspace, ordered, size, jobs)
+        parts = formal.draw(workspace, ordered, size, jobs, every)
     else:
-        drawn = mutate.select(population, settings.seed, settings.max_mutants)
-        parts = formal.triage(workspace, drawn, jobs)
-    valid = parts[0]
+        drawn = mutate.select(rest, settings.seed, settings.max_mutants)
+        parts = formal.triage(workspace, [*every, *drawn], jobs)
     secret = salt.read()
-    tuning, held_out = mutate.partition(valid, settings.seed, settings.held_out_fraction, secret)
-    sampling = scaling.describe_sample(population, parts) if settings.stratified else {}
+    # Both groups are split on their own, so that each limit holds for each split.
+    halves = [
+        mutate.partition(group, settings.seed, settings.held_out_fraction, secret)
+        for group in _by_coverage(parts[0], classes)
+    ]
+    tuning, held_out = (mutate.by_position([*a, *b]) for a, b in zip(*halves, strict=True))
+    sampling, strict = {}, {}
+    if settings.stratified:
+        drawn = tuple(_by_coverage(part, classes)[1] for part in parts)
+        sampling = scaling.describe_sample(rest, drawn)
+    if classes:
+        strict = scaling.describe_strict(everything, population, parts, classes)
     return Bank(
-        tuning, held_out, *parts[1:], len(everything), bool(secret), sampling, coi
+        tuning, held_out, *parts[1:], len(everything), bool(secret), sampling, coi, strict
     )  # fmt: skip
+
+
+def _by_coverage(
+    mutants: list[mutate.Mutant], strict: tuple[str, ...]
+) -> tuple[list[mutate.Mutant], list[mutate.Mutant]]:
+    """(mutants of the classes that are covered in full, all others), each in the same order."""
+    return (
+        [m for m in mutants if m.fault_class in strict],
+        [m for m in mutants if m.fault_class not in strict],
+    )
 
 
 def run_check(
@@ -189,6 +212,10 @@ def _grade(
         result["coi"] = bank.coi
     if bank.sampling:
         result["sampling"] = bank.sampling
+    if bank.strict:
+        result["strict_coverage"] = bank.strict
+    if settings.strict_ci_gate:
+        result["strict_ci_gate"] = True
     reasons, witnesses = [], []
     layout = witness.Layout(workspace.config, workspace.path)
     for name, mutants, threshold in (
@@ -198,16 +225,12 @@ def _grade(
         graded = grade_split(prover, workspace, mutants, jobs)
         graded["threshold"] = threshold
         if settings.stratified:
-            graded["sampled_size"] = graded["total"]
-            graded["confidence_intervals"] = scaling.intervals(graded)
-        basis = settings.threshold_basis
-        if not mutants:
-            reasons.append(f"the {name} split is empty")
-        elif not denominator(graded, basis):
-            reasons.append(f"every mutant of the {name} split is equivalent, so nothing was graded")
-        elif not meets(graded["killed"], denominator(graded, basis), threshold):
-            found = graded[f"{basis}_kill_rate"]
-            reasons.append(f"{name} {basis} kill rate {found:.2%} is below {threshold:.2%}")
+            apart = scaling.split_by_coverage(graded, settings.strict_coverage_classes)
+            graded["sampled_size"] = apart["sampled"]["total"]
+            graded["confidence_intervals"] = scaling.intervals(apart["sampled"])
+            if bank.strict:
+                graded |= apart
+        reasons += shortfalls(name, graded, settings, threshold, is_census(bank.sampling))
         result[name] = graded
         by_id = {m.id: m for m in mutants}
         for row in graded["mutants"]:
@@ -224,6 +247,56 @@ def _grade(
     return {"status": "FAIL" if reasons else "PASS", "reasons": reasons, **result}, {
         "widths": layout.widths, "witnesses": witnesses,
     }  # fmt: skip
+
+
+def is_census(sampling: dict) -> bool:
+    """True if the sample took in every mutant that there is. Then its rate has no error."""
+    return sampling.get("examined") == sampling.get("population_size")
+
+
+def shortfalls(
+    name: str, graded: dict, settings: Mutation, threshold: float, census: bool
+) -> list[str]:
+    """Why a split does not pass, or an empty list.
+
+    The measured rate of all graded mutants must meet the threshold. With ``strict_ci_gate``, two
+    parts must meet it too, each by the number that says something about it: the sample by the
+    lower bound of its interval, and the classes that are covered in full by their rate.
+    """
+    basis = settings.threshold_basis
+    if not graded["total"]:
+        return [f"the {name} split is empty"]
+    if not denominator(graded, basis):
+        return [f"every mutant of the {name} split is equivalent, so nothing was graded"]
+    reasons = []
+    if not meets(graded["killed"], denominator(graded, basis), threshold):
+        found = graded[f"{basis}_kill_rate"]
+        reasons.append(f"{name} {basis} kill rate {found:.2%} is below {threshold:.2%}")
+    if not settings.strict_ci_gate:
+        return reasons
+    apart = scaling.split_by_coverage(graded, settings.strict_coverage_classes)
+    full, sample = apart["exhaustive"], apart["sampled"]
+    if denominator(full, basis) and not meets(full["killed"], denominator(full, basis), threshold):
+        reasons.append(
+            f"{name} {basis} kill rate {full[f'{basis}_kill_rate']:.2%} of the classes with strict "
+            f"coverage is below {threshold:.2%}"
+        )
+    if census or not sample["total"]:
+        return reasons
+    left = denominator(sample, basis)
+    low, _ = scaling.wilson(sample["killed"], left)
+    if low < threshold:
+        rate = sample["killed"] / left if left else 0.0
+        enough = scaling.mutants_to_clear(threshold, rate)
+        advice = (
+            f"with this rate it takes {enough} mutants that can be killed in this split, and it "
+            f"has {left}" if enough else "a larger sample with this rate would not change that"
+        )  # fmt: skip
+        reasons.append(
+            f"{name} {basis} kill rate {rate:.2%} of the sample: the lower bound of its 95 % "
+            f"interval, {low:.2%}, is below {threshold:.2%}; {advice}"
+        )
+    return reasons
 
 
 def grade_split(

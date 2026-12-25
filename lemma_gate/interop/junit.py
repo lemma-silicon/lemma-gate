@@ -150,8 +150,8 @@ def _numbers(score: dict, basis: str) -> str:
     if "threshold" in score:
         text += f", threshold {score['threshold']:.2%} on {basis}"
     if ci := score.get("confidence_intervals"):
-        text += "".join(
-            f", 95 % interval {name} [{v['wilson_ci_95_low']:.2%}, {v['wilson_ci_95_high']:.2%}]"
-            for name, v in sorted(ci.items())
-        )
+        of = " of the sampled classes" if "sampled" in score else ""
+        for name, v in sorted(ci.items()):
+            low, high = v["wilson_ci_95_low"], v["wilson_ci_95_high"]
+            text += f", 95 % interval {name}{of} [{low:.2%}, {high:.2%}]"
     return text

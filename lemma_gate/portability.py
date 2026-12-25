@@ -41,6 +41,9 @@ def check(sources: dict[str, str]) -> list[Finding]:
         default_clock = any(
             words[i] == "default" and words[i + 1] == "clocking" for i in range(len(tokens))
         )
+        # A property that has its clock in its declaration needs none where it is used.
+        clocked = {words[i + 1] for i, w in enumerate(words[:-3]) if w == "property"
+                   and "@" in words[i + 2 : i + 2 + _up_to_the_clock(words[i + 2 :])]}  # fmt: skip
         depth = 0  # of begin/end, module bodies are 0
 
         def add(line: int, severity: str, rule: str, message: str, file: str = file) -> None:
@@ -88,7 +91,8 @@ def check(sources: dict[str, str]) -> list[Finding]:
                 )
             elif text in _DIRECTIVES and following == "property":
                 first_assertion = first_assertion or (file, token.line)
-                if words[i + 2] == "(" and words[i + 3] != "@" and not default_clock:
+                needs = words[i + 3] != "@" and words[i + 3] not in clocked
+                if words[i + 2] == "(" and needs and not default_clock:
                     add(
                         token.line,
                         "error",
@@ -117,6 +121,11 @@ def check(sources: dict[str, str]) -> list[Finding]:
                     "no 'bind' found; the checker cannot be attached without changing the RTL")
         )  # fmt: skip
     return sorted(findings, key=lambda f: (f.file, f.line, f.rule))
+
+
+def _up_to_the_clock(words: list[str]) -> int:
+    """How far to look for the "@" of a declaration: to the first word after its arguments."""
+    return next((k + 2 for k, word in enumerate(words) if word == ";"), 0)
 
 
 def _is_initialised(words: list[str], index: int) -> bool:

@@ -175,6 +175,45 @@ def test_lowered_properties_fail_in_the_same_cycles(tmp_path, edge, sets):
     assert not {n: count for n, count in different.items() if count}
 
 
+NAMED = """
+  default clocking cb @(posedge clk); endclocking
+  default disable iff (r);
+  sequence two(x, y); x ##1 y; endsequence
+  property p_next(x, y); x |-> ##1 y; endproperty
+  property p_own(logic x); @(posedge clk) disable iff (r || c) a[0] |=> x; endproperty
+  property p_range;
+    a[1] && b |-> ##[1:3] c;
+  endproperty : p_range
+  n1: assert property (p_next(a[0] && b, c));
+  n2: assert property (p_own(b || a[1]));
+  n3: assert property (p_range);
+  n4: assert property (two(a[0], b) |-> c);
+  n5: assert property (b |-> !c);
+  n6: assert property (@(posedge clk) disable iff (c) a[0] |-> b);
+  property p_seen(x); x && !c; endproperty
+  n7: cover property (p_seen(a[2]));
+"""
+
+
+@pytest.mark.eda
+@pytest.mark.skipif(shutil.which("c++") is None, reason="needs a C++ compiler")
+def test_named_properties_and_defaults_mean_what_verilator_reads(tmp_path):
+    sides = {"native": NAMED, "lowered": lower(NAMED).text}
+    assert "endproperty" not in sides["lowered"] and "default" not in sides["lowered"]
+    bench = BENCH.replace("{edge}", "negedge").replace("{set}", "=").replace("{cycles}", "5000")
+    source = [f"module {s}{PORTS};\n{reporting(t, s)}\nendmodule\n" for s, t in sides.items()]
+    (tmp_path / "tb.sv").write_text("".join([*source, bench]))
+    build = "verilator --binary --assert --coverage-user -Wno-fatal -Wno-lint --top-module tb tb.sv"
+    made = subprocess.run(build.split(), cwd=tmp_path, capture_output=True, text=True)
+    assert made.returncode == 0, made.stdout + made.stderr
+    done = subprocess.run(["obj_dir/Vtb"], cwd=tmp_path, check=True, capture_output=True, text=True)
+    seen: dict[tuple[str, str], set[int]] = {}
+    for side, name, time in re.findall(r"^(native|lowered) (n\d) (\d+)$", done.stdout, re.M):
+        seen.setdefault((side, name), set()).add(int(time))
+    for name in (f"n{k}" for k in range(1, 8)):
+        assert seen["native", name] and seen["native", name] == seen["lowered", name], name
+
+
 def test_every_form_that_is_accepted_is_compared():
     """The bounds are in the table above, so a wider bound needs a wider comparison."""
     from lemma_gate import sequence

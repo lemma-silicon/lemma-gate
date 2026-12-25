@@ -28,7 +28,17 @@ from pathlib import Path
 
 from . import __version__, equivalence
 from .classes import ACCESS_GUARD, CLASSES, LOCK_BYPASS, OPERATOR, RESET_LEAK, TEMPORAL
-from .report import DIGEST, SCHEMA, TELEMETRY, WITNESSES, as_version, cross_host_digest, digest
+from .report import (
+    DIGEST,
+    SCHEMA,
+    TELEMETRY,
+    WITNESSES,
+    as_version,
+    cross_host_digest,
+    digest,
+    sampled,
+    strict_rows,
+)
 from .salt import guard
 
 X64, BUGS = "attestation_x64_linux.json", "bug_hunt.json"
@@ -301,7 +311,7 @@ def waveform(trace: Trace, clock: str, widths: dict[str, int]) -> tuple[str, lis
     svg = (
         f'<svg class="plot" role="img" width="{wide}" height="{high}" viewBox="0 0 {wide} {high}" '
         f'data-cycles="{trace.length}" data-first="{trace.first}" '
-        f'aria-label="{_e(f"Timing diagram of {trace.title}")}">'
+        f'aria-label="{escape(f"Timing diagram of {trace.title}")}">'
         f'<g class="stretch">{"".join(shapes)}<rect class="w-cursor" x="0" y="0" '
         f'width="{CYCLE}" height="{high}"/></g>{"".join(texts)}</svg>'
     )
@@ -373,8 +383,8 @@ def _short(value: str, room: float) -> str:
 
 
 def _text(x: float, y: float, text: str, name: str, room: float = 0, full: str = "") -> str:
-    more = f' data-room="{room:g}" data-full="{_e(full)}"' if full else ""
-    return f'<text class="{name}" x="{x:g}" y="{y:g}" data-x="{x:g}"{more}>{_e(text)}</text>'
+    more = f' data-room="{room:g}" data-full="{escape(full)}"' if full else ""
+    return f'<text class="{name}" x="{x:g}" y="{y:g}" data-x="{x:g}"{more}>{escape(text)}</text>'
 
 
 def _names(rows: list[tuple], other: str) -> str:
@@ -382,7 +392,9 @@ def _names(rows: list[tuple], other: str) -> str:
     for name, kind, _ in rows:
         tag = {"golden": "golden", "other": other}.get(kind, "")
         label = f'<span class="tag tag-{kind}">{tag}</span>' if tag else ""
-        items.append(f'<li title="{_e(name)}"><span class="signal">{_e(name)}</span>{label}</li>')
+        items.append(
+            f'<li title="{escape(name)}"><span class="signal">{escape(name)}</span>{label}</li>'
+        )
     return f'<ol class="names" style="padding-top:{HEAD}px">{"".join(items)}</ol>'
 
 
@@ -398,8 +410,10 @@ def _viewer(found: Material) -> str:
     for number, trace in enumerate(found.traces):
         groups.setdefault(trace.group, []).append((number, trace))
     options = "".join(
-        f'<optgroup label="{_e(f"{group} ({len(members)})")}">'
-        + "".join(f'<option value="{n}">{_e(t.title)} [{_e(t.id)}]</option>' for n, t in members)
+        f'<optgroup label="{escape(f"{group} ({len(members)})")}">'
+        + "".join(
+            f'<option value="{n}">{escape(t.title)} [{escape(t.id)}]</option>' for n, t in members
+        )
         + "</optgroup>"
         for group, members in groups.items()
     )
@@ -437,15 +451,15 @@ def _figure(number: int, trace: Trace, found: Material) -> str:
     outputs = ", ".join(trace.mutant)
     rest = ""
     if still:
-        cells = "".join(f"<li><code>{_e(n)}</code> {_e(v)}</li>" for n, v in still)
+        cells = "".join(f"<li><code>{escape(n)}</code> {escape(v)}</li>" for n, v in still)
         rest = (f"<details><summary>{len(still)} signals do not change in this trace</summary>"
                 f'<ul class="still">{cells}</ul></details>')  # fmt: skip
     return (
         f'<figure class="trace" id="trace-{number}">'
-        f'<figcaption><span class="group">{_e(trace.group)}</span>'
-        f"<strong>{_e(trace.title)}</strong> <code>{_e(trace.id)}</code>"
-        f'<span class="note">{_e(trace.note)} First difference: cycle {trace.differs}, at '
-        f"{_e(outputs)}.</span></figcaption>"
+        f'<figcaption><span class="group">{escape(trace.group)}</span>'
+        f"<strong>{escape(trace.title)}</strong> <code>{escape(trace.id)}</code>"
+        f'<span class="note">{escape(trace.note)} First difference: cycle {trace.differs}, at '
+        f"{escape(outputs)}.</span></figcaption>"
         f'<div class="wave">{_names(rows, trace.other)}'
         f'<div class="scroll" tabindex="0" role="group" aria-label="Timing diagram, use the arrow '
         f'keys">{svg}</div></div>'
@@ -478,8 +492,8 @@ def _convergence(found: Material) -> str:
     sealed = ""
     if held:
         sealed = ("<p>The best suite was then sealed and graded once on the held-out mutants: "
-                  f"<strong>{_rate(_effective(held))}</strong> effective, "
-                  f"{_rate(_raw(held))} raw.</p>")  # fmt: skip
+                  f"<strong>{percent(_effective(held))}</strong> effective, "
+                  f"{percent(_raw(held))} raw.</p>")  # fmt: skip
     return f"{head}{text}{_rounds_chart(points)}{_rounds_table(points)}{sealed}</section>"
 
 
@@ -543,9 +557,10 @@ def _rounds_chart(points: list[tuple]) -> str:
                       f"{score['killed']} of {score['total']} killed"]  # fmt: skip
         lines += [f"{proven} assertions proven"]
         lines += [f"{n} rejected: {REJECTED.get(k, k)}" for k, n in kinds.items()]
+        tip = escape("\n".join(lines))
         parts.append(f'<rect class="c-hit" x="{x(i) - step / 2:g}" y="{top}" width="{step}" '
-                     f'height="{floor - top}" tabindex="0" data-tip="{_e(chr(10).join(lines))}" '
-                     f'aria-label="{_e("; ".join(lines))}"/>')  # fmt: skip
+                     f'height="{floor - top}" tabindex="0" data-tip="{tip}" '
+                     f'aria-label="{escape("; ".join(lines))}"/>')  # fmt: skip
     return (
         '<ul class="legend"><li><i class="key key-effective"></i>Effective kill rate</li>'
         '<li><i class="key key-raw"></i>Raw kill rate</li>'
@@ -569,8 +584,8 @@ def _rounds_table(points: list[tuple]) -> str:
         words = ", ".join(f"{n} {REJECTED.get(k, k)}" for k, n in kinds.items()) or "none"
         rates = ("not graded", "", "")
         if score:
-            rates = (f"{score['killed']} / {score['total']}", _rate(_raw(score)),
-                     _rate(_effective(score)))  # fmt: skip
+            rates = (f"{score['killed']} / {score['total']}", percent(_raw(score)),
+                     percent(_effective(score)))  # fmt: skip
         rows.append((f"Round {number}", written, proven, words, *rates))
     return _table(("Round", "Properties written", "Assertions proven", "Rejected by the gate",
                    "Killed", "Raw", "Effective"), rows)  # fmt: skip
@@ -588,7 +603,7 @@ def _matrix(attestation: dict) -> str:
     body = []
     for name in CLASSES:
         label, meaning = CLASS_NAMES[name]
-        cells = f'<th scope="row"><strong>{label}</strong><small>{_e(meaning)}</small></th>'
+        cells = f'<th scope="row"><strong>{label}</strong><small>{escape(meaning)}</small></th>'
         for split, _ in SPLITS:
             score = mutation[split] if "fault_classes" not in mutation and name == OPERATOR else (
                 mutation[split].get("by_fault_class", {}).get(name))  # fmt: skip
@@ -621,7 +636,7 @@ def _score_cells(score: dict) -> str:
     counts = [score[k] for k in ("killed", "proven_equivalent", "survived_real", "equiv_undecided")]
     parts = [("killed", counts[0]), ("equal", counts[1]), ("real", counts[2] + counts[3])]
     bar = "".join(f'<i class="part-{n}" style="flex:{c}"></i>' for n, c in parts if c)
-    rate = _rate(_effective(score)) if score["total"] > counts[1] else "no mutant left"
+    rate = percent(_effective(score)) if score["total"] > counts[1] else "no mutant left"
     marks = ["", "", " class='gap'" if counts[2] else "", " class='gap'" if counts[3] else ""]
     cells = "".join(f"<td{m}>{c}</td>" for m, c in zip(marks, counts, strict=True))
     return f'{cells}<td class="rate">{rate}<span class="parts" aria-hidden="true">{bar}</span></td>'
@@ -681,12 +696,12 @@ def _banner(found: Material) -> str:
     if "held_out" in mutation:
         held, tuned = mutation["held_out"], mutation["tuning"]
         tiles += [
-            ("Sealed held-out, effective", _rate(_effective(held)),
+            ("Sealed held-out, effective", percent(_effective(held)),
              f"{held['killed']} of {held['total'] - held['proven_equivalent']}"),
-            ("Sealed held-out, raw", _rate(_raw(held)),
+            ("Sealed held-out, raw", percent(_raw(held)),
              f"{held['killed']} of {held['total']}"),
-            ("Tuning, effective", _rate(_effective(tuned)),
-             f"raw {_rate(_raw(tuned))}"),
+            ("Tuning, effective", percent(_effective(tuned)),
+             f"raw {percent(_raw(tuned))}"),
         ]  # fmt: skip
     proven = a["stages"].get("soundness", {}).get("assertions", {})
     tiles.append(("Assertions proven", str(len(proven)), "for unbounded time") if passed
@@ -695,7 +710,7 @@ def _banner(found: Material) -> str:
         bugs = found.bugs["bugs"]
         tiles.append(("Planted bugs found", f"{sum(b['detected'] for b in bugs)} of {len(bugs)}",
                       "by the sealed suite"))  # fmt: skip
-    cells = "".join(f"<div><dt>{_e(n)}</dt><dd>{_e(v)}<small>{_e(s)}</small></dd></div>"
+    cells = "".join(f"<div><dt>{escape(n)}</dt><dd>{escape(v)}<small>{escape(s)}</small></dd></div>"
                     for n, v, s in tiles)  # fmt: skip
     facts = [("Design", _plain(found.registration) or a["top"])]
     commit = a["source"]["git_commit"] or ((found.evidence or {}).get("preregistration") or {}).get(
@@ -716,17 +731,17 @@ def _banner(found: Material) -> str:
     facts.append(("Gate", f"lemma-gate {a['tools']['lemma-gate']}"))
     if a["failed_stages"]:
         facts.append(("Failed", ", ".join(a["failed_stages"])))
-    listed = "".join(f"<div><dt>{_e(k)}</dt><dd>{_e(v)}</dd></div>" for k, v in facts)
+    listed = "".join(f"<div><dt>{escape(k)}</dt><dd>{escape(v)}</dd></div>" for k, v in facts)
     ticks = "".join(
         f'<li class="{"yes" if ok else "no"}"><span aria-hidden="true">{"✓" if ok else "✕"}</span>'
-        f'<span class="hidden">{"Yes: " if ok else "No: "}</span>{_e(text)}</li>'
+        f'<span class="hidden">{"Yes: " if ok else "No: "}</span>{escape(text)}</li>'
         for ok, text in checks
     )
     room = f'<ul class="checks">{ticks}</ul>' if ticks else ""
     return (
         f'<section id="verdict" class="{"pass" if passed else "fail"}"><p class="verdict">'
         f'<span aria-hidden="true">{"✓" if passed else "✕"}</span> {a["verdict"]}</p>'
-        f"<h1>{_e(a['top'])}</h1>{badges}"
+        f"<h1>{escape(a['top'])}</h1>{badges}"
         f'<dl class="tiles">{cells}</dl><dl class="facts">{listed}</dl>{room}</section>'
     )
 
@@ -788,7 +803,7 @@ def _scale(attestation: dict) -> str:
              f"{cost['workers']} workers, {cost['wall_s'] / 60:.0f} min in total"),
         ]  # fmt: skip
     cells = "".join(
-        f"<div><dt>{_e(name)}</dt><dd>{_e(value)}<small>{_e(note)}</small></dd></div>"
+        f"<div><dt>{escape(name)}</dt><dd>{escape(value)}<small>{escape(note)}</small></dd></div>"
         for name, value, note in tiles
     )
     host = (
@@ -799,17 +814,32 @@ def _scale(attestation: dict) -> str:
     return (
         '<section id="scale"><h2>Design scale and telemetry</h2>'
         f"<p>The size of the design after elaboration, without the assertions.{host}</p>"
-        f'<dl class="tiles">{cells}</dl>{_intervals(mutation)}</section>'
+        f'<dl class="tiles">{cells}</dl>{_intervals(mutation)}{_strict(mutation)}</section>'
     )
+
+
+def _strict(mutation: dict) -> str:
+    """The classes of which no mutant was left out. Empty without them."""
+    rows = [(CLASS_NAMES[name][0], *counts) for name, *counts in strict_rows(mutation)]
+    if not rows:
+        return ""
+    return (
+        "<h3>Strict coverage</h3><p>Every mutant that was made for these classes was examined, and "
+        "every one that can be graded was graded. None was sampled, so these rates have no "
+        "interval.</p>"
+        + _table(("Class", "Made", "Outside the cone", "Not gradable", "Graded", "Killed",
+                  "Proven equivalent", "Gaps"), rows)
+    )  # fmt: skip
 
 
 def _intervals(mutation: dict) -> str:
     """The kill rates with their confidence intervals, one line for each."""
     rows = [
-        (f"{title}, {name}", name, _effective(score) if name == "effective" else _raw(score),
+        (f"{title}, {name}", name, _effective(part) if name == "effective" else _raw(part),
          score["confidence_intervals"][name], score["threshold"])
         for split, title in reversed(SPLITS)
         for score in [mutation.get(split, {})] if score.get("confidence_intervals")
+        for part in [sampled(score)]
         for name in ("effective", "raw")
     ]  # fmt: skip
     if not rows:
@@ -831,16 +861,21 @@ def _intervals(mutation: dict) -> str:
         if name == basis:
             parts.append(f'<path class="c-limit" d="M{x(threshold):g} {y - 13}V{y + 13}"/>')
         parts.append(
-            f'<text x="0" y="{y + 4}">{_e(label)}</text>'
+            f'<text x="0" y="{y + 4}">{escape(label)}</text>'
             f'<path class="c-line c-{name}" d="M{x(low):g} {y}H{x(top):g}M{x(low):g} {y - 6}v12'
             f'M{x(top):g} {y - 6}v12"/><circle class="c-dot c-{name}" cx="{x(rate):g}" cy="{y}" '
-            f'r="6"/><text class="c-end" x="{left + plot + 24}" y="{y + 4}">{_rate(rate)} '
-            f"[{_rate(low)}, {_rate(top)}]</text>"
+            f'r="6"/><text class="c-end" x="{left + plot + 24}" y="{y + 4}">{percent(rate)} '
+            f"[{percent(low)}, {percent(top)}]</text>"
         )
+    strict = mutation.get("strict_coverage")
+    what = "The operator mutants are a sample." if strict else "The mutants are a sample."
+    rule = "the measured rate"
+    if mutation.get("strict_ci_gate"):
+        rule += " and with the lower end of the interval"
     return (
-        "<h3>Kill rates with 95% Wilson intervals</h3><p>The mutants are a sample. The line shows "
+        f"<h3>Kill rates with 95% Wilson intervals</h3><p>{what} The line shows "
         "where the rate of all gradable mutants plausibly lies. The dashed mark is the threshold, "
-        "which is compared with the measured rate.</p>"
+        f"which is compared with {rule}.</p>"
         f'<div class="chart"><svg id="intervals" role="img" width="{wide}" height="{floor + 26}" '
         f'viewBox="0 0 {wide} {floor + 26}" aria-label="Kill rates with confidence intervals">'
         f"{''.join(parts)}</svg></div>"
@@ -850,8 +885,12 @@ def _intervals(mutation: dict) -> str:
 def _limits(found: Material) -> str:
     stages = [(name.replace("_", " "), stage["status"], "; ".join(stage.get("reasons", [])))
               for name, stage in found.attestation["stages"].items()]  # fmt: skip
-    lines = "".join(f"<li>{_e(line)}</li>" for line in [*found.notes, *found.attestation["limits"]])
-    tools = "".join(f"<li>{_e(k)}: {_e(v)}</li>" for k, v in found.attestation["tools"].items())
+    lines = "".join(
+        f"<li>{escape(line)}</li>" for line in [*found.notes, *found.attestation["limits"]]
+    )
+    tools = "".join(
+        f"<li>{escape(k)}: {escape(v)}</li>" for k, v in found.attestation["tools"].items()
+    )
     return (
         f'<section id="limits"><h2>What this does not show</h2><ul>{lines}</ul>'
         f"<h2>Checks and tools</h2>{_table(('Stage', 'Result', 'Reasons'), stages)}"
@@ -876,7 +915,7 @@ def render(found: Material) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0C1017">
 <meta name="generator" content="lemma-gate {__version__}">
-<title>{_e(title)}, lemma-gate report</title>
+<title>{escape(title)}, lemma-gate report</title>
 <style>
 {style}</style>
 </head>
@@ -908,8 +947,8 @@ def write(attestation: Path, out: Path) -> None:
 
 
 def _table(header: tuple, rows: list[tuple]) -> str:
-    head = "".join(f'<th scope="col">{_e(h)}</th>' for h in header)
-    body = "".join("<tr>" + "".join(f"<td>{_e(c)}</td>" for c in row) + "</tr>" for row in rows)
+    head = "".join(f'<th scope="col">{escape(h)}</th>' for h in header)
+    body = "".join("<tr>" + "".join(f"<td>{escape(c)}</td>" for c in row) + "</tr>" for row in rows)
     return (f'<div class="table"><table><thead><tr>{head}</tr></thead>'
             f"<tbody>{body}</tbody></table></div>")  # fmt: skip
 
@@ -924,11 +963,11 @@ def _effective(score: dict) -> float:
     return score["killed"] / left if left else 0.0
 
 
-def _rate(value: float) -> str:
+def percent(value: float) -> str:
     return f"{value:.1%}"
 
 
-def _e(value: object) -> str:
+def escape(value: object) -> str:
     return html.escape(str(value), quote=True)
 
 

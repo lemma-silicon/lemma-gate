@@ -49,6 +49,9 @@ RUN python3.12 -m venv /opt/lemma-gate \
  && /opt/lemma-gate/bin/pip install --no-cache-dir /src \
  && ln -s /opt/lemma-gate/bin/lemma-gate /usr/local/bin/lemma-gate
 COPY entrypoint.sh /usr/local/bin/lemma-gate-action
+# What verify_appliance.sh runs: the manifest, and the example whose result it knows.
+COPY appliance /opt/lemma-gate/appliance
+COPY examples/axi_lite_handshake /opt/lemma-gate/appliance/example
 
 # The suite goes last on PATH, so that it cannot replace a system command.
 ENV PATH="${PATH}:/opt/oss-cad-suite/bin"

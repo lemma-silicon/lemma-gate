@@ -1,18 +1,33 @@
 # lemma-gate
 
-A command-line gate and GitHub Action for RTL formal verification, from [Lemma Silicon](https://lemmasilicon.dev).
+**Your assertions pass. Would they catch a bug?** lemma-gate grades the SystemVerilog assertions that you already have, written by a person or by any AI tool. It proves them on your RTL, plants faults in the design, and lists the faults that nothing notices. It is a command line tool and a GitHub Action, from [Lemma Silicon](https://lemmasilicon.dev).
 
-It answers two questions about a block and its SystemVerilog assertions. Do the assertions hold on the design? Would they notice if the design were wrong? Every verdict comes from open-source tools, and the same inputs and tools give the same attestation, byte for byte.
+Grading needs no language model, no API key and no network. Every verdict comes from open-source tools, and the same inputs and tools give the same attestation, byte for byte.
 
-## Quickstart
+## Grade your own assertions
 
 ```sh
-git clone https://github.com/lemma-silicon/lemma-gate && cd lemma-gate
-pip install .
-lemma-gate check --config examples/axi_lite_handshake/lemma.yaml
+pip install git+https://github.com/lemma-silicon/lemma-gate@v0.7.0
+cd my_project
+lemma-gate init rtl/ --sva sva/    # finds the design and writes lemma.yaml
+lemma-gate check                   # writes lemma-out/REPORT.md
+lemma-gate report --executive --attestation lemma-out/attestation.json   # two pages to hand on
 ```
 
-You need Python 3.12 or later, and [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-12-09) on your `PATH`. The results are in `lemma-out/REPORT.md` and `lemma-out/attestation.json`, next to the config.
+You need Python 3.12 or later, and [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-12-09) on your `PATH`.
+
+`init` finds the top module, the files that it needs and their order, the clock, the reset, and the checkers. It tries which front end reads your RTL, and writes the Verilator rules that the RTL breaks today into the config as waivers. If it cannot decide something, it stops and names the option that does, such as `--top`. A checker that is not bound yet gets a `bind` file. If there are no assertions, you get a starter checker with every port, and a first report of what nothing covers.
+
+The first grade is small, 60 mutants, so that it ends soon. For the AXI-Lite example in this repository, `init` and `check` together took 3 minutes and 20 seconds with one solver on a busy laptop. For OpenTitan's `rv_timer`, `init` found its 38 files and wrote the config in 2 seconds. A large block takes longer to grade.
+
+What it cannot do: more than one clock, a design without a clock, and assertions that need an operator from [this list](#which-sva-you-can-write). It says so at once and not at the end.
+
+To see it on an example first:
+
+```sh
+git clone https://github.com/lemma-silicon/lemma-gate && cd lemma-gate && pip install .
+lemma-gate check --config examples/axi_lite_handshake/lemma.yaml
+```
 
 ## GitHub Action
 
@@ -24,7 +39,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: lemma-silicon/lemma-gate@v0.6.0
+      - uses: lemma-silicon/lemma-gate@v0.7.0
         with:
           config: lemma.yaml
 ```
@@ -42,6 +57,10 @@ Nothing in lemma-gate needs GitHub at run time. Build the image once, push it to
 | [`run_airgapped.sh`](templates/ci/run_airgapped.sh) | packs the image into one file with its SHA-256, and runs it elsewhere with no network, a read-only file system and no capabilities |
 
 [docs/COMMERCIAL_BRIDGE.md](docs/COMMERCIAL_BRIDGE.md) says how each of them was tested, and where it was not.
+
+### The offline appliance
+
+[`appliance/`](appliance) turns the image into something that a CAD team can check by itself. [`APPLIANCE_MANIFEST.json`](appliance/APPLIANCE_MANIFEST.json) names every tool with its version and the SHA-256 of its binaries. `appliance/verify_appliance.sh lemma-gate-0.7.0.tar.gz` compares the image with it, with no network, and grades an example whose result is known. [docs/APPLIANCE_SUPPORT.md](docs/APPLIANCE_SUPPORT.md) says what is pinned, what is not, and who keeps it working when the tools change.
 
 ## What the gate checks
 
@@ -115,6 +134,9 @@ mutation:
   sampling: equal                     # or stratified
   max_mutants_per_split: 0            # with stratified sampling, in place of max_mutants
   cone_slicing: false
+  strict_coverage_classes: []         # never sample these, see "Strict coverage"
+  security_coi: false                 # find the coi_targets by name: alerts, errors, locks
+  strict_ci_gate: false               # the interval must clear the threshold, not only the rate
 ```
 
 `--max-workers` (or `--jobs`) limits how many solvers run at once. The default is one for each core
@@ -143,7 +165,7 @@ This shows that the assertions use the ports only. It cannot show that their aut
 
 ### Which SVA you can write
 
-Write standard clocked assertions in a checker module and attach it with `bind`. The body is a boolean expression, or one top-level `|->` or `|=>`. `disable iff`, `$past`, `$stable`, `$rose` and `$fell` work.
+Write standard clocked assertions in a checker module and attach it with `bind`. The body is a boolean expression, or one top-level `|->` or `|=>`. `disable iff`, `$past`, `$stable`, `$rose` and `$fell` work. So do named properties and sequences with arguments, `default clocking` and `default disable iff`: they are written into each assertion before anything else happens.
 
 Delays work on both sides of an implication, and in covers:
 
@@ -161,7 +183,7 @@ a_data:  assert property (@(posedge clk) disable iff (!rst_n) done |-> q == $pas
 
 Yosys cannot read an implication or a sequence, so lemma-gate rewrites it for the engine: to a boolean property, and for delays to a shift register that follows each attempt. Your file is not changed, and the export holds it as you wrote it. The test suite compares each of these forms with Verilator's own implementation on random stimulus, over 50,000 cycles for each property, with resets in the middle of an attempt, overlapping attempts, and attempts that are never triggered.
 
-Everything else stops the gate with an error and is never skipped: repetition (`[*n]`), `throughout`, liveness operators, named properties, unbounded delays, and a range on the left side.
+Everything else stops the gate with an error and is never skipped: repetition (`[*n]`), `throughout`, liveness operators, unbounded delays, local variables, a clocking block with signals, and a range on the left side.
 
 For `a ##[1:2] b |-> c`, write one assertion for each delay. IEEE 1800 asks for `c` after every match, and Verilator 5.055 misses matches that overlap, so there is no reference to compare a rewrite with. [docs/MULTI_CYCLE_SVA.md](docs/MULTI_CYCLE_SVA.md) shows this with a trace of four cycles, which a test repeats.
 
@@ -227,8 +249,29 @@ mutation:
 ```
 
 - **`coi_targets`** makes mutants only in the structural backward cone of influence of these outputs, as Yosys finds it, and compares mutants with the design only there. Nothing is claimed about other outputs. How much this saves depends on the design: a block with separate paths loses most of its mutants, a crossbar almost none.
-- **`sampling: stratified`** draws a sample of the mutants in which each fault class has its share. The order depends on the seed only, so a larger sample contains the smaller one. Both kill rates then get a **95 % Wilson score interval**. The threshold is still compared with the measured rate, not with the interval.
+- **`sampling: stratified`** draws a sample of the mutants in which each fault class has its share. The order depends on the seed only, so a larger sample contains the smaller one. Both kill rates then get a **95 % Wilson score interval**. The threshold is compared with the measured rate, unless you set `strict_ci_gate`.
 - **`cone_slicing`** gives each solver job only the logic that its question can see. An equivalent mutant is often shown by one induction step over matching registers, as a logic equivalence checker does it, and not by a proof over all cycles.
+
+#### Strict coverage: no sample for security and timing
+
+A sample is fine for wrong operators. It is not for a register lock. `strict_coverage_classes`, or the option on the command line, grades **every** mutant of a class and samples only the others:
+
+```sh
+lemma-gate check --strict-coverage cwe_1262,cwe_1280,cwe_1271,temporal
+```
+
+`REPORT.md` then shows for each class how many mutants were made, how many can be graded, and what became of them. The interval is about the sampled classes only, because a rate over both parts would estimate nothing. "Every mutant" means every one that lemma-gate makes, not every weakness of that kind.
+
+`security_coi: true` takes the outputs whose names say alert, error, lock or privilege as `coi_targets`. What that saves depends on the design, and the report states it: 45 % of the cells of `secure_reg_alert_ctrl` are outside of that cone, and only 2 % of OpenTitan's `rv_timer`, where the bus interface can raise the alert.
+
+#### A gate that does not flicker: `strict_ci_gate`
+
+A sample of 20 with 19 kills has a rate of 95 %, and its 95 % interval starts at 76 %. With `strict_ci_gate: true`, that lower bound must meet the threshold too. If it does not, the reason says how many mutants would do. You can also ask before:
+
+```sh
+lemma-gate sample-size --threshold 0.85 --rate 0.95    # a lower bound of 85 % at a rate of 95 %
+lemma-gate sample-size --margin 0.05 --rate 0.95       # an interval of +/- 5 points
+```
 
 The attestation then also has `design_scale`: modules, instances, word-level Yosys cells, wires, flip-flop bits. These cells are not gates. And it has `telemetry`: the largest memory of one tool process, the p50, p95 and longest solver time, and mutants per minute. Telemetry is measured, so it is never the same twice. It stands in `attestation.json` outside every digest.
 
@@ -253,7 +296,19 @@ lemma-gate export --attestation lemma-out/attestation.json --out-dir dist/
 
 Every run writes `export/`: `bind_sva.sv` with your SVA as you wrote it, and the start scripts `jasper_import.tcl` and `questa_formal_import.tcl`. The SVA is checked as source text. **Neither the SVA nor the scripts were run in a commercial tool.** Expect to adapt the commands to your version.
 
-## HTML report
+## Reports
+
+### Two pages for a manager
+
+```sh
+lemma-gate report --executive --attestation lemma-out/attestation.json --out executive_triage.html
+```
+
+Page 1 has the verdict, both kill rates with their intervals, the security and timing classes, the size of the design, what the run took, and the digest. Page 2 is the list for Monday: each place where a fault goes unnoticed, security first, then timing, then the rest, with the risk, the cycle in which it shows, a small waveform and what to write. It prints on two pages of A4 or US Letter. A property that it proposes comes from one trace, so prove it before you keep it.
+
+Two examples, both on the unchanged suites of the benchmarks below: [OpenTitan `rv_timer`](https://lemmasilicon.dev/demos/opentitan-rv-timer-executive.html) and [OpenTitan `xbar_main`](https://lemmasilicon.dev/demos/opentitan-xbar-main-executive.html).
+
+### The full report
 
 ```sh
 lemma-gate report --attestation lemma-out/attestation.json --out report.html
@@ -263,9 +318,9 @@ This writes one HTML file without any external resource, so it also works offlin
 
 Three examples: the [main crossbar of OpenTitan](https://lemmasilicon.dev/demos/opentitan-xbar-main-report.html), [`secure_reg_alert_ctrl`](https://lemmasilicon.dev/demos/cleanroom-secure-ctrl-report.html) and [OpenTitan `rv_timer`](https://lemmasilicon.dev/demos/opentitan-rv-timer-report.html).
 
-## lemma-agent
+## Optional: let a model write assertions
 
-`lemma-agent` writes the assertions, and lemma-gate judges them. The model works blind: it gets the
+Nothing above needs this part. `lemma-agent` writes the assertions, and lemma-gate judges them. The model works blind: it gets the
 specification and the ports, and it sees the design only as a black box.
 
 ```sh
@@ -298,7 +353,7 @@ Struct ports are shown field by field. Before a response leaves lemma-gate, a gu
 
 ```yaml
 agent:
-  provider: claude-cli          # or anthropic, openai, cli_exec
+  provider: claude-cli          # or anthropic, openai, openai_compat, cli_exec
   model: claude-opus-5-6
   effort: high                  # or xhigh, max
   max_rounds: 4
@@ -310,7 +365,8 @@ A run has one model. The command line cannot overrule the config, and an answer 
 | `--provider` | Settings |
 | --- | --- |
 | `anthropic` (default) | `ANTHROPIC_API_KEY`, or a login with the [ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart). The default model is `claude-opus-5-6`, which needs 30-day data retention. A refused request is an error. |
-| `openai` | `LEMMA_AGENT_MODEL`, `LEMMA_AGENT_BASE_URL` for a local server, `LEMMA_AGENT_API_KEY` |
+| `openai` | `LEMMA_AGENT_MODEL`, `LEMMA_AGENT_API_KEY` |
+| `openai_compat` | An open-weight model on a server of your own, such as vLLM or Ollama: `--base-url http://localhost:11434/v1 --model NAME`. It refuses a host with a public address, uses no proxy, follows no redirect, and sends no key but `LEMMA_AGENT_API_KEY`. See [docs/APPLIANCE_SUPPORT.md](docs/APPLIANCE_SUPPORT.md) |
 | `claude-cli` | A login of [Claude Code](https://code.claude.com/docs). Each prompt starts a new `claude -p` without tools, settings, memory or session, in an empty directory in `/tmp`. The salt is not in its environment. On macOS it also runs in a sandbox that cannot read the project, lemma-gate or the output; on other systems there is no such sandbox. |
 | `cli_exec` | Any program that reads a prompt on stdin and writes the answer to stdout, see below |
 | `replay` | `--transcript`: recorded answers, without a model or a network |
@@ -333,7 +389,7 @@ agent:
 
 `command` is a list of arguments, not a shell line. `{system}` puts the rules of the task into an argument. Without it, they come first on stdin. Each prompt starts a new process in an empty directory in `/tmp`, with the same sandbox on macOS as `claude-cli`. **On other systems there is no sandbox**, so use a program that cannot read files, or an account that cannot read the RTL. The receipt of each answer says whether there was one.
 
-With `answer: text`, nothing shows which model answered. The receipt then has `model_confirmed: false`. The tests use small stand-in programs. No run with Codex, vLLM or Ollama has been made here.
+With `answer: text`, nothing shows which model answered. The receipt then has `model_confirmed: false`. The tests use small stand-in programs. No run with Codex has been made here. `openai_compat` is tested with a mock server that speaks the same protocol, and with no real open-weight model.
 
 If the model is busy, the same model is asked again for about two minutes. If it still does not answer, or if memory runs out, the run ends with exit code 3. Its state is in `checkpoint.json`, which is replaced in one step after each answer and each round. The same command with `--resume` goes on from there. A run that was killed can be resumed in the same way, and `evidence.json` lists every interruption.
 

@@ -1,0 +1,537 @@
+"""``lemma-gate report --executive``: two printed pages about one attestation.
+
+Page 1 is for the person who decides: the verdict, both kill rates with their intervals, the
+security and timing classes, the size of the design, what the run took, and the digest.
+Page 2 is for the person who works on Monday: the faults that nothing notices, worst class first,
+each with its risk, the cycle in which it shows, a small waveform and what to write.
+
+It says no more than the attestation. A fault that the solver could not decide is marked as such.
+A rate of a sample has an interval, and a class that was graded in full has none. The waveforms
+come from witnesses.json beside the attestation, see html_report.py, which reads the files.
+
+The page fits A4 and US Letter. What does not fit is counted at the end of page 2, not dropped.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from . import __version__, equivalence, report, scaling
+from .classes import ACCESS_GUARD, LOCK_BYPASS, OPERATOR, RESET_LEAK, SECURITY, TEMPORAL
+from .html_report import CLASS_NAMES, Material, Trace, collect, escape, percent
+from .report import DIGEST, TELEMETRY, cross_host_digest
+from .salt import guard
+
+RANK = (LOCK_BYPASS, ACCESS_GUARD, RESET_LEAK, TEMPORAL, OPERATOR)
+MOST = 5  # actions on page 2
+CYCLES, SIGNALS = 6, 2  # of a small waveform: its last cycles, and the inputs beside the outputs
+RISK = {
+    LOCK_BYPASS: "Software could change a register that should be locked or write-protected.",
+    ACCESS_GUARD: "An error, privilege or address check could be weaker, or act too late.",
+    RESET_LEAK: "A register could leave reset with a wrong value.",
+    TEMPORAL: "A neighbour block could sample this output in the wrong cycle.",
+    OPERATOR: "A wrong operator, guard or constant here would pass your regression.",
+}
+SPLIT = {"tuning": "tuning", "held_out": "held-out"}
+
+
+@dataclass
+class Action:
+    """One place in the RTL where a fault goes unnoticed, with all faults at that place."""
+
+    fault_class: str
+    rows: list[dict] = field(default_factory=list)
+    trace: Trace | None = None
+
+    @property
+    def real(self) -> bool:
+        return any(row["class"] == equivalence.REAL for row in self.rows)
+
+
+# ----------------------------------------------------------------------- Page 2: ranking
+
+
+def actions(found: Material) -> list[Action]:
+    """The open faults by place: security, then timing, then the rest. Proven ones come before
+    undecided ones, and those that show while an output is valid before those that do not."""
+    mutation = found.attestation["stages"]["mutation"]
+    traces = {t.id: t for t in found.traces if t.group.startswith("Survivors")}
+    places: dict[tuple, Action] = {}
+    for split in ("held_out", "tuning"):
+        for row in mutation.get(split, {}).get("mutants", []):
+            if row["class"] not in (equivalence.REAL, equivalence.UNDECIDED):
+                continue
+            kind = row.get("fault_class", OPERATOR)
+            action = places.setdefault((kind, row["file"], row["line"]), Action(kind))
+            action.rows.append(row)
+            action.trace = action.trace or traces.get(row["id"])
+    for action in places.values():
+        # The fault that is shown first is one with a trace, if there is one.
+        shown = action.trace.id if action.trace else ""
+        action.rows.sort(key=lambda r: (r["id"] != shown, r["class"] != equivalence.REAL))
+    return sorted(
+        places.values(),
+        key=lambda a: (RANK.index(a.fault_class), not a.real, _quiet(a.trace), -len(a.rows),
+                       a.rows[0]["file"], a.rows[0]["line"]),
+    )  # fmt: skip
+
+
+def _valid_of(trace: Trace, name: str) -> str:
+    """The valid signal of the transfer that an output belongs to, or "".
+
+    ``x.d_valid`` for ``x.d_error`` and ``x.d_user.intg``, and ``rsp_valid_o`` for ``rsp_data_o``.
+    """
+    fields, wanted = name.split("."), []
+    for k in range(len(fields) - 1, 0, -1):
+        base, stem = ".".join(fields[:k]), fields[k].split("_")[0]
+        wanted += [f"{base}.{stem}_valid", f"{base}.valid"]
+    if len(fields) == 1:
+        words = name.split("_")
+        for k in range(len(words) - 1, 0, -1):
+            wanted += [f"{'_'.join(words[:k])}_valid{end}" for end in ("", "_o")]
+    return next((w for w in wanted if w in trace.golden and w != name), "")
+
+
+def _quiet(trace: Trace | None) -> bool:
+    """True if every output that differs belongs to a transfer that is not valid."""
+    if trace is None:
+        return False
+    for name in trace.mutant:
+        valid = _valid_of(trace, name)
+        if not valid or trace.golden[valid][-1] != "0" or valid in trace.mutant:
+            return False
+    return True
+
+
+def _where(action: Action, clock: str) -> str:
+    trace = action.trace
+    if trace is None:
+        if action.real:
+            return "The proof of equivalence fails. This attestation has no trace beside it."
+        return ("The solver did not decide in time whether this fault can be seen at an output. "
+                "It counts as a gap.")  # fmt: skip
+    name = _loudest(trace)
+    more = len(trace.mutant) - 1
+    also = f" and {more} more output{'s' * (more > 1)}" if more else ""
+    return (f"First seen in cycle {trace.differs} of {escape(clock)}: {_code(name)} is "
+            f"{_code(trace.mutant[name][-1])} and should be {_code(trace.golden[name][-1])}"
+            f"{also}.")  # fmt: skip
+
+
+def _loudest(trace: Trace) -> str:
+    """The output to name: one that differs in the last cycle, a one-bit one before a bus."""
+    bad = [n for n, v in trace.mutant.items() if v[-1] != trace.golden[n][-1]]
+    return min(bad or trace.mutant, key=lambda n: (len(trace.golden[n][-1]) > 1, len(n), n))
+
+
+def _fix(action: Action, clock: str) -> str:
+    """What to write. A property is only spelled out if the trace is enough to suggest it."""
+    trace = action.trace
+    if trace is None:
+        if action.real:
+            return "Write a property on the outputs that depend on this line, then grade again."
+        return "Raise equivalence_timeout and grade again before you spend time on it."
+    name = _loudest(trace)
+    should = trace.golden[name][-1]
+    valid = _valid_of(trace, name) if _quiet(trace) else ""
+    if valid and set(should) == {"0"}:
+        return (
+            f"{_field(valid)} is low here, so this may not matter. If the value must be 0 then, "
+            f"assert {_code(f'!{valid} |-> {name} == 0')}. If not, record it as accepted."
+        )
+    if valid:
+        return (
+            f"{_field(valid)} is low here, so this may not matter. Decide if {_field(name)} has a "
+            "meaning then, and assert it or record it as accepted."
+        )
+    cause = [n for n in _moving(trace) if len(trace.inputs[n]) > 1
+             and trace.inputs[n][-1] != trace.inputs[n][-2]]  # fmt: skip
+    after = f", when {_code(cause[0])} changes" if cause else ""
+    if action.fault_class == TEMPORAL:
+        return (f"Assert the exact cycle of {_code(name)}{after}: use {_code('|->')} or "
+                f"{_code('|=>')} with a fixed delay, not a range.")  # fmt: skip
+    if action.fault_class == RESET_LEAK:
+        return (f"Assert the value of {_code(name)} in the first cycle after reset, before any "
+                f"write: {_code(should)} in this trace.")  # fmt: skip
+    if action.fault_class in SECURITY:
+        return (f"Assert that the check decides {_code(name)}{after}, and cover the refused "
+                f"access: {_code(should)} is right in this trace.")  # fmt: skip
+    return (f"Assert the value of {_code(name)}{after}, not only that it is stable or known: "
+            f"{_code(should)} is right in this trace.")  # fmt: skip
+
+
+# ---------------------------------------------------------------- Page 2: the small waveform
+
+CYCLE, ROW, TALL, HEAD, NAMES = 38, 16, 9, 13, 132
+
+
+def _moving(trace: Trace) -> list[str]:
+    """The inputs that change in the last cycles, controls first."""
+    last = {n: v[-CYCLES:] for n, v in trace.inputs.items()}
+    moving = [n for n, v in last.items() if len(set(v)) > 1]
+    control = re.compile(r"(valid|ready|req|gnt|ack|we|en|wr|rd|rst|reset)(_n?i)?$")
+    return sorted(moving, key=lambda n: (not control.search(n), len(last[n][-1]), len(n), n))
+
+
+def small_waveform(trace: Trace, clock: str) -> str:
+    """The last cycles before the difference: clock, two inputs, and the output in both circuits."""
+    name = _loudest(trace)
+    count = min(CYCLES, trace.length)
+    first = trace.differs - count + 1
+    valid = _valid_of(trace, name)
+    rows = [(clock, "clock", ["0"] * count)]
+    rows += [
+        (n, "input", trace.inputs[n][-count:]) for n in _moving(trace)[: SIGNALS - bool(valid)]
+    ]
+    if valid:
+        rows.append((valid, "input", trace.golden[valid][-count:]))
+    good, bad = trace.golden[name][-count:], trace.mutant[name][-count:]
+    rows += [(f"{name}, design", "good", good), (f"{name}, faulty", "bad", bad)]
+    wide, high = NAMES + CYCLES * CYCLE, HEAD + len(rows) * ROW + 2
+    parts = [f'<rect class="s-hit" x="{NAMES + k * CYCLE}" y="0" width="{CYCLE}" height="{high}"/>'
+             for k in range(count) if good[k] != bad[k]]  # fmt: skip
+    for k in range(count):
+        parts.append(f'<text class="s-cycle" x="{NAMES + (k + 0.5) * CYCLE:g}" y="9">{first + k}'
+                     "</text>")  # fmt: skip
+    for number, (label, kind, values) in enumerate(rows):
+        top = HEAD + number * ROW + (ROW - TALL) // 2
+        parts.append(f'<text class="s-name" x="0" y="{top + 8}">{escape(_label(label))}</text>')
+        parts.append(_line(values, kind, top))
+    return (
+        f'<svg class="wave" role="img" viewBox="0 0 {wide} {high}" width="{wide}" height="{high}" '
+        f'aria-label="{escape(f"{name} in the design and in the faulty version")}">'
+        f"{''.join(parts)}</svg>"
+    )
+
+
+def _label(name: str) -> str:
+    """The end of a name says more than its start. The full names stand in the text."""
+    most = 24
+    return name if len(name) <= most else "\N{HORIZONTAL ELLIPSIS}" + name[1 - most :]
+
+
+def _line(values: list[str], kind: str, top: int) -> str:
+    def x(k: float) -> str:
+        return f"{NAMES + k * CYCLE:g}"
+
+    low = top + TALL
+    if kind == "clock":
+        path = "".join(f"M{x(k)} {low}V{top}H{x(k + 0.5)}V{low}H{x(k + 1)}"
+                       for k in range(len(values)))  # fmt: skip
+        return f'<path class="s-line s-clock" d="{path}"/>'
+    if set(values) <= {"0", "1"}:
+        path = f"M{x(0)} {low if values[0] == '0' else top}"
+        for k, value in enumerate(values):
+            path += f"V{low if value == '0' else top}H{x(k + 1)}"
+        return f'<path class="s-line s-{kind}" d="{path}"/>'
+    parts, start = [], 0
+    for k in range(1, len(values) + 1):
+        if k < len(values) and values[k] == values[start]:
+            continue
+        room = max(1, ((k - start) * CYCLE - 8) // 5)
+        text = values[start] if len(values[start]) <= room else (
+            values[start][: room - 1] + "\N{HORIZONTAL ELLIPSIS}")  # fmt: skip
+        parts.append(
+            f'<rect class="s-line s-bus s-{kind}" x="{NAMES + start * CYCLE + 1}" y="{top}" '
+            f'width="{(k - start) * CYCLE - 2}" height="{TALL}" rx="2"/>'
+            f'<text class="s-value" x="{x((start + k) / 2)}" y="{top + 7.5}">{escape(text)}</text>'
+        )
+        start = k
+    return "".join(parts)
+
+
+# --------------------------------------------------------------------------------- Page 1
+
+
+def _headline(attestation: dict, open_: list[Action]) -> str:
+    mutation = attestation["stages"]["mutation"]
+    if "held_out" not in mutation:
+        return "The faults were not graded, because an earlier check did not pass."
+    scores = [mutation[s] for s in ("tuning", "held_out")]
+    killed = sum(s["killed"] for s in scores)
+    left = sum(s["total"] - s["proven_equivalent"] for s in scores)
+    text = f"The assertions notice {killed} of the {left} faults that count."
+    if not open_:
+        also = "" if attestation["verdict"] == "PASS" else " The gate still fails, because:"
+        return f"{text} None is open.{also}"
+    places = f"{len(open_)} place{'s' * (len(open_) != 1)}"
+    return f"{text} The other {left - killed} are at {places} in the RTL, see page 2."
+
+
+def _rates(mutation: dict) -> str:
+    """Raw and effective side by side, for each split and each way in which it was graded."""
+    rows = []
+    for split, title in (("held_out", "Held-out faults"), ("tuning", "Tuning faults")):
+        score = mutation.get(split)
+        if not score or not score["total"]:
+            continue
+        parts = [(title, "", score, _is_sample(mutation) and "sampled" not in score)]
+        if "sampled" in score:
+            parts += [
+                ("Operator faults", "a sample", score["sampled"], _is_sample(mutation)),
+                ("Strict classes", "every one graded", score["exhaustive"], False),
+            ]
+        for number, (name, note, part, is_sample) in enumerate(parts):
+            if not part["total"]:
+                continue
+            label = f"<small>{note}</small>" if note else ""
+            cells = "".join(_rate_cell(part, basis, is_sample) for basis in ("raw", "effective"))
+            rows.append(f'<tr class="{"part" if number else "whole"}"><th scope="row">{name}'
+                        f"{label}</th>{cells}</tr>")  # fmt: skip
+    basis = mutation["threshold_basis"]
+    limit = mutation["held_out"]["threshold"]
+    rule = f"The gate asks for {percent(limit)} ({basis})"
+    rule += ", also of the lower end of the interval." if mutation.get("strict_ci_gate") else "."
+    return (
+        '<table class="rates"><thead><tr><th></th>'
+        '<th scope="col">Raw kill rate<small>all graded faults</small></th>'
+        '<th scope="col">Effective kill rate<small>without faults that are proven to change '
+        f"nothing</small></th></tr></thead><tbody>{''.join(rows)}</tbody></table>"
+        f'<p class="note">Brackets: 95 % Wilson interval of a sample. {rule}</p>'
+    )
+
+
+def _rate_cell(score: dict, basis: str, is_sample: bool) -> str:
+    total = score["total"] - (score["proven_equivalent"] if basis == "effective" else 0)
+    if not total:
+        return "<td>none</td>"
+    value = score["killed"] / total
+    interval = "every fault graded"
+    bar = f'<i style="width:{value:.2%}"></i>'
+    if is_sample:
+        low, high = scaling.wilson(score["killed"], total)
+        interval = f"[{percent(low)}, {percent(high)}]"
+        bar += f'<b style="left:{low:.2%};width:{high - low:.2%}"></b>'
+    elif "sampled" in score:
+        interval = "both parts"
+    return (f'<td><strong>{percent(value)}</strong> <span class="ci">{interval}</span>'
+            f'<span class="count">{score["killed"]} of {total}</span>'
+            f'<span class="bar" aria-hidden="true">{bar}</span></td>')  # fmt: skip
+
+
+def _is_sample(mutation: dict) -> bool:
+    if sampling := mutation.get("sampling"):
+        return sampling["examined"] < sampling["population_size"]
+    return mutation["drawn"] < mutation["generated"]
+
+
+def _audit(mutation: dict) -> str:
+    """One row for each security and timing class."""
+    strict = {row[0]: row for row in report.strict_rows(mutation)}
+    made = mutation.get("fault_classes", [OPERATOR])
+    rows = []
+    for name in (LOCK_BYPASS, ACCESS_GUARD, RESET_LEAK, TEMPORAL):
+        label, meaning = CLASS_NAMES[name]
+        head = f'<th scope="row">{label}<small>{escape(meaning)}</small></th>'
+        both = [mutation[split].get("by_fault_class", {}).get(name) for split in SPLIT]
+        scores = [score for score in both if score]
+        if name not in made:
+            rows.append(f'<tr>{head}<td colspan="6" class="none">not tried in this run</td></tr>')
+            continue
+        graded, killed, equal = (sum(s[k] for s in scores)
+                                 for k in ("total", "killed", "proven_equivalent"))  # fmt: skip
+        gaps = graded - killed - equal
+        cover = "a sample" if _is_sample(mutation) else "100 %"
+        generated: object = "\N{EN DASH}"
+        if name in strict:
+            generated = strict[name][1]
+            cover = "100 %" if generated else "none to make"
+        rows.append(
+            f"<tr>{head}<td>{generated}</td><td>{graded}</td><td>{killed}</td><td>{equal}</td>"
+            f'<td class="{"gap" if gaps else "good"}">{gaps}</td><td>{cover}</td></tr>'
+        )
+    every = set(strict) >= {LOCK_BYPASS, ACCESS_GUARD, RESET_LEAK, TEMPORAL} & set(made)
+    note = (
+        "100 %: every fault that lemma-gate makes for the class was examined, and every one that "
+        "can be graded was graded. Made but not graded: it does not elaborate, changes nothing or "
+        "repeats another fault. These are examples of each weakness, not a full test for it."
+        if every and strict
+        else "The faults are examples of each weakness, not a full test for it. Use "
+        "--strict-coverage to grade all of them."
+    )
+    return (
+        '<table class="audit"><thead><tr><th scope="col">Weakness</th><th scope="col">Made</th>'
+        '<th scope="col">Graded</th><th scope="col">Noticed</th><th scope="col">No effect, proven'
+        '</th><th scope="col">Open</th><th scope="col">Coverage</th></tr></thead>'
+        f'<tbody>{"".join(rows)}</tbody></table><p class="note">{note}</p>'
+    )
+
+
+def _cost(attestation: dict) -> str:
+    scale, cost = attestation.get("design_scale"), attestation.get(TELEMETRY)
+    mutation = attestation["stages"]["mutation"]
+    tiles = []
+    if scale:
+        tiles += [("Word-level cells", f"{scale['yosys_cell_count']:,}"),
+                  ("Flip-flop bits", f"{scale['dff_count']:,}")]  # fmt: skip
+    if "held_out" in mutation:
+        tiles.append(("Faults graded", f"{sum(mutation[s]['total'] for s in SPLIT):,}"))
+    if cost:
+        minutes = cost["wall_s"] / 60
+        workers = f"{cost['workers']} worker{'s' * (cost['workers'] != 1)}"
+        tiles += [("Run time", f"{minutes:,.0f} min" if minutes >= 1 else f"{cost['wall_s']:g} s"),
+                  (f"Peak memory, {workers}", f"{cost['peak_rss_mb']:,.0f} MB")]  # fmt: skip
+    cells = "".join(f"<div><dt>{escape(n)}</dt><dd>{escape(v)}</dd></div>" for n, v in tiles)
+    return f'<dl class="tiles">{cells}</dl>'
+
+
+def _reasons(attestation: dict) -> list[str]:
+    stages = attestation["stages"]
+    found = []
+    for name in attestation["failed_stages"]:
+        reasons = stages.get(name, {}).get("reasons") or stages.get(name, {}).get("problems") or []
+        found += [str(r) for r in reasons] or [f"the check {name.replace('_', ' ')} failed"]
+    return found
+
+
+# ------------------------------------------------------------------------------ The page
+
+
+def _page_one(found: Material, open_: list[Action]) -> str:
+    a = found.attestation
+    mutation = a["stages"]["mutation"]
+    passed = a["verdict"] == "PASS"
+    reasons = _reasons(a)
+    why = "".join(f"<li>{escape(_clip(r, 200))}</li>" for r in reasons[:3])
+    if len(reasons) > 3:
+        why += f"<li>and {len(reasons) - 3} more, see REPORT.md</li>"
+    graded = "held_out" in mutation
+    commit = a["source"].get("git_commit")
+    facts = [
+        ("Attestation SHA-256", a[DIGEST]),
+        ("The same on any host", cross_host_digest(a)),
+        ("Commit of the inputs", commit or "not recorded"),
+    ]
+    listed = "".join(f"<div><dt>{escape(k)}</dt><dd>{escape(v)}</dd></div>" for k, v in facts)
+    sealed = "secret salt" if mutation.get("salted") else "public split, no salt"
+    body = (
+        f"<h2>Kill rates</h2>{_rates(mutation)}<h2>Security and timing audit</h2>{_audit(mutation)}"
+        if graded
+        else ""
+    )
+    return f"""<section class="sheet" id="verdict">
+{_top(found, 1)}
+<div class="verdict {"pass" if passed else "fail"}"><p class="word">{a["verdict"]}</p>
+<div><h1>{escape(a["top"])}</h1><p>{escape(_headline(a, open_))}</p></div></div>
+{f'<ul class="why">{why}</ul>' if why else ""}
+{body}
+<h2>Design and cost</h2>
+{_cost(a)}
+<dl class="facts">{listed}</dl>
+<p class="note">{f"Split: {sealed}. " * graded}Time and memory are from this host and in no \
+digest. The digest shows that the content is unchanged; it is not a signature.</p>
+</section>"""
+
+
+def _page_two(found: Material, open_: list[Action]) -> str:
+    items = "".join(_item(k + 1, action, found) for k, action in enumerate(open_[:MOST]))
+    left = open_[MOST:]
+    foot = ""
+    if left:
+        faults = sum(len(a.rows) for a in left)
+        foot = f"{len(left)} more places with {faults} open faults are in REPORT.md. "
+    if not open_:
+        graded = "held_out" in found.attestation["stages"]["mutation"]
+        items = (
+            '<li class="empty"><p>No graded fault is open, so there is nothing to fix here. Next: '
+            "raise max_mutants, or grade the next block.</p></li>"
+            if graded
+            else '<li class="empty"><p>First fix what page 1 names. The faults are graded after '
+            "that.</p></li>"
+        )
+    return f"""<section class="sheet" id="actions">
+{_top(found, 2)}
+<h1 class="list">Fix first: the list for Monday</h1>
+<p class="lead">Each entry is a place in the RTL where a fault changes an output and no assertion \
+fails. Security comes first, then timing, then the rest.</p>
+<ol class="actions">{items}</ol>
+<p class="note">{foot}A proposed property comes from one trace. Prove it on the design before you \
+keep it.</p>
+</section>"""
+
+
+def _item(number: int, action: Action, found: Material) -> str:
+    row, kind = action.rows[0], action.fault_class
+    level = "security" if kind in SECURITY else "timing" if kind == TEMPORAL else "operator"
+    more = len(action.rows) - 1
+    also = f' <span class="also">and {more} more here</span>' if more else ""
+    state = "" if action.real else ' <span class="tag undecided">undecided</span>'
+    drawn = small_waveform(action.trace, found.clock) if action.trace else (
+        '<p class="none">No trace</p>')  # fmt: skip
+    return (
+        f'<li class="{level}"><span class="rank" aria-hidden="true">{number}</span>'
+        f'<h2><span class="tag {level}">{CLASS_NAMES[kind][0]}</span>{state} '
+        f'{_change(row)}{also}</h2><div class="say">'
+        f"<p><b>Risk</b> {escape(_risk(row, kind))}</p>"
+        f"<p><b>Shows</b> {_where(action, found.clock)}</p>"
+        f"<p><b>Fix</b> {_fix(action, found.clock)}</p></div>"
+        f'<div class="see">{drawn}</div></li>'
+    )
+
+
+def _risk(row: dict, kind: str) -> str:
+    if row["operator"] in ("late", "pulse_lost", "pulse_cut", "not_reset"):
+        return f"{_clip(row['replacement'], 70)}. {RISK[kind]}"
+    return RISK[kind]
+
+
+def _change(row: dict) -> str:
+    place = _code(f"{Path(row['file']).name}:{row['line']}")
+    if row["operator"] in ("late", "pulse_lost", "pulse_cut", "not_reset"):
+        return place
+    old, new = _clip(row["original"], 24), _clip(row["replacement"], 24) or "(removed)"
+    return f"{place} {_code(old)} \N{RIGHTWARDS ARROW} {_code(new)}"
+
+
+def _top(found: Material, page: int) -> str:
+    tool = f"lemma-gate {found.attestation['tools']['lemma-gate']}"
+    return (f'<header><span class="brand">Lemma Silicon</span><span>Assertion trust report</span>'
+            f"<span>{escape(tool)}</span><span>Page {page} of 2</span></header>")  # fmt: skip
+
+
+def _field(name: str) -> str:
+    """The last part of a name that stands in full beside it."""
+    return _code(name.rpartition(".")[2])
+
+
+def _clip(text: str, most: int) -> str:
+    text = " ".join(str(text).split())
+    return text if len(text) <= most else text[: most - 1] + "\N{HORIZONTAL ELLIPSIS}"
+
+
+def _code(text: str) -> str:
+    return f"<code>{escape(_clip(text, 90))}</code>"
+
+
+def render(found: Material) -> str:
+    style = Path(__file__).with_name("executive.css").read_text(encoding="utf-8")
+    a, open_ = found.attestation, actions(found)
+    page = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src \
+'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="lemma-gate {__version__}">
+<title>{escape(f"{a['top']}: {a['verdict']}, executive triage report")}</title>
+<style>
+{style}</style>
+</head>
+<body>
+<main>
+{_page_one(found, open_)}
+{_page_two(found, open_)}
+</main>
+</body>
+</html>
+"""
+    return guard(page, "the executive report")
+
+
+def write(attestation: Path, out: Path) -> None:
+    text = render(collect(attestation))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8")

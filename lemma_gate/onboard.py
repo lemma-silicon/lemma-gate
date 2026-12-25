@@ -1,0 +1,745 @@
+"""``lemma-gate init``: from a directory of RTL to a lemma.yaml that runs.
+
+It reads the files that it is given and nothing else, and asks no model. From them it finds:
+
+- the design: the module that the assertions are bound to, or the one that no other module uses,
+  with every file that it needs, packages first;
+- the assertions: files with ``bind``, or a checker whose ports have the names of the design;
+- the clock and the reset, from the clocked blocks and the port list;
+- the front end: slang, or sv2v if slang cannot elaborate the design;
+- the Verilator rules that the RTL breaks today. They are waived by name in the config.
+
+A choice that it cannot make is an error that says which option makes it. What the gate will not
+like later, such as an operator that the engine cannot check, is said now.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import tempfile
+from collections import Counter
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+
+from . import faults, formal, lint, ports, tools
+from .config import Config, ConfigError, Formal, Lint, Mutation, Reset, load
+from .lexer import CLOSERS, OPENERS, LexError, Token, match_forward, tokenize
+from .lowering import UnsupportedSVA, lower
+from .tools import ToolError
+
+SOURCES, HEADERS = (".sv", ".v", ".sva"), (".svh", ".vh")
+_TEST = re.compile(r"(^|_)(tb|test|testbench)(_|$)")
+_CLOCK = re.compile(r"(clk|clock|_ck)(_?[a-z]{0,6}\d*)?(_?i)?$|^(clk|clock)(_|$)")
+_NO_CLOCK = re.compile(r"(^|_)(en|enable|gate|sel|valid|ready|req|ack|div|cfg)(_i)?$")
+_RESET = re.compile(r"(rst|reset)")
+_LOW = re.compile(r"(rst|reset)(_?n|_?ni|_?b|_?l)(_i|\d)?$|_n(i)?$|_b$")
+_SIMULATION = {"$finish", "$stop", "$dumpfile", "$dumpvars", "$monitor"}
+_ASSERTING = {"assert", "assume", "cover", "restrict"}
+# How many mutants a first run grades. It should end while the user still watches.
+FIRST_RUN = 60
+LARGE = 1500  # word-level cells from which on the settings for large designs help
+
+
+class OnboardError(ValueError):
+    """The files do not say enough. The message names the option that does."""
+
+
+@dataclass(frozen=True)
+class Port:
+    name: str
+    direction: str
+    kind: str  # its type as text, with packed dimensions, or ""
+    unpacked: str = ""
+
+    @property
+    def one_bit(self) -> bool:
+        return not self.unpacked and self.kind in ("", "logic", "bit")
+
+
+@dataclass
+class Source:
+    """One file and what its text declares and uses."""
+
+    path: Path
+    text: str
+    tokens: list[Token]
+    modules: list[str] = field(default_factory=list)
+    packages: list[str] = field(default_factory=list)
+    interfaces: list[str] = field(default_factory=list)
+    binds: list[tuple[str, str]] = field(default_factory=list)  # (target, checker)
+    includes: set[str] = field(default_factory=set)
+    asserts: int = 0
+    immediate: int = 0
+
+    @property
+    def declares(self) -> list[str]:
+        return [*self.packages, *self.interfaces, *self.modules]
+
+
+@dataclass
+class Found:
+    """The project as ``init`` sees it."""
+
+    top: str
+    clock: str
+    reset: Reset | None
+    rtl: list[Path]
+    headers: list[Path]
+    sva: list[Path]
+    starter: str = ""  # the text of a new checker, if there are no assertions
+    binding: str = ""  # the text of a new bind file, if a checker is not bound
+    notes: list[str] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)  # the gate stops at these
+
+
+# ------------------------------------------------------------------- Reading files
+
+
+def collect(paths: Iterable[Path]) -> list[Path]:
+    """Every HDL file below the paths, without hidden folders and the output of lemma-gate."""
+    found: dict[Path, None] = {}
+    for path in paths:
+        if path.is_file():
+            found[path.resolve()] = None
+        elif path.is_dir():
+            for folder, inner, names in os.walk(path.resolve()):
+                here = Path(folder)
+                inner[:] = sorted(
+                    d for d in inner
+                    if not d.startswith(".") and not (here / d / formal.MARKER).is_file()
+                )  # fmt: skip
+                for name in sorted(names):
+                    if name.endswith((*SOURCES, *HEADERS)) and not name.startswith("."):
+                        found[here / name] = None
+        else:
+            raise OnboardError(f"there is no {path}")
+    return list(found)
+
+
+def read(path: Path) -> Source:
+    text = path.read_text(encoding="utf-8")
+    source = Source(path, text, tokenize(text))
+    words = [t.text for t in source.tokens] + [""] * 4
+    for i, word in enumerate(words[:-4]):
+        before, after = words[i - 1] if i else "", words[i + 1]
+        if word in ("module", "package", "interface") and before not in ("bind", "virtual"):
+            name = words[i + 2] if after in ("automatic", "static") else after
+            if re.fullmatch(r"[A-Za-z_]\w*", name):
+                getattr(source, f"{word}s").append(name)
+        elif word == "bind" and re.fullmatch(r"[A-Za-z_]\w*", words[i + 2]):
+            source.binds.append((after, words[i + 2]))
+        elif word == "`include" and source.tokens[i + 1].kind == "string":
+            source.includes.add(Path(after.strip('"')).name)
+        elif word in _ASSERTING and after == "property":
+            source.asserts += word == "assert"
+        elif word == "assert" and after in ("(", "#", "final"):
+            source.immediate += 1
+    return source
+
+
+def read_all(paths: Iterable[Path]) -> tuple[list[Source], list[str]]:
+    sources, notes = [], []
+    for path in paths:
+        try:
+            sources.append(read(path))
+        except (LexError, UnicodeDecodeError) as error:
+            notes.append(f"{path.name} was left out: {error}")
+    return sources, notes
+
+
+# --------------------------------------------------------------------- The design
+
+
+def port_list(source: Source, name: str) -> tuple[str, str, list[Port]]:
+    """(imports, parameters, ports) of a module, also if its ports are declared in the body."""
+    try:
+        text = ports.ansi(source.text, name)
+        tokens, first, opening, close = ports.find_header(text, name)
+    except ConfigError as error:
+        raise OnboardError(f"{error}, so no assertion can observe it") from error
+    head = tokens[first + 2 : opening]
+    at = next((k for k, t in enumerate(head) if t.text == "#"), None)
+    parameters = ""
+    if at is not None:
+        end = match_forward(head, at + 1)
+        parameters = text[head[at + 1].end : head[end].start].strip()
+        head = head[:at]
+    imports = text[head[0].start : head[-1].end] if head else ""
+    found: list[Port] = []
+    direction = kind = ""
+    for part in _entries(tokens[opening + 1 : close]):
+        if part[0].text in ("input", "output", "inout"):
+            direction, kind, part = part[0].text, "", part[1:]
+            fresh = True
+        else:
+            fresh = False
+        name_at = _name_of(part)
+        given = _type(text, part[:name_at])
+        kind = given if fresh or given else kind
+        if part[name_at].kind != "ident":
+            continue
+        rest = part[name_at + 1 :]
+        cut = next((k for k, t in enumerate(rest) if t.text == "="), len(rest))
+        found.append(Port(part[name_at].text, direction, kind, _slice(text, rest[:cut])))
+    return imports, parameters, found
+
+
+def _entries(tokens: list[Token]) -> list[list[Token]]:
+    parts: list[list[Token]] = [[]]
+    depth = 0
+    for token in tokens:
+        depth += (token.text in OPENERS) - (token.text in CLOSERS)
+        if token.text == "," and depth == 0:
+            parts.append([])
+        else:
+            parts[-1].append(token)
+    return [p for p in parts if p]
+
+
+def _name_of(part: list[Token]) -> int:
+    """The place of the name: the last word outside of brackets, before a default value."""
+    depth, found = 0, 0
+    for k, token in enumerate(part):
+        if token.text == "=" and depth == 0:
+            break
+        depth += (token.text in OPENERS) - (token.text in CLOSERS)
+        if token.kind == "ident" and depth == 0:
+            found = k
+    return found
+
+
+def _type(text: str, part: list[Token]) -> str:
+    """The type of a port as a checker declares it: a value, and no net."""
+    kept = [t for t in part if t.text not in ("wire", "var", "reg", "tri", "uwire")]
+    shown = _slice(text, kept)
+    if not shown and len(kept) != len(part):
+        return "logic"
+    return f"logic {shown}" if shown.startswith("[") or shown.startswith("signed") else shown
+
+
+def _slice(text: str, part: list[Token]) -> str:
+    return " ".join(text[part[0].start : part[-1].end].split()) if part else ""
+
+
+def uses(source: Source, names: set[str]) -> set[str]:
+    """Which of these modules, packages and interfaces the text of a file refers to."""
+    found = set()
+    tokens = source.tokens
+    for i, token in enumerate(tokens[:-1]):
+        if token.kind != "ident" or token.text not in names:
+            continue
+        before, after = tokens[i - 1].text if i else "", tokens[i + 1]
+        if before in ("module", "package", "interface", ".", "endmodule", ":"):
+            continue
+        if after.kind == "ident" or after.text in ("#", "::", ".", "("):
+            found.add(token.text)
+    return found
+
+
+def _is_test(source: Source, name: str) -> bool:
+    if _TEST.search(name.lower()):
+        return True
+    words = {t.text for t in source.tokens}
+    try:
+        return bool(words & _SIMULATION) and not port_list(source, name)[2]
+    except (OnboardError, LexError):
+        return bool(words & _SIMULATION)
+
+
+def discover(
+    paths: list[Path], top: str = "", sva: Iterable[Path] = (), clock: str = "", reset: str = ""
+) -> Found:
+    """Everything that the config needs. ``paths`` and ``sva`` are what the user named."""
+    given = {p.resolve() for p in collect(sva)}
+    sources, notes = read_all(collect([*paths, *sva]))
+    checkers = {checker for s in sources for _, checker in s.binds}
+    included = {name for s in sources for name in s.includes}
+
+    def is_sva(s: Source) -> bool:
+        return s.path in given or bool(s.binds) or bool(checkers & set(s.modules))
+
+    headers = [
+        s.path for s in sources if s.path.suffix in HEADERS or s.path.name in included
+    ]  # fmt: skip
+    plain = [s for s in sources if s.path not in headers]
+    asserting = [s for s in plain if is_sva(s)]
+    design = [s for s in plain if not is_sva(s)]
+    top = top or _find_top(design, asserting)
+    owner = _owner(design, top)
+    if owner is None:
+        mixed = _owner(asserting, top)
+        if mixed:
+            _refuse_mixed(mixed, top)
+        raise OnboardError(f"no file declares module {top}")
+    loose = []
+    if not asserting:
+        asserting, loose = _unbound(design, owner, top)
+        design = [s for s in design if s not in asserting]
+    rtl = _closure([*design, *asserting], owner, asserting)
+    unused = [s.path.name for s in design if s.path not in rtl]
+    if unused:
+        shown = ", ".join(unused[:6]) + (f" and {len(unused) - 6} more" if len(unused) > 6 else "")
+        notes.append(f"not needed by {top}, and left out: {shown}")
+    _, parameters, found_ports = port_list(owner, top)
+    clock_name, others = _find_clock(owner, top, found_ports, clock)
+    if others:
+        notes.append(
+            f"{top} also has the clock(s) {', '.join(others)}. lemma-gate models one clock, so it "
+            "says nothing about crossings between them"
+        )
+    found = Found(
+        top, clock_name, _find_reset(owner, top, found_ports, reset, clock_name), rtl,
+        headers, [s.path for s in asserting], notes=notes,
+    )  # fmt: skip
+    if ports.ansi(owner.text, top) != owner.text:
+        found.notes.append(
+            f"{top} declares its ports in the body (Verilog-1995). Late-output faults (class "
+            "temporal) are not made for it; those of the other classes are"
+        )
+    if found.reset is None:
+        found.notes.append("no reset was found; name it with --reset if there is one")
+    _look_at_assertions(found, asserting, [s for s in design if s.path in rtl])
+    if loose:
+        found.binding = _bind(top, loose, parameters)
+        found.notes.append(f"{', '.join(s.modules[0] for s, _ in loose)} was not bound to {top}; "
+                           "a bind file connects its ports by name")  # fmt: skip
+    if not asserting:
+        found.starter = starter(owner, top, clock_name, found.reset)
+    return found
+
+
+def _refuse_mixed(source: Source, top: str) -> None:
+    raise OnboardError(
+        f"{source.path.name} holds both {top} and its checker or 'bind'. Move the assertions to a "
+        "file of their own, so that the gate can tell what it grades"
+    )
+
+
+def _is_checker(source: Source, name: str) -> bool:
+    """A module with assertions that drives nothing."""
+    if not source.asserts or len(source.modules) != 1:
+        return False
+    try:
+        return all(p.direction == "input" for p in port_list(source, name)[2])
+    except (OnboardError, LexError):
+        return False
+
+
+def _owner(sources: list[Source], module: str) -> Source | None:
+    owners = [s for s in sources if module in s.modules]
+    if len(owners) > 1:
+        names = " and ".join(str(s.path) for s in owners)
+        raise OnboardError(f"module {module} is declared twice, in {names}; name the right files")
+    return owners[0] if owners else None
+
+
+def _find_top(design: list[Source], asserting: list[Source]) -> str:
+    modules = {m for s in design for m in s.modules}
+    for source in asserting:
+        for target, _ in source.binds:
+            if target in source.modules:
+                _refuse_mixed(source, target)
+    if not modules:
+        raise OnboardError("no file declares a module")
+    bound = sorted({target for s in asserting for target, _ in s.binds} & modules)
+    if len(bound) == 1:
+        return bound[0]
+    if len(bound) > 1:
+        raise OnboardError(f"the assertions are bound to {', '.join(bound)}; choose with --top")
+    used = set().union(*(uses(s, modules) for s in design))
+    own = {m for s in design for m in s.modules if not _is_test(s, m) and not _is_checker(s, m)}
+    # A module that only a testbench uses is a top too.
+    inner = set().union(
+        *(uses(s, modules) for s in design if not all(_is_test(s, m) for m in s.modules)), set()
+    )
+    roots = sorted(own - inner) or sorted(own - used)
+    if len(roots) == 1:
+        return roots[0]
+    if not roots:
+        raise OnboardError("every module is used by another one; choose with --top")
+    raise OnboardError(f"there are {len(roots)} top modules: {', '.join(roots)}; "
+                       "choose with --top")  # fmt: skip
+
+
+def _closure(sources: list[Source], owner: Source, asserting: list[Source]) -> list[Path]:
+    """The files that the design and its checkers need, each after those that it needs."""
+    names: dict[str, list[Source]] = {}
+    for s in sources:
+        for name in s.declares:
+            names.setdefault(name, []).append(s)
+    ordered: dict[Path, None] = {}
+    open_: set[Path] = set()
+
+    def visit(source: Source) -> None:
+        if source.path in ordered or source.path in open_:
+            return
+        open_.add(source.path)
+        for name in sorted(uses(source, set(names))):
+            owners = [s for s in names[name] if s is not source]
+            if len(owners) > 1:
+                raise OnboardError(
+                    f"{name} is declared twice, in {owners[0].path} and {owners[1].path}; name the "
+                    "right files"
+                )
+            if owners and owners[0] not in asserting:
+                visit(owners[0])
+        ordered[source.path] = None
+
+    # A checker can need a package that the design does not.
+    packages = {n for s in sources for n in s.packages}
+    for checker in asserting:
+        for name in sorted(uses(checker, packages)):
+            if names[name][0] not in asserting:
+                visit(names[name][0])
+    visit(owner)
+    by_path = {s.path: s for s in sources}
+    return sorted(ordered, key=lambda p: bool(by_path[p].modules))  # packages first, else as is
+
+
+# --------------------------------------------------------------- Clock and reset
+
+
+def _blocks(owner: Source, top: str) -> list[tuple[str, str]]:
+    """(event, reset condition) of each clocked block of the top module."""
+    tokens = owner.tokens
+    start = next(k for k in range(len(tokens)) if tokens[k].text == "module"
+                 and top in (tokens[k + 1].text, tokens[k + 2].text))  # fmt: skip
+    end = next((k for k in range(start, len(tokens)) if tokens[k].text == "endmodule"), len(tokens))
+    return [(e, c) for e, c, _ in faults.clocked_blocks(tokens, (start, end))]
+
+
+def _edges(event: str) -> list[tuple[str, str]]:
+    return re.findall(r"(posedge|negedge) (\w+)", event)
+
+
+def _find_clock(
+    owner: Source, top: str, found: list[Port], given: str
+) -> tuple[str, list[str]]:  # fmt: skip
+    inputs = [p.name for p in found if p.direction == "input" and p.one_bit]
+    if given:
+        if given not in [p.name for p in found]:
+            raise OnboardError(f"--clock: {given} is not a port of {top}")
+        return given, []
+    counts: Counter[str] = Counter()
+    for event, condition in _blocks(owner, top):
+        for _, name in _edges(event):
+            if name in inputs and name not in condition.split() and not _RESET.search(name.lower()):
+                counts[name] += 1
+    named = [n for n in inputs if _CLOCK.search(n.lower()) and not _NO_CLOCK.search(n.lower())]
+    candidates = [n for n, _ in counts.most_common()] or named
+    if not candidates:
+        raise OnboardError(
+            f"no clock was found among the inputs of {top}; name it with --clock. A block without "
+            "a clock cannot be graded"
+        )
+    return candidates[0], [n for n in dict.fromkeys([*candidates[1:], *named])
+                           if n != candidates[0]]  # fmt: skip
+
+
+def _find_reset(owner: Source, top: str, found: list[Port], given: str, clock: str) -> Reset | None:
+    inputs = [p.name for p in found if p.direction == "input" and p.one_bit]
+    if given:
+        name, _, level = given.partition(":")
+        if name not in [p.name for p in found] or level not in ("", "low", "high"):
+            raise OnboardError(f"--reset takes a port of {top}, as in rst_n or rst_n:low")
+        return Reset(name, level or _level(name))
+    seen: Counter[tuple[str, str]] = Counter()
+    for event, condition in _blocks(owner, top):
+        words = condition.split()
+        for edge, name in _edges(event):
+            if name in inputs and name != clock:
+                seen[name, "low" if edge == "negedge" else "high"] += 1
+        for k, word in enumerate(words):
+            if word in inputs and word != clock:
+                inverted = k > 0 and words[k - 1] in ("!", "~")
+                seen[word, "low" if inverted or "== 1'b0" in condition else "high"] += 1
+    if seen:
+        (name, level), _ = seen.most_common(1)[0]
+        return Reset(name, level)
+    named = [n for n in inputs if _RESET.search(n.lower()) and n != clock]
+    return Reset(named[0], _level(named[0])) if named else None
+
+
+def _level(name: str) -> str:
+    return "low" if _LOW.search(name.lower()) else "high"
+
+
+# -------------------------------------------------------------------- Assertions
+
+
+def _unbound(
+    design: list[Source], owner: Source, top: str
+) -> tuple[list[Source], list[tuple[Source, list[str]]]]:
+    """Checkers without ``bind``: modules with assertions whose ports all exist in the design."""
+    inside = {t.text for t in owner.tokens if t.kind == "ident"}
+    modules = {m for s in design for m in s.modules}
+    used = set().union(*(uses(s, modules) for s in design))
+    checkers, loose = [], []
+    for source in design:
+        name = source.modules[0] if source.modules else ""
+        if source is owner or name in used or not _is_checker(source, name):
+            continue
+        found = port_list(source, name)[2]
+        if found and all(p.name in inside for p in found):
+            checkers.append(source)
+            loose.append((source, [p.name for p in found]))
+    return checkers, loose
+
+
+def _bind(top: str, loose: list[tuple[Source, list[str]]], parameters: str) -> str:
+    own = set(_parameter_names(parameters))
+    text = ["// Written by lemma-gate init: it connects each checker by the names of its ports.\n"]
+    for source, names in loose:
+        checker = source.modules[0]
+        wanted = [n for n in _parameter_names(port_list(source, checker)[1]) if n in own]
+        values = f" #({', '.join(f'.{n}({n})' for n in wanted)})" if wanted else ""
+        links = ",\n".join(f"  .{n}({n})" for n in names)
+        text.append(f"bind {top} {checker}{values} u_{checker} (\n{links}\n);\n")
+    return "\n".join(text)
+
+
+def _parameter_names(parameters: str) -> list[str]:
+    """The parameters that an instance can set. A local one or a type is not among them."""
+    names, local = [], False
+    for part in _entries(tokenize(parameters)):
+        if part[0].text in ("parameter", "localparam"):
+            local = part[0].text == "localparam"
+        if not local and not any(t.text == "type" for t in part):
+            names.append(part[_name_of(part)].text)
+    return names
+
+
+def _look_at_assertions(found: Found, asserting: list[Source], design: list[Source]) -> None:
+    """Say now what the gate would say later about each suite."""
+    count = 0
+    for source in asserting:
+        try:
+            count += len(lower(source.text, source.path.name).assertions)
+        except UnsupportedSVA as error:
+            found.problems.append(str(error))
+        if source.immediate:
+            found.notes.append(
+                f"{source.path.name} has {source.immediate} immediate assertion(s). Only "
+                "'assert property' is graded"
+            )
+    if asserting and not count and not found.problems:
+        found.problems.append("the SVA files hold no 'assert property'")
+    inner = sum(s.asserts + s.immediate for s in design)
+    if inner:
+        found.notes.append(
+            f"{inner} assertion(s) stand inside the RTL. They are checked, and they never count "
+            "as the reason for a kill; move them to a checker to grade them"
+        )
+
+
+def starter(owner: Source, top: str, clock: str, reset: Reset | None) -> str:
+    """A checker with every port, one assertion that is always true, and examples to adapt."""
+    imports, parameters, found = port_list(owner, top)
+    name = f"{top}_sva"
+    width = max(len(p.kind or "logic") for p in found)
+    lines = ",\n".join(
+        f"  input {(p.kind or 'logic').ljust(width)} {p.name}{' ' * bool(p.unpacked)}{p.unpacked}"
+        for p in found
+    )
+    head = f" #(\n  {parameters}\n)" if parameters else ""
+    values = _parameter_names(parameters)
+    passed = f" #({', '.join(f'.{v}({v})' for v in values)})" if values else ""
+    links = ",\n".join(f"  .{p.name}({p.name})" for p in found)
+    off = ""
+    if reset:
+        off = f" disable iff ({'!' * (reset.active == 'low')}{reset.signal})"
+    at = f"@(posedge {clock})"
+    running = f"{'!' * (reset.active == 'high')}{reset.signal}" if reset else "1'b1"
+    outputs = [p.name for p in found if p.direction == "output"]
+    out = outputs[0] if outputs else "an_output"
+    under = f"{'!' * (reset.active == 'low')}{reset.signal}" if reset else "in_reset"
+    return f"""\
+// Starter checker for {top}, written by lemma-gate init.
+//
+// a_placeholder is always true, so it notices no fault. It is here so that the gate runs, and the
+// first report lists the faults that nothing catches yet. Replace it with your own assertions.
+module {name}{f" {imports}" if imports else ""}{head} (
+{lines}
+);
+
+  a_placeholder: assert property ({at} {running} || !({running}));
+  c_out_of_reset: cover property ({at} {running});
+
+  // Examples to adapt. A property can also be named, and ##[1:3], $past, $stable and $rose work.
+  //
+  // a_reset: assert property ({at} {under} |=> {out} == '0);
+  // a_hold:  assert property ({at}{off} valid && !ready |=> valid && $stable(data));
+  // a_reply: assert property ({at}{off} request |-> ##[1:4] response);
+
+endmodule
+
+bind {top} {name}{passed} u_{name} (
+{links}
+);
+"""
+
+
+# ------------------------------------------------------------- Front end and lint
+
+
+def choose_frontend(
+    config: Config, progress: Callable[[str], None] = lambda _: None
+) -> tuple[Config, str]:
+    """The config with the first front end that elaborates the RTL and its assertions, and "" or
+    the reason why none does. Without the tools it stays as it is."""
+    attempts = [replace(config, frontend="slang")]
+    if "SYNTHESIS" not in config.defines:
+        # Many designs hide simulation code, and assertions that no engine reads, behind it.
+        attempts.append(replace(attempts[0], defines={**config.defines, "SYNTHESIS": ""}))
+    if tools.shutil.which("sv2v"):
+        attempts.append(replace(config, frontend="verilog"))
+    first = ""
+    for attempt in attempts:
+        error = elaborate(attempt)
+        used = attempt.frontend + " with SYNTHESIS defined" * (attempt.defines != config.defines)
+        progress(f"front end    {used}: {'ok' if not error else 'cannot elaborate the design'}")
+        if not error:
+            return attempt, ""
+        first = first or error
+    return config, first
+
+
+def elaborate(config: Config) -> str:
+    """Read the design with its assertions as the gate does. Return an error, or ""."""
+    with tempfile.TemporaryDirectory(prefix="lemma-init-") as scratch:
+        try:
+            workspace = formal.Workspace(config, Path(scratch) / "work")
+            words = [*tools.read_slang(), "--top", config.top, *ports.arguments(config)]
+            words += workspace.job_sources()
+            script = f"{' '.join(words)}; hierarchy -check -top {config.top}"
+            code, output = tools.run(["yosys", "-q", "-p", script], workspace.path / "src", 300)
+        except (ToolError, UnsupportedSVA, ConfigError) as error:
+            return str(error)
+    if code == 0:
+        return ""
+    lines = [line.strip() for line in output.splitlines() if "error:" in line.lower()]
+    return "\n".join(lines[:5]) or output.strip()[-300:]
+
+
+def waivers(config: Config) -> tuple[tuple[str, ...], list[str]]:
+    """The Verilator rules that the RTL breaks today, and the errors that cannot be waived."""
+    found = lint.check(config)
+    messages = found["rtl_strict"]["messages"]
+    rules = {m["rule"] for m in messages if m["severity"] == "warning" and m["rule"]}
+    errors = [
+        f"Verilator: {m['file']}:{m['line']}: {m['message']}"
+        for m in [*messages, *found["rtl_with_sva"]["messages"]]
+        if m["severity"] == "error"
+    ]
+    return tuple(sorted(rules)), list(dict.fromkeys(errors))[:5]
+
+
+# ------------------------------------------------------------------------ Writing
+
+
+def write(found: Found, out: Path, force: bool, progress: Callable[[str], None]) -> Config:
+    """Write lemma.yaml, and the starter or bind file that it needs. Return the config."""
+    folder = out.resolve().parent
+    new = {out.resolve(): ""}
+    if found.starter:
+        new[folder / f"{found.top}_sva.sv"] = found.starter
+    if found.binding:
+        new[folder / f"{found.top}_bind.sv"] = found.binding
+    for path in new:
+        if path.exists() and not force:
+            raise OnboardError(f"{path} exists; use --force to replace it, or another --out")
+    folder.mkdir(parents=True, exist_ok=True)
+    for path, text in new.items():
+        if text:
+            path.write_text(text, encoding="utf-8")
+            found.sva.append(path)
+    for path in (*found.rtl, *found.headers, *found.sva):
+        if not re.fullmatch(r"[\w./+-]+", os.path.relpath(path, folder)):
+            raise OnboardError(f"the tools cannot read a path with this name: {path}")
+
+    config = Config(
+        path=out.resolve(), top=found.top, clock=found.clock, reset=found.reset,
+        rtl=tuple(found.rtl), sva=tuple(found.sva), headers=tuple(found.headers),
+        formal=Formal(), lint=Lint(), mutation=Mutation(),
+    )  # fmt: skip
+    checked = bool(tools.shutil.which("yosys") and tools.shutil.which("verilator"))
+    if checked and not found.problems:
+        config, error = choose_frontend(config, progress)
+        if error:
+            found.problems.append(f"no front end elaborates the design:\n{error}")
+        else:
+            rules, errors = waivers(config)
+            config = replace(config, lint=Lint(rules))
+            found.problems += errors
+    elif not checked:
+        found.notes.append("Verilator and Yosys are not on PATH, so nothing was elaborated. See "
+                           "the README for OSS CAD Suite, or use the Docker image")  # fmt: skip
+    cells = _cells(config) if checked and not found.problems else 0
+    out.write_text(render(config, cells), encoding="utf-8")
+    return load(out)
+
+
+def _cells(config: Config) -> int:
+    from . import scaling
+
+    if config.frontend != "slang":
+        return 0
+    with tempfile.TemporaryDirectory(prefix="lemma-init-") as scratch:
+        workspace = formal.Workspace(config, Path(scratch) / "work")
+        return scaling.describe(config, workspace.path / "src")["yosys_cell_count"]
+
+
+def render(config: Config, cells: int = 0) -> str:
+    """The text of lemma.yaml, with a line on each choice that the user may want to change."""
+    base = config.path.parent
+
+    def files(name: str, paths: tuple[Path, ...]) -> str:
+        if not paths:
+            return f"{name}: []\n"
+        rows = "".join(f"  - {Path(os.path.relpath(p, base)).as_posix()}\n" for p in paths)
+        return f"{name}:\n{rows}"
+
+    reset = "# reset: {signal: rst_n, active: low}   # none was found\n"
+    if config.reset:
+        reset = f"reset: {{signal: {config.reset.signal}, active: {config.reset.active}}}\n"
+    defines = ", ".join(f'{k}: "{v}"' for k, v in config.defines.items())
+    waived = ", ".join(config.lint.waive)
+    why = (
+        "  # Verilator -Wall reports these rules on the RTL today. They are waived, so that the\n"
+        "  # verdict is about the assertions. Remove one, and the gate fails until it is fixed.\n"
+        if waived
+        else ""
+    )
+    large = ""
+    if cells >= LARGE:
+        large = (
+            f"  # The design has {cells} word-level cells, so each solver job gets only the logic\n"
+            "  # that its question can see.\n  cone_slicing: true\n"
+        )
+    return f"""\
+# Written by lemma-gate init. Run it with: lemma-gate check --config {config.path.name}
+version: 1
+top: {config.top}
+clock: {config.clock}
+{reset}frontend: {config.frontend}
+{f"defines: {{{defines}}}" + chr(10) if defines else ""}
+{files("rtl", config.rtl)}{files("headers", config.headers) if config.headers else ""}
+# The assertions to grade, written by a person or by a tool. They are not changed.
+{files("sva", config.sva)}
+lint:
+{why}  waive: [{waived}]
+formal:
+  depth: {config.formal.depth}                # cycles that the bounded checks look at
+  timeout: 300
+mutation:
+  seed: 1
+  # A first answer in minutes. For a result to rely on, see "lemma-gate sample-size".
+  max_mutants: {FIRST_RUN}
+  fault_classes: [operator, temporal, cwe_1262, cwe_1280, cwe_1271]
+  # Grade every security and timing fault, however many there are:
+  # strict_coverage_classes: [cwe_1262, cwe_1280, cwe_1271, temporal]
+  tuning_threshold: 0.9
+  held_out_threshold: 0.9
+{large}"""

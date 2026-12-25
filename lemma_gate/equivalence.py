@@ -356,16 +356,16 @@ class Prover:
 
 def summarize(rows: list[dict]) -> dict:
     """The counts of each class and both kill rates, also for each fault class if there are any."""
-    summary = _summarize(rows)
+    summary = count(rows)
     if any("fault_class" in r for r in rows):
         names = sorted({r["fault_class"] for r in rows})
         summary["by_fault_class"] = {
-            name: _summarize([r for r in rows if r["fault_class"] == name]) for name in names
+            name: count([r for r in rows if r["fault_class"] == name]) for name in names
         }
     return summary
 
 
-def _summarize(rows: list[dict]) -> dict:
+def count(rows: list[dict]) -> dict:
     counts = {name: sum(r["class"] == name for r in rows) for name in CLASSES}
     killed, total = counts[KILLED], len(rows)
     possible = total - counts[EQUIVALENT]

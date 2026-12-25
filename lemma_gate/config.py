@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import asdict, dataclass, field, fields
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from .classes import CLASSES, OPERATOR
+from .classes import CLASSES, OPERATOR, SHORT, in_full
 from .salt import SALT_VARIABLE
 
 
@@ -73,6 +74,15 @@ class Mutation:
     max_mutants_per_split: int = 0
     # Give each solver job only the logic that its question can see.
     cone_slicing: bool = False
+    # Classes of which every mutant is graded and none is left to a sample. max_mutants and
+    # max_mutants_per_split then limit the other classes only. A class named here is also made.
+    strict_coverage_classes: tuple[str, ...] = ()
+    # Take the outputs that carry an alert, an error, a lock or a privilege as coi_targets. They
+    # are known by their names, see faults.py.
+    security_coi: bool = False
+    # With stratified sampling: the lower bound of the 95 % interval must meet the threshold, and
+    # not only the measured rate.
+    strict_ci_gate: bool = False
 
     @property
     def classified(self) -> bool:
@@ -87,7 +97,7 @@ class Mutation:
     def scaled(self) -> bool:
         """True if a setting for large designs is used. Then the attestation says how large the
         design is and what the run took."""
-        return bool(self.coi_targets) or self.stratified or self.cone_slicing
+        return bool(self.coi_targets) or self.security_coi or self.stratified or self.cone_slicing
 
 
 @dataclass(frozen=True)
@@ -106,20 +116,29 @@ class Agent:
     answer_field: str = "result"
     model_field: str = ""
     pass_env: tuple[str, ...] = ()
+    # For the provider openai_compat only, see LocalOpenAI there.
+    base_url: str = ""
+    allow_public_endpoint: bool = False
 
     def record(self) -> dict[str, Any]:
-        """The settings as JSON. Those of cli_exec are left out for the other providers."""
+        """The settings as JSON. Those of one provider are left out for the others. The address
+        of a server in your network is nobody else's business, so it is left out always."""
         values = {k: list(v) if isinstance(v, tuple) else v for k, v in asdict(self).items()}
-        if self.provider != "cli_exec":
-            for name in _CLI_EXEC:
-                del values[name]
+        for provider, names in _OWN.items():
+            for name in names:
+                if provider != self.provider or name == "base_url":
+                    del values[name]
         return values
 
 
-_CLI_EXEC = ("command", "answer", "answer_field", "model_field", "pass_env")
+# The settings that only one provider reads.
+_OWN = {
+    "cli_exec": ("command", "answer", "answer_field", "model_field", "pass_env"),
+    "openai_compat": ("base_url", "allow_public_endpoint"),
+}
 
 FRONTENDS = ("slang", "verilog")
-PROVIDERS = ("anthropic", "openai", "claude-cli", "cli_exec")
+PROVIDERS = ("anthropic", "openai", "openai_compat", "claude-cli", "cli_exec")
 EFFORTS = ("high", "xhigh", "max")
 # What an agent is shown of a surviving mutant: how the ports differ, and nothing else.
 WITNESS_MODES = ("port_miter_only",)
@@ -145,6 +164,7 @@ class Config:
     formal: Formal = Formal()
     mutation: Mutation = Mutation()
     agent: Agent | None = None
+    options: tuple[str, ...] = ()  # of the command line, if they change the grade; no setting
 
     @property
     def inputs(self) -> tuple[Path, ...]:
@@ -178,7 +198,7 @@ def load(path: str | Path) -> Config:
     if not isinstance(raw, dict):
         raise ConfigError(f"{path.name} must be a mapping")
 
-    known = {f.name for f in fields(Config)} - {"path"} | {"version"}
+    known = {f.name for f in fields(Config)} - {"path", "options"} | {"version"}
     _reject_unknown(raw, known, path.name)
     if raw.get("version") != 1:
         raise ConfigError("'version' must be 1")
@@ -219,8 +239,54 @@ def load(path: str | Path) -> Config:
         mutation=_section(raw, "mutation", Mutation),
         agent=_section(raw, "agent", Agent) if raw.get("agent") is not None else None,
     )
+    mutation = config.mutation
+    config = replace(
+        config,
+        mutation=replace(
+            mutation,
+            fault_classes=in_full(mutation.fault_classes),
+            strict_coverage_classes=in_full(mutation.strict_coverage_classes),
+        ),
+    )
     _check_ranges(config)
-    return config
+    return _security_targets(_make_strict(config))
+
+
+def with_strict_coverage(config: Config, names: Iterable[str]) -> Config:
+    """``--strict-coverage``: grade every mutant of these classes too. It can only add classes."""
+    asked = in_full(tuple(dict.fromkeys(names)))
+    unknown = [n for n in asked if n not in CLASSES]
+    if unknown or not asked:
+        raise ConfigError(f"--strict-coverage must name some of: {', '.join((*SHORT, *CLASSES))}")
+    every = set(asked) | set(config.mutation.strict_coverage_classes)
+    ordered = tuple(c for c in CLASSES if c in every)
+    mutation = replace(config.mutation, strict_coverage_classes=ordered)
+    shown = ",".join(c for c in CLASSES if c in asked)
+    return _make_strict(replace(config, mutation=mutation, options=("--strict-coverage", shown)))
+
+
+def _make_strict(config: Config) -> Config:
+    """A class that must be covered in full is made, also if ``fault_classes`` leaves it out."""
+    strict, made = config.mutation.strict_coverage_classes, config.mutation.fault_classes
+    if set(strict) <= set(made):
+        return config
+    every = tuple(c for c in CLASSES if c in {*strict, *made})
+    return replace(config, mutation=replace(config.mutation, fault_classes=every))
+
+
+def _security_targets(config: Config) -> Config:
+    if not config.mutation.security_coi:
+        return config
+    from . import faults, ports  # they need this module
+
+    source = ports.top_source(config).read_text(encoding="utf-8")
+    found = faults.security_outputs(source, config.top)
+    if not found:
+        raise ConfigError(
+            f"'mutation.security_coi': no output of {config.top} is named like an alert, an "
+            "error, a lock or a privilege; name the outputs in 'mutation.coi_targets'"
+        )
+    return replace(config, mutation=replace(config.mutation, coi_targets=found))
 
 
 def _reject_unknown(raw: dict, known: set[str], where: str) -> None:
@@ -320,8 +386,17 @@ def _check_ranges(config: Config) -> None:
             raise ConfigError(f"'mutation.targets': {target} is not in 'rtl'")
     if not m.fault_classes or not set(m.fault_classes) <= set(CLASSES):
         raise ConfigError(f"'mutation.fault_classes' must name some of: {', '.join(CLASSES)}")
-    if len(set(m.fault_classes)) != len(m.fault_classes):
-        raise ConfigError("'mutation.fault_classes' names a class twice")
+    if not set(m.strict_coverage_classes) <= set(CLASSES):
+        raise ConfigError(
+            f"'mutation.strict_coverage_classes' must name some of: {', '.join(CLASSES)}"
+        )
+    for name in ("fault_classes", "strict_coverage_classes"):
+        if len(set(getattr(m, name))) != len(getattr(m, name)):
+            raise ConfigError(f"'mutation.{name}' names a class twice")
+    if m.security_coi and m.coi_targets:
+        raise ConfigError("'mutation.security_coi' finds the 'mutation.coi_targets'; set only one")
+    if m.strict_ci_gate and not m.stratified:
+        raise ConfigError("'mutation.strict_ci_gate' needs 'mutation.sampling: stratified'")
     if m.threshold_basis not in BASES:
         raise ConfigError(f"'mutation.threshold_basis' must be one of: {', '.join(BASES)}")
     if m.sampling not in SAMPLINGS:
@@ -357,11 +432,12 @@ def _check_agent(agent: Agent) -> None:
         raise ConfigError(f"'agent.effort' must be one of: {', '.join(EFFORTS)}")
     if not 1 <= agent.max_rounds <= 4:
         raise ConfigError("'agent.max_rounds' must be from 1 to 4")
+    default = Agent()
+    for provider, names in _OWN.items():
+        given = [n for n in names if getattr(agent, n) != getattr(default, n)]
+        if given and provider != agent.provider:
+            raise ConfigError(f"'agent.{given[0]}' is for the provider {provider} only")
     if agent.provider != "cli_exec":
-        default = Agent()
-        given = [n for n in _CLI_EXEC if getattr(agent, n) != getattr(default, n)]
-        if given:
-            raise ConfigError(f"'agent.{given[0]}' is for the provider cli_exec only")
         return
     if not agent.command:
         raise ConfigError("'agent.command' must hold the program and its arguments")

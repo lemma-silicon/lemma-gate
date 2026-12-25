@@ -40,6 +40,8 @@ _PERMIT = re.compile(
     r"addr_hit|addr_ok|mapped|aligned|ok|good|match)\d*_"
 )
 _RESET = re.compile(r"_(a?rst|a?reset|reset)(n|b)?\d*_")
+# Outputs that report an attack or a fault, next to those that the patterns above know.
+_ALARM = re.compile(r"_(alerts?|alarms?|esc|escalate|escalation|tamper|fatal|nmi)\d*_")
 _ORDERED = {"<", "<=", ">", ">="}
 _ONE_BIT = {"output", "logic", "wire", "reg", "bit", "var"}
 
@@ -66,6 +68,16 @@ class Reference:
     first: int
     last: int
     names: tuple[str, ...]
+
+
+def security_outputs(source: str, top: str) -> tuple[str, ...]:
+    """The outputs of a module that carry an alert, an error, a lock or a privilege, by name."""
+    tokens, _, opening, close = ports.find_header(ports.ansi(source, top), top)
+    return tuple(
+        name
+        for name, _, _ in _outputs(tokens, opening, close)
+        if any(p.search(f"_{name.lower()}_") for p in (_ALARM, _LOCKED, _ERROR, _PERMIT))
+    )
 
 
 def permissive(names: tuple[str, ...]) -> tuple[str, str] | None:
@@ -344,7 +356,7 @@ def _match_backward(tokens: list[Token], index: int) -> int:
 
 def _reset_branches(tokens: list[Token]) -> Iterator[tuple[int, int]]:
     """(first, last) token of the statement that a clocked block runs under reset."""
-    for _, _, first in _clocked_blocks(tokens, (0, len(tokens))):
+    for _, _, first in clocked_blocks(tokens, (0, len(tokens))):
         if first is None:
             continue
         if tokens[first].text == "begin":
@@ -356,7 +368,7 @@ def _reset_branches(tokens: list[Token]) -> Iterator[tuple[int, int]]:
             yield first, last
 
 
-def _clocked_blocks(
+def clocked_blocks(
     tokens: list[Token], within: tuple[int, int]
 ) -> Iterator[tuple[str, str, int | None]]:
     """(event, reset condition, first token under reset) of each block with a clock edge."""
@@ -385,7 +397,7 @@ def _clocked_blocks(
 
 def _clock_of(tokens: list[Token], within: tuple[int, int]) -> tuple[str, str] | None:
     """(event, reset condition) of a module. A block with a reset is preferred."""
-    blocks = [(event, condition) for event, condition, _ in _clocked_blocks(tokens, within)]
+    blocks = [(event, condition) for event, condition, _ in clocked_blocks(tokens, within)]
     return next((b for b in blocks if b[1]), blocks[0] if blocks else None)
 
 

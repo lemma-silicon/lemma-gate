@@ -21,12 +21,13 @@ import math
 import re
 from bisect import bisect_right
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
-from . import ports
+from . import equivalence, ports
+from .classes import OPERATOR
 from .config import Config, ConfigError
 from .merge import union
 from .mutate import Mutant, rank
@@ -69,6 +70,48 @@ def wilson(killed: int, total: int, z: float = Z95) -> tuple[float, float]:
     return low, high
 
 
+def bound(rate: float, total: float, z: float = Z95) -> tuple[float, float]:
+    """The same interval for any rate, also one that no whole number of mutants gives."""
+    spread = z * z / total
+    half = z * math.sqrt(rate * (1 - rate) / total + spread / (4 * total))
+    return (rate + spread / 2 - half) / (1 + spread), (rate + spread / 2 + half) / (1 + spread)
+
+
+def mutants_for_margin(margin: float, rate: float = 0.5) -> int:
+    """The least number of mutants for which the interval is at most ``margin`` to each side of
+    its middle, if the measured rate is ``rate``. The rate 0.5 needs the most."""
+    if not (0 < margin < 0.5 and 0 <= rate <= 1):
+        raise ValueError("the margin must be between 0 and 0.5, and the rate from 0 to 1")
+
+    def enough(total: int) -> bool:
+        low, high = bound(rate, total)
+        return (high - low) / 2 <= margin
+
+    return _least(enough)
+
+
+def mutants_to_clear(threshold: float, rate: float) -> int | None:
+    """The least number of mutants for which the lower bound of a measured ``rate`` meets the
+    threshold. None if no number is enough, because the rate itself is not above it."""
+    if not (0 <= threshold <= 1 and 0 <= rate <= 1):
+        raise ValueError("the threshold and the rate must be from 0 to 1")
+    if rate <= threshold or threshold == 1:
+        return None
+    return _least(lambda total: bound(rate, total)[0] >= threshold)
+
+
+def _least(enough: Callable[[int], bool]) -> int:
+    """The least whole number that is enough. More of it is always enough too."""
+    high = 1
+    while not enough(high):
+        high *= 2
+    low = high // 2
+    while high - low > 1:
+        middle = (low + high) // 2
+        low, high = (low, middle) if enough(middle) else (middle, high)
+    return high
+
+
 def intervals(score: dict) -> dict[str, dict[str, float]]:
     """The intervals of both kill rates of one split."""
     left = score["total"] - score["proven_equivalent"]
@@ -105,6 +148,41 @@ def sample_size(per_split: int, held_out_fraction: float) -> int:
     """The largest sample of which no split gets more than ``per_split`` mutants."""
     share = Fraction(str(held_out_fraction))
     return math.floor(per_split / max(share, 1 - share))
+
+
+def split_by_coverage(graded: dict, strict: tuple[str, ...]) -> dict[str, dict]:
+    """The counts of one split apart: the classes that are covered in full, and the sample.
+
+    A rate over both would be no estimate of anything, because the first are graded more often
+    than their share. So only the sample gets an interval.
+    """
+    parts: dict[str, list[dict]] = {"exhaustive": [], "sampled": []}
+    for row in graded["mutants"]:  # a row names no class if there are operator mutants only
+        full = row.get("fault_class", OPERATOR) in strict
+        parts["exhaustive" if full else "sampled"].append(row)
+    return {name: equivalence.count(rows) for name, rows in parts.items()}
+
+
+def describe_strict(
+    everything: list[Mutant], population: list[Mutant], parts: tuple[list[Mutant], ...],
+    strict: tuple[str, ...],
+) -> dict:  # fmt: skip
+    """What became of each mutant of the classes that are covered in full. None is left out."""
+    names = ("graded", "does_not_elaborate", "no_effect", "same_circuit_as_another")
+    found = {}
+    for kind in strict:
+        counts = {n: _of(p, kind) for n, p in zip(names, parts, strict=True)}
+        generated, wanted = _of(everything, kind), _of(population, kind)
+        if sum(counts.values()) != wanted:
+            raise ToolError(f"{wanted} mutants of {kind} were made, and {counts} were examined")
+        found[kind] = {
+            "generated": generated, "outside_the_cone": generated - wanted, **counts,
+        }  # fmt: skip
+    return {"classes": list(strict), "by_fault_class": found}
+
+
+def _of(mutants: list[Mutant], kind: str) -> int:
+    return sum(m.fault_class == kind for m in mutants)
 
 
 def describe_sample(population: list[Mutant], parts: tuple[list[Mutant], ...]) -> dict:

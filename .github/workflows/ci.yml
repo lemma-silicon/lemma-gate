@@ -155,8 +155,9 @@ jobs:
             out/REPORT.md
 
   # What a team without GitHub uses. The image is packed, removed, loaded again and run without
-  # a network. The exports of that run are checked against their schemas. A Jenkins server
-  # reads the Jenkinsfile with its own linter; it does not run the pipeline.
+  # a network, and compares itself with its manifest. The exports of that run are checked against
+  # their schemas. A Jenkins server reads the Jenkinsfile with its own linter; it does not run
+  # the pipeline.
   interop:
     name: interop (air-gapped run, exports, Jenkins linter)
     runs-on: ubuntu-24.04
@@ -178,6 +179,9 @@ jobs:
           docker image rm lemma-gate:airgapped
           cd examples/axi_lite_handshake
           ../../templates/ci/run_airgapped.sh run ../../image.tar.gz lemma.yaml ../../air
+      - name: Verify the appliance without a network, against its manifest
+        run: appliance/verify_appliance.sh | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
       - name: Check the exports against their schemas
         run: |
           pip install -q '.[dev]'

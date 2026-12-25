@@ -69,14 +69,52 @@ def top_source(config: Config) -> Path:
     raise ConfigError(f"no RTL file declares module {config.top}")
 
 
+def ansi(source: str, top: str) -> str:
+    """The source, or for a Verilog-1995 module its header in the later style and no body.
+
+    ``module m (a, q); parameter W = 1; input a; output reg [W-1:0] q;`` declares its ports in the
+    body. Everything that reads a port list reads this.
+    """
+    tokens = tokenize(source)
+    start = next(
+        (k for k in range(len(tokens) - 1)
+         if tokens[k].text == "module" and tokens[k + 1].text == top), None
+    )  # fmt: skip
+    if start is None:
+        raise ConfigError(f"no RTL file declares module {top}")
+    end = next((k for k in range(start, len(tokens)) if tokens[k].text == "endmodule"), len(tokens))
+    head = start  # its first ";" that does not end an import
+    while head < end and tokens[head].text != ";":
+        if tokens[head].text == "import":
+            head = next((k for k in range(head, end) if tokens[k].text == ";"), end)
+        head += 1
+    if {t.text for t in tokens[start:head]} & {"input", "output", "inout"}:
+        return source
+    found: dict[str, list[str]] = {"parameter": [], "port": []}
+    depth = 0
+    for i in range(head, end):
+        text = tokens[i].text
+        depth += (text in ("function", "task")) - (text in ("endfunction", "endtask"))
+        kind = {"parameter": text}.get(text, "port" * (text in ("input", "output", "inout")))
+        if kind and not depth:
+            last = next(k for k in range(i, end) if tokens[k].text == ";")
+            found[kind].append(" ".join(source[tokens[i].start : tokens[last].start].split()))
+    if not found["port"]:
+        raise ConfigError(f"module {top} has no port list with directions")
+    values = f" #({', '.join(found['parameter'])})" if found["parameter"] else ""
+    return f"module {top}{values} ({', '.join(found['port'])});\nendmodule\n"
+
+
 def interface(source: str, top: str) -> str:
     """The module header as written: parameters and ports, and no body."""
+    source = ansi(source, top)
     tokens, first, _, close = find_header(source, top)
     return source[tokens[first].start : tokens[close].end] + ";\nendmodule\n"
 
 
 def port_names(source: str, top: str) -> set[str]:
     """The port names: the last identifier of each entry, outside brackets."""
+    source = ansi(source, top)
     tokens, _, opening, close = find_header(source, top)
     names: set[str] = set()
     depth, last, value = 0, "", False
@@ -114,6 +152,7 @@ def stub(source: str, top: str) -> str:
     Without ```default_nettype none``, a bind connection to an internal signal
     would silently create a new net. With it, every port needs its net type.
     """
+    source = ansi(source, top)
     tokens, first, opening, close = find_header(source, top)
     out, copied = [], tokens[first].start
     for i in range(opening, close):

@@ -1,8 +1,8 @@
 # lemma-gate for GitLab CI, on GitLab.com or on your own server.
 #
 # 1. Build the image once and push it to your registry. After that nothing here needs GitHub:
-#      docker build -t registry.example.com/eda/lemma-gate:0.6.0 \
-#        https://github.com/lemma-silicon/lemma-gate.git#v0.6.0
+#      docker build -t registry.example.com/eda/lemma-gate:0.7.0 \
+#        https://github.com/lemma-silicon/lemma-gate.git#v0.7.0
 # 2. Copy this file into your repository, and include it in .gitlab-ci.yml:
 #      include:
 #        - local: ci/.gitlab-ci.lemma-gate.yml
@@ -15,7 +15,7 @@
 # Ultimate. On other servers, remove that line: the file is still in lemma-dist/.
 
 variables:
-  LEMMA_GATE_IMAGE: registry.example.com/eda/lemma-gate:0.6.0
+  LEMMA_GATE_IMAGE: registry.example.com/eda/lemma-gate:0.7.0
   LEMMA_GATE_CONFIG: lemma.yaml
   LEMMA_GATE_WORKERS: "2" # one for each 4 GB of memory of the runner
 

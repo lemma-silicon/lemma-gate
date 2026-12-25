@@ -5,4 +5,7 @@
 !README.md
 !LICENSE
 !entrypoint.sh
+!appliance/**
+!examples/axi_lite_handshake/**
+examples/axi_lite_handshake/lemma-out
 **/__pycache__

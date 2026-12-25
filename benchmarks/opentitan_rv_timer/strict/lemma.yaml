@@ -1,0 +1,88 @@
+# The sealed suite of this benchmark, unchanged, graded on every security and temporal fault.
+# Run ../fetch.py first. No model and no API key is involved: the assertions exist already.
+#
+# This is no new blind run. The suite was written and sealed for ../lemma.yaml, and these settings
+# were chosen afterwards. They were fixed before this grade was made.
+version: 1
+top: rv_timer
+clock: clk_i
+reset: {signal: rst_ni, active: low}
+frontend: slang
+port_only_sva: true
+defines: {SYNTHESIS: ""}   # turns the assertion macros inside the RTL off
+
+sva: [../lemma_proposal.sv]
+
+headers:
+  - ../opentitan/hw/ip/prim/rtl/prim_assert.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_assert_dummy_macros.svh
+  - ../opentitan/hw/ip/prim/rtl/prim_assert_sec_cm.svh
+  - ../opentitan/hw/ip/prim/rtl/prim_fifo_assert.svh
+  - ../opentitan/hw/ip/prim/rtl/prim_flop_macros.sv
+rtl:
+  - ../opentitan/hw/ip/prim/rtl/prim_util_pkg.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_alert_pkg.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_subreg_pkg.sv
+  - ../opentitan/hw/top_earlgrey/rtl/top_pkg.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_pkg.sv
+  - ../opentitan/hw/top_earlgrey/rtl/autogen/top_racl_pkg.sv
+  - ../opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_pkg.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_alert_sender.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_diff_decode.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_cdc_rand_delay.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_intr_hw.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_onehot_check.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_onehot_enc.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_reg_we_check.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_sec_anchor_buf.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_sec_anchor_flop.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_subreg.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_subreg_arb.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_subreg_ext.sv
+  - ../opentitan/hw/ip/prim_generic/rtl/prim_buf.sv
+  - ../opentitan/hw/ip/prim_generic/rtl/prim_flop.sv
+  - ../opentitan/hw/ip/prim_generic/rtl/prim_flop_2sync.sv
+  - ../opentitan/hw/ip/prim_generic/rtl/prim_xnor2.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_adapter_reg.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_err.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv
+  - ../opentitan/hw/ip/rv_timer/rtl/timer_core.sv
+  - ../opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv
+  - ../opentitan/hw/ip/rv_timer/rtl/rv_timer.sv
+
+lint:
+  waive: [PINCONNECTEMPTY, UNUSEDPARAM, UNUSEDSIGNAL, WIDTHEXPAND]
+formal:
+  depth: 12                # 64-bit arithmetic: the time of a check grows fast with its depth
+  timeout: 300
+  prove_engine: abc scorr -F 2; pdr
+  history_registers: true
+mutation:
+  seed: 20261224
+  held_out_fraction: 0.5
+  fault_classes: [operator, temporal, cwe_1262, cwe_1280, cwe_1271]
+  strict_coverage_classes: [temporal, cwe_1262, cwe_1280, cwe_1271]
+  sampling: stratified       # of the operator mutants only
+  # lemma-gate sample-size --threshold 0.85 --rate 0.95 --equivalent 0.1
+  max_mutants_per_split: 55
+  strict_ci_gate: true
+  cone_slicing: true
+  threshold_basis: effective
+  tuning_threshold: 0.85
+  held_out_threshold: 0.85
+  timeout: 120
+  equivalence_timeout: 300
+  equivalence_engine: abc scorr; pdr
+  targets:
+    - ../opentitan/hw/ip/rv_timer/rtl/rv_timer.sv
+    - ../opentitan/hw/ip/rv_timer/rtl/timer_core.sv
+    - ../opentitan/hw/ip/rv_timer/rtl/rv_timer_reg_top.sv

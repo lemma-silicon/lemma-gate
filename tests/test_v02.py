@@ -167,8 +167,21 @@ def test_stub_has_the_ports_and_no_body():
     assert ports.interface(STRUCT_RTL, "slot").startswith("module slot import slot_pkg::*;")
     with pytest.raises(ConfigError, match="no RTL file declares"):
         ports.stub(RTL, "other")
-    with pytest.raises(ConfigError, match="no ANSI port list"):
-        ports.stub("module old (a, b); input a; output b; endmodule", "old")
+    with pytest.raises(ConfigError, match="no port list with directions"):
+        ports.stub("module bench; reg a; endmodule", "bench")
+
+
+def test_ports_that_are_declared_in_the_body():
+    old = (
+        "module old (a, q); parameter W = 2; input a; output reg [W-1:0] q; reg inner;\n"
+        "function f; input hidden; f = hidden; endfunction\nendmodule\n"
+    )
+    assert ports.port_names(old, "old") == {"a", "q"}
+    text = ports.interface(old, "old")
+    assert text.startswith("module old #(parameter W = 2) (input a, output reg [W-1:0] q);")
+    assert "inner" not in text and "input wire a" in ports.stub(old, "old")
+    new = "module new (input a, output b); assign b = a; endmodule"
+    assert ports.ansi(new, "new") is new
 
 
 def test_port_and_checker_names():

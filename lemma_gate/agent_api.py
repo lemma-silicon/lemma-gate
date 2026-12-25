@@ -365,7 +365,8 @@ class AgentSession:
         basis = self._config.mutation.threshold_basis
         given = ("threshold", "threshold_basis", "met")
         score = {key: graded[key] for key in _SCORE["properties"] if key not in given}
-        met = pipeline.meets(graded["killed"], pipeline.denominator(graded, basis), threshold)
+        settings, census = self._config.mutation, pipeline.is_census(self._bank.sampling)
+        met = not pipeline.shortfalls("", graded, settings, threshold, census)
         return {**score, "threshold": threshold, "threshold_basis": basis, "met": met}
 
     def _explain(self, failure: dict) -> dict:

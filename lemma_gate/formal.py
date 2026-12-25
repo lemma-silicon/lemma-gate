@@ -518,9 +518,15 @@ def _golden_netlists(workspace: Workspace, jobs: int) -> tuple[dict[str, str], d
 
 
 def draw(
-    workspace: Workspace, ordered: list[Mutant], wanted: int, jobs: int
+    workspace: Workspace,
+    ordered: list[Mutant],
+    wanted: int,
+    jobs: int,
+    every: Iterable[Mutant] = (),
 ) -> tuple[list[Mutant], list[Mutant], list[Mutant], list[Mutant]]:
     """The first ``wanted`` valid mutants in this order, and what was passed over to get them.
+
+    ``every`` are mutants that are taken before, all of them, and that do not count as wanted.
 
     The parts are those of ``triage``. A mutant is a twin if an earlier one has its netlist.
     Only as many are elaborated as it takes, which does not depend on ``jobs``.
@@ -528,24 +534,27 @@ def draw(
     sources, golden = _golden_netlists(workspace, jobs)
     valid, stillborn, inactive, twins = [], [], [], []
     seen: set[str] = set()
-    place = 0
+
+    def examine(batch: list[Mutant]) -> None:
+        found = pool.map(lambda m: workspace.netlist(m.file, m.apply(sources[m.file]), m.id), batch)
+        for mutant, netlist in zip(batch, found, strict=True):
+            if netlist is None:
+                stillborn.append(mutant)
+            elif netlist == golden[mutant.file]:
+                inactive.append(mutant)
+            elif netlist in seen:
+                twins.append(mutant)
+            else:
+                seen.add(netlist)
+                valid.append(mutant)
+
     with ThreadPoolExecutor(jobs) as pool:
+        examine(sorted(every, key=lambda m: (m.file, m.start, m.id)))
+        wanted, place = wanted + len(valid), 0
         while len(valid) < wanted and place < len(ordered):
             batch = ordered[place : place + wanted - len(valid)]
             place += len(batch)
-            found = pool.map(
-                lambda m: workspace.netlist(m.file, m.apply(sources[m.file]), m.id), batch
-            )
-            for mutant, netlist in zip(batch, found, strict=True):
-                if netlist is None:
-                    stillborn.append(mutant)
-                elif netlist == golden[mutant.file]:
-                    inactive.append(mutant)
-                elif netlist in seen:
-                    twins.append(mutant)
-                else:
-                    seen.add(netlist)
-                    valid.append(mutant)
+            examine(batch)
     return valid, stillborn, inactive, twins
 
 

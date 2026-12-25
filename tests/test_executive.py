@@ -1,0 +1,173 @@
+"""The executive report: two pages, no claim beyond the attestation."""
+
+import copy
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from lemma_gate import cli, equivalence, executive, html_report, report, scaling
+from lemma_gate.classes import ACCESS_GUARD, LOCK_BYPASS, RESET_LEAK, TEMPORAL
+from lemma_gate.html_report import Material, Trace
+
+ROOT = Path(__file__).parents[1]
+XBAR = ROOT / "benchmarks/opentitan_xbar_main/attestation.json"
+CHROME = next(
+    (p for p in (shutil.which("google-chrome"), shutil.which("chromium"),
+                 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+     if p and Path(p).exists()), None,
+)  # fmt: skip
+LONG = "tl_cheriot_mem_system_with_a_long_name__cored_o"
+
+
+def row(number: int, fault_class: str, result: str = equivalence.REAL, **more) -> dict:
+    return {
+        "id": f"{number:012x}", "file": "rtl/a_module_with_a_long_file_name_in_it.sv",
+        "line": 100 + number, "operator": "logical", "original": "a_condition && another_condition",
+        "replacement": "a_condition || another_condition", "class": result, "killed_by": [],
+        "fault_class": fault_class, **more,
+    }  # fmt: skip
+
+
+def trace(name: str, valid: str = "1") -> Trace:
+    signals = {f"{LONG}.d_error": ["0", "0", "1"], f"{LONG}.d_valid": ["0", "0", valid],
+               f"{LONG}.d_user.data_intg": ["00", "2a", "2a"]}  # fmt: skip
+    return Trace(
+        name, "Survivors of the final suite: Tuning", "t", "n", 0, 2,
+        {f"{LONG.replace('_o', '_i')}.a_valid": ["0", "1", "0"], "tl_other_i.a_ready": list("010")},
+        signals, {f"{LONG}.d_error": ["0", "0", "0"]},
+    )  # fmt: skip
+
+
+def material(rows: list[dict], traces: list[Trace], reasons: list[str] = []) -> Material:  # noqa: B006
+    """An attestation as pipeline.py writes it, with strict coverage and every part filled."""
+    split = rows + [row(k + 900, "operator", equivalence.KILLED) for k in range(40)]
+    score = equivalence.summarize(split)
+    classes = {}
+    for name in {r["fault_class"] for r in split}:
+        classes[name] = equivalence.count([r for r in split if r["fault_class"] == name])
+    apart = scaling.split_by_coverage({"mutants": split, **score}, executive.RANK[:4])
+    score |= {"mutants": split, "threshold": 0.9, "by_fault_class": classes, **apart,
+              "confidence_intervals": scaling.intervals(apart["sampled"])}  # fmt: skip
+    strict = {
+        name: {"generated": 1234, "outside_the_cone": 0, "does_not_elaborate": 0, "no_effect": 0,
+               "same_circuit_as_another": 0} for name in executive.RANK[:4]
+    }  # fmt: skip
+    mutation = {
+        "status": "FAIL" if reasons else "PASS", "reasons": reasons, "salted": True,
+        "generated": 9000, "drawn": 900, "threshold_basis": "effective", "strict_ci_gate": True,
+        "fault_classes": list(executive.RANK), "tuning": score, "held_out": copy.deepcopy(score),
+        "sampling": {"examined": 90, "population_size": 9000, "sampled_size": 80},
+        "strict_coverage": {"classes": list(strict), "by_fault_class": strict},
+    }  # fmt: skip
+    attestation = {
+        "schema": report.SCHEMA, "top": LONG, "verdict": mutation["status"],
+        "failed_stages": ["mutation"] if reasons else [], "stages": {"mutation": mutation},
+        "tools": {"lemma-gate": "0.7.0"}, "source": {"git_commit": "f" * 40}, "limits": [],
+        "design_scale": {"yosys_cell_count": 123456, "dff_count": 98765, "module_count": 1,
+                         "instance_count": 1, "memory_bits": 0, "port_bits": 1},
+        "telemetry": {"wall_s": 98765, "workers": 16, "peak_rss_mb": 65432.1},
+    }  # fmt: skip
+    attestation[report.DIGEST] = report.digest(attestation)
+    return Material(attestation, clock="clk_main_i", traces=traces)
+
+
+def test_the_list_puts_security_first_and_proven_faults_before_undecided_ones():
+    rows = [
+        row(1, "operator"), row(2, TEMPORAL), row(3, ACCESS_GUARD, equivalence.UNDECIDED),
+        row(4, ACCESS_GUARD), row(5, LOCK_BYPASS), row(6, RESET_LEAK),
+        row(7, "operator", equivalence.EQUIVALENT), row(8, "operator", equivalence.KILLED),
+    ]  # fmt: skip
+    found = executive.actions(material(rows, []))
+    assert [(a.fault_class, a.real) for a in found] == [
+        (LOCK_BYPASS, True), (ACCESS_GUARD, True), (ACCESS_GUARD, False), (RESET_LEAK, True),
+        (TEMPORAL, True), ("operator", True),
+    ]  # fmt: skip
+
+
+def test_faults_on_one_line_are_one_action():
+    rows = [row(1, "operator"), row(2, "operator", line=101)]
+    one = executive.actions(material(rows, []))
+    assert len(one) == 1 and len(one[0].rows) == 4  # in both splits
+
+
+def test_a_fault_in_a_transfer_that_is_not_valid_comes_later_and_says_so():
+    rows = [row(1, "operator"), row(2, "operator")]
+    found = material(rows, [trace(rows[0]["id"], "0"), trace(rows[1]["id"], "1")])
+    first, second = executive.actions(found)
+    assert (first.rows[0]["line"], second.rows[0]["line"]) == (102, 101)
+    page = executive.render(found)
+    assert "is low here, so this may not matter" in page
+    assert "First seen in cycle 2 of clk_main_i" in page
+    assert page.count("<svg") == 2
+
+
+@pytest.mark.parametrize(
+    ("name", "valid"),
+    [("x.d_error", "x.d_valid"), ("x.d_user.intg", "x.d_valid"), ("rsp_data_o", "rsp_valid_o"),
+     ("irq_o", ""), ("x.a_ready", "")],
+)  # fmt: skip
+def test_the_valid_signal_of_an_output(name, valid):
+    golden = {n: ["0"] for n in ("x.d_valid", "rsp_valid_o", name)}
+    shown = Trace("i", "g", "t", "n", 0, 0, {"a": ["0"]}, golden, {name: ["1"]})
+    assert executive._valid_of(shown, name) == valid
+
+
+def test_an_undecided_fault_is_not_called_a_survivor():
+    page = executive.render(material([row(1, LOCK_BYPASS, equivalence.UNDECIDED)], []))
+    assert ">undecided</span>" in page and "did not decide in time" in page
+
+
+def test_the_published_crossbar_run_gives_its_own_numbers():
+    page = executive.render(html_report.collect(XBAR))
+    attestation = json.loads(XBAR.read_text())
+    for text in ("50 of 60", "50 of 53", "[84.6%, 98.1%]", "83.3%", "94.3%", "3,245",
+                 attestation[report.DIGEST], report.cross_host_digest(attestation)):  # fmt: skip
+        assert text in page, text
+    assert page.count('<li class="') == 3 and "a sample" in page and "100 %:" not in page
+
+
+def test_the_page_loads_nothing_and_is_the_same_each_time(tmp_path):
+    for name in ("a.html", "b.html"):
+        assert cli.main(["report", "--executive", "--attestation", str(XBAR), "--out",
+                         str(tmp_path / name)]) == 0  # fmt: skip
+    text = (tmp_path / "a.html").read_text()
+    assert text == (tmp_path / "b.html").read_text()
+    assert "://" not in text and "<script" not in text and "default-src 'none'" in text
+
+
+def test_what_does_not_fit_is_counted():
+    page = executive.render(material([row(k, "operator") for k in range(9)], []))
+    assert page.count('<li class="operator">') == executive.MOST
+    assert "4 more places with 8 open faults" in page
+
+
+def test_a_gate_that_stopped_early_says_what_to_fix():
+    found = material([], [])
+    a = found.attestation
+    a["stages"] = {"soundness": {"status": "FAIL", "reasons": ["a_x fails on the design"]},
+                   "mutation": {"status": "NOT_RUN"}}  # fmt: skip
+    a["failed_stages"], a["verdict"] = ["soundness"], "FAIL"
+    page = executive.render(found)
+    assert "a_x fails on the design" in page and "First fix what page 1 names" in page
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome to print")
+@pytest.mark.parametrize("paper", ["Letter", "A4"])
+def test_the_fullest_report_prints_on_two_pages(tmp_path, paper):
+    """More reasons, longer names and more faults than page 1 and 2 show."""
+    kinds = [*executive.RANK, *executive.RANK]
+    rows = [row(k, name) for k, name in enumerate(kinds)]
+    reasons = [f"reason {k}: {'a long explanation of what was measured ' * 9}" for k in range(5)]
+    text = executive.render(material(rows, [trace(r["id"], "0") for r in rows], reasons))
+    assert "@page { size: portrait;" in text
+    (tmp_path / "r.html").write_text(text.replace("size: portrait", f"size: {paper}"))
+    subprocess.run(
+        [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-pdf-header-footer",
+         f"--user-data-dir={tmp_path / 'profile'}", f"--print-to-pdf={tmp_path / 'r.pdf'}",
+         (tmp_path / "r.html").as_uri()], check=True, capture_output=True, timeout=90,
+    )  # fmt: skip
+    assert len(re.findall(rb"/Type\s*/Page\b", (tmp_path / "r.pdf").read_bytes())) == 2

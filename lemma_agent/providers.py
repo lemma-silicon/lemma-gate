@@ -10,15 +10,18 @@ and it can go on later from its checkpoint, see engine.py.
 from __future__ import annotations
 
 import hashlib
+import ipaddress
 import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any, Protocol
@@ -157,7 +160,7 @@ class OpenAICompatible:
         request = urllib.request.Request(self._url, body, headers)
         for wait in (*WAITS, None):
             try:
-                with urllib.request.urlopen(request, timeout=1800) as reply:
+                with self._open(request) as reply:
                     data = json.load(reply)
                 choice = data["choices"][0]
                 text, reason = choice["message"]["content"], choice.get("finish_reason")
@@ -180,6 +183,81 @@ class OpenAICompatible:
         self._messages = [*messages, {"role": "assistant", "content": text}]
         self.receipt = {"model": reported} | self._options
         return text
+
+    def _open(self, request: urllib.request.Request) -> Any:
+        return urllib.request.urlopen(request, timeout=1800)
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is an error. It could lead out of the network with the prompt in it."""
+
+    def redirect_request(self, *args: Any) -> None:
+        return None
+
+
+class LocalOpenAI(OpenAICompatible):
+    """The same interface on a machine of your own: vLLM, Ollama or another on-premises server.
+
+    The prompt holds the specification, the port list and port traces, so this provider makes sure
+    that it goes to the named server and nowhere else:
+
+    - Every address of the host must be a loopback or a private one. This is checked before each
+      request. ``allow_public_endpoint`` switches it off, for a server that has a public address.
+    - Proxy settings of the environment are not used, and a redirect is an error.
+    - The only key that is ever sent is LEMMA_AGENT_API_KEY. A key for OpenAI stays here.
+
+    It cannot see what the server does with a prompt. ``reasoning_effort`` is not sent, because
+    many open-weight models refuse it.
+    """
+
+    name = "openai_compat"
+
+    def __init__(
+        self, system: str, model: str, base_url: str, key: str = "", allow_public: bool = False
+    ):
+        if not base_url:
+            raise ProviderError(
+                "the provider 'openai_compat' needs --base-url or 'agent.base_url', for example "
+                "http://localhost:11434/v1"
+            )
+        super().__init__(system, model, base_url, key)
+        self._place = urllib.parse.urlsplit(self._url)
+        if self._place.username or self._place.password:
+            raise ProviderError("put the key in LEMMA_AGENT_API_KEY, not in the base URL")
+        self._allow_public = allow_public
+        self._opener = urllib.request.build_opener(
+            urllib.request.ProxyHandler({}), _NoRedirect()
+        )  # fmt: skip
+        self.endpoint = self.locate()
+
+    def locate(self) -> str:
+        """Where the server is: "loopback", "private network" or "public"."""
+        host = self._place.hostname or ""
+        try:
+            port = self._place.port or (443 if self._place.scheme == "https" else 80)
+            found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        except (OSError, ValueError) as error:
+            raise ProviderError(f"the host of the base URL cannot be found: {host}") from error
+        addresses = [ipaddress.ip_address(str(entry[4][0]).split("%")[0]) for entry in found]
+        if all(a.is_loopback for a in addresses):
+            return "loopback"
+        if all(a.is_loopback or a.is_private or a.is_link_local for a in addresses):
+            return "private network"
+        if self._allow_public:
+            return "public"
+        raise ProviderError(
+            f"{host} has a public address, so the prompt would leave your network. Set "
+            "'agent.allow_public_endpoint: true' or use --allow-public-endpoint if that is meant"
+        )
+
+    def send(self, prompt: str) -> str:
+        self.endpoint = self.locate()
+        text = super().send(prompt)
+        self.receipt = {**self.receipt, "endpoint": self.endpoint}
+        return text
+
+    def _open(self, request: urllib.request.Request) -> Any:
+        return self._opener.open(request, timeout=1800)
 
 
 class IsolatedCLI:
@@ -463,6 +541,8 @@ def create(
     effort: str = "high",
     hidden: tuple[Path, ...] = (),
     agent: Agent | None = None,
+    base_url: str = "",
+    allow_public: bool = False,
 ) -> Provider:
     """Build a provider from the command line, the environment and the config."""
     model = model or os.environ.get("LEMMA_AGENT_MODEL", "")
@@ -478,6 +558,11 @@ def create(
         base = os.environ.get("LEMMA_AGENT_BASE_URL", "https://api.openai.com/v1")
         key = os.environ.get("LEMMA_AGENT_API_KEY") or os.environ.get("OPENAI_API_KEY", "")
         return OpenAICompatible(system, model, base, key)
+    if name == "openai_compat":
+        fixed = agent if agent and agent.provider == name else Agent()
+        base = base_url or fixed.base_url or os.environ.get("LEMMA_AGENT_BASE_URL", "")
+        key = os.environ.get("LEMMA_AGENT_API_KEY", "")
+        return LocalOpenAI(system, model, base, key, allow_public or fixed.allow_public_endpoint)
     if directory is None:
         raise ProviderError(f"--transcript is required for the provider '{name}'")
     return Replay(directory) if name == "replay" else Mailbox(directory)

@@ -1,8 +1,8 @@
 // lemma-gate as a declarative Jenkins pipeline.
 //
 // Build the image once and push it to your registry. After that nothing here needs GitHub:
-//   docker build -t registry.example.com/eda/lemma-gate:0.6.0 \
-//     https://github.com/lemma-silicon/lemma-gate.git#v0.6.0
+//   docker build -t registry.example.com/eda/lemma-gate:0.7.0 \
+//     https://github.com/lemma-silicon/lemma-gate.git#v0.7.0
 //
 // Plugins: Pipeline, Docker Pipeline, JUnit, HTML Publisher.
 //
@@ -12,7 +12,7 @@
 pipeline {
     agent {
         docker {
-            image 'registry.example.com/eda/lemma-gate:0.6.0'
+            image 'registry.example.com/eda/lemma-gate:0.7.0'
             args '--entrypoint='
         }
     }

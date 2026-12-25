@@ -56,6 +56,13 @@ def main(argv: list[str] | None = None) -> int:
                      choices=("", *PROVIDERS, "replay", "mailbox"),
                      help="default: that of the config, else LEMMA_AGENT_PROVIDER")  # fmt: skip
     run.add_argument("--model", default="", help="default: that of the config")
+    run.add_argument(
+        "--base-url", default="",
+        help="for openai_compat: a server in your own network, such as http://localhost:11434/v1 "
+             "(Ollama) or http://localhost:8000/v1 (vLLM)",
+    )  # fmt: skip
+    run.add_argument("--allow-public-endpoint", action="store_true",
+                     help="let openai_compat send the prompt to a public address")  # fmt: skip
     run.add_argument("--preregistration", type=Path,
                      help="a committed file that must describe this run")  # fmt: skip
     run.add_argument("--resume", action="store_true", help="go on from checkpoint.json in --out")
@@ -88,6 +95,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "preregister":
             return _register(config, args)
         name, model, effort, rounds = settings(config, args.provider, args.model, args.rounds)
+        if args.base_url and name != "openai_compat":
+            raise SettingsError("--base-url is for the provider openai_compat only")
         hidden = (config.path.parent, args.out, Path(__file__).parent.parent, *args.hide)
         provider = providers.create(
             name,
@@ -97,6 +106,8 @@ def main(argv: list[str] | None = None) -> int:
             effort,
             tuple(map(_project, hidden)),
             config.agent,
+            args.base_url,
+            args.allow_public_endpoint,
         )
         result = engine.run(
             config, args.spec, args.interface, provider, args.out, args.jobs, rounds,

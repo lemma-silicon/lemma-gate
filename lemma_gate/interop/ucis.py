@@ -73,6 +73,7 @@ def hierarchy(evidence: Evidence) -> dict:
                 "raw_kill_rate": score["raw_kill_rate"],
                 "effective_kill_rate": score["effective_kill_rate"],
                 "confidence_intervals": score.get("confidence_intervals", {}),
+                **({"intervals_are_of": "the sampled classes"} if "sampled" in score else {}),
                 "coverpoints": [
                     {"name": name, "bins": bins, "coverage": _coverage(bins)}
                     for name, bins in sorted(points.items())

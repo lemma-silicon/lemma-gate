@@ -46,6 +46,13 @@ LIMITS = [
 ]
 
 
+STRICT_LIMIT = (
+    "Strict coverage means that every mutant which lemma-gate makes for these classes was graded "
+    "and none was sampled. It does not mean that every weakness of that kind was tried: locks, "
+    "enables and checks are found by their names."
+)
+
+
 def digest(attestation: dict) -> str:
     """SHA-256 of the canonical JSON of an attestation, without its own digest and telemetry."""
     body = {k: v for k, v in attestation.items() if k not in (DIGEST, TELEMETRY)}
@@ -159,18 +166,24 @@ def build(
     }
     if config.formal.history_registers:
         attestation["settings"]["history_registers"] = True
+    if strict := config.mutation.strict_coverage_classes:
+        attestation["settings"]["strict_coverage_classes"] = list(strict)
+        attestation["limits"] = [*attestation["limits"], STRICT_LIMIT]
+    if config.options:
+        attestation["settings"]["command_line"] = list(config.options)
     if config.agent:
         attestation["agent"] = {**config.agent.record(), "witness_mode": config.witness_mode}
     if IMAGE_RECORD.is_file():
         attestation["container"] = json.loads(IMAGE_RECORD.read_text(encoding="utf-8"))
     if scale:
         attestation["design_scale"] = scale
-        attestation["limits"] = [*LIMITS, *_scaling_limits(config)]
+        attestation["limits"] = [*attestation["limits"], *_scaling_limits(config)]
         attestation["settings"]["scaling"] = {
             "coi_targets": list(config.mutation.coi_targets),
             "sampling": config.mutation.sampling,
             "max_mutants_per_split": config.mutation.max_mutants_per_split,
             "cone_slicing": config.mutation.cone_slicing,
+            **{k: True for k in ("security_coi", "strict_ci_gate") if getattr(config.mutation, k)},
         }
     attestation[DIGEST] = digest(attestation)
     if telemetry:
@@ -190,8 +203,11 @@ def _scaling_limits(config: Config) -> list[str]:
             "other outputs."
         )
     if config.mutation.stratified:
+        of = " of the classes without strict coverage" * bool(
+            config.mutation.strict_coverage_classes
+        )
         limits.append(
-            "The kill rates come from a sample. The confidence interval covers the sampling "
+            f"The kill rates{of} come from a sample. The confidence interval covers the sampling "
             "error for these mutation operators, and no other error."
         )
     return limits
@@ -199,9 +215,10 @@ def _scaling_limits(config: Config) -> list[str]:
 
 def _replay(config: Config, stages: dict) -> list[dict]:
     """Commands that repeat the run, or one step of it."""
+    options = "".join(f" {word}" for word in config.options)
     steps = [
         {"step": "full gate", "cwd": "config directory",
-         "command": f"lemma-gate check --config {config.path.name}"},
+         "command": f"lemma-gate check --config {config.path.name}{options}"},
         {"step": "lint, RTL only", "cwd": "config directory",
          "command": stages["lint"]["rtl_strict"]["command"]},
         {"step": "lint, RTL with SVA", "cwd": "config directory",
@@ -285,6 +302,7 @@ def render(attestation: dict) -> str:
             ),
             "",
         ]  # fmt: skip
+        lines += _strict_coverage(mutation)
         lines += _by_fault_class(mutation)
         rows = [
             (name.replace("_", "-"), f"`{m['id']}`", f"{m['file']}:{m['line']}:{m['column']}",
@@ -373,12 +391,16 @@ def _scale_and_cost(attestation: dict) -> list[str]:
              f"examined, {sampling['population_size']} in the population")
         )  # fmt: skip
         for split in ("tuning", "held_out"):
+            score = sampled(mutation[split])
+            what = "kill rate of the sample" if score is not mutation[split] else "kill rate"
             for name, ci in mutation[split]["confidence_intervals"].items():
                 low, high = ci["wilson_ci_95_low"], ci["wilson_ci_95_high"]
                 rows.append(
-                    (f"{split.replace('_', '-').capitalize()} {name} kill rate, 95 % interval",
-                     f"{mutation[split][f'{name}_kill_rate']:.2%} [{low:.2%}, {high:.2%}]")
+                    (f"{split.replace('_', '-').capitalize()} {name} {what}, 95 % interval",
+                     f"{score[f'{name}_kill_rate']:.2%} [{low:.2%}, {high:.2%}]")
                 )  # fmt: skip
+        if mutation.get("strict_ci_gate"):
+            rows.append(("Threshold", "also for the lower bound of the interval (strict_ci_gate)"))
     if cost := attestation.get(TELEMETRY):
         median, high, most = cost["solver_p50_p95_max_s"]
         rows += [
@@ -388,6 +410,46 @@ def _scale_and_cost(attestation: dict) -> list[str]:
             ("Wall time", f"{cost['wall_s']} s with {cost['workers']} worker(s)"),
         ]
     return ["", "## Design scale and telemetry", "", *_table(("What", "Value"), rows)]
+
+
+def sampled(score: dict) -> dict:
+    """The counts that the confidence intervals of a split are about."""
+    return score.get("sampled", score)
+
+
+def strict_rows(mutation: dict) -> list[tuple]:
+    """(class, generated, outside the cone, not gradable, graded, killed, equivalent, gaps) of
+    each class with strict coverage, over both splits. Nothing if there is none."""
+    rows = []
+    for name, made in mutation.get("strict_coverage", {}).get("by_fault_class", {}).items():
+        scores = [mutation[s].get("by_fault_class", {}).get(name) for s in ("tuning", "held_out")]
+        if "fault_classes" not in mutation:  # operator mutants only
+            scores = [mutation[s] for s in ("tuning", "held_out")]
+
+        def total(key: str, scores: list = scores) -> int:
+            return sum(s[key] for s in scores if s)
+
+        idle = made["does_not_elaborate"] + made["no_effect"] + made["same_circuit_as_another"]
+        rows.append(
+            (name, made["generated"], made["outside_the_cone"], idle, total("total"),
+             total("killed"), total("proven_equivalent"),
+             total("survived_real") + total("equiv_undecided"))
+        )  # fmt: skip
+    return rows
+
+
+def _strict_coverage(mutation: dict) -> list[str]:
+    rows = strict_rows(mutation)
+    if not rows:
+        return []
+    header = ("Fault class", "Generated", "Outside the cone", "Not gradable", "Graded", "Killed",
+              "Proven equivalent", "Gaps")  # fmt: skip
+    return [
+        "### Strict coverage", "",
+        "Every mutant of these classes was examined, and every one that can be graded was graded. "
+        "Not gradable: it does not elaborate, changes nothing, or is the same circuit as another "
+        "mutant.", "", *_table(header, rows), "",
+    ]  # fmt: skip
 
 
 def _by_fault_class(mutation: dict) -> list[str]:

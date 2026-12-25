@@ -98,7 +98,7 @@ def test_other_temporal_operators_are_errors(body):
     [
         ("a: assert property (x |-> y);", "no explicit clock"),
         ("a: cover property (@(posedge c) x |-> y);", "implication in 'cover'"),
-        ("property p; @(posedge c) x; endproperty", "declarations are not supported"),
+        ("clocking cb @(posedge c); input x; endclocking", "declarations are not supported"),
         ("a: assert property (@(posedge c) x) else n = 1;", "not a message"),
         ("a: assert property (@(posedge c) x |-> ##[3:1] y);", "empty range"),
         ("a: assert property (@(posedge c) x |-> ##1);", "no expression after"),
@@ -118,3 +118,62 @@ def test_lexer_ignores_comments_and_strings_and_rejects_garbage():
     ]  # fmt: skip
     with pytest.raises(LexError, match="line 2"):
         tokenize("a\n\x01")
+
+
+# ------------------------------------------------ Named properties and module defaults
+
+STYLE = """\
+module chk (input logic clk, rst_n, req, ack);
+  default clocking @(posedge clk); endclocking
+  default disable iff (!rst_n);
+  property p_ack(r, a);
+    r |-> a;
+  endproperty : p_ack
+  a_named: assert property (p_ack(req || ack, ack));
+  a_bare: assert property (req |-> ack);
+  a_own: assert property (@(negedge clk) disable iff (ack) req);
+endmodule
+module other (input logic clk, req);
+  a_other: assert property (@(posedge clk) req);
+endmodule
+"""
+
+
+def test_names_and_defaults_are_written_into_each_assertion():
+    result = lower(STYLE)
+    text = squash(result.text)
+    assert result.assertions == ("a_named", "a_bare", "a_own", "a_other")
+    assert "a_named:assertproperty(@(posedgeclk)disableiff(!rst_n)(!((req||ack))||(ack)));" in text
+    assert "a_bare:assertproperty(@(posedgeclk)disableiff(!rst_n)(!(req)||(ack)));" in text
+    assert "a_own:assertproperty(@(negedgeclk)disableiff(ack)(req));" in text
+    assert "a_other:assertproperty(@(posedgeclk)(req));" in text  # another module, no default
+    lines = [s.split("\n") for s in (STYLE, result.text)]
+    assert len(lines[0]) == len(lines[1]) and "a_named" in lines[1][6]
+
+
+@pytest.mark.parametrize(
+    ("declared", "body", "message"),
+    [
+        ("property p; logic v; (x, v = d) |-> v; endproperty", "p", "local variable"),
+        ("property p(a = 1); a; endproperty", "p()", "default value"),
+        ("property p(a); a; endproperty", "p", r"takes 1 argument"),
+        ("property p(a); a; endproperty", "p(.a(x))", r"by position"),
+        ("property p; @(posedge d) x; endproperty", "@(posedge c) p", "second clock"),
+        ("property p; p; endproperty", "p", "contains itself"),
+        ("property p; x |-> y; endproperty", "@(posedge c) x |-> p", "one top-level"),
+        ("sequence s; x ##1 y; endsequence", "s.triggered |-> x", "method of a sequence"),
+        ("default clocking cb;", "x", "endclocking"),
+        ("default clocking cb @(posedge c); input x; endclocking", "x", "signals or skews"),
+        ("property p; x; endproperty property p; y; endproperty", "p", "declared twice"),
+    ],
+)
+def test_what_cannot_be_written_out_exactly_is_refused(declared, body, message):
+    with pytest.raises(UnsupportedSVA, match=message):
+        lower(f"module m; {declared}\n a: assert property ({body}); endmodule", "m.sv")
+
+
+def test_the_result_of_a_suite_without_names_is_as_before():
+    from lemma_gate.inline import inline
+
+    source = "module m;\n a: assert property (@(posedge c)  x  |-> y); // kept\nendmodule\n"
+    assert inline(source, lambda token, what: ValueError(what)) is source

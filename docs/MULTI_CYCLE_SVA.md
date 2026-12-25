@@ -58,7 +58,6 @@ The separate assertions work in every tool, and a failure names the delay that b
 | `[*n]`, `[->n]`, `[=n]` | `##1` chains, or a counter in the checker |
 | `throughout`, `within`, `intersect` | a register in the checker that remembers the condition |
 | `s_eventually`, `##[m:$]` and other unbounded forms | a bounded range, or a counter with a limit |
-| Named sequences and properties | the sequence or property itself |
 | `if (a) p else q` as a property | two assertions, `a \|-> p` and `!a \|-> q` |
 
 None of these forms can pass. lemma-gate names the assertion and stops, or, for `if`, the engine reports an error and the gate fails. It never skips a property.

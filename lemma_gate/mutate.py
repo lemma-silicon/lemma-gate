@@ -171,7 +171,7 @@ def partition(
     for k, mutant in enumerate(ordered):
         chosen = math.floor((k + 1) * share) > math.floor(k * share)
         (held_out if chosen else tuning).append(mutant)
-    return _by_position(tuning), _by_position(held_out)
+    return by_position(tuning), by_position(held_out)
 
 
 def bank_sha256(mutants: Iterable[Mutant]) -> str:
@@ -180,14 +180,14 @@ def bank_sha256(mutants: Iterable[Mutant]) -> str:
     The fields that an operator mutant leaves at their default are not in its record, so the
     commitments of the releases before v0.5.0 stay the same.
     """
-    records = [asdict(m) for m in _by_position(mutants)]
+    records = [asdict(m) for m in by_position(mutants)]
     for record in records:
         if record["fault_class"] == OPERATOR:
             del record["fault_class"], record["note"]
     return _sha(json.dumps(records, sort_keys=True, separators=(",", ":")))
 
 
-def _by_position(mutants: Iterable[Mutant]) -> list[Mutant]:
+def by_position(mutants: Iterable[Mutant]) -> list[Mutant]:
     return sorted(mutants, key=lambda m: (m.file, m.start, m.end, m.replacement))
 
 
