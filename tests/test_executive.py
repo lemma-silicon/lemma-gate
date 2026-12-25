@@ -28,6 +28,7 @@ def row(number: int, fault_class: str, result: str = equivalence.REAL, **more) -
         "id": f"{number:012x}", "file": "rtl/a_module_with_a_long_file_name_in_it.sv",
         "line": 100 + number, "operator": "logical", "original": "a_condition && another_condition",
         "replacement": "a_condition || another_condition", "class": result, "killed_by": [],
+        "outcome": "killed" if result == equivalence.KILLED else "survived",
         "fault_class": fault_class, **more,
     }  # fmt: skip
 
@@ -121,6 +122,15 @@ def test_an_undecided_fault_is_not_called_a_survivor():
     assert ">undecided</span>" in page and "did not decide in time" in page
 
 
+def test_a_check_that_did_not_finish_is_not_called_a_survivor():
+    stopped = {**row(1, LOCK_BYPASS), "outcome": "unresolved"}
+    page = executive.render(material([stopped], []))
+    assert ">check not finished</span>" in page
+    assert "On 2 of them the solver did not finish" in page  # one in each split
+    page = executive.render(material([row(1, LOCK_BYPASS)], []))
+    assert "not finish" not in page
+
+
 def test_the_published_crossbar_run_gives_its_own_numbers():
     page = executive.render(html_report.collect(XBAR))
     attestation = json.loads(XBAR.read_text())
@@ -128,6 +138,24 @@ def test_the_published_crossbar_run_gives_its_own_numbers():
                  attestation[report.DIGEST], report.cross_host_digest(attestation)):  # fmt: skip
         assert text in page, text
     assert page.count('<li class="') == 3 and "a sample" in page and "100 %:" not in page
+
+
+@pytest.mark.parametrize("name", ["opentitan_rv_timer", "opentitan_xbar_main"])
+def test_a_rate_is_called_a_sample_only_if_faults_were_left_out(name):
+    """A small block is graded in full, also if its config allows a sample."""
+    path = ROOT / "benchmarks" / name / "strict/attestation.json"
+    mutation = json.loads(path.read_text())["stages"]["mutation"]
+    page = executive.render(html_report.collect(path))
+    rates = page[page.index("<h2>Kill rates") : page.index("<h2>Security")]
+    left_out = mutation["sampling"]["examined"] < mutation["sampling"]["population_size"]
+    assert ("<small>a sample</small>" in rates) == left_out
+    assert ("both parts" in rates) == left_out
+    assert ("none was left to a sample" in rates) != left_out
+    for split in ("held_out", "tuning"):
+        score = mutation[split]["sampled" if left_out else "exhaustive"]
+        for total in (score["total"], score["total"] - score["proven_equivalent"]):
+            low, high = scaling.wilson(score["killed"], total)
+            assert f"[{low:.1%}, {high:.1%}]" in rates
 
 
 def test_the_page_loads_nothing_and_is_the_same_each_time(tmp_path):
@@ -142,7 +170,9 @@ def test_the_page_loads_nothing_and_is_the_same_each_time(tmp_path):
 def test_what_does_not_fit_is_counted():
     page = executive.render(material([row(k, "operator") for k in range(9)], []))
     assert page.count('<li class="operator">') == executive.MOST
-    assert "4 more places with 8 open faults" in page
+    assert "4 more places with 8 open faults are in" in page
+    page = executive.render(material([row(k, "operator") for k in range(6)], []))
+    assert "1 more place with" in page
 
 
 def test_a_gate_that_stopped_early_says_what_to_fix():

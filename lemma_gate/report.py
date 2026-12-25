@@ -60,6 +60,11 @@ def digest(attestation: dict) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def unfinished(row: dict) -> bool:
+    """True for a real difference on which the solver did not get through all assertions."""
+    return row["outcome"] == "unresolved" and row.get("class") == equivalence.REAL
+
+
 def cross_host_digest(attestation: dict) -> str:
     """The digest without what depends on the host: equal results on two platforms give
     the same value.
@@ -314,6 +319,14 @@ def render(attestation: dict) -> str:
         ]  # fmt: skip
         header = ("Split", "Id", "Location", "Operator", "Original", "Mutant", "Class")
         lines += _table(header, rows) if rows else ["None."]
+        if open_ends := [m["id"] for name in ("tuning", "held_out")
+                         for m in mutation[name]["mutants"] if unfinished(m)]:  # fmt: skip
+            lines += [
+                "",
+                f"The solver stopped before it had checked every assertion on "
+                f"{', '.join(f'`{i}`' for i in open_ends)}. An output differs there and no "
+                "assertion was seen to fail, so each counts as a gap. With more time, one may.",
+            ]
         salted = "seed and a secret salt" if mutation["salted"] else "public seed"
         lines += [
             "",

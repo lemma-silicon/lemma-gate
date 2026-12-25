@@ -30,7 +30,8 @@ def attestation(**mutation) -> dict:
     def row(name, kind, outcome, **more):
         return {"id": name, "file": "rtl/dut.sv", "line": 7, "column": 1, "operator": "guard",
                 "original": "a < b", "replacement": "</script><b>", "fault_class": kind,
-                "class": outcome, "killed_by": [], **more}  # fmt: skip
+                "class": outcome, "killed_by": [],
+                "outcome": "killed" if outcome == "KILLED" else "survived", **more}  # fmt: skip
 
     def score(*rows):
         def count(rows):

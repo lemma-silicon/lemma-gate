@@ -6,8 +6,8 @@ Page 2 is for the person who works on Monday: the faults that nothing notices, w
 each with its risk, the cycle in which it shows, a small waveform and what to write.
 
 It says no more than the attestation. A fault that the solver could not decide is marked as such.
-A rate of a sample has an interval, and a class that was graded in full has none. The waveforms
-come from witnesses.json beside the attestation, see html_report.py, which reads the files.
+Each rate has its interval, except one that mixes a sample with classes that were graded in full.
+The waveforms come from witnesses.json beside the attestation, see html_report.py, which reads it.
 
 The page fits A4 and US Letter. What does not fit is counted at the end of page 2, not dropped.
 """
@@ -21,7 +21,7 @@ from pathlib import Path
 from . import __version__, equivalence, report, scaling
 from .classes import ACCESS_GUARD, LOCK_BYPASS, OPERATOR, RESET_LEAK, SECURITY, TEMPORAL
 from .html_report import CLASS_NAMES, Material, Trace, collect, escape, percent
-from .report import DIGEST, TELEMETRY, cross_host_digest
+from .report import DIGEST, TELEMETRY, cross_host_digest, unfinished
 from .salt import guard
 
 RANK = (LOCK_BYPASS, ACCESS_GUARD, RESET_LEAK, TEMPORAL, OPERATOR)
@@ -48,6 +48,13 @@ class Action:
     @property
     def real(self) -> bool:
         return any(row["class"] == equivalence.REAL for row in self.rows)
+
+    @property
+    def unfinished(self) -> bool:
+        """No fault here is a survivor for certain: the solver stopped on each of them."""
+        return self.real and all(
+            unfinished(row) for row in self.rows if row["class"] == equivalence.REAL
+        )
 
 
 # ----------------------------------------------------------------------- Page 2: ranking
@@ -257,7 +264,13 @@ def _headline(attestation: dict, open_: list[Action]) -> str:
         also = "" if attestation["verdict"] == "PASS" else " The gate still fails, because:"
         return f"{text} None is open.{also}"
     places = f"{len(open_)} place{'s' * (len(open_) != 1)}"
-    return f"{text} The other {left - killed} are at {places} in the RTL, see page 2."
+    other = left - killed
+    rest = "The other one is" if other == 1 else f"The other {other} are"
+    text += f" {rest} at {places} in the RTL, see page 2."
+    if stopped := sum(unfinished(row) for action in open_ for row in action.rows):
+        which = "it" if other == 1 else f"{stopped} of them"
+        text += f" On {which} the solver did not finish, so an assertion may still fail."
+    return text
 
 
 def _rates(mutation: dict) -> str:
@@ -267,45 +280,55 @@ def _rates(mutation: dict) -> str:
         score = mutation.get(split)
         if not score or not score["total"]:
             continue
-        parts = [(title, "", score, _is_sample(mutation) and "sampled" not in score)]
+        # A rate over a sample and over classes that were graded in full is no estimate of anything.
+        mixed = _is_sample(mutation) and "sampled" in score
+        parts = [(title, "", score, "both parts" if mixed else "")]
         if "sampled" in score:
+            how = "a sample" if mixed else "every one graded"
+            full = "not sampled" if mixed else ""
             parts += [
-                ("Operator faults", "a sample", score["sampled"], _is_sample(mutation)),
-                ("Strict classes", "every one graded", score["exhaustive"], False),
+                ("Operator faults", how, score["sampled"], ""),
+                ("Strict classes", "every one graded", score["exhaustive"], full),
             ]
-        for number, (name, note, part, is_sample) in enumerate(parts):
+        for number, (name, note, part, without) in enumerate(parts):
             if not part["total"]:
                 continue
             label = f"<small>{note}</small>" if note else ""
-            cells = "".join(_rate_cell(part, basis, is_sample) for basis in ("raw", "effective"))
+            cells = "".join(_rate_cell(part, basis, without) for basis in ("raw", "effective"))
             rows.append(f'<tr class="{"part" if number else "whole"}"><th scope="row">{name}'
                         f"{label}</th>{cells}</tr>")  # fmt: skip
     basis = mutation["threshold_basis"]
     limit = mutation["held_out"]["threshold"]
     rule = f"The gate asks for {percent(limit)} ({basis})"
-    rule += ", also of the lower end of the interval." if mutation.get("strict_ci_gate") else "."
+    strict = mutation.get("strict_ci_gate") and _is_sample(mutation)
+    rule += ", also of the lower end of the interval." if strict else "."
+    brackets = "Brackets: 95 % Wilson interval of a sample."
+    if not _is_sample(mutation):
+        brackets = (
+            "Every fault was graded, none was left to a sample. Brackets: 95 % Wilson interval, "
+            "which reads them as a sample of all faults like them."
+        )
     return (
         '<table class="rates"><thead><tr><th></th>'
         '<th scope="col">Raw kill rate<small>all graded faults</small></th>'
         '<th scope="col">Effective kill rate<small>without faults that are proven to change '
         f"nothing</small></th></tr></thead><tbody>{''.join(rows)}</tbody></table>"
-        f'<p class="note">Brackets: 95 % Wilson interval of a sample. {rule}</p>'
+        f'<p class="note">{brackets} {rule}</p>'
     )
 
 
-def _rate_cell(score: dict, basis: str, is_sample: bool) -> str:
+def _rate_cell(score: dict, basis: str, without: str) -> str:
+    """One rate with its interval, or with the words ``without`` in place of an interval."""
     total = score["total"] - (score["proven_equivalent"] if basis == "effective" else 0)
     if not total:
         return "<td>none</td>"
     value = score["killed"] / total
-    interval = "every fault graded"
+    interval = without
     bar = f'<i style="width:{value:.2%}"></i>'
-    if is_sample:
+    if not without:
         low, high = scaling.wilson(score["killed"], total)
         interval = f"[{percent(low)}, {percent(high)}]"
         bar += f'<b style="left:{low:.2%};width:{high - low:.2%}"></b>'
-    elif "sampled" in score:
-        interval = "both parts"
     return (f'<td><strong>{percent(value)}</strong> <span class="ci">{interval}</span>'
             f'<span class="count">{score["killed"]} of {total}</span>'
             f'<span class="bar" aria-hidden="true">{bar}</span></td>')  # fmt: skip
@@ -399,6 +422,8 @@ def _page_one(found: Material, open_: list[Action]) -> str:
         why += f"<li>and {len(reasons) - 3} more, see REPORT.md</li>"
     graded = "held_out" in mutation
     commit = a["source"].get("git_commit")
+    if commit and a["source"].get("git_dirty"):
+        commit += " (not every input is in it)"
     facts = [
         ("Attestation SHA-256", a[DIGEST]),
         ("The same on any host", cross_host_digest(a)),
@@ -431,7 +456,9 @@ def _page_two(found: Material, open_: list[Action]) -> str:
     foot = ""
     if left:
         faults = sum(len(a.rows) for a in left)
-        foot = f"{len(left)} more places with {faults} open faults are in REPORT.md. "
+        places = "1 more place" if len(left) == 1 else f"{len(left)} more places"
+        what = "1 open fault" if faults == 1 else f"{faults} open faults"
+        foot = f"{places} with {what} {'is' if len(left) == 1 else 'are'} in REPORT.md. "
     if not open_:
         graded = "held_out" in found.attestation["stages"]["mutation"]
         items = (
@@ -445,7 +472,7 @@ def _page_two(found: Material, open_: list[Action]) -> str:
 {_top(found, 2)}
 <h1 class="list">Fix first: the list for Monday</h1>
 <p class="lead">Each entry is a place in the RTL where a fault changes an output and no assertion \
-fails. Security comes first, then timing, then the rest.</p>
+was seen to fail. Security comes first, then timing, then the rest.</p>
 <ol class="actions">{items}</ol>
 <p class="note">{foot}A proposed property comes from one trace. Prove it on the design before you \
 keep it.</p>
@@ -458,6 +485,8 @@ def _item(number: int, action: Action, found: Material) -> str:
     more = len(action.rows) - 1
     also = f' <span class="also">and {more} more here</span>' if more else ""
     state = "" if action.real else ' <span class="tag undecided">undecided</span>'
+    if action.unfinished:
+        state = ' <span class="tag undecided">check not finished</span>'
     drawn = small_waveform(action.trace, found.clock) if action.trace else (
         '<p class="none">No trace</p>')  # fmt: skip
     return (

@@ -234,7 +234,7 @@ The report and the attestation hold both. `mutation.threshold_basis` says which 
 
 A proof rests on three assumptions, which the attestation lists: your own `assume property` statements as the unmodified design sees them, the reset in the first cycle, and the same arbitrary power-up state in both circuits. An `assume` that is too strong can therefore make a mutant look equivalent. Each grade also runs two controls. The design must equal itself, and a killed mutant must differ. If one fails, no mutant counts as equivalent.
 
-`SURVIVED_REAL` is not always a missing check. The outputs may differ only where they have no meaning, such as data while `valid` is low. These mutants stay in both rates.
+`SURVIVED_REAL` is not always a missing check. The outputs may differ only where they have no meaning, such as data while `valid` is low. These mutants stay in both rates. And if the solver stopped before it had checked every assertion on such a mutant, the reports say so: it counts as a gap, although an assertion might still fail on it.
 
 ### Large designs
 
@@ -425,6 +425,13 @@ before round
 85 %; the registered basis is the effective rate. And the sample is small: the 95 % Wilson interval
 of the effective held-out rate is 84.6 % to 98.1 %.
 
+**The same suite, graded again with strict coverage: PASS.** All 91 security and timing faults that
+can be graded were graded, and 110 of the 1,145 operator faults as a sample. The strict classes are at
+33 / 36 (91.7 %) held-out, and the sample at 50 / 52, with an interval that starts at 87.0 %. The 6
+open faults of the strict classes are registers with a wrong value after reset; one of them is
+undecided. These settings were chosen after the blind result was known, so this is [a second look at
+the suite and not a second blind run](benchmarks/opentitan_xbar_main/strict/README.md).
+
 The sample has 120 of 1,281 mutants. The largest tool process took 902 MB, and the sealed grade 56
 minutes on a laptop with 8 GB. The three real gaps change only response fields that mean nothing
 while `d_valid` is low. The run models one clock, and OpenTitan is public, so the model may have
@@ -490,6 +497,11 @@ threshold is 85 % on the effective rate. 1 held-out mutant shows a real gap in t
 could not be compared with the design and counts as not killed. OpenTitan is public, so the model
 may have seen its RTL in training: [METHODOLOGY.md](benchmarks/opentitan_rv_timer/METHODOLOGY.md)
 says what the run shows and what it does not. CI repeats the grade on x64 Linux.
+
+**The same suite, graded again with strict coverage: PASS**, with 140 / 142 (98.6 %) held-out and
+139 / 144 (96.5 %) tuning. All 229 security and timing faults that can be graded were graded. Seven
+faults are open, and five of them are security or timing faults that the first grade did not plant.
+[This is not a second blind run](benchmarks/opentitan_rv_timer/strict/README.md).
 
 ## Earlier benchmark: OpenTitan `tlul_adapter_sram`
 

@@ -38,6 +38,7 @@ from .report import (
     digest,
     sampled,
     strict_rows,
+    unfinished,
 )
 from .salt import guard
 
@@ -215,8 +216,11 @@ def _survivors(shown: dict | None, attestation: dict) -> list[Trace]:
         if row.get("class") != equivalence.REAL:
             raise ReportError(f"{WITNESSES} shows {witness['id']}, which is not a survivor here")
         name = dict(SPLITS)[split]
-        found.append(_trace(witness, f"Survivors of the final suite: {name}", _change(row),
-                            "No assertion of the final suite notices this mutant.",
+        note = "No assertion of the final suite notices this mutant."
+        if unfinished(row):
+            note = ("No assertion of the final suite was seen to fail on this mutant. The solver "
+                    "stopped before it had checked them all.")  # fmt: skip
+        found.append(_trace(witness, f"Survivors of the final suite: {name}", _change(row), note,
                             witness["id"], "mutant"))  # fmt: skip
     return found
 
@@ -647,7 +651,8 @@ def _open(attestation: dict) -> str:
     rows = [
         (dict(SPLITS)[split], row["id"], CLASS_NAMES[row.get("fault_class", OPERATOR)][0],
          _change(row),
-         "real survivor" if row["class"] == equivalence.REAL else "undecided")
+         "real difference, assertions not all checked" if unfinished(row)
+         else "real survivor" if row["class"] == equivalence.REAL else "undecided")
         for split, row in _rows(attestation).values()
         if row["class"] in (equivalence.REAL, equivalence.UNDECIDED)
     ]  # fmt: skip
