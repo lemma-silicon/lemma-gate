@@ -75,7 +75,10 @@ def build_bank(workspace: formal.Workspace, jobs: int) -> Bank:
         mutant
         for path in config.mutated
         for mutant in mutate.generate(
-            path.read_text(encoding="utf-8"), config.name(path), settings.fault_classes
+            path.read_text(encoding="utf-8"),
+            config.name(path),
+            settings.fault_classes,
+            config.multiclock,
         )
     ]
     population, coi = everything, {}

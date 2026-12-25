@@ -75,8 +75,13 @@ class Mutant:
         return source[: self.start] + self.replacement + source[self.end :]
 
 
-def generate(source: str, file: str, classes: Iterable[str] = (OPERATOR,)) -> list[Mutant]:
-    """Return every mutant of ``source`` that is in one of the fault classes, in source order."""
+def generate(
+    source: str, file: str, classes: Iterable[str] = (OPERATOR,), multiclock: bool = False
+) -> list[Mutant]:
+    """Return every mutant of ``source`` that is in one of the fault classes, in source order.
+
+    ``multiclock`` says that the clocks of the design are apart, see ``faults.Faults``.
+    """
     tokens = tokenize(source)
     fixed = _fixed_tokens(tokens, source)
     nonblocking = _nonblocking(tokens)
@@ -114,7 +119,7 @@ def generate(source: str, file: str, classes: Iterable[str] = (OPERATOR,)) -> li
 
     wanted, found = set(classes), list(edits.values())
     if wanted != {OPERATOR}:
-        found = Faults(tokens, source, fixed, nonblocking).refine(found)
+        found = Faults(tokens, source, fixed, nonblocking, multiclock).refine(found)
     mutants = []
     for edit in sorted(found, key=lambda e: (e.start, e.end, e.replacement)):
         if edit.fault_class not in wanted:

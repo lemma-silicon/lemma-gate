@@ -88,7 +88,7 @@ def test_a_late_output_stays_on_its_own_clock():
     """held_a is on clk_a and level_b on clk_b. A register on the other clock is no such fault."""
     plain = CROSS.replace("{level_b, meta} <= {meta, held_a}",
                           "begin level_b <= meta; meta <= held_a; end")  # fmt: skip
-    made = mutate.generate(plain, "sync_level.sv", ("temporal",))
+    made = mutate.generate(plain, "sync_level.sv", ("temporal",), multiclock=True)
     late = {m.original: m.apply(plain) for m in made if m.category == "late"}
     assert set(late) == {"held_a", "level_b"}
     for name, clock in (("held_a", "clk_a"), ("level_b", "clk_b")):
@@ -98,8 +98,18 @@ def test_a_late_output_stays_on_its_own_clock():
 
 def test_an_output_without_a_clock_of_its_own_gets_no_late_fault():
     """busy_b is no register, and level_b is assigned in a concatenation. Both are skipped."""
-    names = {m.original for m in mutate.generate(CROSS, "sync_level.sv", ("temporal",))}
-    assert names == {"held_a"}
+    made = mutate.generate(CROSS, "sync_level.sv", ("temporal",), multiclock=True)
+    assert {m.original for m in made} == {"held_a"}
+
+
+def test_a_design_on_one_clock_keeps_the_faults_of_a_module_with_two_clock_ports():
+    """OpenTitan's crossbar holds such a FIFO. Its recorded faults must not change."""
+    made = mutate.generate(CROSS, "sync_level.sv", ("temporal",))
+    late = {m.original: m.apply(CROSS) for m in made if m.category == "late"}
+    assert set(late) == {"held_a", "level_b", "busy_b"}
+    for name, text in late.items():
+        block = text[text.index(f"lemma_late_{name};") :]
+        assert "always_ff @(posedge clk_a or" in block
 
 
 def test_one_clock_keeps_the_first_block_with_a_reset():

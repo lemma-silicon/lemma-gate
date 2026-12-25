@@ -105,10 +105,18 @@ def permissive(names: tuple[str, ...]) -> tuple[str, str] | None:
 
 
 class Faults:
-    """Finds the edits of one file. ``fixed`` and ``nonblocking`` are from mutate.py."""
+    """Finds the edits of one file. ``fixed`` and ``nonblocking`` are from mutate.py.
 
-    def __init__(self, tokens: list[Token], source: str, fixed: set[int], nonblocking: set[int]):
+    With ``multiclock`` a register that is added gets the clock of its signal. Without it the
+    design is checked on one clock, and the register gets the first one of its module.
+    """
+
+    def __init__(
+        self, tokens: list[Token], source: str, fixed: set[int], nonblocking: set[int],
+        multiclock: bool = False,
+    ):  # fmt: skip
         self._tokens, self._source, self._fixed = tokens, source, fixed
+        self._multiclock = multiclock
         self._nonblocking = nonblocking
         self._assigned = _assignments(tokens, nonblocking)
         self._targets = {k for first, op, _ in self._assigned for k in range(first, op)}
@@ -238,7 +246,7 @@ class Faults:
                 continue
             name = tokens[first].text
             kind = permissive((name,)) if name not in outputs else None
-            clocked = _clock_of(tokens, self._module_of(first), name) if kind else None
+            clocked = self._clock_of(self._module_of(first), name) if kind else None
             if not kind or kind[0] != ACCESS_GUARD or not clocked:
                 continue
             now, late, register = _register(name, clocked)
@@ -262,7 +270,7 @@ class Faults:
             body = close + 2  # after ");"
             within = (body, _end_of_module(tokens, body))
             for port, position, one_bit in _outputs(tokens, opening, close):
-                clocked = _clock_of(tokens, within, port)
+                clocked = self._clock_of(within, port)
                 if not clocked:
                     continue
                 used = [
@@ -297,6 +305,25 @@ class Faults:
                 continue
             found |= {port for port, _, _ in _outputs(self._tokens, opening, close)}
         return found
+
+    def _clock_of(self, within: tuple[int, int], name: str) -> tuple[str, str] | None:
+        """(event, reset condition) for a register behind the signal ``name`` of a module.
+
+        A block with a reset is preferred. In a multi-clock design a module can have several
+        clocks. Then only a block that assigns the signal says which one is its clock. Without
+        such a block there is no answer: a register on the clock of the other side would be a
+        fault that no designer makes.
+        """
+        tokens = self._tokens
+        blocks = [(event, condition) for event, condition, _ in clocked_blocks(tokens, within)]
+        if self._multiclock and len({_clock_name(*block) for block in blocks}) > 1:
+            blocks = [
+                (event, condition)
+                for i in range(*within)
+                for event, condition, _ in clocked_blocks(tokens, (i, i + 1))
+                if _assigns(tokens, i, name)
+            ]
+        return next((b for b in blocks if b[1]), blocks[0] if blocks else None)
 
     def _module_of(self, index: int) -> tuple[int, int]:
         start = max(k for k in range(index) if self._tokens[k].text == "module")
@@ -403,24 +430,6 @@ def clocked_blocks(
                 condition = " ".join(t.text for t in tokens[body + 2 : end])
                 under = end + 1
         yield words, condition, under
-
-
-def _clock_of(tokens: list[Token], within: tuple[int, int], name: str) -> tuple[str, str] | None:
-    """(event, reset condition) for a register behind the signal ``name`` of a module.
-
-    A block with a reset is preferred. If the module has several clocks, only a block that assigns
-    the signal says which one is its clock. Without such a block there is no answer: a register on
-    the clock of the other side would be a fault that no designer makes.
-    """
-    blocks = [(event, condition) for event, condition, _ in clocked_blocks(tokens, within)]
-    if len({_clock_name(*block) for block in blocks}) > 1:
-        blocks = [
-            (event, condition)
-            for i in range(*within)
-            for event, condition, _ in clocked_blocks(tokens, (i, i + 1))
-            if _assigns(tokens, i, name)
-        ]
-    return next((b for b in blocks if b[1]), blocks[0] if blocks else None)
 
 
 def _clock_name(event: str, condition: str) -> str:
