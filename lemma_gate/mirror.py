@@ -142,8 +142,9 @@ def summary(attestation: dict) -> list[str]:
         for k in ("killed", "proven_equivalent", "survived_real", "equiv_undecided")
     )
     lines.append(
-        f"{real} faults escaped with every assertion still passing, and {killed} were noticed. "
-        f"{equal} more change nothing that a port can show" + f", {open_} are open." * bool(open_)
-        + "." * (not open_)
+        f"{real} fault{'s' * (real != 1)} escaped with every assertion still passing, "
+        f"and {killed} were noticed. "
+        f"Proven to change nothing that a port can show: {equal}."
+        + f" Undecided: {open_}." * bool(open_)
     )  # fmt: skip
     return lines

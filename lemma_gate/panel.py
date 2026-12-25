@@ -57,7 +57,7 @@ def tiles(record: dict) -> list[Tile]:
         Tile("Assertions with a dead clause", f"{len(weak)} of {len(rows)}",
              f"{len(checked['dead'])} of {checked['checked']} clauses{left}", bool(weak)),
         Tile("Assumptions that hide something", f"{limiting} of {made}" if made else "none made",
-             "each one taken out once", limiting > 0),
+             "each one taken out once" if made else "the suite has none", limiting > 0),
     ]  # fmt: skip
 
 

@@ -512,7 +512,8 @@ block.
 | Noticed | 38 |
 | Proven to change no output | 3 |
 | Escaped | 4 |
-| Kill rate, raw / effective | 38 / 45 (84.4 %) / 38 / 42 (90.5 %) |
+| Kill rate, raw | 38 / 45 (84.4 %) |
+| Kill rate, effective | 38 / 42 (90.5 %) |
 
 **The gate verdict is FAIL**: the held-out half is at 14 of 17 (82.4 %), below the default threshold of
 90 %. We changed neither the checker nor the threshold after that. One of the four is a synchronizer
