@@ -110,6 +110,9 @@ report therefore also gives a cross-host SHA-256, which leaves out these two and
 record. Tool releases, source commits, inputs, settings, and the outcome of every property and
 mutant stay in it.
 
+`killed_by` holds at most five assertions, because the summary of SBY ends there. The kills in
+`assertion_assurance_record` are complete.
+
 In the image, the attestation records the digest of the base image and of the OSS CAD Suite
 archive. The Ubuntu packages in the image are not pinned.
 

@@ -195,10 +195,11 @@ def read_sby(workdir: Path, output: str) -> SbyResult:
     status_file = workdir / "status"
     words = status_file.read_text().split() if status_file.is_file() else []
     status = words[0] if words else "ERROR"
-    # With --keep-going there can be many traces. The summary ends after a few of them, and the
-    # file that is named like the status has them all.
-    whole = workdir / status
-    if whole.is_file():
+    # The summary of SBY ends after 5 traces, and after 5 assertions of a trace. A job with
+    # --keep-going asks for every false assertion. They are all in the file that is named like the
+    # status. Any other job keeps to the summary, as each attestation since 0.3.0 does.
+    job, whole = workdir / "config.sby", workdir / status
+    if job.is_file() and "--keep-going" in job.read_text(encoding="utf-8") and whole.is_file():
         output += "\n" + whole.read_text(encoding="utf-8")
     failures = {Failure(leaf(m[1]), m[2], int(m[3])) for m in _FAILED.finditer(output)}
 

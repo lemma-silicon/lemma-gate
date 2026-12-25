@@ -1,5 +1,7 @@
 """The verdict rules, on recorded tool results. No tool runs here."""
 
+import pytest
+
 from lemma_gate import lint, pipeline
 from lemma_gate.formal import judge_soundness, judge_vacuity
 from lemma_gate.tools import Failure, SbyResult, read_sby
@@ -63,3 +65,20 @@ def test_verilator_messages():
         ("error", "", "rtl/b.sv", 3),
         ("error", "", "", 0),
     ]
+
+
+@pytest.mark.parametrize(("engine", "seen"), [("bitwuzla", 5), ("--keep-going bitwuzla", 7)])
+def test_the_complete_list_is_only_for_a_job_that_keeps_going(tmp_path, engine, seen):
+    """The summary of SBY ends after 5 assertions, and its file FAIL does not. The recorded
+    attestations hold what the summary shows, so a plain job must not read more than that.
+    """
+    line = "  failed assertion top.u_sva.a_{} at sva.sv:{}.1-{}.9 step 3"
+    rows = [line.format(k, k, k) for k in range(7)]
+    log = [f"SBY 12:00:00 [job] summary: {row}" for row in rows[:5]]
+    log.append("SBY 12:00:00 [job] summary:   and 2 further failed assertions")
+    (tmp_path / "config.sby").write_text(f"[options]\nmode bmc\n\n[engines]\nsmtbmc {engine}\n")
+    (tmp_path / "status").write_text("FAIL 2 0\n")
+    (tmp_path / "FAIL").write_text("\n".join(rows) + "\n")
+    result = read_sby(tmp_path, "\n".join(log))
+    assert result.status == "FAIL"
+    assert [f.assertion for f in result.failures] == [f"a_{k}" for k in range(seen)]

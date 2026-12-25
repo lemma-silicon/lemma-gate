@@ -18,8 +18,8 @@ HERE = Path(__file__).resolve().parent
 
 
 def download(url: str) -> bytes:
-    """The file. A server that is busy for a moment is asked again."""
-    for wait in (5, 20, 60, 120, 0):
+    """The file. A server that is busy is asked again, for up to 20 minutes."""
+    for wait in (5, 20, 60, 120, 300, 600, 0):
         try:
             with urllib.request.urlopen(url, timeout=60) as reply:
                 return reply.read()
