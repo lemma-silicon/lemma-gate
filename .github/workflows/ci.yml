@@ -120,7 +120,7 @@ jobs:
             command: replay.py --out /out --exact attestation_x64_linux.json
           - check: xbar_main
             folder: opentitan_xbar_main
-            command: replay.py --out /out --time-scale 3 --progress
+            command: replay.py --out /out --time-scale 3 --progress --exact attestation_x64_linux.json
           - check: cleanroom_secure_ctrl
             folder: cleanroom_secure_ctrl
             command: replay.py --out /out --exact attestation_x64_linux.json

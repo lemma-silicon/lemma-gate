@@ -159,6 +159,7 @@ result in time" into a result, and never one result into another.
 | --- | --- |
 | Sealed attestation, macOS (`attestation_sha256`) | `cf0050fd0657078612b909b29a89517f90a0c6d1f7419a7869897030c89b5292` |
 | Cross-host, the same on both platforms | `c9d762933e3dc7e3d11e0e60fc0a47866a558531cd209b098b4f5f415207b140` |
+| Attestation on x64 Linux (`attestation_sha256`) | `b2463479e0c3e59bfbfe050563ff3135a06becf86abbaf71663e6e7b6795aec4` |
 | Sealed suite `lemma_proposal.sv` | `c408d535bd30dbfb5aa3a57db07d0963426302258fdc42d27ed2cc413d116281` |
 | `PREREGISTRATION.json` | `93ec737e13c95f2092f3216fd7455ec9df1b5bd290d50a2338b47b4c620b89af` |
 

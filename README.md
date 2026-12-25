@@ -261,7 +261,7 @@ lemma-gate report --attestation lemma-out/attestation.json --out report.html
 
 This writes one HTML file without any external resource, so it also works offline and prints cleanly. It shows the verdict, the rounds of an agent run, the fault classes, and the waveforms of surviving mutants at the ports, with the cycle in which they differ. It reads the files that lie beside the attestation, for example `evidence.json` and `witnesses.json`, and stops if one of them belongs to another result.
 
-Two examples: [`secure_reg_alert_ctrl`](https://lemmasilicon.dev/demos/cleanroom-secure-ctrl-report.html) and [OpenTitan `rv_timer`](https://lemmasilicon.dev/demos/opentitan-rv-timer-report.html).
+Three examples: the [main crossbar of OpenTitan](https://lemmasilicon.dev/demos/opentitan-xbar-main-report.html), [`secure_reg_alert_ctrl`](https://lemmasilicon.dev/demos/cleanroom-secure-ctrl-report.html) and [OpenTitan `rv_timer`](https://lemmasilicon.dev/demos/opentitan-rv-timer-report.html).
 
 ## lemma-agent
 

@@ -87,6 +87,15 @@ each request through a FIFO that takes one cycle, so it cannot answer that early
 know this, since it had only the documents. It then left this case out of its assertions and said so.
 The crossbar thus relies on something that its documents do not state.
 
+**After the run: more time for the repeat on x64 Linux.** The first repeat in CI had not ended after
+90 minutes, the limit of that CI job, and was stopped without a result. The recorded grade took 56
+minutes on an Apple M2. Since then `replay.py` can multiply the time limits, and CI uses three times
+the registered ones. That repeat took 129 minutes and gave the same verdict, counts and mutant
+outcomes. Five mutant checks took 301 to 327 seconds there, over the registered limit of 300. The
+x64 attestation still names the registered limits, since the settings file is the same. The code of
+lemma-gate, the assertions and the mutants are unchanged. The registered result is the one from the
+laptop, with the registered limits.
+
 ## What this does not show
 
 - **The model may know OpenTitan.** The project is public and older than the model. "Blind" means
