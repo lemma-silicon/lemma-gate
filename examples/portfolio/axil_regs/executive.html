@@ -15,8 +15,8 @@
   --text: #E2E8F0; --text-2: #A3B1C6; --label: #8291A8; --track: rgba(148, 163, 184, 0.18);
   --accent: #2EC4B6; --amber: #E5A93B; --fail: #F08A84; --raw: #6F8FEA; --hit: rgba(240, 138, 132, 0.16);
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --head: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
-  --body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --head: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Liberation Sans", Arial, system-ui, sans-serif;
+  --body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Liberation Sans", Arial, system-ui, sans-serif;
 }
 @media (prefers-color-scheme: light) {
   :root {
@@ -75,6 +75,8 @@ td { font-variant-numeric: tabular-nums; }
 .rates .part strong { font-size: 13px; }
 .ci { color: var(--text-2); }
 .count { float: right; color: var(--label); }
+.part .bar { display: none; }
+.part small, .audit small { display: inline; margin-left: 6px; }
 .bar { position: relative; display: block; height: 5px; margin-top: 4px; border-radius: 3px;
   background: var(--track); }
 .bar i, .bar b { position: absolute; top: 0; height: 5px; border-radius: 3px; }
@@ -87,13 +89,11 @@ td { font-variant-numeric: tabular-nums; }
 .audit .gap { color: var(--fail); font-weight: 700; }
 
 dl, dd { margin: 0; }
-.tiles { display: flex; flex-wrap: wrap; gap: 8px 30px; }
-.tiles dt { font-size: 10px; color: var(--label); }
-.tiles dd { font: 700 16px/1.3 var(--head); }
-.facts { margin-top: auto; padding-top: 12px; }
-.facts div { display: flex; gap: 12px; padding: 2px 0; }
+.facts { margin-top: auto; padding-top: 10px; font-size: 10.5px; }
+.facts div { display: flex; gap: 12px; padding: 1px 0; }
 .facts dt { flex: 0 0 128px; color: var(--text-2); }
-.facts dd { font: 10px/1.6 var(--mono); overflow-wrap: anywhere; }
+.facts dd { font: 10px/1.5 var(--mono); overflow-wrap: anywhere; }
+.facts dd.words { font: 10.5px/1.45 var(--body); }
 
 .dims { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0 14px; }
 .dims dt { font-size: 10px; color: var(--label); }
@@ -103,7 +103,7 @@ dl, dd { margin: 0; }
 .list { font-size: 21px; }
 .lead { color: var(--text-2); font-size: 12px; margin-bottom: 8px; }
 .plan { table-layout: fixed; }
-.plan thead th:nth-child(1) { width: 46px; }
+.plan thead th:nth-child(1) { width: 52px; }
 .plan thead th:nth-child(3) { width: 23.5%; }
 .plan thead th:nth-child(4) { width: 11.5%; }
 .plan thead th:nth-child(5) { width: 19.5%; }
@@ -112,7 +112,8 @@ dl, dd { margin: 0; }
 .plan tbody th { font: 700 14px/1.2 var(--head); color: var(--label); }
 .plan h2 { margin: 0 0 1px; font: 600 11px/1.45 var(--head); color: var(--text); }
 .plan .empty td { font-size: 13px; }
-.plan .wave { max-width: 270px; margin-top: 2px; }
+.plan .drawn td { border-top: 0; padding-top: 0; }
+.plan .wave { max-width: 270px; }
 .note.end { margin-top: auto; padding-top: 6px; }
 .also { font-weight: 400; color: var(--label); }
 .tag { padding: 1px 6px; border-radius: 4px; border: 1px solid; font-size: 9.5px; }
@@ -150,10 +151,14 @@ dl, dd { margin: 0; }
     --track: #E4E9F0; --accent: #0F766E; --amber: #9A4A07; --fail: #B42318; --raw: #3B5BDB;
     --hit: #FBE3E0;
   }
-  body { background: #FFFFFF; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { background: #FFFFFF; line-height: 1.38; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   main { display: block; padding: 0; }
   .sheet { min-height: 0; height: 278mm; border: 0; border-radius: 0; margin: 0 auto;
-    break-inside: avoid; }
+    padding: 9mm 13mm 7mm; break-inside: avoid; }
+  tbody th, td { padding-top: 3px; padding-bottom: 3px; }
+  h1 { font-size: 19px; }
+  h2 { margin-top: 8px; }
+  .facts div { padding: 0; }
   .sheet + .sheet { break-before: page; }
 }
 </style>
@@ -165,19 +170,16 @@ dl, dd { margin: 0; }
 <div class="verdict pass"><p class="word long">CRITERIA MET</p>
 <div><h1>axil_regs</h1><p>The assertions notice 54 of the 55 faults that count. The other one is at 1 place in the RTL, see page 2.</p></div></div>
 <ul class="why"><li>Every criterion of the policy is met, and no point is open.</li></ul>
-<h2>Assessment dimensions</h2><dl class="dims"><div><dt>Assessment completeness</dt><dd>100 %</dd><dd class="more">59 of 59 fault checks ended</dd></div><div><dt>Classification certainty</dt><dd>100 %</dd><dd class="more">59 conclusive, 0 undecided, of 59</dd></div><div><dt>Catalogue scope</dt><dd>59 completed, 7 excluded, 0 unsupported, 0 inconclusive</dd><dd class="more">of 66 faults made; unsupported are statements</dd></div><div><dt>Reproducibility status</dt><dd>REPLAYED IDENTICAL</dd><dd class="more">A second run in a new directory on the same host gave the same result. Every input is named with its SHA-256 and every tool with its version. The inputs are in no git commit.</dd></div><div><dt>Assessment mode</dt><dd>DEVELOPMENT</dd><dd class="more">The policy declares no hash of the held-out set.</dd></div></dl><h2>Kill rates</h2><table class="rates"><thead><tr><th></th><th scope="col">Raw kill rate<small>all graded faults</small></th><th scope="col">Effective kill rate<small>without faults that are proven to change nothing</small></th></tr></thead><tbody><tr class="whole"><th scope="row">Held-out faults</th><td><strong>100.0%</strong> <span class="ci">[85.7%, 100.0%]</span><span class="count">23 of 23</span><span class="bar" aria-hidden="true"><i style="width:100.00%"></i><b style="left:85.69%;width:14.31%"></b></span></td><td><strong>100.0%</strong> <span class="ci">[85.7%, 100.0%]</span><span class="count">23 of 23</span><span class="bar" aria-hidden="true"><i style="width:100.00%"></i><b style="left:85.69%;width:14.31%"></b></span></td></tr><tr class="whole"><th scope="row">Tuning faults</th><td><strong>86.1%</strong> <span class="ci">[71.3%, 93.9%]</span><span class="count">31 of 36</span><span class="bar" aria-hidden="true"><i style="width:86.11%"></i><b style="left:71.34%;width:22.58%"></b></span></td><td><strong>96.9%</strong> <span class="ci">[84.3%, 99.4%]</span><span class="count">31 of 32</span><span class="bar" aria-hidden="true"><i style="width:96.88%"></i><b style="left:84.26%;width:15.19%"></b></span></td></tr></tbody></table><p class="note">Every fault was graded, none was left to a sample. Brackets: 95 % Wilson interval, which reads them as a sample of all faults like them. The gate asks for 85.0% (effective).</p><h2>Security and timing audit</h2><table class="audit"><thead><tr><th scope="col">Weakness</th><th scope="col">Made</th><th scope="col">Graded</th><th scope="col">Noticed</th><th scope="col">No effect, proven</th><th scope="col">Open</th><th scope="col">Coverage</th></tr></thead><tbody><tr><th scope="row">CWE-1262<small>A register lock or write enable that does not hold</small></th><td colspan="6" class="none">not tried in this run</td></tr><tr><th scope="row">CWE-1280<small>An error, privilege or address check, weakened or late</small></th><td colspan="6" class="none">not tried in this run</td></tr><tr><th scope="row">CWE-1271<small>A register with a wrong value after reset</small></th><td colspan="6" class="none">not tried in this run</td></tr><tr><th scope="row">Temporal<small>An output one cycle late, or a pulse cut short</small></th><td colspan="6" class="none">not tried in this run</td></tr></tbody></table><p class="note">The faults are examples of each weakness, not a full test for it. Use --strict-coverage to grade all of them.</p>
-<h2>Design and cost</h2>
-<dl class="tiles"><div><dt>Faults graded</dt><dd>59</dd></div></dl>
-<dl class="facts"><div><dt>Acceptance policy</dt><dd>Policy sample-policy, version 1: declared in lemma.yaml.</dd></div><div><dt>Attestation SHA-256</dt><dd>e9f12f9f610c4a5be5d0f3fa830767e269aed7df63e307fe141f8d28623cec24</dd></div><div><dt>The same on any host</dt><dd>4a3fcef24db693edaea9ccd2b9166e7e4e7afe77ba9eb1110a32a2c17c0625c5</dd></div><div><dt>Commit of the inputs</dt><dd>not recorded</dd></div></dl>
-<p class="note">Split: public split, no salt. Time and memory are from this host and in no digest. The digest shows that the content is unchanged; it is not a signature.</p>
-<p class="note">This record supports an engineering decision. It does not say that the design, the block or the silicon is correct, complete or ready for release, and it replaces no sign-off.</p>
+<h2>Assessment dimensions</h2><dl class="dims"><div><dt>Completeness</dt><dd>100 %</dd><dd class="more">59 of 59 fault checks ended</dd></div><div><dt>Certainty</dt><dd>100 %</dd><dd class="more">59 conclusive, 0 undecided, of 59</dd></div><div><dt>Catalogue scope</dt><dd>59 completed</dd><dd class="more">7 excluded, 0 statements unsupported, 0 inconclusive</dd></div><div><dt>Reproducibility</dt><dd>REPLAYED IDENTICAL</dd><dd class="more">A second run in a new directory on the same host gave the same result</dd></div><div><dt>Mode</dt><dd>DEVELOPMENT</dd><dd class="more">The policy declares no hash of the held-out set</dd></div></dl><h2>Kill rates</h2><table class="rates"><thead><tr><th></th><th scope="col">Raw kill rate<small>all graded faults</small></th><th scope="col">Effective kill rate<small>without faults that are proven to change nothing</small></th></tr></thead><tbody><tr class="whole"><th scope="row">Held-out faults</th><td><strong>100.0%</strong> <span class="ci">[85.7%, 100.0%]</span><span class="count">23 of 23</span><span class="bar" aria-hidden="true"><i style="width:100.00%"></i><b style="left:85.69%;width:14.31%"></b></span></td><td><strong>100.0%</strong> <span class="ci">[85.7%, 100.0%]</span><span class="count">23 of 23</span><span class="bar" aria-hidden="true"><i style="width:100.00%"></i><b style="left:85.69%;width:14.31%"></b></span></td></tr><tr class="whole"><th scope="row">Tuning faults</th><td><strong>86.1%</strong> <span class="ci">[71.3%, 93.9%]</span><span class="count">31 of 36</span><span class="bar" aria-hidden="true"><i style="width:86.11%"></i><b style="left:71.34%;width:22.58%"></b></span></td><td><strong>96.9%</strong> <span class="ci">[84.3%, 99.4%]</span><span class="count">31 of 32</span><span class="bar" aria-hidden="true"><i style="width:96.88%"></i><b style="left:84.26%;width:15.19%"></b></span></td></tr></tbody></table><p class="note">Every fault was graded, none was left to a sample. Brackets: 95 % Wilson interval for faults like them. The gate asks for 85.0% (effective).</p><h2>Security and timing audit</h2><table class="audit"><thead><tr><th scope="col">Weakness</th><th scope="col">Made</th><th scope="col">Graded</th><th scope="col">Noticed</th><th scope="col">No effect</th><th scope="col">Open</th><th scope="col">Coverage</th></tr></thead><tbody><tr><th scope="row">CWE-1262<small>A register lock or write enable that does not hold</small></th><td colspan="6" class="none">not tried in this run</td></tr><tr><th scope="row">CWE-1280<small>An error, privilege or address check, weakened or late</small></th><td colspan="6" class="none">not tried in this run</td></tr><tr><th scope="row">CWE-1271<small>A register with a wrong value after reset</small></th><td colspan="6" class="none">not tried in this run</td></tr><tr><th scope="row">Temporal<small>An output one cycle late, or a pulse cut short</small></th><td colspan="6" class="none">not tried in this run</td></tr></tbody></table><p class="note">The faults are examples of each weakness, not a full test for it. Use --strict-coverage to grade all of them.</p>
+<dl class="facts"><div><dt>Design and run</dt><dd class="words">59 faults graded</dd></div><div><dt>Acceptance policy</dt><dd class="words">Policy sample-policy, version 1: declared in lemma.yaml.</dd></div><div><dt>Attestation SHA-256</dt><dd>e9f12f9f610c4a5be5d0f3fa830767e269aed7df63e307fe141f8d28623cec24</dd></div><div><dt>The same on any host</dt><dd>4a3fcef24db693edaea9ccd2b9166e7e4e7afe77ba9eb1110a32a2c17c0625c5</dd></div><div><dt>Commit of the inputs</dt><dd>not recorded</dd></div></dl>
+<p class="note">Split: public split, no salt. Time and memory are in no digest. The digest shows that the content is unchanged; it is not a signature. This record supports an engineering decision. It does not say that the design, the block or the silicon is correct, complete or ready for release, and it replaces no sign-off.</p>
 </section>
 <section class="sheet" id="actions">
 <header><span class="brand">Lemma Silicon</span><span>Assertion trust report</span><span>lemma-gate 0.9.0</span><span>Page 2 of 2</span></header>
 <h1 class="list">Engineering Action Plan</h1>
 <p class="lead">A fault below changes an output, and no assertion was seen to fail. P1 comes before any decision, P2 before the next milestone, P3 as time allows.</p>
 <div class="wide"><table class="plan"><thead><tr><th scope="col">Priority</th><th scope="col">Observation</th><th scope="col">Recommended Action</th><th scope="col">Owner Role</th><th scope="col">Closure Evidence</th></tr></thead>
-<tbody><tr class="operator"><th scope="row">P3</th><td><h2><span class="tag operator">Operator</span> <code>axil_regs.sv:112</code> <code>s_arvalid</code> → <code>1&#x27;b1</code></h2><p>A wrong operator, guard or constant here would pass your regression. First seen in cycle 1 of aclk: <code>s_rdata</code> is <code>00000000</code> and should be <code>08000000</code>.</p><svg class="wave" role="img" viewBox="0 0 360 63" width="360" height="63" aria-label="s_rdata in the design and in the faulty version"><rect class="s-hit" x="170" y="0" width="38" height="63"/><text class="s-cycle" x="151" y="9">0</text><text class="s-cycle" x="189" y="9">1</text><text class="s-name" x="0" y="24">aclk</text><path class="s-line s-clock" d="M132 25V16H151V25H170M170 25V16H189V25H208"/><text class="s-name" x="0" y="40">s_rdata, design</text><rect class="s-line s-bus s-good" x="133" y="32" width="74" height="9" rx="2"/><text class="s-value" x="170" y="39.5">08000000</text><text class="s-name" x="0" y="56">s_rdata, faulty</text><rect class="s-line s-bus s-bad" x="133" y="48" width="36" height="9" rx="2"/><text class="s-value" x="151" y="55.5">08000…</text><rect class="s-line s-bus s-bad" x="171" y="48" width="36" height="9" rx="2"/><text class="s-value" x="189" y="55.5">00000…</text></svg></td><td>Assert the value of <code>s_rdata</code>, not only that it is stable or known: <code>08000000</code> is right in this trace.</td><td>Verification engineer</td><td>Fault b3ab7b4dd487 is KILLED in a new record, or its acceptance is signed.</td></tr></tbody></table></div>
+<tbody><tr class="operator"><th scope="row" rowspan="2">P3</th><td rowspan="2"><h2><span class="tag operator">Operator</span> <code>axil_regs.sv:112</code> <code>s_arvalid</code> → <code>1&#x27;b1</code></h2><p>A wrong operator, guard or constant here would pass your regression. First seen in cycle 1 of aclk: <code>s_rdata</code> is <code>00000000</code> and should be <code>08000000</code>.</p></td><td>Assert the value of <code>s_rdata</code>, not only that it is stable or known: <code>08000000</code> is right in this trace.</td><td>Verification engineer</td><td>Fault b3ab7b4dd487 is KILLED in a new record, or its acceptance is signed.</td></tr><tr class="drawn"><td colspan="3"><svg class="wave" role="img" viewBox="0 0 360 63" width="360" height="63" aria-label="s_rdata in the design and in the faulty version"><rect class="s-hit" x="170" y="0" width="38" height="63"/><text class="s-cycle" x="151" y="9">0</text><text class="s-cycle" x="189" y="9">1</text><text class="s-name" x="0" y="24">aclk</text><path class="s-line s-clock" d="M132 25V16H151V25H170M170 25V16H189V25H208"/><text class="s-name" x="0" y="40">s_rdata, design</text><rect class="s-line s-bus s-good" x="133" y="32" width="74" height="9" rx="2"/><text class="s-value" x="170" y="39.5">08000000</text><text class="s-name" x="0" y="56">s_rdata, faulty</text><rect class="s-line s-bus s-bad" x="133" y="48" width="36" height="9" rx="2"/><text class="s-value" x="151" y="55.5">08000…</text><rect class="s-line s-bus s-bad" x="171" y="48" width="36" height="9" rx="2"/><text class="s-value" x="189" y="55.5">00000…</text></svg></td></tr></tbody></table></div>
 <p class="note end">A proposed property comes from one trace. Prove it on the design before you keep it.</p>
 <p class="note">This record supports an engineering decision. It does not say that the design, the block or the silicon is correct, complete or ready for release, and it replaces no sign-off.</p>
 </section>

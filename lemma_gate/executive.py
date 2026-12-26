@@ -11,7 +11,8 @@ It says no more than the attestation. A fault that the solver could not decide i
 Each rate has its interval, except one that mixes a sample with classes that were graded in full.
 The waveforms come from witnesses.json beside the attestation, see html_report.py, which reads it.
 
-The page fits A4 and US Letter. What does not fit is counted at the end of page 2, not dropped.
+Each page fits A4 and US Letter, with the fonts of macOS, Windows and Linux. What does not fit is
+counted, and REPORT.md has it.
 """
 
 from __future__ import annotations
@@ -30,16 +31,23 @@ from .salt import guard
 
 MOST = 4  # places with an open fault on page 2
 MOST_STEPS = 3  # other steps on page 2
-MOST_NAMES = 4  # of a finding about the assertions that pass
+MOST_ROWS = 6  # of both kinds together
+MOST_NAMES = 3  # of a finding about the assertions that pass
 PANEL_STYLE = """\
-.pass-side { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 18px; }
+.pass-side { display: flex; flex-wrap: wrap; gap: 0 26px; }
+.pass-side div { display: flex; gap: 7px; align-items: baseline; }
 .pass-side dt { font-size: 10px; color: var(--label); }
-.pass-side dd { font: 700 15px/1.3 var(--head); }
+.pass-side dd { font: 700 13px/1.4 var(--head); }
 .pass-side .flag dd { color: var(--amber); }
-.found { list-style: none; margin: 5px 0 0; padding: 0; font-size: 10.5px; line-height: 1.4; }
-.found li { padding: 2px 0; color: var(--text-2); }
+.found { list-style: none; margin: 2px 0 0; padding: 0; font-size: 10px; line-height: 1.36; }
+.found li { padding: 1px 0; color: var(--text-2); }
 .found b { color: var(--text); }
 """
+# The names of the dimensions under the heading "Assessment dimensions".
+SHORT = {
+    "Assessment completeness": "Completeness", "Classification certainty": "Certainty",
+    "Reproducibility status": "Reproducibility", "Assessment mode": "Mode",
+}  # fmt: skip
 CYCLES, SIGNALS = 6, 2  # of a small waveform: its last cycles, and the inputs beside the outputs
 SPLIT = {"tuning": "tuning", "held_out": "held-out"}
 
@@ -298,11 +306,11 @@ def _rates(mutation: dict) -> str:
         mixed = _is_sample(mutation) and "sampled" in score
         parts = [(title, "", score, "both parts" if mixed else "")]
         if "sampled" in score:
-            how = "a sample" if mixed else "every one graded"
+            how = "a sample" if mixed else "all graded"
             full = "not sampled" if mixed else ""
             parts += [
                 ("Operator faults", how, score["sampled"], ""),
-                ("Strict classes", "every one graded", score["exhaustive"], full),
+                ("Strict classes", "all graded", score["exhaustive"], full),
             ]
         for number, (name, note, part, without) in enumerate(parts):
             if not part["total"]:
@@ -319,8 +327,8 @@ def _rates(mutation: dict) -> str:
     brackets = "Brackets: 95 % Wilson interval of a sample."
     if not _is_sample(mutation):
         brackets = (
-            "Every fault was graded, none was left to a sample. Brackets: 95 % Wilson interval, "
-            "which reads them as a sample of all faults like them."
+            "Every fault was graded, none was left to a sample. Brackets: 95 % Wilson interval for "
+            "faults like them."
         )
     return (
         '<table class="rates"><thead><tr><th></th>'
@@ -381,17 +389,15 @@ def _audit(mutation: dict) -> str:
         )
     every = set(strict) >= {LOCK_BYPASS, ACCESS_GUARD, RESET_LEAK, TEMPORAL} & set(made)
     note = (
-        "All made: every fault that lemma-gate makes for the class was examined, and every one "
-        "that can be graded was graded. Made but not graded: it does not elaborate, changes "
-        "nothing or repeats another fault. These are examples of each weakness, not a full test "
-        "for it."
+        "All made: every fault that can be graded was graded. They are examples of a weakness, "
+        "not a full test for it."
         if every and strict
         else "The faults are examples of each weakness, not a full test for it. Use "
         "--strict-coverage to grade all of them."
     )
     return (
         '<table class="audit"><thead><tr><th scope="col">Weakness</th><th scope="col">Made</th>'
-        '<th scope="col">Graded</th><th scope="col">Noticed</th><th scope="col">No effect, proven'
+        '<th scope="col">Graded</th><th scope="col">Noticed</th><th scope="col">No effect'
         '</th><th scope="col">Open</th><th scope="col">Coverage</th></tr></thead>'
         f'<tbody>{"".join(rows)}</tbody></table><p class="note">{note}</p>'
     )
@@ -426,21 +432,21 @@ def _pass_side(attestation: dict) -> str:
 
 
 def _cost(attestation: dict) -> str:
+    """The size of the design and what the run took, in one line."""
     scale, cost = attestation.get("design_scale"), attestation.get(TELEMETRY)
     mutation = attestation["stages"]["mutation"]
-    tiles = []
+    parts = []
     if scale:
-        tiles += [("Word-level cells", f"{scale['yosys_cell_count']:,}"),
-                  ("Flip-flop bits", f"{scale['dff_count']:,}")]  # fmt: skip
+        parts += [f"{scale['yosys_cell_count']:,} word-level cells",
+                  f"{scale['dff_count']:,} flip-flop bits"]  # fmt: skip
     if "held_out" in mutation:
-        tiles.append(("Faults graded", f"{sum(mutation[s]['total'] for s in SPLIT):,}"))
+        parts.append(f"{sum(mutation[s]['total'] for s in SPLIT):,} faults graded")
     if cost:
         minutes = cost["wall_s"] / 60
-        workers = f"{cost['workers']} worker{'s' * (cost['workers'] != 1)}"
-        tiles += [("Run time", f"{minutes:,.0f} min" if minutes >= 1 else f"{cost['wall_s']:g} s"),
-                  (f"Peak memory, {workers}", f"{cost['peak_rss_mb']:,.0f} MB")]  # fmt: skip
-    cells = "".join(f"<div><dt>{escape(n)}</dt><dd>{escape(v)}</dd></div>" for n, v in tiles)
-    return f'<dl class="tiles">{cells}</dl>'
+        took = f"{minutes:,.0f} min" if minutes >= 1 else f"{cost['wall_s']:g} s"
+        parts.append(f"{took} and {cost['peak_rss_mb']:,.0f} MB with {cost['workers']} "
+                     f"worker{'s' * (cost['workers'] != 1)}")  # fmt: skip
+    return ", ".join(parts)
 
 
 def _reasons(attestation: dict) -> list[str]:
@@ -469,14 +475,19 @@ def _page_one(found: Material, open_: list[Action]) -> str:
     commit = a["source"].get("git_commit")
     if commit and a["source"].get("git_dirty"):
         commit += " (not every input is in it)"
+    words = [("Design and run", _cost(a))] if _cost(a) else []
+    if record:
+        words.append(("Acceptance policy", _clip(report.policy_line(a), 110)))
     facts = [
         ("Attestation SHA-256", a[DIGEST]),
         ("The same on any host", cross_host_digest(a)),
         ("Commit of the inputs", commit or "not recorded"),
     ]
-    if record:
-        facts.insert(0, ("Acceptance policy", _clip(report.policy_line(a), 110)))
-    listed = "".join(f"<div><dt>{escape(k)}</dt><dd>{escape(v)}</dd></div>" for k, v in facts)
+    listed = "".join(
+        f"<div><dt>{escape(name)}</dt><dd{style}>{escape(value)}</dd></div>"
+        for style, pairs in ((' class="words"', words), ("", facts))
+        for name, value in pairs
+    )
     sealed = "secret salt" if mutation.get("salted") else "public split, no salt"
     body = (
         f"<h2>Kill rates</h2>{_rates(mutation)}<h2>Security and timing audit</h2>{_audit(mutation)}"
@@ -489,12 +500,10 @@ def _page_one(found: Material, open_: list[Action]) -> str:
 <div><h1>{escape(a["top"])}</h1><p>{escape(_headline(a, open_))}</p></div></div>
 {f'<ul class="why">{why}</ul>' if why else ""}
 {_dimensions(a)}{body}{_pass_side(a)}
-<h2>Design and cost</h2>
-{_cost(a)}
 <dl class="facts">{listed}</dl>
-<p class="note">{f"Split: {sealed}. " * graded}Time and memory are from this host and in no \
-digest. The digest shows that the content is unchanged; it is not a signature.</p>
-<p class="note">{lvef.DECISION_SUPPORT}</p>
+<p class="note">{f"Split: {sealed}. " * graded}Time and memory are in no digest. The \
+digest shows that the content is unchanged; it is not a signature. \
+{lvef.DECISION_SUPPORT}</p>
 </section>"""
 
 
@@ -513,12 +522,20 @@ def _dimensions(attestation: dict) -> str:
     """The dimensions beside the kill rates, which have their own table."""
     if not lvef.is_record(attestation):
         return f'<p class="note">{OLDER}</p>'
-    cells = "".join(
-        f"<div><dt>{escape(name)}</dt><dd>{escape(value.replace('_', ' '))}</dd>"
-        f'<dd class="more">{escape(_clip(detail, 180))}</dd></div>'
-        for name, value, detail in report.dimension_rows(attestation)
-        if not name.startswith("Assertion effectiveness")
-    )
+    cells = ""
+    for name, value, detail in report.dimension_rows(attestation):
+        if name.startswith("Assertion effectiveness"):
+            continue
+        if name == "Catalogue scope":  # the first count is the value, and the others explain it
+            value, _, detail = value.partition(", ")
+            detail = detail.replace(" unsupported", " statements unsupported")
+        elif name in SHORT:
+            detail = detail.partition(". ")[0].rstrip(".")  # REPORT.md has the rest
+        cells += (
+            f"<div><dt>{escape(SHORT.get(name, name))}</dt>"
+            f"<dd>{escape(value.replace('_', ' '))}</dd>"
+            f'<dd class="more">{escape(_clip(detail, 105))}</dd></div>'
+        )
     return f'<h2>Assessment dimensions</h2><dl class="dims">{cells}</dl>'
 
 
@@ -526,11 +543,12 @@ def _page_two(found: Material, open_: list[Action]) -> str:
     a = found.attestation
     steps = action_plan.general_steps(a) if lvef.is_record(a) else []
     rows = [(s.priority, 0, _step(s)) for s in steps[:MOST_STEPS]]
+    most = min(MOST, MOST_ROWS - len(rows))
     rows += [(action_plan.priority_of(x.fault_class, x.real), 1, _item(x, found))
-             for x in open_[:MOST]]  # fmt: skip
+             for x in open_[:most]]  # fmt: skip
     items = "".join(text for *_, text in sorted(rows, key=lambda r: r[:2]))
     notes = []
-    if left := open_[MOST:]:
+    if left := open_[most:]:
         faults = sum(len(x.rows) for x in left)
         places = "1 more place" if len(left) == 1 else f"{len(left)} more places"
         what = "1 open fault" if faults == 1 else f"{faults} open faults"
@@ -577,18 +595,23 @@ def _item(action: Action, found: Material) -> str:
     state = "" if action.real else ' <span class="tag undecided">undecided</span>'
     if action.unfinished:
         state = ' <span class="tag undecided">check not finished</span>'
-    drawn = small_waveform(action.trace, found.clock, found.clocks) if action.trace else (
-        '<p class="none">No trace</p>')  # fmt: skip
+    # The waveform stands under the three short columns, beside the text of the observation.
+    two, drawn, none = ' rowspan="2"', "", ""
+    if action.trace:
+        wave = small_waveform(action.trace, found.clock, found.clocks)
+        drawn = f'<tr class="drawn"><td colspan="3">{wave}</td></tr>'
+    else:
+        two, none = "", '<p class="none">No trace</p>'
     rank = action_plan.priority_of(kind, action.real)
     owner = action_plan.owner_of(kind, action.real)
     evidence = action_plan.evidence_of([r["id"] for r in action.rows], action.real)
     return (
-        f'<tr class="{level}"><th scope="row">P{rank}</th><td>'
+        f'<tr class="{level}"><th scope="row"{two}>P{rank}</th><td{two}>'
         f'<h2><span class="tag {level}">{CLASS_NAMES[kind][0]}</span>{state} '
         f"{_change(row)}{also}</h2><p>{escape(_risk(row, kind))} "
-        f"{_where(action, found.clock, bool(found.clocks))}</p>{drawn}</td>"
+        f"{_where(action, found.clock, bool(found.clocks))}</p>{none}</td>"
         f"<td>{_fix(action, found.clocks)}</td><td>{escape(owner)}</td>"
-        f"<td>{escape(evidence)}</td></tr>"
+        f"<td>{escape(evidence)}</td></tr>{drawn}"
     )
 
 

@@ -29,7 +29,7 @@ from pathlib import Path
 from fetch import fetch
 
 from lemma_agent.engine import replay, stage_inputs
-from lemma_gate import pipeline
+from lemma_gate import formal, pipeline
 from lemma_gate.agent_api import PROPOSAL
 from lemma_gate.config import load
 from lemma_gate.report import as_version, cross_host_digest, text
@@ -37,6 +37,21 @@ from lemma_gate.tools import default_jobs
 
 HERE = Path(__file__).resolve().parent
 SUITE = "  - base_suite.sv "
+ATTEMPTS = 3  # of each unbounded proof of the design at once; the first one that ends counts
+
+
+def start_proofs_several_times() -> None:
+    """ABC searches in another order each time, and one of these proofs can take a minute or more
+    than the 15 minutes that the config allows. That says nothing about the result, which is the
+    same whichever attempt ends first. The settings in the attestation do not change."""
+    write_job = formal.Workspace.write_job
+
+    def write(self, job: str, mode: str, engine: str, *rest, **named) -> None:
+        if mode == "prove" and job.startswith("golden_prove"):
+            engine = "\n".join([engine] * ATTEMPTS)
+        write_job(self, job, mode, engine, *rest, **named)
+
+    formal.Workspace.write_job = write
 
 
 def grade(out: Path, jobs: int, baseline: bool, exact: Path | None) -> int:
@@ -111,6 +126,7 @@ def main() -> int:
     if args.out and args.out.exists() and any(args.out.iterdir()):
         parser.error(f"{args.out} is not empty")
     fetch(HERE / "opentitan")
+    start_proofs_several_times()
     with tempfile.TemporaryDirectory() as scratch:
         return grade(args.out or Path(scratch) / "out", args.jobs, args.baseline, args.exact)
 

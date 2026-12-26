@@ -8,8 +8,8 @@
 | --- | --- |
 | Date | 2026-12-26 |
 | Host | Darwin arm64 |
-| Where | container of lemma-gate:airgapped, sha256:4fe8e033f7e6, --network none --read-only --cap-drop ALL --pull never |
-| Archive SHA-256 | `6fa59e60646df5d25fd616549c7a89d99a9b12cfa8c46034828816871f40195f` |
+| Where | container of lemma-gate:airgapped, sha256:89a562b577ad, --network none --read-only --cap-drop ALL --pull never |
+| Archive SHA-256 | `b15b584da91d6a0ebc6e18481081112fa070f191d1e75e1d186458c2f8aaedec` |
 
 ## Install
 
@@ -25,7 +25,7 @@
 | Result | Check | Seen |
 | --- | --- | --- |
 | holds | the reference project is graded, --mode enforce | exit code 0, mode enforce: exit code 0 |
-| holds | time from the config to both reports | 91 s with 2 workers |
+| holds | time from the config to both reports | 129 s with 2 workers |
 | holds | the result has the digest of the manifest | 4dcc71d80086f12c52486a8824aa9c3f94ba20941ae93e83447b38dbfb8186e6 |
 | holds | JUnit, SARIF, UCIS and the kit are written | 11 files |
 | holds | the portfolio shows an assessed and a planned module | exit code 0, /out/portfolio_report.html |

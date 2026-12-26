@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from lemma_gate import cli, equivalence, executive, html_report, report, scaling
+from lemma_gate import cli, equivalence, executive, html_report, lvef, report, scaling
 from lemma_gate.classes import ACCESS_GUARD, LOCK_BYPASS, RESET_LEAK, TEMPORAL
 from lemma_gate.html_report import Material, Trace
 
@@ -186,19 +186,78 @@ def test_a_gate_that_stopped_early_says_what_to_fix():
     assert "a_x fails on the design" in page and "First fix what page 1 names" in page
 
 
-@pytest.mark.skipif(CHROME is None, reason="needs Chrome to print")
-@pytest.mark.parametrize("paper", ["Letter", "A4"])
-def test_the_fullest_report_prints_on_two_pages(tmp_path, paper):
-    """More reasons, longer names and more faults than page 1 and 2 show."""
+FONTS = {
+    "as it is": "",
+    "Liberation": 'Arial, "Liberation Sans"',
+    "DejaVu, the widest": 'Verdana, "DejaVu Sans"',
+}
+
+
+def printed_pages(page: str, folder: Path, paper: str, font: str = "") -> int:
+    """How many pages the content takes. A sheet has a fixed height, and Chrome cuts off what is
+    below it without a word. So here each sheet is as high as its content."""
+    assert "@page { size: portrait;" in page and page.count("height: 278mm; border") == 1
+    page = page.replace("size: portrait", f"size: {paper}")
+    page = page.replace("height: 278mm; border", "height: auto; border")
+    if font:
+        names = f"--head: {font} !important; --body: {font} !important; --mono: {font} !important;"
+        page = page.replace("</style>", f":root {{ {names} }}</style>", 1)
+    (folder / "r.html").write_text(page)
+    subprocess.run(
+        [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-pdf-header-footer",
+         f"--user-data-dir={folder / 'profile'}", f"--print-to-pdf={folder / 'r.pdf'}",
+         (folder / "r.html").as_uri()], check=True, capture_output=True, timeout=90,
+    )  # fmt: skip
+    return len(re.findall(rb"/Type\s*/Page\b", (folder / "r.pdf").read_bytes()))
+
+
+def fullest(with_lvef: bool) -> str:
+    """More reasons, longer names, more faults and more steps than page 1 and 2 show."""
     kinds = [*executive.RANK, *executive.RANK]
     rows = [row(k, name) for k, name in enumerate(kinds)]
     reasons = [f"reason {k}: {'a long explanation of what was measured ' * 9}" for k in range(5)]
-    text = executive.render(material(rows, [trace(r["id"], "0") for r in rows], reasons))
-    assert "@page { size: portrait;" in text
-    (tmp_path / "r.html").write_text(text.replace("size: portrait", f"size: {paper}"))
-    subprocess.run(
-        [CHROME, "--headless=new", "--disable-gpu", "--no-sandbox", "--no-pdf-header-footer",
-         f"--user-data-dir={tmp_path / 'profile'}", f"--print-to-pdf={tmp_path / 'r.pdf'}",
-         (tmp_path / "r.html").as_uri()], check=True, capture_output=True, timeout=90,
-    )  # fmt: skip
-    assert len(re.findall(rb"/Type\s*/Page\b", (tmp_path / "r.pdf").read_bytes())) == 2
+    found = material(rows, [trace(r["id"], "0") for r in rows], reasons)
+    if with_lvef:
+        sample = json.loads((ROOT / "examples/portfolio/esc_timer/attestation.json").read_text())
+        keys = (*lvef.KEYS, "assertion_assurance_record")
+        found.attestation |= {k: sample[k] for k in keys if k in sample}
+        for criterion in sample["disposition_basis"]["criteria"]:
+            if criterion["set_by"] == "policy":  # these have the longest steps
+                criterion["result"] = lvef.INCOMPLETE
+                criterion["measured"] = "1234 of 5678, and the other 4444 did not end in time " * 2
+    return executive.render(found)
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome to print")
+@pytest.mark.parametrize("paper", ["Letter", "A4"])
+@pytest.mark.parametrize("font", FONTS)
+@pytest.mark.parametrize("with_lvef", [True, False], ids=["LVEF", "before LVEF"])
+def test_the_fullest_report_fits_on_two_pages(tmp_path, paper, font, with_lvef):
+    page = fullest(with_lvef)
+    assert ("Assessment dimensions" in page and "The assertions that pass" in page) is with_lvef
+    steps = executive.MOST_STEPS if with_lvef else 0
+    faults = min(executive.MOST, executive.MOST_ROWS - steps)
+    assert (page.count('<tr class="step">'), page.count("<svg")) == (steps, faults)
+    assert f"{10 - faults} more places with {20 - 2 * faults} open faults are in REPORT.md" in page
+    assert printed_pages(page, tmp_path, paper, FONTS[font]) == 2
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome to print")
+def test_a_sheet_that_is_too_full_is_noticed(tmp_path):
+    page = fullest(True).replace('<dl class="facts">', "<p>one more line</p>" * 30 + "<dl>", 1)
+    assert printed_pages(page, tmp_path, "Letter") > 2
+
+
+PUBLISHED = sorted(
+    p.relative_to(ROOT).as_posix()
+    for p in (*ROOT.glob("examples/portfolio/*/executive.html"),
+              *ROOT.glob("benchmarks/**/executive_triage.html"))
+)  # fmt: skip
+
+
+@pytest.mark.skipif(CHROME is None, reason="needs Chrome to print")
+@pytest.mark.parametrize("path", PUBLISHED)
+def test_each_published_report_fits_on_two_pages(tmp_path, path):
+    page = (ROOT / path).read_text()
+    for font in ("", FONTS["DejaVu, the widest"]):
+        assert printed_pages(page, tmp_path, "Letter", font) == 2

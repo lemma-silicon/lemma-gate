@@ -32,10 +32,10 @@ These are two questions, and they have two answers.
 | What you run | the reference project in this repository | your own RTL and assertions |
 | Command | `lemma-gate check --config examples/axi_lite_handshake/lemma.yaml` | `lemma-gate init rtl/ --sva sva/ --top my_block` |
 | It ends with | the first full report | a decision: exit code 0 = ready to grade, 1 = the gate will stop at what is listed, 2 = it cannot be read, with the reason |
-| Measured | 91 s with 2 workers, in the container without a network ([record](appliance/OFFLINE_VALIDATION_RECORD.md)) | OpenTitan `rv_timer`, 38 files: 2 s. OpenTitan `xbar_main`, 29 files: 7 s. A FIFO with two clocks, 6 files: 1 s |
+| Measured | 129 s with 2 workers, in the container without a network ([record](appliance/OFFLINE_VALIDATION_RECORD.md)). 87 s on a GitHub runner | OpenTitan `rv_timer`, 38 files: 2 s. OpenTitan `xbar_main`, 29 files: 7 s. A FIFO with two clocks, 6 files: 1 s |
 | It does not say | anything about your design | whether each proof ends in time. Only the grade shows that |
 
-All times are from a laptop with 8 GB of memory that also did other work.
+The other times are from a laptop with 8 GB of memory that also did other work.
 
 The grade of your block is a third question, and its answer depends on the block. OpenTitan's escalation timer with its complete upstream suite, 38 assertions and every one of its 265 faults, took 4 minutes with 5 workers on the same laptop. The first grade draws 60 faults, unless you set `--max-mutants`.
 
