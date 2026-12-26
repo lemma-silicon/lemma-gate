@@ -1,0 +1,37 @@
+# The manifest of a sample portfolio. The records of the graded modules are real runs of
+# lemma-gate 0.9.0, see README.md. The planned modules are made up, to show how the page counts
+# what nobody has graded yet. No person has reviewed anything here.
+version: 1
+name: Sample portfolio of lemma-gate 0.9.0
+modules:
+  - name: axil_regs
+    owner: Register interface team (sample)
+    attestation: axil_regs/attestation.json
+    baseline: axil_regs/baseline/attestation.json
+    report: axil_regs/report.html
+    review: {status: IN_REVIEW}
+    note: The reference project of lemma-gate. Its baseline has one assertion less.
+  - name: esc_timer
+    owner: Security team (sample)
+    attestation: esc_timer/attestation.json
+    baseline: ../../benchmarks/upstream_suite_alert_handler_esc_timer/attestation.json
+    report: esc_timer/report.html
+    note: >-
+      The escalation timer of OpenTitan with its upstream assertions, unchanged. This is no review
+      of OpenTitan, which also has simulation and other testbenches.
+  - name: cdc_fifo_gray
+    owner: Clocking team (sample)
+    attestation: cdc_fifo_gray/attestation.json
+    baseline: ../../benchmarks/multiclock_cdc_fifo_gray/attestation.json
+    report: cdc_fifo_gray/report.html
+    note: >-
+      The FIFO between two clocks from pulp-platform/common_cells, with a checker that was written
+      for the benchmark.
+  - name: dma_engine
+    owner: Memory team (sample)
+    planned: 2027-02
+    note: Sample entry, not a real module. It has no record.
+  - name: interrupt_controller
+    owner: Processor team (sample)
+    planned: 2027-03
+    note: Sample entry, not a real module. It has no record.

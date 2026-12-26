@@ -1,0 +1,1161 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/lemma-silicon/lemma-gate/main/schemas/lvef_1_0.schema.json",
+  "title": "LVEF 1.0 assessment record",
+  "description": "The file attestation.json of lemma-gate 0.9.0 and later. docs/LVEF_v1_0.md defines every term. The blocks of LVEF are closed: a field that is not here is an error in them. The evidence of the engine (stages, settings, tools, source) stands beside them and can get new fields. attestation_sha256 covers the whole file except telemetry.",
+  "type": "object",
+  "required": [
+    "schema",
+    "schema_version",
+    "disposition",
+    "disposition_basis",
+    "dimensions",
+    "acceptance_policy",
+    "input_roles",
+    "catalogue_settings",
+    "decision_support",
+    "verdict",
+    "failed_stages",
+    "top",
+    "source",
+    "tools",
+    "settings",
+    "stages",
+    "limits",
+    "attestation_sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lemma-gate/attestation/v2",
+      "description": "The format of the evidence, unchanged since 0.3.0."
+    },
+    "schema_version": {
+      "const": "lvef-1.0"
+    },
+    "disposition": {
+      "description": "What the policy makes of the dimensions. It is no grade and no statement that a design is ready for release.",
+      "enum": [
+        "CRITERIA_MET",
+        "CONDITIONAL",
+        "REVIEW_REQUIRED",
+        "INCOMPLETE",
+        "INCONCLUSIVE",
+        "UNSUPPORTED",
+        "NOT_ASSESSED"
+      ]
+    },
+    "disposition_basis": {
+      "type": "object",
+      "required": [
+        "meaning",
+        "criteria",
+        "open_points"
+      ],
+      "properties": {
+        "meaning": {
+          "type": "string",
+          "minLength": 1
+        },
+        "criteria": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/criterion"
+          },
+          "minItems": 7
+        },
+        "open_points": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/open_point"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "dimensions": {
+      "$ref": "#/$defs/dimensions"
+    },
+    "acceptance_policy": {
+      "$ref": "#/$defs/policy"
+    },
+    "input_roles": {
+      "type": "object",
+      "additionalProperties": {
+        "enum": [
+          "rtl",
+          "header",
+          "sva",
+          "config"
+        ]
+      }
+    },
+    "catalogue_settings": {
+      "$ref": "#/$defs/catalogue_settings"
+    },
+    "decision_support": {
+      "type": "string",
+      "minLength": 1
+    },
+    "stopped": {
+      "$ref": "#/$defs/limit"
+    },
+    "verdict": {
+      "description": "The answer of the gate with the thresholds of the policy, as in earlier releases. NOT_ISSUED: a limit ended the run first.",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "NOT_ISSUED"
+      ]
+    },
+    "failed_stages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "top": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "git_commit",
+        "git_dirty",
+        "files_sha256"
+      ],
+      "properties": {
+        "git_commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "git_dirty": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "files_sha256": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/sha256"
+          }
+        }
+      }
+    },
+    "tools": {
+      "type": "object",
+      "required": [
+        "lemma-gate"
+      ],
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "settings": {
+      "type": "object"
+    },
+    "stages": {
+      "type": "object",
+      "required": [
+        "lint",
+        "portability",
+        "soundness",
+        "non_vacuity",
+        "mutation"
+      ]
+    },
+    "limits": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "attestation_sha256": {
+      "$ref": "#/$defs/sha256"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "disposition": {
+            "enum": [
+              "CRITERIA_MET"
+            ]
+          }
+        },
+        "required": [
+          "disposition"
+        ]
+      },
+      "then": {
+        "properties": {
+          "disposition_basis": {
+            "properties": {
+              "criteria": {
+                "items": {
+                  "properties": {
+                    "result": {
+                      "const": "MET"
+                    }
+                  }
+                }
+              },
+              "open_points": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "disposition": {
+            "enum": [
+              "CONDITIONAL"
+            ]
+          }
+        },
+        "required": [
+          "disposition"
+        ]
+      },
+      "then": {
+        "properties": {
+          "disposition_basis": {
+            "properties": {
+              "criteria": {
+                "items": {
+                  "properties": {
+                    "result": {
+                      "const": "MET"
+                    }
+                  }
+                }
+              },
+              "open_points": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "disposition": {
+            "enum": [
+              "REVIEW_REQUIRED"
+            ]
+          }
+        },
+        "required": [
+          "disposition"
+        ]
+      },
+      "then": {
+        "properties": {
+          "disposition_basis": {
+            "properties": {
+              "criteria": {
+                "type": "array",
+                "contains": {
+                  "properties": {
+                    "result": {
+                      "enum": [
+                        "NOT_MET"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "result"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "disposition": {
+            "enum": [
+              "UNSUPPORTED"
+            ]
+          }
+        },
+        "required": [
+          "disposition"
+        ]
+      },
+      "then": {
+        "properties": {
+          "disposition_basis": {
+            "properties": {
+              "criteria": {
+                "type": "array",
+                "contains": {
+                  "properties": {
+                    "result": {
+                      "enum": [
+                        "UNSUPPORTED"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "result"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "stopped"
+        ]
+      },
+      "then": {
+        "properties": {
+          "verdict": {
+            "const": "NOT_ISSUED"
+          },
+          "disposition": {
+            "enum": [
+              "INCOMPLETE",
+              "UNSUPPORTED",
+              "REVIEW_REQUIRED"
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "verdict": {
+            "enum": [
+              "PASS",
+              "FAIL"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "dimensions": {
+            "properties": {
+              "assessment_mode": {
+                "const": "PREDECLARED_HOLDOUT"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "catalogue_settings": {
+            "properties": {
+              "salted": {
+                "const": true
+              }
+            }
+          },
+          "acceptance_policy": {
+            "properties": {
+              "held_out_sha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "count_or_null": {
+      "description": "null: nothing was counted, because no fault was graded.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "percent_or_null": {
+      "description": "From 0 to 100 with two decimals. 100 stands here only if the whole is reached, and null if nothing was counted.",
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 100
+    },
+    "limit": {
+      "description": "A limit of the runner or the tools that ended the run. It is no finding about the design.",
+      "type": "object",
+      "required": [
+        "kind",
+        "stage",
+        "detail"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "time_limit",
+            "memory_limit",
+            "tool_error",
+            "no_result",
+            "unsupported"
+          ]
+        },
+        "stage": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detail": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rate": {
+      "description": "raw counts proven equivalent faults, effective does not.",
+      "type": "object",
+      "required": [
+        "killed",
+        "counted",
+        "rate",
+        "wilson_95"
+      ],
+      "properties": {
+        "killed": {
+          "$ref": "#/$defs/count"
+        },
+        "counted": {
+          "$ref": "#/$defs/count"
+        },
+        "rate": {
+          "description": "killed / counted, or null if counted is 0.",
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "wilson_95": {
+          "description": "null if counted is 0, or if one interval would mix a sample with classes that were graded in full.",
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "low",
+                "high"
+              ],
+              "properties": {
+                "low": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "high": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "rates": {
+      "type": "object",
+      "required": [
+        "raw",
+        "effective"
+      ],
+      "properties": {
+        "raw": {
+          "$ref": "#/$defs/rate"
+        },
+        "effective": {
+          "$ref": "#/$defs/rate"
+        }
+      },
+      "additionalProperties": false
+    },
+    "effectiveness": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "basis",
+            "raw",
+            "effective"
+          ],
+          "properties": {
+            "basis": {
+              "description": "SAMPLE: a sample of the faults that can be graded. CENSUS: all of them. MIXED: a sample, and classes that were graded in full.",
+              "enum": [
+                "SAMPLE",
+                "CENSUS",
+                "MIXED"
+              ]
+            },
+            "raw": {
+              "$ref": "#/$defs/rate"
+            },
+            "effective": {
+              "$ref": "#/$defs/rate"
+            },
+            "parts": {
+              "description": "Only with the basis MIXED: each part with its own intervals.",
+              "type": "object",
+              "required": [
+                "census",
+                "sample"
+              ],
+              "properties": {
+                "census": {
+                  "$ref": "#/$defs/rates"
+                },
+                "sample": {
+                  "$ref": "#/$defs/rates"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dimensions": {
+      "type": "object",
+      "required": [
+        "assertion_effectiveness",
+        "assessment_completeness",
+        "classification_certainty",
+        "catalogue_scope",
+        "reproducibility_status",
+        "reproducibility_basis",
+        "assessment_mode",
+        "assessment_mode_basis"
+      ],
+      "properties": {
+        "assertion_effectiveness": {
+          "description": "How many of the graded faults the assertions notice. The two splits are never added up.",
+          "type": "object",
+          "required": [
+            "interval_method",
+            "held_out",
+            "tuning"
+          ],
+          "properties": {
+            "interval_method": {
+              "type": "string",
+              "minLength": 1
+            },
+            "held_out": {
+              "$ref": "#/$defs/effectiveness"
+            },
+            "tuning": {
+              "$ref": "#/$defs/effectiveness"
+            }
+          },
+          "additionalProperties": false
+        },
+        "assessment_completeness": {
+          "description": "Which share of the declared fault checks ended without a time limit or a tool error.",
+          "type": "object",
+          "required": [
+            "percent",
+            "declared",
+            "finished",
+            "not_finished",
+            "proof_obligations",
+            "stopped_by"
+          ],
+          "properties": {
+            "percent": {
+              "$ref": "#/$defs/percent_or_null"
+            },
+            "declared": {
+              "$ref": "#/$defs/count_or_null"
+            },
+            "finished": {
+              "$ref": "#/$defs/count_or_null"
+            },
+            "not_finished": {
+              "type": "object",
+              "required": [
+                "time_limit",
+                "tool_error",
+                "no_result"
+              ],
+              "properties": {
+                "time_limit": {
+                  "$ref": "#/$defs/count"
+                },
+                "tool_error": {
+                  "$ref": "#/$defs/count"
+                },
+                "no_result": {
+                  "$ref": "#/$defs/count"
+                }
+              },
+              "additionalProperties": false
+            },
+            "proof_obligations": {
+              "description": "The assertions with an unbounded proof or a counterexample, of all that were read.",
+              "type": "object",
+              "required": [
+                "declared",
+                "finished"
+              ],
+              "properties": {
+                "declared": {
+                  "$ref": "#/$defs/count_or_null"
+                },
+                "finished": {
+                  "$ref": "#/$defs/count_or_null"
+                }
+              },
+              "additionalProperties": false
+            },
+            "stopped_by": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/limit"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "classification_certainty": {
+          "description": "Which share of the graded faults has a class that no further run can change.",
+          "type": "object",
+          "required": [
+            "percent",
+            "classified",
+            "conclusive",
+            "undecided",
+            "undecided_equivalence",
+            "undecided_check_not_finished"
+          ],
+          "properties": {
+            "percent": {
+              "$ref": "#/$defs/percent_or_null"
+            },
+            "classified": {
+              "$ref": "#/$defs/count_or_null"
+            },
+            "conclusive": {
+              "$ref": "#/$defs/count_or_null"
+            },
+            "undecided": {
+              "$ref": "#/$defs/count_or_null"
+            },
+            "undecided_equivalence": {
+              "$ref": "#/$defs/count_or_null"
+            },
+            "undecided_check_not_finished": {
+              "$ref": "#/$defs/count_or_null"
+            }
+          },
+          "additionalProperties": false
+        },
+        "catalogue_scope": {
+          "description": "What the catalogue held, and what became of each part of it.",
+          "type": "object",
+          "required": [
+            "completed",
+            "excluded",
+            "inconclusive",
+            "unsupported",
+            "faults",
+            "statements_set_aside",
+            "statements_not_triggered",
+            "fault_classes",
+            "fault_classes_not_declared",
+            "mutated_files",
+            "statement"
+          ],
+          "properties": {
+            "completed": {
+              "$ref": "#/$defs/count_or_null"
+            },
+            "excluded": {
+              "$ref": "#/$defs/count_or_null"
+            },
+            "inconclusive": {
+              "$ref": "#/$defs/count_or_null"
+            },
+            "unsupported": {
+              "$ref": "#/$defs/count",
+              "description": "Statements of the suite that the engine cannot check. They are no faults."
+            },
+            "faults": {
+              "description": "generated = completed + inconclusive + excluded, and graded = completed + inconclusive.",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "generated",
+                    "graded",
+                    "excluded"
+                  ],
+                  "properties": {
+                    "generated": {
+                      "$ref": "#/$defs/count"
+                    },
+                    "graded": {
+                      "$ref": "#/$defs/count"
+                    },
+                    "excluded": {
+                      "type": "object",
+                      "required": [
+                        "outside_the_declared_cone",
+                        "not_drawn",
+                        "does_not_elaborate",
+                        "no_effect_on_the_netlist",
+                        "same_circuit_as_another"
+                      ],
+                      "properties": {
+                        "outside_the_declared_cone": {
+                          "$ref": "#/$defs/count"
+                        },
+                        "not_drawn": {
+                          "$ref": "#/$defs/count"
+                        },
+                        "does_not_elaborate": {
+                          "$ref": "#/$defs/count"
+                        },
+                        "no_effect_on_the_netlist": {
+                          "$ref": "#/$defs/count"
+                        },
+                        "same_circuit_as_another": {
+                          "$ref": "#/$defs/count"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "statements_set_aside": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "statements_not_triggered": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "fault_classes": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "operator",
+                  "temporal",
+                  "cwe_1262_lock_bypass",
+                  "cwe_1280_access_guard",
+                  "cwe_1271_reset_leak"
+                ]
+              },
+              "uniqueItems": true
+            },
+            "fault_classes_not_declared": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "operator",
+                  "temporal",
+                  "cwe_1262_lock_bypass",
+                  "cwe_1280_access_guard",
+                  "cwe_1271_reset_leak"
+                ]
+              },
+              "uniqueItems": true
+            },
+            "mutated_files": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "statement": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "reproducibility_status": {
+          "enum": [
+            "NOT_REPLAYED",
+            "REPLAYED_IDENTICAL",
+            "REPLAYED_DIFFERENT"
+          ]
+        },
+        "reproducibility_basis": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assessment_mode": {
+          "enum": [
+            "DEVELOPMENT",
+            "PREDECLARED_HOLDOUT"
+          ]
+        },
+        "assessment_mode_basis": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "criterion": {
+      "type": "object",
+      "required": [
+        "id",
+        "set_by",
+        "requirement",
+        "result",
+        "measured"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z_]+$"
+        },
+        "set_by": {
+          "description": "method: a rule of LVEF that no policy can switch off. policy: a rule of the customer.",
+          "enum": [
+            "method",
+            "policy"
+          ]
+        },
+        "requirement": {
+          "type": "string",
+          "minLength": 1
+        },
+        "result": {
+          "enum": [
+            "MET",
+            "NOT_MET",
+            "INCOMPLETE",
+            "INCONCLUSIVE",
+            "UNSUPPORTED",
+            "NOT_EVALUATED"
+          ]
+        },
+        "measured": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "open_point": {
+      "type": "object",
+      "required": [
+        "kind",
+        "count",
+        "text"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "check_not_finished",
+            "undecided_equivalence",
+            "open_fault_for_review",
+            "statement_set_aside",
+            "not_triggered",
+            "audit_finding"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "policy": {
+      "description": "What the customer accepts. It is no part of the method.",
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "min_tuning_effectiveness",
+        "min_held_out_effectiveness",
+        "basis",
+        "require_lower_bound",
+        "min_completeness",
+        "min_certainty",
+        "review_open_faults",
+        "held_out_sha256",
+        "require_predeclared_holdout",
+        "require_replay",
+        "accept_conditional",
+        "declared_by_customer"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "min_tuning_effectiveness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "min_held_out_effectiveness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "basis": {
+          "enum": [
+            "effective",
+            "raw"
+          ]
+        },
+        "require_lower_bound": {
+          "type": "boolean"
+        },
+        "min_completeness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "min_certainty": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "review_open_faults": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "operator",
+              "temporal",
+              "cwe_1262_lock_bypass",
+              "cwe_1280_access_guard",
+              "cwe_1271_reset_leak"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "held_out_sha256": {
+          "description": "The declared hash of the held-out faults, or empty.",
+          "type": "string",
+          "pattern": "^([0-9a-f]{64})?$"
+        },
+        "require_predeclared_holdout": {
+          "type": "boolean"
+        },
+        "require_replay": {
+          "type": "boolean"
+        },
+        "accept_conditional": {
+          "type": "boolean"
+        },
+        "declared_by_customer": {
+          "description": "false: lemma.yaml has no section policy, so these are the thresholds of the gate.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "catalogue_settings": {
+      "description": "What decides which faults are made, drawn and graded, and how hard the solvers try.",
+      "type": "object",
+      "required": [
+        "seed",
+        "salted",
+        "held_out_fraction",
+        "fault_classes",
+        "strict_coverage_classes",
+        "coi_targets",
+        "targets",
+        "sampling",
+        "max_mutants",
+        "max_mutants_per_split",
+        "inline_assertions",
+        "defines",
+        "depth",
+        "engines",
+        "equivalence",
+        "equivalence_engine",
+        "cone_slicing",
+        "history_registers",
+        "timeouts"
+      ],
+      "properties": {
+        "seed": {
+          "type": "integer"
+        },
+        "salted": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "held_out_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fault_classes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "operator",
+              "temporal",
+              "cwe_1262_lock_bypass",
+              "cwe_1280_access_guard",
+              "cwe_1271_reset_leak"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "strict_coverage_classes": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "operator",
+              "temporal",
+              "cwe_1262_lock_bypass",
+              "cwe_1280_access_guard",
+              "cwe_1271_reset_leak"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "coi_targets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sampling": {
+          "enum": [
+            "equal",
+            "stratified"
+          ]
+        },
+        "max_mutants": {
+          "$ref": "#/$defs/count"
+        },
+        "max_mutants_per_split": {
+          "$ref": "#/$defs/count"
+        },
+        "inline_assertions": {
+          "type": "boolean"
+        },
+        "defines": {
+          "type": "object"
+        },
+        "depth": {
+          "$ref": "#/$defs/count"
+        },
+        "engines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "equivalence": {
+          "type": "boolean"
+        },
+        "equivalence_engine": {
+          "type": "string"
+        },
+        "cone_slicing": {
+          "type": "boolean"
+        },
+        "history_registers": {
+          "type": "boolean"
+        },
+        "timeouts": {
+          "type": "object",
+          "required": [
+            "formal",
+            "mutation",
+            "equivalence"
+          ],
+          "properties": {
+            "formal": {
+              "$ref": "#/$defs/count"
+            },
+            "mutation": {
+              "$ref": "#/$defs/count"
+            },
+            "equivalence": {
+              "$ref": "#/$defs/count"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

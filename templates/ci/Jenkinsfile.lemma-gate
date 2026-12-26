@@ -1,8 +1,8 @@
 // lemma-gate as a declarative Jenkins pipeline.
 //
 // Build the image once and push it to your registry. After that nothing here needs GitHub:
-//   docker build -t registry.example.com/eda/lemma-gate:0.8.0 \
-//     https://github.com/lemma-silicon/lemma-gate.git#v0.8.0
+//   docker build -t registry.example.com/eda/lemma-gate:0.9.0 \
+//     https://github.com/lemma-silicon/lemma-gate.git#v0.9.0
 //
 // Plugins: Pipeline, Docker Pipeline, JUnit, HTML Publisher.
 //
@@ -12,13 +12,15 @@
 pipeline {
     agent {
         docker {
-            image 'registry.example.com/eda/lemma-gate:0.8.0'
+            image 'registry.example.com/eda/lemma-gate:0.9.0'
             args '--entrypoint='
         }
     }
     parameters {
         string(name: 'LEMMA_GATE_CONFIG', defaultValue: 'lemma.yaml', description: 'Path to lemma.yaml')
         string(name: 'LEMMA_GATE_WORKERS', defaultValue: '2', description: 'Solvers at once, one for each 4 GB')
+        choice(name: 'LEMMA_GATE_MODE', choices: ['', 'observe', 'advisory', 'enforce'],
+            description: 'What the exit code says, see docs/CI_FORMATS.md. Empty: the verdict decides')
     }
     options {
         timeout(time: 6, unit: 'HOURS')
@@ -35,8 +37,9 @@ pipeline {
                     rm -rf lemma-dist
                     code=0
                     lemma-gate check --config "$LEMMA_GATE_CONFIG" --out lemma-out \
-                        --max-workers "$LEMMA_GATE_WORKERS" || code=$?
-                    if [ "$code" -gt 1 ]; then exit "$code"; fi # 2: the gate could not run
+                        --max-workers "$LEMMA_GATE_WORKERS" \
+                        ${LEMMA_GATE_MODE:+--mode "$LEMMA_GATE_MODE"} || code=$?
+                    case "$code" in 0|1|3) ;; *) exit "$code" ;; esac # the others: no record
                     lemma-gate report --attestation lemma-out/attestation.json \
                         --out lemma-dist/report.html
                     lemma-gate export --attestation lemma-out/attestation.json \

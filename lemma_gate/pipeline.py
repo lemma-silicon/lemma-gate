@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import tempfile
 import time
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from fractions import Fraction
 from pathlib import Path
 
 from . import (
@@ -26,10 +26,13 @@ from . import (
     tools,
     witness,
 )  # fmt: skip
-from .config import Config, ConfigError, Mutation
+from .config import Config, ConfigError
+from .lowering import UnsupportedSVA
 from .meter import METER
+from .thresholds import denominator, is_census, meets, shortfalls  # noqa: F401
 
 NOT_RUN = {"status": "NOT_RUN"}
+_NO_LINT = {"command": "", "exit_code": None, "messages": []}
 
 
 @dataclass(frozen=True)
@@ -132,11 +135,15 @@ def run_check(
     jobs: int,
     extra_sva: dict[str, str] | None = None,
     progress: Callable[[str], None] = lambda _: None,
+    keep_stopped: bool = False,
 ) -> dict:
     """Run the full gate, write attestation.json and REPORT.md, return the attestation.
 
     ``extra_sva`` holds properties that are not in the config, for example an
     agent's proposal. They are checked and hashed like the configured files.
+
+    With ``keep_stopped``, a run that the memory of the machine or an unsupported property ends
+    leaves a record too. Its verdict is NOT_ISSUED. Without it, the error goes to the caller.
     """
     extra_sva = extra_sva or {}
     versions = tools.versions(
@@ -148,8 +155,14 @@ def run_check(
     scaling.check_targets(config)
     METER.start()
     source = report.describe_source(config, extra_sva)
-    workspace = formal.Workspace(config, out)
-    written = tuple(workspace.add_proposal(name, text) for name, text in extra_sva.items())
+    try:
+        workspace = formal.Workspace(config, out)
+        written = tuple(workspace.add_proposal(name, text) for name, text in extra_sva.items())
+    except UnsupportedSVA as error:
+        if not keep_stopped:
+            raise
+        progress(f"unsupported  {error}")
+        return _write_unread(config, out, source, versions, tuple(extra_sva), str(error))
 
     sva = {config.name(p): p.read_text(encoding="utf-8") for p in config.sva} | extra_sva
     findings = portability.check(workspace.sva)
@@ -169,39 +182,98 @@ def run_check(
     progress(f"lint         {linted['status']}")
 
     golden = {"soundness": NOT_RUN, "non_vacuity": NOT_RUN}
-    if linted["rtl_with_sva"]["exit_code"] == 0:
-        golden = formal.check_golden(workspace, jobs)
-    progress(f"soundness    {golden['soundness']['status']}")
-    progress(f"non-vacuity  {golden['non_vacuity']['status']}")
-
     mutation: dict = dict(NOT_RUN)
     shown: dict = {"widths": {}, "witnesses": []}
     graded: dict[str, assurance.Graded] = {}
-    ready = [*golden.values(), *stages.values()]
-    if all(part["status"] == "PASS" for part in ready):
-        mutation, shown, graded = _grade(workspace, jobs, progress)
-
-    assured = None
-    if config.assurance.enabled:
-        # It reads the triggers itself, so an assertion that is never triggered does not stop it.
-        assured = {"status": "NOT_RUN"}
-        if golden["soundness"]["status"] == "PASS":
-            assured = assurance.audit(workspace, graded, jobs)
-        progress(f"assurance    {assured['status']}")
+    assured = {"status": "NOT_RUN"} if config.assurance.enabled else None
+    stage, stopped = "soundness", None
+    try:
+        if linted["rtl_with_sva"]["exit_code"] == 0:
+            golden = formal.check_golden(workspace, jobs)
+        progress(f"soundness    {golden['soundness']['status']}")
+        progress(f"non-vacuity  {golden['non_vacuity']['status']}")
+        stage = "mutation"
+        ready = [*golden.values(), *stages.values()]
+        if all(part["status"] == "PASS" for part in ready):
+            mutation, shown, graded = _grade(workspace, jobs, progress)
+        stage = "assurance"
+        if assured:
+            # It reads the triggers itself, so an assertion that is never triggered does not
+            # stop it.
+            if golden["soundness"]["status"] == "PASS":
+                assured = assurance.audit(workspace, graded, jobs)
+            progress(f"assurance    {assured['status']}")
+    except tools.OutOfMemory as error:
+        if not keep_stopped:
+            raise
+        stopped = {"kind": "memory_limit", "stage": stage, "detail": str(error)}
+        progress(f"stopped      {error}")
 
     stages = {"lint": linted, "portability": portable, **stages, **golden, "mutation": mutation}
     read_suite = suite.describe(workspace) if config.suite.used else None
     exports = export.write(workspace.path / "export", config, sva)
     scale, telemetry = None, None
-    if config.mutation.scaled:
+    if config.mutation.scaled and not stopped:
         scale = scaling.describe(config, workspace.path / "src")
         telemetry = METER.summary(jobs)
     attestation = report.build(
-        config, source, versions, stages, exports, scale, telemetry, assured, read_suite
-    )
+        config, source, versions, stages, exports, scale, telemetry, assured, read_suite,
+        tuple(extra_sva), stopped,
+    )  # fmt: skip
     report.write(workspace.path, attestation)
     report.write_witnesses(workspace.path, config, attestation, shown)
     return attestation
+
+
+def _write_unread(
+    config: Config, out: Path, source: dict, versions: dict, extra_sva: tuple[str, ...], detail: str
+) -> dict:
+    """The record of a run that ended at a property which the engine cannot check."""
+    stages = {
+        "lint": {**NOT_RUN, "waived": [], "rtl_strict": _NO_LINT, "rtl_with_sva": _NO_LINT},
+        "portability": {**NOT_RUN, "findings": []},
+        "soundness": NOT_RUN, "non_vacuity": NOT_RUN, "mutation": NOT_RUN,
+    }  # fmt: skip
+    stopped = {"kind": "unsupported", "stage": "suite", "detail": detail}
+    attestation = report.build(
+        config, source, versions, stages, {}, extra_sva=extra_sva, stopped=stopped
+    )
+    report.write(out, attestation)
+    report.write_witnesses(out, config, attestation, {"widths": {}, "witnesses": []})
+    return attestation
+
+
+def replayed(
+    config: Config, out: Path, jobs: int, first: dict, progress: Callable[[str], None]
+) -> dict:
+    """Run the gate again in a new directory, and write into the record whether it agrees."""
+    if first.get("stopped"):
+        return first
+    progress("\nreplay       the same run again, in a new directory")
+    with tempfile.TemporaryDirectory(prefix="lemma-replay-") as scratch:
+        again = run_check(config, Path(scratch) / "out", jobs, None, progress, keep_stopped=True)
+    attestation = report.with_replay(first, config, (), again)
+    progress(f"replay       {attestation['dimensions']['reproducibility_status']}")
+    report.write(out, attestation)
+    shown = out / report.WITNESSES
+    if shown.is_file():  # it names the attestation that it belongs to
+        text = shown.read_text(encoding="utf-8").replace(
+            first[report.DIGEST], attestation[report.DIGEST]
+        )
+        shown.write_text(text, encoding="utf-8")
+    return attestation
+
+
+def held_out_commitment(config: Config, jobs: int) -> dict:
+    """The hash and the size of the held-out set, before any assertion is graded."""
+    scaling.check_targets(config)
+    with tempfile.TemporaryDirectory(prefix="lemma-holdout-") as scratch:
+        bank = build_bank(formal.Workspace(config, Path(scratch) / "work"), jobs)
+    return {
+        "held_out_sha256": bank.commitments["held_out_sha256"],
+        "faults": len(bank.held_out),
+        "salted": bank.salted,
+    }
 
 
 def check_inline(workspace: formal.Workspace) -> None:
@@ -288,56 +360,6 @@ def _grade(
     }, seen  # fmt: skip
 
 
-def is_census(sampling: dict) -> bool:
-    """True if the sample took in every mutant that there is. Then its rate has no error."""
-    return sampling.get("examined") == sampling.get("population_size")
-
-
-def shortfalls(
-    name: str, graded: dict, settings: Mutation, threshold: float, census: bool
-) -> list[str]:
-    """Why a split does not pass, or an empty list.
-
-    The measured rate of all graded mutants must meet the threshold. With ``strict_ci_gate``, two
-    parts must meet it too, each by the number that says something about it: the sample by the
-    lower bound of its interval, and the classes that are covered in full by their rate.
-    """
-    basis = settings.threshold_basis
-    if not graded["total"]:
-        return [f"the {name} split is empty"]
-    if not denominator(graded, basis):
-        return [f"every mutant of the {name} split is equivalent, so nothing was graded"]
-    reasons = []
-    if not meets(graded["killed"], denominator(graded, basis), threshold):
-        found = graded[f"{basis}_kill_rate"]
-        reasons.append(f"{name} {basis} kill rate {found:.2%} is below {threshold:.2%}")
-    if not settings.strict_ci_gate:
-        return reasons
-    apart = scaling.split_by_coverage(graded, settings.strict_coverage_classes)
-    full, sample = apart["exhaustive"], apart["sampled"]
-    if denominator(full, basis) and not meets(full["killed"], denominator(full, basis), threshold):
-        reasons.append(
-            f"{name} {basis} kill rate {full[f'{basis}_kill_rate']:.2%} of the classes with strict "
-            f"coverage is below {threshold:.2%}"
-        )
-    if census or not sample["total"]:
-        return reasons
-    left = denominator(sample, basis)
-    low, _ = scaling.wilson(sample["killed"], left)
-    if low < threshold:
-        rate = sample["killed"] / left if left else 0.0
-        enough = scaling.mutants_to_clear(threshold, rate)
-        advice = (
-            f"with this rate it takes {enough} mutants that can be killed in this split, and it "
-            f"has {left}" if enough else "a larger sample with this rate would not change that"
-        )  # fmt: skip
-        reasons.append(
-            f"{name} {basis} kill rate {rate:.2%} of the sample: the lower bound of its 95 % "
-            f"interval, {low:.2%}, is below {threshold:.2%}; {advice}"
-        )
-    return reasons
-
-
 def grade_split(
     prover: equivalence.Prover, workspace: formal.Workspace, mutants: list[mutate.Mutant], jobs: int
 ) -> dict:
@@ -371,13 +393,3 @@ def describe_equivalence(config: Config) -> dict:
         "timeout": config.mutation.equivalence_timeout,
         "assumptions": equivalence.assumptions(config),
     }
-
-
-def denominator(graded: dict, basis: str) -> int:
-    """How many mutants the rate counts. Only a proven equivalent one is ever left out."""
-    return graded["total"] - (graded["proven_equivalent"] if basis == "effective" else 0)
-
-
-def meets(killed: int, total: int, threshold: float) -> bool:
-    """Compare the exact rate, not a rounded one, with the threshold."""
-    return total > 0 and Fraction(killed, total) >= Fraction(str(threshold))

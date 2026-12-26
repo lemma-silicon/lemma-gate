@@ -826,8 +826,14 @@ def refused(config: Config, error: str) -> dict[str, Aside]:
 
 
 def waivers(config: Config) -> tuple[tuple[str, ...], list[str]]:
-    """The Verilator rules that the RTL breaks today, and the errors that cannot be waived."""
-    found = lint.check(config)
+    """The Verilator rules that the RTL breaks today, and the errors that cannot be waived.
+
+    Verilator gets the assertions as the gate will give them to it. So this says no more and no
+    less than a run of the gate, also for a suite with macros or with ``$global_clock``.
+    """
+    with tempfile.TemporaryDirectory(prefix="lemma-init-") as scratch:
+        workspace = formal.Workspace(config, Path(scratch).resolve() / "work")
+        found = lint.check(config, prepared=workspace.prepared())
     messages = found["rtl_strict"]["messages"]
     rules = {m["rule"] for m in messages if m["severity"] == "warning" and m["rule"]}
     errors = [
@@ -1030,7 +1036,7 @@ def render(config: Config, cells: int = 0, aside: dict[str, Aside] | None = None
         extra += "# Audit the assertions that pass: dead clauses, assumptions, kills of each one.\n"
         extra += "assurance:\n  enabled: true\n"
     large = ""
-    if cells >= LARGE:
+    if cells >= LARGE and not config.multiclock:  # slicing is for one clock only
         large = (
             f"  # The design has {cells} word-level cells, so each solver job gets only the logic\n"
             "  # that its question can see.\n  cone_slicing: true\n"

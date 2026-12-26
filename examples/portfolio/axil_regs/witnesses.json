@@ -1,0 +1,60 @@
+{
+ "schema": "lemma-gate/witnesses/v1",
+ "top": "axil_regs",
+ "clock": "aclk",
+ "attestation_sha256": "e9f12f9f610c4a5be5d0f3fa830767e269aed7df63e307fe141f8d28623cec24",
+ "widths": {
+  "aclk": 1,
+  "aresetn": 1,
+  "s_awvalid": 1,
+  "s_awready": 1,
+  "s_awaddr": 4,
+  "s_wvalid": 1,
+  "s_wready": 1,
+  "s_wdata": 32,
+  "s_wstrb": 4,
+  "s_bvalid": 1,
+  "s_bready": 1,
+  "s_bresp": 2,
+  "s_arvalid": 1,
+  "s_arready": 1,
+  "s_araddr": 4,
+  "s_rvalid": 1,
+  "s_rready": 1,
+  "s_rdata": 32,
+  "s_rresp": 2
+ },
+ "witnesses": [
+  {
+   "id": "b3ab7b4dd487",
+   "split": "tuning",
+   "first_cycle": 0,
+   "differs_in_cycle": 1,
+   "inputs": {
+    "aresetn": "0 0",
+    "s_araddr": "0 0",
+    "s_arvalid": "0 0",
+    "s_awaddr": "0 0",
+    "s_awvalid": "0 0",
+    "s_bready": "0 0",
+    "s_rready": "0 0",
+    "s_wdata": "00000000 00000000",
+    "s_wstrb": "0 0",
+    "s_wvalid": "0 0"
+   },
+   "golden_outputs": {
+    "s_arready": "1 1",
+    "s_awready": "1 1",
+    "s_bresp": "0 0",
+    "s_bvalid": "0 0",
+    "s_rdata": "08000000 08000000",
+    "s_rresp": "0 0",
+    "s_rvalid": "0 0",
+    "s_wready": "1 1"
+   },
+   "mutant_outputs": {
+    "s_rdata": "08000000 00000000"
+   }
+  }
+ ]
+}

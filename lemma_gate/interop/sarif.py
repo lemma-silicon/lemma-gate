@@ -2,9 +2,14 @@
 
 Two kinds of findings, and the text of each says which one it is:
 
-- the gate failed: an assertion that the design violates, one without a proof, a lint message;
+- a criterion is not met: an assertion that the design violates, a trigger that cannot be
+  reached, a lint message;
 - a verification gap: a fault that was put into the design on purpose, that can be seen at the
   ports, and that no assertion noticed. This is not a defect of the RTL.
+
+A check that a limit of the runner ended is neither. It has the rule LG-INCOMPLETE, the kind
+``open`` and the level ``none``, and stands in the notifications of the run as well. The property
+``assessment_class`` of a result names its class, see failure.py.
 
 GitLab drops a result without a place in a file, so every result has one.
 """
@@ -13,8 +18,10 @@ from __future__ import annotations
 
 import json
 
+from .. import lvef
 from ..classes import ACCESS_GUARD, LOCK_BYPASS, OPERATOR, RESET_LEAK, TEMPORAL
 from .evidence import Evidence, Place, triggers_of, written_covers
+from .failure import LIMIT, NOT_MET, UNDECIDED, UNSUPPORTED, class_of, criteria
 
 SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
 HOME = "https://github.com/lemma-silicon/lemma-gate"
@@ -32,12 +39,23 @@ _GAPS = {
 }
 _RULES = {
     "LG-UNSOUND": ("AssertionViolated", "An assertion that the design violates", "error"),
-    "LG-UNPROVEN": ("AssertionNotProven", "An assertion without an unbounded proof", "error"),
     "LG-VACUOUS": ("PropertyNotReached", "A cover or a trigger that cannot be reached", "error"),
     "LG-LINT": ("LintMessage", "A message of Verilator with every warning on", "error"),
     "LG-PORTABILITY": ("NotPortable", "A property that commercial tools may not accept", "error"),
     "LG-PORT-ONLY": ("NotPortOnly", "A checker that reads more than the ports", "error"),
-    "LG-GATE": ("GateFailed", "A stage of the gate failed", "error"),
+    "LG-GATE": ("CriterionNotMet", "A criterion of the assessment is not met", "error"),
+    "LG-INCOMPLETE": (
+        "CheckNotFinished",
+        "A limit of the runner ended a check, so it has no "
+        "result. This says nothing about the design",
+        "none",
+    ),
+    "LG-INCONCLUSIVE": (
+        "NotDecided",
+        "The checks ended, and too much is undecided to judge",
+        "none",
+    ),
+    "LG-UNSUPPORTED": ("NotSupported", "The open-source tools cannot read this", "none"),
 }
 
 
@@ -61,7 +79,7 @@ def render(evidence: Evidence) -> str:
             }
         },
         "automationDetails": {"id": f"lemma-gate/{evidence.top}/"},
-        "invocations": [{"executionSuccessful": True}],
+        "invocations": [_invocation(evidence, results)],
         "originalUriBaseIds": {
             "SRCROOT": {"description": {"text": "The root of the repository that was checked."}}
         },
@@ -82,12 +100,25 @@ def render(evidence: Evidence) -> str:
         "results": results,
         "properties": {
             "verdict": attestation["verdict"],
+            "disposition": attestation.get("disposition"),
             "attestation_sha256": attestation["attestation_sha256"],
             "failed_stages": attestation["failed_stages"],
         },
     }  # fmt: skip
     data = {"$schema": SCHEMA_URI, "version": "2.1.0", "runs": [run]}
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def _invocation(evidence: Evidence, results: list[dict]) -> dict:
+    """``executionSuccessful`` is about the run of the tool, not about what it found."""
+    ended = [r for r in results if r["ruleId"] == "LG-INCOMPLETE"]
+    found: dict = {"executionSuccessful": "stopped" not in evidence.attestation}
+    if ended:
+        found["toolExecutionNotifications"] = [
+            {"descriptor": {"id": LIMIT}, "level": "warning", "message": r["message"]}
+            for r in ended
+        ]
+    return found
 
 
 def _rule(name: str) -> dict:
@@ -124,6 +155,12 @@ def _rule(name: str) -> dict:
     return rule
 
 
+_CLASS_OF_RULE = {
+    "LG-INCOMPLETE": LIMIT, "LG-INCONCLUSIVE": UNDECIDED, "LG-UNSUPPORTED": UNSUPPORTED,
+}  # fmt: skip
+_RULE_OF_CLASS = {name: rule for rule, name in _CLASS_OF_RULE.items()}
+
+
 def _level(fault: str) -> str:
     return "note" if fault == OPERATOR else "warning"
 
@@ -145,15 +182,24 @@ def _result(evidence: Evidence, rule: str, level: str, text: str, place: Place, 
             }
         ],
         "partialFingerprints": {"lemmaGate/v1": key},
+        "properties": {"assessment_class": _CLASS_OF_RULE.get(rule, NOT_MET)},
     }  # fmt: skip
 
 
 def _gate(evidence: Evidence) -> list[dict]:
-    """The findings that make the gate fail."""
-    stages, found = evidence.stages, []
+    """The criteria that are not met, and the checks that have no result."""
+    stages, found, rules = evidence.stages, [], criteria(evidence)
+    told = set()  # the criteria that a finding stands for
 
-    def add(rule: str, text: str, place: Place, key: str) -> None:
-        found.append(_result(evidence, rule, "error", text, place, key))
+    def add(rule: str, text: str, place: Place, key: str, criterion: str) -> None:
+        told.add(criterion)
+        result = _result(evidence, rule, "error", text, place, key)
+        if rule in _CLASS_OF_RULE:
+            result |= {"level": "none", "kind": "open"}
+        found.append(result)
+
+    def rule_of(criterion: str, usual: str) -> str:
+        return _RULE_OF_CLASS.get(class_of(rules.get(criterion)), usual)
 
     seen = set()
     for run in ("rtl_strict", "rtl_with_sva"):
@@ -164,33 +210,45 @@ def _gate(evidence: Evidence) -> list[dict]:
                 continue
             seen.add(key)
             place = Place(m["file"], m["line"]) if m["file"] else evidence.fallback
-            add("LG-LINT", f"Verilator {m['severity']} {m['rule']}: {m['message']}", place, key)
+            unread = m["rule"] == "UNSUPPORTED" and m["severity"] == "error"
+            rule = "LG-UNSUPPORTED" if unread else "LG-LINT"
+            text = f"Verilator {m['severity']} {m['rule']}: {m['message']}"
+            add(rule, text, place, key, "static_checks")
     for f in stages["portability"]["findings"]:
         if f["severity"] == "error":
             add("LG-PORTABILITY", f"{f['rule']}: {f['message']}", Place(f["file"], f["line"]),
-                f"portability:{f['rule']}:{f['file']}:{f['line']}")  # fmt: skip
+                f"portability:{f['rule']}:{f['file']}:{f['line']}", "static_checks")  # fmt: skip
     for problem in stages.get("port_only", {}).get("problems", []):
-        add("LG-PORT-ONLY", problem, evidence.fallback, f"port-only:{problem}")
+        add("LG-PORT-ONLY", problem, evidence.fallback, f"port-only:{problem}", "static_checks")
     for failure in stages["soundness"].get("failures", []):
         name = failure["assertion"]
         if f"unsound:{name}" not in seen:
             seen.add(f"unsound:{name}")
-            add("LG-UNSOUND", f"The design violates '{name}' at step {failure['step']}.",
-                evidence.place(name, failure["location"]), f"unsound:{name}")  # fmt: skip
+            place = evidence.place(name, failure["location"])
+            text = f"The design violates '{name}' at step {failure['step']}."
+            add("LG-UNSOUND", text, place, f"unsound:{name}", "assertions_hold")
     for name in stages["soundness"].get("unproven", []):
-        add("LG-UNPROVEN", f"'{name}' has no counterexample and no unbounded proof.",
-            evidence.place(name), f"unproven:{name}")  # fmt: skip
-    covers = stages["non_vacuity"].get("covers", {})
-    for name, reached in {**written_covers(covers), **triggers_of(covers)}.items():
-        if not reached:
-            add("LG-VACUOUS", f"'{name}' cannot be reached, so it shows nothing.",
-                evidence.place(name), f"vacuous:{name}")  # fmt: skip
+        add("LG-INCOMPLETE", f"The proof of '{name}' did not end in the time limit. There is no "
+            "counterexample and no unbounded proof.",
+            evidence.place(name), f"unproven:{name}", "assertions_hold")  # fmt: skip
+    vacuity = stages["non_vacuity"]
+    if (rule := rule_of("assertions_exercised", "LG-VACUOUS")) == "LG-VACUOUS":
+        covers = {n: r for n, r in vacuity.get("covers", {}).items()
+                  if n not in vacuity.get("known_unreached", [])}  # fmt: skip
+        for name, reached in {**written_covers(covers), **triggers_of(covers)}.items():
+            if not reached:
+                add(rule, f"'{name}' cannot be reached, so it shows nothing.",
+                    evidence.place(name), f"vacuous:{name}", "assertions_exercised")  # fmt: skip
     for reason in stages["mutation"].get("reasons", []):
-        add("LG-GATE", f"Mutation grading: {reason}.", evidence.fallback, f"mutation:{reason}")
-    if evidence.attestation["verdict"] != "PASS" and not found:
-        for stage in evidence.attestation["failed_stages"]:
-            reasons = "; ".join(stages[stage].get("reasons", [])) or stages[stage]["status"]
-            add("LG-GATE", f"{stage}: {reasons}", evidence.fallback, f"stage:{stage}")
+        split = "held_out" if "held_out" in reason else "tuning"
+        add(rule_of(f"{split}_effectiveness", "LG-GATE"), f"Mutation grading: {reason}.",
+            evidence.fallback, f"mutation:{reason}", f"{split}_effectiveness")  # fmt: skip
+    # What is left: a stage that ended early, and the rules of the policy.
+    for name, criterion in rules.items():
+        if name in told or criterion["result"] in (lvef.MET, lvef.NOT_EVALUATED):
+            continue
+        add(rule_of(name, "LG-GATE"), f"{criterion['requirement']}: {criterion['measured']}",
+            evidence.fallback, f"criterion:{name}", name)  # fmt: skip
     return found
 
 
@@ -218,7 +276,17 @@ def _gaps(evidence: Evidence) -> list[dict]:
             )  # fmt: skip
             if not real:
                 result["kind"] = "review"
-            result["properties"] = {
+                result["properties"]["assessment_class"] = UNDECIDED
+            elif lvef.unfinished(mutant):
+                result |= {"kind": "open", "level": "none"}
+                result["message"] = {
+                    "text": "Not finished: the solver ended before it had checked "
+                    f"every assertion against the change {change}."
+                }
+                result["properties"]["assessment_class"] = LIMIT
+            else:
+                result["properties"]["assessment_class"] = "VERIFICATION_GAP"
+            result["properties"] |= {
                 "mutant": mutant["id"], "split": split, "class": mutant["class"],
                 "operator": mutant["operator"],
             }  # fmt: skip

@@ -7,7 +7,7 @@ Grading needs no language model, no API key and no network. Every verdict comes 
 ## Grade your own assertions
 
 ```sh
-pip install git+https://github.com/lemma-silicon/lemma-gate@v0.8.0
+pip install git+https://github.com/lemma-silicon/lemma-gate@v0.9.0
 lemma-gate mirror rtl/ --sva sva/ --top my_block --out-dir grade/
 ```
 
@@ -17,13 +17,27 @@ You need Python 3.12 or later, and [OSS CAD Suite](https://github.com/YosysHQ/os
 
 | File | What it is |
 | --- | --- |
-| `executive_triage.html` | two pages to hand on: the verdict, what the passing assertions are worth, and what to fix first |
+| `executive_triage.html` | two pages to hand on: the disposition, what the passing assertions are worth, and the Engineering Action Plan |
 | `report.html` | the full report, with a waveform for each fault that escaped |
 | `attestation.json` | the record: every input with its hash, every tool with its version, every result |
 | `lemma-gate.sarif`, `junit.xml` | the same for a code host and for a CI server |
 | `lemma.yaml` | the config that it found. `lemma-gate check --config grade/lemma.yaml` repeats the grade |
 
-How long it takes depends on the block. OpenTitan's escalation timer with its complete upstream suite, 38 assertions and every one of its 265 faults, took 4 minutes with 5 workers on a laptop with 8 GB of memory. The first grade draws 60 faults, unless you set `--max-mutants`.
+### How long until you know something
+
+These are two questions, and they have two answers.
+
+| | Path A: does the tool work here? | Path B: can it read my block? |
+| --- | --- | --- |
+| What you run | the reference project in this repository | your own RTL and assertions |
+| Command | `lemma-gate check --config examples/axi_lite_handshake/lemma.yaml` | `lemma-gate init rtl/ --sva sva/ --top my_block` |
+| It ends with | the first full report | a decision: exit code 0 = ready to grade, 1 = the gate will stop at what is listed, 2 = it cannot be read, with the reason |
+| Measured | 91 s with 2 workers, in the container without a network ([record](appliance/OFFLINE_VALIDATION_RECORD.md)) | OpenTitan `rv_timer`, 38 files: 2 s. OpenTitan `xbar_main`, 29 files: 7 s. A FIFO with two clocks, 6 files: 1 s |
+| It does not say | anything about your design | whether each proof ends in time. Only the grade shows that |
+
+All times are from a laptop with 8 GB of memory that also did other work.
+
+The grade of your block is a third question, and its answer depends on the block. OpenTitan's escalation timer with its complete upstream suite, 38 assertions and every one of its 265 faults, took 4 minutes with 5 workers on the same laptop. The first grade draws 60 faults, unless you set `--max-mutants`.
 
 It reads suites that were written for other tools: macros such as `` `ASSERT``, wrapper modules that hold only a `bind`, and assertions inside the RTL. A statement that the open-source engine cannot check, for example a liveness property, is taken out by name, and every report lists it with the reason. Nothing is left out without a word.
 
@@ -37,16 +51,67 @@ lemma-gate report --executive --attestation lemma-out/attestation.json   # two p
 
 `init` finds the top module, the files that it needs and their order, the clock, the reset, and the checkers. It tries which front end reads your RTL, and writes the Verilator rules that the RTL breaks today into the config as waivers. If it cannot decide something, it stops and names the option that does, such as `--top`. A checker that is not bound yet gets a `bind` file. If there are no assertions, you get a starter checker with every port, and a first report of what nothing covers.
 
-The first grade is small, 60 mutants, so that it ends soon. For the AXI-Lite example in this repository, `init` and `check` together took 3 minutes and 20 seconds with one solver on a busy laptop. For OpenTitan's `rv_timer`, `init` found its 38 files and wrote the config in 2 seconds. A large block takes longer to grade.
+The first grade is small, 60 mutants, so that it ends soon. A large block takes longer.
 
 What it cannot do: a design without a clock, and assertions that need an operator from [this list](#which-sva-you-can-write). It says so at once and not at the end.
 
-To see it on an example first:
+To see it on the reference project first:
 
 ```sh
 git clone https://github.com/lemma-silicon/lemma-gate && cd lemma-gate && pip install .
 lemma-gate check --config examples/axi_lite_handshake/lemma.yaml
 ```
+
+## What the result says
+
+Since 0.9.0 each `attestation.json` is a record of the Lemma Verification Effectiveness Framework, **LVEF 1.0**. [docs/LVEF_v1_0.md](docs/LVEF_v1_0.md) is the whole method, and [schemas/lvef_1_0.schema.json](schemas/lvef_1_0.schema.json) is its schema. There is no total score and no grade. There are measurements, and one word that says what your policy makes of them.
+
+| Disposition | Meaning |
+| --- | --- |
+| `CRITERIA_MET` | every criterion of the policy is met, and no point is open |
+| `CONDITIONAL` | every criterion is met, and a person has to accept or close the listed points |
+| `REVIEW_REQUIRED` | a check ended, and its result does not meet a criterion |
+| `INCOMPLETE` | time, memory or a tool ended the run before it could decide. This is no failed check of the RTL |
+| `INCONCLUSIVE` | the checks ended, and too much is undecided to judge |
+| `UNSUPPORTED` | the open-source tools cannot read a construct |
+| `NOT_ASSESSED` | nothing was graded |
+
+| Dimension | What it holds |
+| --- | --- |
+| `assertion_effectiveness` | the share of the faults that an assertion noticed, raw and effective, each with its 95 % Wilson interval |
+| `assessment_completeness` | how many of the declared fault checks ended without a timeout or an error |
+| `classification_certainty` | how many faults have a conclusive class |
+| `catalogue_scope` | the counts of what was completed, excluded, unsupported and inconclusive |
+| `reproducibility_status` | whether a second run gave the same result. `check --replay` makes one |
+| `assessment_mode` | `DEVELOPMENT`, or `PREDECLARED_HOLDOUT` if the hidden faults were declared before the run with `lemma-gate declare-holdout` |
+
+The measurements are the method of Lemma. The limits are yours, and stand in the section [`policy`](#configuration) of `lemma.yaml`. A record supports an engineering decision. It does not say that a design is correct or ready for release.
+
+### What a CI job does with it
+
+```sh
+lemma-gate check --mode observe     # exit code 0 whatever the result is, for the first weeks
+lemma-gate check --mode advisory    # the same, and PR_REVIEW_SUMMARY.md for the review of a change
+lemma-gate check --mode enforce     # applies your policy: 0 accepted, 1 not accepted, 3 no decision
+```
+
+In every mode, 2 means that the gate did not run. [docs/CI_FORMATS.md](docs/CI_FORMATS.md) has each exit code, and says how JUnit XML and SARIF keep a criterion that is not met apart from a run that ran out of time or memory.
+
+### May two results be compared?
+
+```sh
+lemma-gate compare baseline/attestation.json lemma-out/attestation.json
+```
+
+A rate can move because the assertions changed, or because the RTL, the faults, a tool or the policy did. The answer is `DIRECTLY_COMPARABLE`, `CONDITIONALLY_COMPARABLE`, `BASELINE_RESET_REQUIRED` or `INSUFFICIENT_INFO`, with each change and why it matters.
+
+### All modules on one page
+
+```sh
+lemma-gate portfolio --manifest portfolio.yaml --out portfolio_report.html
+```
+
+The manifest names every module, also those that nobody has graded yet, so the page always shows the whole denominator. It has the dispositions, the reviews, what can be compared, and a link to the report of each module. It is one HTML file that loads nothing. [`examples/portfolio`](examples/portfolio) has a sample that was made from real runs.
 
 ## GitHub Action
 
@@ -58,9 +123,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: lemma-silicon/lemma-gate@v0.8.0
+      - uses: lemma-silicon/lemma-gate@v0.9.0
         with:
           config: lemma.yaml
+          mode: advisory      # or observe, enforce; without it, the verdict decides
 ```
 
 The report is added to the job summary. The image holds pinned versions of all tools. GitHub builds it at the start of each job, which includes a download of about 700 MB.
@@ -79,7 +145,16 @@ Nothing in lemma-gate needs GitHub at run time. Build the image once, push it to
 
 ### The offline appliance
 
-[`appliance/`](appliance) turns the image into something that a CAD team can check by itself. [`APPLIANCE_MANIFEST.json`](appliance/APPLIANCE_MANIFEST.json) names every tool with its version and the SHA-256 of its binaries. `appliance/verify_appliance.sh lemma-gate-0.8.0.tar.gz` compares the image with it, with no network, and grades an example whose result is known. [docs/APPLIANCE_SUPPORT.md](docs/APPLIANCE_SUPPORT.md) says what is pinned, what is not, and who keeps it working when the tools change.
+[`appliance/`](appliance) turns the image into something that a CAD team can check by itself. [`APPLIANCE_MANIFEST.json`](appliance/APPLIANCE_MANIFEST.json) names every tool with its version and the SHA-256 of its binaries. `appliance/verify_appliance.sh lemma-gate-0.9.0.tar.gz` compares the image with it, with no network, and grades an example whose result is known.
+
+| File | What it is for |
+| --- | --- |
+| [`sbom.cdx.json`](appliance/sbom.cdx.json) | the software bill of materials, CycloneDX 1.6: every package in the image |
+| [`THIRD_PARTY_LICENSES.md`](appliance/THIRD_PARTY_LICENSES.md) | the licence of each part. lemma-gate is MIT, and the tools in the image have licences of their own |
+| [`test_offline_lifecycle.sh`](appliance/test_offline_lifecycle.sh) | install, first report, viewing, upgrade and rollback, all without a network |
+| [`OFFLINE_VALIDATION_RECORD.md`](appliance/OFFLINE_VALIDATION_RECORD.md) | what that test found, with its date |
+
+[docs/APPLIANCE_SUPPORT.md](docs/APPLIANCE_SUPPORT.md) says what is pinned, what is not, and who keeps it working when the tools change.
 
 ## What the gate checks
 
@@ -96,7 +171,7 @@ Nothing in lemma-gate needs GitHub at run time. Build the image once, push it to
 
 Both rates are judged without the mutants that are [proven equivalent](#equivalent-mutants) to the design. The raw rates, which count them, are always reported too.
 
-Exit codes: `0` the gate passed, `1` it failed, `2` it could not run. A timeout or an unknown result is never a pass. Only a counterexample counts as a kill.
+Exit codes: `0` the gate passed, `1` it failed, `2` it could not run. With [`--mode`](#what-a-ci-job-does-with-it) the policy decides instead. A timeout or an unknown result is never a pass. Only a counterexample counts as a kill.
 
 Each SVA file gets an unbounded proof of its own. If a proof does not end within `formal.timeout`, its open assertions are tried one by one, and then what is left together. All of them must be proven. The report names those that are not.
 
@@ -108,7 +183,8 @@ digest and never the same twice. Between platforms two things can differ. Yosys 
 in the same cycle, the solver can show a counterexample to another one of them (`killed_by`). The
 report therefore also gives a cross-host SHA-256, which leaves out these two and the container
 record. Tool releases, source commits, inputs, settings, and the outcome of every property and
-mutant stay in it.
+mutant stay in it. OSS CAD Suite 2026-12-09 has a Verilator for arm64 Linux that is one commit newer
+than the one for x64 Linux and macOS, so on arm64 Linux the cross-host SHA-256 is another one too.
 
 `killed_by` holds at most five assertions, because the summary of SBY ends there. The kills in
 `assertion_assurance_record` are complete.
@@ -174,11 +250,27 @@ mutation:
   strict_coverage_classes: []         # never sample these, see "Strict coverage"
   security_coi: false                 # find the coi_targets by name: alerts, errors, locks
   strict_ci_gate: false               # the interval must clear the threshold, not only the rate
+policy:                               # what you accept, see docs/LVEF_v1_0.md, chapter 13
+  name: gate-thresholds               # any name and version; they stand in every report
+  version: "1"
+  # These four are the thresholds from `mutation` under another name. Set each in one place only.
+  # min_tuning_effectiveness: 0.9     # mutation.tuning_threshold
+  # min_held_out_effectiveness: 0.9   # mutation.held_out_threshold
+  # basis: effective                  # mutation.threshold_basis
+  # require_lower_bound: false        # mutation.strict_ci_gate
+  min_completeness: 0.95
+  min_certainty: 0.95
+  review_open_faults: [cwe_1262, cwe_1280, cwe_1271]   # an open fault of these needs a person
+  require_predeclared_holdout: false
+  held_out_sha256: ""                 # from lemma-gate declare-holdout
+  require_replay: false
+  accept_conditional: false           # with --mode enforce: does CONDITIONAL pass?
 ```
 
 `--max-workers` (or `--jobs`) limits how many solvers run at once. The default is one for each core
 and each 4 GB of memory, so 2 on a machine with 8 GB. Every check has a time limit, and a solver
-that runs out of memory stops the gate with an error, not with a verdict.
+that runs out of memory stops the gate with an error, not with a verdict. With `--mode`, that run
+leaves a record that says `INCOMPLETE`.
 
 ### History registers
 
@@ -371,7 +463,7 @@ Every run writes `export/`: `bind_sva.sv` with your SVA as you wrote it, and the
 lemma-gate report --executive --attestation lemma-out/attestation.json --out executive_triage.html
 ```
 
-Page 1 has the verdict, both kill rates with their intervals, the security and timing classes, the size of the design, what the run took, and the digest. Page 2 is the list for Monday: each place where a fault goes unnoticed, security first, then timing, then the rest, with the risk, the cycle in which it shows, a small waveform and what to write. It prints on two pages of A4 or US Letter. A property that it proposes comes from one trace, so prove it before you keep it.
+Page 1 has the disposition, the dimensions, both kill rates with their intervals, the security and timing classes, the size of the design, what the run took, and the digest. Page 2 is the **Engineering Action Plan**: for each point a priority, the observation, the recommended action, the role that owns it, and the evidence that closes it. Security comes first, then timing, then the rest, with the cycle in which a fault shows and a small waveform. It prints on two pages of A4 or US Letter. A property that it proposes comes from one trace, so prove it before you keep it.
 
 Two examples, both on the unchanged suites of the benchmarks below: [OpenTitan `rv_timer`](https://lemmasilicon.dev/demos/opentitan-rv-timer-executive.html) and [OpenTitan `xbar_main`](https://lemmasilicon.dev/demos/opentitan-xbar-main-executive.html).
 
@@ -381,7 +473,7 @@ Two examples, both on the unchanged suites of the benchmarks below: [OpenTitan `
 lemma-gate report --attestation lemma-out/attestation.json --out report.html
 ```
 
-This writes one HTML file without any external resource, so it also works offline and prints cleanly. It shows the verdict, the rounds of an agent run, the fault classes, and the waveforms of surviving mutants at the ports, with the cycle in which they differ. It reads the files that lie beside the attestation, for example `evidence.json` and `witnesses.json`, and stops if one of them belongs to another result.
+This writes one HTML file without any external resource, so it also works offline and prints cleanly. It shows the disposition with each criterion, the dimensions, the Engineering Action Plan, the rounds of an agent run, the fault classes, and the waveforms of surviving mutants at the ports, with the cycle in which they differ. It reads the files that lie beside the attestation, for example `evidence.json` and `witnesses.json`, and stops if one of them belongs to another result.
 
 Three examples: the [main crossbar of OpenTitan](https://lemmasilicon.dev/demos/opentitan-xbar-main-report.html), [`secure_reg_alert_ctrl`](https://lemmasilicon.dev/demos/cleanroom-secure-ctrl-report.html) and [OpenTitan `rv_timer`](https://lemmasilicon.dev/demos/opentitan-rv-timer-report.html).
 

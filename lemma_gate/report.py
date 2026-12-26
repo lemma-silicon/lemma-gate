@@ -9,16 +9,19 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import re
 from pathlib import Path
 
-from . import __version__, assurance, equivalence, multiclock, panel
+from . import __version__, action_plan, assurance, equivalence, lvef, multiclock, panel
 from .config import Config
 from .formal import RESET_ENVIRONMENT
+from .lvef import unfinished
 from .salt import guard
 from .tools import ToolError, run, slang_reader, without_build_host
 
 SCHEMA = "lemma-gate/attestation/v2"
 DIGEST = "attestation_sha256"
+NOT_ISSUED = "NOT_ISSUED"  # the verdict of a run that a limit ended before there was one
 TELEMETRY = "telemetry"  # what the run took on this host; no part of any digest
 WITNESSES, WITNESS_SCHEMA = "witnesses.json", "lemma-gate/witnesses/v1"
 # Written by the Dockerfile. It names the pinned inputs of the image.
@@ -61,11 +64,6 @@ def digest(attestation: dict) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def unfinished(row: dict) -> bool:
-    """True for a real difference on which the solver did not get through all assertions."""
-    return row["outcome"] == "unresolved" and row.get("class") == equivalence.REAL
-
-
 def cross_host_digest(attestation: dict) -> str:
     """The digest without what depends on the host: equal results on two platforms give
     the same value.
@@ -94,11 +92,24 @@ def as_version(attestation: dict, version: str) -> dict:
     """The attestation as an earlier or later lemma-gate with the same result writes it.
 
     For a comparison with a recorded attestation. Only the version of lemma-gate itself and
-    the digest over the file are replaced. The telemetry is left out: no two runs take the same.
+    the digest over the file are replaced, and a release from before LVEF 1.0 did not write the
+    fields of lvef.py. The telemetry is left out: no two runs take the same.
     """
     attestation = without_telemetry(attestation)
+    if _release(version) < lvef.SINCE:
+        attestation = {k: v for k, v in attestation.items() if k not in lvef.KEYS}
     body = {**attestation, "tools": {**attestation["tools"], "lemma-gate": version}}
     return {**body, DIGEST: digest(body)}
+
+
+def _release(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in re.findall(r"\d+", version)[:3])
+
+
+def same_result(one: dict, other: dict) -> bool:
+    """Do two attestations have the same result, also if two releases of lemma-gate wrote them?"""
+    version = min((a["tools"]["lemma-gate"] for a in (one, other)), key=_release)
+    return len({cross_host_digest(as_version(a, version)) for a in (one, other)}) == 1
 
 
 def without_telemetry(attestation: dict) -> dict:
@@ -139,7 +150,10 @@ def build(
     telemetry: dict | None = None,
     assured: dict | None = None,
     read_suite: dict | None = None,
+    extra_sva: tuple[str, ...] = (),
+    stopped: dict | None = None,
 ) -> dict:
+    """``stopped`` names the limit that ended the run early. Then the gate gives no verdict."""
     failed = [name for name, stage in stages.items() if stage["status"] != "PASS"]
     if assured and assured["status"] == "FAIL":
         failed.append("assurance")
@@ -154,7 +168,7 @@ def build(
         )
     attestation = {
         "schema": SCHEMA,
-        "verdict": "FAIL" if failed else "PASS",
+        "verdict": NOT_ISSUED if stopped else "FAIL" if failed else "PASS",
         "failed_stages": failed,
         "top": config.top,
         "source": source,
@@ -212,10 +226,24 @@ def build(
             "cone_slicing": config.mutation.cone_slicing,
             **{k: True for k in ("security_coi", "strict_ci_gate") if getattr(config.mutation, k)},
         }
+    if stopped:
+        attestation["stopped"] = stopped
+    attestation = lvef.complete(attestation, config, extra_sva)
     attestation[DIGEST] = digest(attestation)
     if telemetry:
         attestation[TELEMETRY] = {**telemetry, "note": TELEMETRY_NOTE}
     return attestation
+
+
+def with_replay(attestation: dict, config: Config, extra_sva: tuple[str, ...], again: dict) -> dict:
+    """The attestation with what a second run showed. Both are compared without telemetry."""
+    status = lvef.IDENTICAL if digest(again) == attestation[DIGEST] else lvef.DIFFERENT
+    body = {k: v for k, v in attestation.items() if k not in (DIGEST, TELEMETRY)}
+    body = lvef.complete(body, config, extra_sva, status)
+    body[DIGEST] = digest(body)
+    if TELEMETRY in attestation:
+        body[TELEMETRY] = attestation[TELEMETRY]
+    return body
 
 
 def _with_clocks(limits: list[str]) -> list[str]:
@@ -306,15 +334,17 @@ def render(attestation: dict) -> str:
     lines = [
         f"# lemma-gate report: `{attestation['top']}`",
         "",
+        *_disposition(attestation),
         f"**Verdict: {attestation['verdict']}**",
         "",
         f"- Attestation SHA-256: `{attestation[DIGEST]}`",
         f"- Cross-host SHA-256: `{cross_host_digest(attestation)}`",
         f"- Git commit: `{commit}`",
         "",
-        *_table(("Stage", "Status", "Detail"), _stage_rows(stages)),
+        *table(("Stage", "Status", "Detail"), _stage_rows(stages)),
     ]
 
+    lines += _dimensions(attestation)
     lines += _scale_and_cost(attestation)
     if names := stages["soundness"].get("renamed"):
         lines += ["", "Some labels are used more than once. Here each statement has its own name:"]
@@ -327,7 +357,7 @@ def render(attestation: dict) -> str:
     if mutation["status"] != "NOT_RUN":
         lines += ["", "## Mutants that were not killed", ""]
         lines += [
-            *_table(
+            *table(
                 ("Split", "Mutants", *equivalence.CLASSES, "Raw kill rate", "Effective kill rate"),
                 [
                     (name.replace("_", "-"), s["total"], s["killed"], s["proven_equivalent"],
@@ -350,7 +380,7 @@ def render(attestation: dict) -> str:
             if m["outcome"] != "killed"
         ]  # fmt: skip
         header = ("Split", "Id", "Location", "Operator", "Original", "Mutant", "Class")
-        lines += _table(header, rows) if rows else ["None."]
+        lines += table(header, rows) if rows else ["None."]
         if open_ends := [m["id"] for name in ("tuning", "held_out")
                          for m in mutation[name]["mutants"] if unfinished(m)]:  # fmt: skip
             lines += [
@@ -383,34 +413,130 @@ def render(attestation: dict) -> str:
     lines += _suite(attestation)
     if agent := attestation.get("agent"):
         lines += ["", "## Author of the assertions, as named in the config", ""]
-        lines += _table(("Setting", "Value"), sorted(agent.items()))
+        lines += table(("Setting", "Value"), sorted(agent.items()))
     lines += ["", "## Assumptions", ""]
     lines += [f"- {a}" for a in attestation["settings"]["generated_assumptions"]] or [
         "- None added by lemma-gate."
     ]
     lines += ["- Any `assume property` in the SVA files listed below."]
     lines += ["", "## Inputs", ""]
-    lines += _table(
+    lines += table(
         ("File", "SHA-256"), [(f"`{k}`", f"`{v}`") for k, v in source["files_sha256"].items()]
     )
     lines += ["", "## Hand-over files", ""]
-    lines += _table(
+    lines += table(
         ("File in `export/`", "SHA-256"),
         [(f"`{k}`", f"`{v}`") for k, v in sorted(attestation["exports_sha256"].items())],
     )
     lines += ["", "Checked for portability as source text. Not run in a commercial tool."]
     lines += ["", "## Tools", ""]
-    lines += _table(("Tool", "Version"), sorted(attestation["tools"].items()))
+    lines += table(("Tool", "Version"), sorted(attestation["tools"].items()))
     if container := attestation.get("container"):
         lines += ["", "## Container", ""]
-        lines += _table(("Pinned input", "Value"), sorted(container.items()))
+        lines += table(("Pinned input", "Value"), sorted(container.items()))
     lines += ["", "## Replay", ""]
-    lines += _table(
+    lines += table(
         ("Step", "Run in", "Command"),
         [(s["step"], s["cwd"], _code(s["command"])) for s in attestation["replay"]],
     )
     lines += ["", "## Limits", "", *(f"- {limit}" for limit in attestation["limits"]), ""]
     return "\n".join(lines)
+
+
+def _disposition(attestation: dict) -> list[str]:
+    """The first lines of a record with LVEF 1.0. The verdict of the gate stands below them."""
+    if not lvef.is_record(attestation):
+        return []
+    return [f"**Disposition: {attestation['disposition']}** ({lvef.SCHEMA_VERSION})", "",
+            attestation["disposition_basis"]["meaning"], "",
+            f"_{attestation['decision_support']}_", ""]  # fmt: skip
+
+
+def dimension_rows(attestation: dict) -> list[tuple[str, str, str]]:
+    """(dimension, value, detail) for the tables of all reports."""
+    d = attestation["dimensions"]
+    rows = []
+    for split in lvef.SPLITS:
+        score = d["assertion_effectiveness"][split]
+        name = f"Assertion effectiveness, {split.replace('_', '-')}"
+        if score is None:
+            rows.append((name, "not graded", ""))
+            continue
+        shown = [f"{kind} {with_interval(score[kind])}" for kind in ("effective", "raw")]
+        detail = {
+            lvef.SAMPLE: "a sample of the catalogue",
+            lvef.CENSUS: "every fault that can be graded",
+            lvef.MIXED: "a sample and classes that were graded in full, so no interval for both: "
+            "see the parts in attestation.json",
+        }[score["basis"]]
+        rows.append((name, "; ".join(shown), detail))
+    complete, certain = d["assessment_completeness"], d["classification_certainty"]
+    left = ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in complete["not_finished"].items() if n)
+    value = "not started"
+    detail = (complete["stopped_by"] or {}).get("detail", "an earlier check did not pass")
+    if complete["declared"] is not None:
+        value = f"{complete['percent']:g} %"
+        detail = f"{complete['finished']} of {complete['declared']} fault checks ended"
+        detail += f"; not ended: {left}" * bool(left)
+    rows.append(("Assessment completeness", value, detail))
+    value, detail = "nothing to classify", ""
+    if certain["classified"] is not None:
+        value = f"{certain['percent']:g} %"
+        detail = (f"{certain['conclusive']} conclusive, {certain['undecided']} undecided, of "
+                  f"{certain['classified']}")  # fmt: skip
+    rows.append(("Classification certainty", value, detail))
+    scope = d["catalogue_scope"]
+    counts = [f"{'no' if scope[k] is None else scope[k]} {k}"
+              for k in ("completed", "excluded", "unsupported", "inconclusive")]  # fmt: skip
+    made = scope["faults"]
+    detail = f"of {made['generated']} faults made; unsupported are statements" if made else ""
+    rows.append(("Catalogue scope", ", ".join(counts), detail))
+    rows.append(("Reproducibility status", d["reproducibility_status"], d["reproducibility_basis"]))
+    rows.append(("Assessment mode", d["assessment_mode"], d["assessment_mode_basis"]))
+    return rows
+
+
+def with_interval(rate: dict) -> str:
+    if rate["rate"] is None:
+        return "none"
+    text = f"{rate['killed']}/{rate['counted']} = {rate['rate']:.2%}"
+    if ci := rate["wilson_95"]:
+        text += f" [{ci['low']:.2%}, {ci['high']:.2%}]"
+    return text
+
+
+def criterion_rows(attestation: dict) -> list[tuple[str, str, str, str]]:
+    return [
+        (c["requirement"], c["set_by"], c["result"], c["measured"])
+        for c in attestation["disposition_basis"]["criteria"]
+    ]
+
+
+def policy_line(attestation: dict) -> str:
+    policy = attestation["acceptance_policy"]
+    whose = "declared in lemma.yaml" if policy["declared_by_customer"] else (
+        "the thresholds of the gate, because lemma.yaml has no section policy")  # fmt: skip
+    return f"Policy {policy['name']}, version {policy['version']}: {whose}."
+
+
+def _dimensions(attestation: dict) -> list[str]:
+    if not lvef.is_record(attestation):
+        return []
+    lines = ["", "## Assessment dimensions", ""]
+    lines += table(("Dimension", "Value", "Detail"), dimension_rows(attestation))
+    lines += ["", "Brackets: 95 % Wilson interval. There is no total score.", ""]
+    lines += [attestation["dimensions"]["catalogue_scope"]["statement"]]
+    lines += ["", "## Acceptance criteria", "", policy_line(attestation), ""]
+    lines += table(("Criterion", "Set by", "Result", "Measured"), criterion_rows(attestation))
+    if points := attestation["disposition_basis"]["open_points"]:
+        lines += ["", "Open points, which a person has to accept or close:", ""]
+        lines += [f"- {p['count']} {p['text']}" for p in points]
+    lines += ["", f"## {action_plan.TITLE}", ""]
+    if steps := action_plan.steps(attestation):
+        lines += table(action_plan.COLUMNS, [step.cells() for step in steps])
+    else:
+        lines.append("No step follows from this record.")
+    return [*lines, "", f"_{attestation['decision_support']}_"]
 
 
 def _assurance(attestation: dict) -> list[str]:
@@ -419,28 +545,28 @@ def _assurance(attestation: dict) -> list[str]:
     if record is None:
         return []
     lines = ["", "## Assurance of the assertions that pass", ""]
-    lines += _table(("Question", "Result", "Detail"),
+    lines += table(("Question", "Result", "Detail"),
                     [(t.label, t.value, t.detail) for t in panel.tiles(record)])  # fmt: skip
     if record["findings"]:
-        lines += ["", *_table(
+        lines += ["", *table(
             ("Finding", "Name", "Location", "What was seen"),
             [(panel.TITLES[f["kind"]], f"`{f['name']}`", panel.place(f), f["text"])
              for f in record["findings"]],
         )]  # fmt: skip
-    lines += ["", *_table(
+    lines += ["", *table(
         ("Assertion", "Trigger", "Kills", "Clauses checked", "Dead"),
         [(f"`{r['name']}`", r["trigger"], panel.kills_of(r), r["clauses_checked"],
           r["clauses_dead"]) for r in record["assertions"]],
     )]  # fmt: skip
     if stronger := [d for d in record["clauses"]["dead"] if d["stronger"]]:
         lines += ["", "Each of these stronger properties is proven for the design as it is:", ""]
-        lines += _table(
+        lines += table(
             ("Assertion", "Stronger property", "Survivors that it would catch"),
             [(f"`{d['assertion']}`", _code(d["stronger"]),
               ", ".join(f"`{i}`" for i in d["would_catch"]) or "none") for d in stronger],
         )  # fmt: skip
     if record["assumptions"]:
-        lines += ["", *_table(
+        lines += ["", *table(
             ("Assumption", "Location", "Assertions that fail without it"),
             [(f"`{a['name']}`", panel.place(a), panel.resting_on(a))
              for a in record["assumptions"]],
@@ -463,7 +589,7 @@ def _suite(attestation: dict) -> list[str]:
         lines.append(f"These signals of the suite have no driver and take any value: {names}.")
     if read["set_aside"]:
         lines += ["", "Taken out by name in lemma.yaml, and not counted as checked:", ""]
-        lines += _table(
+        lines += table(
             ("Statement", "Location", "Reason"),
             [(f"`{a['name']}`", panel.place(a), a["reason"]) for a in read["set_aside"]],
         )
@@ -513,7 +639,7 @@ def _scale_and_cost(attestation: dict) -> list[str]:
             ("Mutants graded per minute", cost["mutants_per_minute"]),
             ("Wall time", f"{cost['wall_s']} s with {cost['workers']} worker(s)"),
         ]
-    return ["", "## Design scale and telemetry", "", *_table(("What", "Value"), rows)]
+    return ["", "## Design scale and telemetry", "", *table(("What", "Value"), rows)]
 
 
 def sampled(score: dict) -> dict:
@@ -553,7 +679,7 @@ def _strict_coverage(mutation: dict) -> list[str]:
         "### Strict coverage", "",
         "Every mutant of these classes was examined, and every one that can be graded was graded. "
         "Not gradable: it does not elaborate, changes nothing, or is the same circuit as another "
-        "mutant.", "", *_table(header, rows), "",
+        "mutant.", "", *table(header, rows), "",
     ]  # fmt: skip
 
 
@@ -572,7 +698,7 @@ def _by_fault_class(mutation: dict) -> list[str]:
     ]  # fmt: skip
     header = ("Fault class", "Split", "Mutants", *equivalence.CLASSES, "Raw kill rate",
               "Effective kill rate")  # fmt: skip
-    return ["### By fault class", "", *_table(header, rows), "", "### Survivors", ""]
+    return ["### By fault class", "", *table(header, rows), "", "### Survivors", ""]
 
 
 def _stage_rows(stages: dict) -> list[tuple[str, str, str]]:
@@ -630,7 +756,7 @@ def _problems(stages: dict) -> list[str]:
     return problems
 
 
-def _table(header: tuple, rows: list[tuple]) -> list[str]:
+def table(header: tuple, rows: list[tuple]) -> list[str]:
     def line(cells: tuple) -> str:
         return "| " + " | ".join(str(c).replace("|", "\\|") for c in cells) + " |"
 

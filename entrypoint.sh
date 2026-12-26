@@ -3,12 +3,16 @@
 set -u
 config="$1"
 out="$2"
+mode="${3:-}"
 
-lemma-gate check --config "$config" --out "$out"
+lemma-gate check --config "$config" --out "$out" ${mode:+--mode "$mode"}
 code=$?
 
 if [ -f "$out/attestation.json" ]; then
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    if [ -f "$out/PR_REVIEW_SUMMARY.md" ]; then
+      cat "$out/PR_REVIEW_SUMMARY.md" >> "$GITHUB_STEP_SUMMARY"
+    fi
     cat "$out/REPORT.md" >> "$GITHUB_STEP_SUMMARY"
   fi
   if [ -n "${GITHUB_OUTPUT:-}" ]; then
@@ -16,6 +20,7 @@ if [ -f "$out/attestation.json" ]; then
 import json, sys
 data = json.load(open(sys.argv[1], encoding="utf-8"))
 print(f"verdict={data['verdict']}")
+print(f"disposition={data['disposition']}")
 print(f"attestation-sha256={data['attestation_sha256']}")
 PY
   fi

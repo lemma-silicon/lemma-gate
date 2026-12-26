@@ -20,14 +20,14 @@ server or a connection to anything.
 On a machine with a network, in a checkout of the release:
 
 ```sh
-templates/ci/run_airgapped.sh pack lemma-gate-0.8.0.tar.gz
+templates/ci/run_airgapped.sh pack lemma-gate-0.9.0.tar.gz
 ```
 
 Carry the archive, its `.sha256` and the folder `appliance/` over. Then, on the machine without a
 network:
 
 ```sh
-appliance/verify_appliance.sh lemma-gate-0.8.0.tar.gz
+appliance/verify_appliance.sh lemma-gate-0.9.0.tar.gz
 ```
 
 It loads the image and starts it with `--network none`, a read-only file system, no capabilities
@@ -36,11 +36,51 @@ tool binary with the manifest, and grades the reference example. The digest of t
 the outcome for every property and every mutant. It must be the one in the manifest. Exit code 0
 means that all of it holds. The same check runs in the CI of lemma-gate for each commit.
 
+The archive of OSS CAD Suite 2026-12-09 for arm64 Linux has a Verilator that is one commit newer than
+the one for x64. The manifest names both, under `differs_on`, with a digest for each. The results for
+every property and every mutant are the same. The manifest of 0.8.0 names only the version for x64, so
+its check fails on an arm64 image.
+
+### The whole offline life, tested
+
+```sh
+appliance/test_offline_lifecycle.sh lemma-gate-0.9.0.tar.gz lifecycle/
+```
+
+This goes further than the check above. In a container without a network it
+
+1. installs from the archive and grades the reference project, which gives the time to the first report,
+2. opens every page and looks for anything that would load from outside: no font, no script, no
+   image, no address. If Chrome is on the host, it opens the pages too, behind a proxy that does
+   not exist,
+3. lets the previous release grade the project, reads its record with this one, and checks that
+   both give the same result for every property and every fault (upgrade),
+4. lets the previous release read the new record and grade the project again (rollback). It also
+   shows the known limit: a release before 0.9.0 refuses a config with the section `policy`.
+
+It writes a dated `OFFLINE_VALIDATION_RECORD.md` with each check and what was seen. The record of
+this release is [here](../appliance/OFFLINE_VALIDATION_RECORD.md). The CI of lemma-gate runs the
+same test on x64 for each commit and keeps its record with the run.
+
 `verify_appliance.sh --local` checks the tools of a machine without a container. On macOS it runs
 in a sandbox that refuses every connection.
 
 What the check does not show: the archive and the manifest are not signed. Compare the SHA-256 with
 one that you got another way, for example from the release page or by phone.
+
+## What is in the image, and under which licence
+
+lemma-gate itself is MIT. The image also holds tools and Ubuntu packages of other authors, each
+under its own licence. Two files list them:
+
+- [`sbom.cdx.json`](../appliance/sbom.cdx.json), a CycloneDX 1.6 bill of materials that a scanner
+  can read,
+- [`THIRD_PARTY_LICENSES.md`](../appliance/THIRD_PARTY_LICENSES.md), for a person, with what
+  lemma-gate calls first and the rest of the image after it.
+
+`appliance/sbom.py` reads both from the image itself: the package database of Ubuntu, the metadata
+of Python and the files of OSS CAD Suite. A licence that the image does not name is listed as not
+named, and is not guessed. The list is no legal advice.
 
 ## What the CAD team has to do
 
@@ -72,9 +112,11 @@ the public issue tracker.
 - The appliance does not replace your simulator or your formal tool. It grades assertions with
   open-source engines. The [commercial bridge](COMMERCIAL_BRIDGE.md) writes a kit for Questa, VCS
   and Jasper. No commercial tool was run by us.
-- One clock, and SVA that the [open-source engines can check](MULTI_CYCLE_SVA.md).
-- The image is tested on GitHub x64 runners. The same tool releases are tested on macOS without a
-  container. The arm64 image is built from a pinned archive, and it is not part of the CI.
+- SVA that the [open-source engines can check](MULTI_CYCLE_SVA.md). Designs can have several clocks,
+  and metastability is not modelled.
+- The CI tests the image on GitHub x64 runners. The arm64 image is built from a pinned archive. It
+  is not part of the CI, and the validation record in this folder is from a run of it. The same tool
+  releases are tested on macOS without a container.
 - No text here is a promise about response times. Those stand in the order.
 
 ## Assertions from a language model, without a cloud

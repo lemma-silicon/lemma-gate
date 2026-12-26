@@ -27,16 +27,19 @@ import tarfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import __version__, equivalence, panel
+from . import __version__, action_plan, equivalence, lvef, panel
 from .classes import ACCESS_GUARD, CLASSES, LOCK_BYPASS, OPERATOR, RESET_LEAK, TEMPORAL
 from .report import (
     DIGEST,
     SCHEMA,
     TELEMETRY,
     WITNESSES,
-    as_version,
+    criterion_rows,
     cross_host_digest,
     digest,
+    dimension_rows,
+    policy_line,
+    same_result,
     sampled,
     strict_rows,
     unfinished,
@@ -52,6 +55,13 @@ CLASS_NAMES = {
     RESET_LEAK: ("CWE-1271", "A register with a wrong value after reset"),
 }
 SPLITS = (("tuning", "Tuning"), ("held_out", "Sealed held-out"))
+TONE = {
+    lvef.CRITERIA_MET: "pass", lvef.CONDITIONAL: "conditional", lvef.REVIEW_REQUIRED: "fail",
+}  # fmt: skip
+OLDER = (
+    "This attestation is from before LVEF 1.0. It holds no LVEF disposition, so the word above is "
+    "the verdict of the gate."
+)
 REJECTED = {
     "unsound": "false on the design", "vacuous": "can never be triggered",
     "unproven": "not proven in time", "not_port_only": "uses more than the ports",
@@ -133,8 +143,7 @@ def collect(path: Path) -> Material:
         found.x64 = attestation
     elif (folder / X64).is_file():
         found.x64 = _attestation(folder / X64)
-        ours = attestation["tools"]["lemma-gate"]
-        if cross_host_digest(as_version(found.x64, ours)) != cross_host_digest(attestation):
+        if not same_result(found.x64, attestation):
             raise ReportError(f"{X64} is about another result than {path.name}")
     found.registration = _load(folder / "PREREGISTRATION.json")
     found.evidence = _load(folder / "evidence.json")
@@ -799,11 +808,38 @@ def _banner(found: Material) -> str:
         for ok, text in checks
     )
     room = f'<ul class="checks">{ticks}</ul>' if ticks else ""
+    word, tone = f'<span aria-hidden="true">{"✓" if passed else "✕"}</span> {a["verdict"]}', "fail"
+    said = OLDER
+    if passed:
+        tone = "pass"
+    if lvef.is_record(a):
+        word, tone = a["disposition"].replace("_", " "), TONE.get(a["disposition"], "open")
+        said = a["disposition_basis"]["meaning"]
     return (
-        f'<section id="verdict" class="{"pass" if passed else "fail"}"><p class="verdict">'
-        f'<span aria-hidden="true">{"✓" if passed else "✕"}</span> {a["verdict"]}</p>'
-        f"<h1>{escape(a['top'])}</h1>{badges}"
+        f'<section id="verdict" class="{tone}"><p class="verdict">{word}</p>'
+        f"<h1>{escape(a['top'])}</h1>{badges}<p>{escape(said)}</p>"
         f'<dl class="tiles">{cells}</dl><dl class="facts">{listed}</dl>{room}</section>'
+    )
+
+
+def _assessment(attestation: dict) -> str:
+    """The dimensions, what the policy asks for, and the next steps. Only for LVEF 1.0."""
+    if not lvef.is_record(attestation):
+        return ""
+    basis = attestation["disposition_basis"]
+    points = "".join(f"<li>{p['count']} {escape(p['text'])}</li>" for p in basis["open_points"])
+    open_ = f"<p>A person has to accept or close these points:</p><ul>{points}</ul>" * bool(points)
+    rows = [step.cells() for step in action_plan.steps(attestation)]
+    plan = _table(action_plan.COLUMNS, rows) if rows else "<p>No step follows from this record.</p>"
+    scope = attestation["dimensions"]["catalogue_scope"]["statement"]
+    return (
+        '<section id="assessment"><h2>Assessment dimensions</h2>'
+        f"{_table(('Dimension', 'Value', 'Detail'), dimension_rows(attestation))}"
+        f'<p class="hint">Brackets: 95 % Wilson interval. There is no total score. {escape(scope)}'
+        f"</p><h2>Acceptance criteria</h2><p>{escape(policy_line(attestation))}</p>"
+        f"{_table(('Criterion', 'Set by', 'Result', 'Measured'), criterion_rows(attestation))}"
+        f'{open_}<h2 id="plan">{action_plan.TITLE}</h2>{plan}'
+        f"<p>{escape(lvef.DECISION_SUPPORT)}</p></section>"
     )
 
 
@@ -1048,7 +1084,8 @@ def render(found: Material) -> str:
     here = Path(__file__)
     style = here.with_name("html_report.css").read_text(encoding="utf-8")
     script = here.with_name("html_report.js").read_text(encoding="utf-8")
-    title = f"{found.attestation['top']}: {found.attestation['verdict']}"
+    a = found.attestation
+    title = f"{a['top']}: {a.get('disposition', a['verdict'])}"
     page = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1067,6 +1104,7 @@ def render(found: Material) -> str:
 <button type="button" id="theme" class="needs-js">Theme</button></header>
 <main>
 {_banner(found)}
+{_assessment(found.attestation)}
 {_scale(found.attestation)}
 {_hunt(found)}
 {_viewer(found)}

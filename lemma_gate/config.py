@@ -12,7 +12,7 @@ from typing import Any
 
 import yaml
 
-from .classes import CLASSES, OPERATOR, SHORT, in_full
+from .classes import CLASSES, OPERATOR, SECURITY, SHORT, in_full
 from .salt import SALT_VARIABLE
 
 _INCLUDE = re.compile(r'^\s*`include\s+"([\w./+-]+)"', re.MULTILINE)
@@ -142,6 +142,43 @@ class Assurance:
 
 
 @dataclass(frozen=True)
+class Policy:
+    """What the customer accepts. lemma-gate measures; these rules are not part of its method.
+
+    The first four are the thresholds of the gate under the name that belongs to a policy. Each of
+    them can stand here or in ``mutation``, and not in both. After ``load`` they are always filled.
+    """
+
+    name: str = "gate-thresholds"
+    version: str = "1"
+    min_tuning_effectiveness: float | None = None  # mutation.tuning_threshold
+    min_held_out_effectiveness: float | None = None  # mutation.held_out_threshold
+    basis: str | None = None  # mutation.threshold_basis
+    require_lower_bound: bool | None = None  # mutation.strict_ci_gate
+    # The least share of the declared faults whose check ended, and of the graded faults with a
+    # conclusive class. What is missing below 100 % is an open point, also if the policy allows it.
+    min_completeness: float = 0.95
+    min_certainty: float = 0.95
+    # An open fault of these classes is an open point, whatever the rate is.
+    review_open_faults: tuple[str, ...] = SECURITY
+    # The SHA-256 of the held-out faults, declared before the run. See ``declare-holdout``.
+    held_out_sha256: str = ""
+    require_predeclared_holdout: bool = False
+    require_replay: bool = False
+    # With --mode enforce: does CONDITIONAL pass?
+    accept_conditional: bool = False
+
+
+# {setting of the policy: the older name of the same threshold in ``mutation``}
+POLICY_NAMES = {
+    "min_tuning_effectiveness": "tuning_threshold",
+    "min_held_out_effectiveness": "held_out_threshold",
+    "basis": "threshold_basis",
+    "require_lower_bound": "strict_ci_gate",
+}
+
+
+@dataclass(frozen=True)
 class Agent:
     """Who may write the assertions: one model, named here before the run."""
 
@@ -213,6 +250,8 @@ class Config:
     more_resets: tuple[Reset, ...] = ()  # every reset besides ``reset``
     suite: Suite = Suite()
     assurance: Assurance = Assurance()
+    policy: Policy = Policy()
+    policy_declared: bool = False  # True if the config has a section ``policy``; no setting
     options: tuple[str, ...] = ()  # of the command line, if they change the grade; no setting
 
     @property
@@ -275,7 +314,7 @@ def load(path: str | Path) -> Config:
     if not isinstance(raw, dict):
         raise ConfigError(f"{path.name} must be a mapping")
 
-    known = {f.name for f in fields(Config)} - {"path", "options"} | {"version"}
+    known = {f.name for f in fields(Config)} - {"path", "options", "policy_declared"} | {"version"}
     _reject_unknown(raw, known, path.name)
     if raw.get("version") != 1:
         raise ConfigError("'version' must be 1")
@@ -324,7 +363,10 @@ def load(path: str | Path) -> Config:
         more_resets=tuple(_reset({"more_resets": r}, "more_resets") for r in more_resets),
         suite=_section(raw, "suite", Suite),
         assurance=_section(raw, "assurance", Assurance),
+        policy=_section(raw, "policy", Policy),
+        policy_declared=raw.get("policy") is not None,
     )
+    config = _one_home(config, raw)
     mutation = config.mutation
     config = replace(
         config,
@@ -336,6 +378,22 @@ def load(path: str | Path) -> Config:
     )
     _check_ranges(config)
     return _security_targets(_make_strict(config))
+
+
+def _one_home(config: Config, raw: dict) -> Config:
+    """Give the thresholds of the policy to the gate, and those of the gate to the policy."""
+    given = raw.get("mutation") or {}
+    policy, mutation = config.policy, config.mutation
+    for ours, theirs in POLICY_NAMES.items():
+        value = getattr(policy, ours)
+        if value is None:
+            policy = replace(policy, **{ours: getattr(mutation, theirs)})
+        elif theirs in given:
+            raise ConfigError(f"'policy.{ours}' and 'mutation.{theirs}' are one setting; keep one")
+        else:
+            mutation = replace(mutation, **{theirs: value})
+    policy = replace(policy, review_open_faults=in_full(policy.review_open_faults))
+    return replace(config, policy=policy, mutation=mutation)
 
 
 def named_classes(names: Iterable[str]) -> tuple[str, ...]:
@@ -448,16 +506,18 @@ def _section(raw: dict, key: str, cls: type) -> Any:
             pattern = {"targets": r"[\w./+-]+", "command": r"[^\x00-\x1f]+"}.get(f.name, r"\w+")
             ok = isinstance(value, list) and all(re.fullmatch(pattern, str(v)) for v in value)
             value = tuple(str(v) for v in value) if ok else value
-        elif kind == "float":
+        elif kind.startswith("float"):
             ok = isinstance(value, (int, float)) and not isinstance(value, bool)
         elif kind == "int":
             ok = isinstance(value, int) and not isinstance(value, bool)
-        elif kind == "bool":
+        elif kind.startswith("bool"):
             ok = isinstance(value, bool)
         else:
             # An engine can be a list of ABC commands. A model name can hold a slash or a colon.
             pattern = r"[\w./:-]+" if cls is Agent else r"[\w .=;-]+"
             ok = isinstance(value, str) and re.fullmatch(pattern, value) is not None
+            # A policy can write down that no holdout is declared. A model must have a name.
+            ok = ok or (cls is Policy and value == f.default)
         if not ok:
             raise ConfigError(f"'{key}.{f.name}' has an invalid value: {value!r}")
         clean[f.name] = value
@@ -485,6 +545,7 @@ def _check_ranges(config: Config) -> None:
         raise ConfigError(f"'assurance.fail_on' must name some of: {', '.join(FINDINGS)}")
     if config.assurance.fail_on and not config.assurance.enabled:
         raise ConfigError("'assurance.fail_on' needs 'assurance.enabled: true'")
+    _check_policy(config.policy)
     for name in ("defines", "inline"):
         if getattr(config.suite, name) and not config.suite.expand_macros:
             raise ConfigError(f"'suite.{name}' needs 'suite.expand_macros: true'")
@@ -530,6 +591,17 @@ def _check_ranges(config: Config) -> None:
     ):
         if not 0 <= value <= 1:
             raise ConfigError(f"'{name}' must be from 0 to 1")
+
+
+def _check_policy(policy: Policy) -> None:
+    for name in ("min_tuning_effectiveness", "min_held_out_effectiveness", "min_completeness",
+                 "min_certainty"):  # fmt: skip
+        if not 0 <= getattr(policy, name) <= 1:
+            raise ConfigError(f"'policy.{name}' must be from 0 to 1")
+    if not set(policy.review_open_faults) <= set(CLASSES):
+        raise ConfigError(f"'policy.review_open_faults' must name some of: {', '.join(CLASSES)}")
+    if policy.held_out_sha256 and not re.fullmatch(r"[0-9a-f]{64}", policy.held_out_sha256):
+        raise ConfigError("'policy.held_out_sha256' must be the 64 digits of declare-holdout")
 
 
 def _check_clocks(config: Config) -> None:

@@ -52,6 +52,7 @@ def run(
     out: Path,
     jobs: int,
     progress: Callable[[str], None] = lambda _: None,
+    keep_stopped: bool = False,
 ) -> Result:
     began = time.monotonic()
     prepare(out)
@@ -71,7 +72,9 @@ def run(
         text = onboard.render(config, onboard.cells_of(config), found.aside)
         config.path.write_text(text, encoding="utf-8")
         config = load(config.path)
-    attestation = pipeline.run_check(config, out / RUN, jobs, progress=progress)
+    attestation = pipeline.run_check(
+        config, out / RUN, jobs, progress=progress, keep_stopped=keep_stopped
+    )
     files = publish(out, config)
     tidy(out / RUN)
     return Result(attestation, files, time.monotonic() - began)

@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from lemma_gate import __version__, tools
+from lemma_gate.report import cross_host_digest
 
 ROOT = Path(__file__).parents[1]
 MANIFEST = json.loads((ROOT / "appliance/APPLIANCE_MANIFEST.json").read_text())
@@ -56,6 +57,34 @@ def test_each_binary_has_a_full_digest_for_both_platforms():
         assert all(re.fullmatch(r"[0-9a-f]{64}", digest) for digest in files.values())
         words = " ".join(files)
         assert all(t in words for t in ("verilator", "yosys", "sby", "bitwuzla", "z3"))
+
+
+@pytest.mark.parametrize(
+    ("system", "machine", "revision"),
+    [("linux", "x86_64", "582-g3b026d650"), ("linux", "aarch64", "583-g482cec57a"),
+     ("darwin", "arm64", "582-g3b026d650")],
+)  # fmt: skip
+def test_the_manifest_says_what_differs_on_a_platform(
+    selfcheck, monkeypatch, system, machine, revision
+):
+    monkeypatch.setattr(selfcheck.sys, "platform", system)
+    monkeypatch.setattr(selfcheck.platform, "machine", lambda: machine)
+    here = selfcheck.for_this_platform(MANIFEST)
+    assert revision in here["tools"]["verilator"]
+    assert set(here["tools"]) == set(MANIFEST["tools"])
+    same = here["self_check"] == MANIFEST["self_check"]
+    assert same is (machine != "aarch64") and here["self_check"]["verdict"] == "PASS"
+
+
+def test_only_the_version_makes_the_other_digest():
+    record = json.loads((ROOT / "examples/portfolio/axil_regs/attestation.json").read_text())
+    other = MANIFEST["differs_on"]["linux-arm64"]
+    digest = cross_host_digest(record)
+    record["tools"].update(other["tools"])
+    assert digest != cross_host_digest(record), "the digest has to cover the version"
+    record["tools"]["verilator"] = MANIFEST["tools"]["verilator"]
+    assert digest == cross_host_digest(record)
+    assert other["cross_host_sha256"] != MANIFEST["self_check"]["cross_host_sha256"]
 
 
 def test_the_image_holds_what_the_check_needs():
@@ -114,5 +143,6 @@ def test_the_macos_sandbox_has_no_network():
 
 @pytest.mark.eda
 def test_the_reference_example_gives_the_digest_of_the_manifest(selfcheck):
-    good, text = selfcheck.grade(MANIFEST, ROOT / "examples/axi_lite_handshake")
+    here = selfcheck.for_this_platform(MANIFEST)
+    good, text = selfcheck.grade(here, ROOT / "examples/axi_lite_handshake")
     assert good, text

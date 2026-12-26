@@ -1,5 +1,5 @@
-"""Command line: ``lemma-gate mirror``, ``init``, ``check``, ``report``, ``export`` and
-``sample-size``."""
+"""Command line: ``mirror``, ``init``, ``check``, ``report``, ``export``, ``compare``,
+``portfolio``, ``declare-holdout`` and ``sample-size``."""
 
 from __future__ import annotations
 
@@ -10,13 +10,26 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
-from . import __version__, executive, html_report, interop, mirror, onboard, pipeline, scaling
+from . import (
+    __version__,
+    compare,
+    executive,
+    html_report,
+    interop,
+    mirror,
+    modes,
+    onboard,
+    pipeline,
+    portfolio,
+    scaling,
+)
 from .config import ConfigError, load, named_classes, with_strict_coverage
 from .html_report import ReportError
 from .lexer import LexError
 from .lowering import UnsupportedSVA
 from .report import DIGEST, cross_host_digest
-from .salt import SaltError
+from .salt import SALT_VARIABLE, SaltError, guard
+from .salt import read as read_salt
 from .tools import ToolError, default_jobs
 
 EXIT_PASS, EXIT_FAIL, EXIT_ERROR = 0, 1, 2
@@ -31,6 +44,8 @@ It needs no language model, no API key and no network.
   lemma-gate check                     grade the suite, write lemma-out/REPORT.md
   lemma-gate report --executive \\
     --attestation lemma-out/attestation.json    two pages for a manager
+  lemma-gate compare old.json new.json          may these two results be compared?
+  lemma-gate portfolio --manifest portfolio.yaml    all modules on one page
 """
 
 
@@ -60,6 +75,9 @@ def main(argv: list[str] | None = None) -> int:
         help="grade every mutant of these fault classes and sample none of them, for example "
              "cwe_1262,cwe_1280,cwe_1271,temporal",
     )  # fmt: skip
+    command.add_argument("--replay", action="store_true",
+                         help="run everything twice, and record whether both agree")  # fmt: skip
+    _add_mode(command)
     page = commands.add_parser("report", help="write one HTML file about an attestation")
     page.add_argument("--attestation", type=Path, default=Path("attestation.json"),
                       help="the files beside it, such as evidence.json, are read too")  # fmt: skip
@@ -77,6 +95,9 @@ def main(argv: list[str] | None = None) -> int:
         "--source-root",
         help="path from the root of the repository to the inputs; default: found from here",
     )
+    _add_compare(commands)
+    _add_portfolio(commands)
+    _add_declare_holdout(commands)
     _add_sample_size(commands)
     args = parser.parse_args(argv)
     if args.command == "init":
@@ -91,8 +112,14 @@ def main(argv: list[str] | None = None) -> int:
         return _export(args)
     if args.command == "sample-size":
         return _sample_size(args)
+    if args.command == "compare":
+        return _compare(args)
+    if args.command == "portfolio":
+        return _portfolio(args)
     if args.jobs < 1:
         parser.error("--jobs must be at least 1")
+    if args.command == "declare-holdout":
+        return _declare_holdout(args)
 
     try:
         config = load(args.config)
@@ -100,9 +127,15 @@ def main(argv: list[str] | None = None) -> int:
             names = args.strict_coverage.replace(",", " ").split()
             config = with_strict_coverage(config, names)
         out = args.out or config.path.parent / "lemma-out"
+
+        def progress(text: str) -> None:
+            print(text, flush=True)
+
         attestation = pipeline.run_check(
-            config, out, args.jobs, progress=lambda text: print(text, flush=True)
+            config, out, args.jobs, progress=progress, keep_stopped=bool(args.mode)
         )
+        if args.replay:
+            attestation = pipeline.replayed(config, out, args.jobs, attestation, progress)
     except (ConfigError, LexError, SaltError, UnsupportedSVA, ToolError) as error:
         print(f"lemma-gate: error: {error}", file=sys.stderr)
         return EXIT_ERROR
@@ -112,7 +145,30 @@ def main(argv: list[str] | None = None) -> int:
     print(f"cross-host sha256  {cross_host_digest(attestation)}")
     if attestation["failed_stages"]:
         print(f"failed: {', '.join(attestation['failed_stages'])}")
-    return EXIT_PASS if attestation["verdict"] == "PASS" else EXIT_FAIL
+    return _finish(attestation, args.mode, out)
+
+
+def _add_mode(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--mode", choices=modes.MODES,
+        help=f"what the exit code says. {modes.EXIT_CODES} Default: the exit code follows the "
+             "verdict of the gate, as in earlier releases",
+    )  # fmt: skip
+
+
+def _finish(attestation: dict, mode: str | None, out: Path) -> int:
+    """Print the disposition, and turn it into the exit code of the mode."""
+    print(f"disposition        {attestation['disposition']}: "
+          f"{attestation['disposition_basis']['meaning']}")  # fmt: skip
+    if not mode:
+        return EXIT_PASS if attestation["verdict"] == "PASS" else EXIT_FAIL
+    if mode == modes.ADVISORY:
+        text = guard(modes.review_summary(attestation), modes.SUMMARY)
+        (out / modes.SUMMARY).write_text(text, encoding="utf-8")
+        print(f"review summary     {out / modes.SUMMARY}\n\n{text}")
+    code = modes.exit_code(attestation, mode)
+    print(f"mode {mode}: exit code {code}")
+    return code
 
 
 # ------------------------------------------------------------------------- init
@@ -152,6 +208,7 @@ def _add_mirror(commands: argparse._SubParsersAction) -> None:
     command.add_argument("--depth", type=int, default=0, help="cycles of the bounded checks")
     command.add_argument("--max-workers", "--jobs", type=int, default=default_jobs(),
                          help="solvers that run at once; default: %(default)s here")  # fmt: skip
+    _add_mode(command)
 
 
 def _mirror(args: argparse.Namespace) -> int:
@@ -182,7 +239,9 @@ def _mirror(args: argparse.Namespace) -> int:
                 "there are no assertions to grade; name them with --sva, or start with "
                 "lemma-gate init"
             )
-        result = mirror.run(found, choices, args.out_dir, args.max_workers, progress)
+        result = mirror.run(
+            found, choices, args.out_dir, args.max_workers, progress, bool(args.mode)
+        )
     except mirror.NotReady as error:
         for problem in error.problems:
             progress(f"stops at     {problem}")
@@ -199,7 +258,7 @@ def _mirror(args: argparse.Namespace) -> int:
     for path in result.files:
         progress(f"  {path}")
     progress(f"attestation sha256 {attestation[DIGEST]}")
-    return EXIT_PASS if attestation["verdict"] == "PASS" else EXIT_FAIL
+    return _finish(attestation, args.mode, args.out_dir)
 
 
 def _add_init(commands: argparse._SubParsersAction) -> None:
@@ -313,6 +372,86 @@ def _sample_size(args: argparse.Namespace) -> int:
     print(f"\nmutation:\n  sampling: stratified\n  max_mutants_per_split: {drawn}")
     if args.threshold is not None:
         print("  strict_ci_gate: true")
+    return EXIT_PASS
+
+
+# ------------------------------------------------------- Comparison, portfolio, holdout
+
+
+def _add_compare(commands: argparse._SubParsersAction) -> None:
+    command = commands.add_parser(
+        "compare", help="may two results be compared, and what changed between them?",
+        description="Compare the conditions of two LVEF 1.0 records: method, tools, RTL, "
+                    "assertions, faults, sampling and policy. The answer is one of "
+                    f"{', '.join(compare.STATES)}.",
+        epilog="Exit codes: 0 = there is an answer, whichever it is, 2 = a file cannot be read.",
+    )  # fmt: skip
+    command.add_argument("baseline", type=Path, help="the older attestation.json")
+    command.add_argument("current", type=Path, help="the newer attestation.json")
+    command.add_argument("--format", choices=("text", "json"), default="text")
+    command.add_argument("--out", type=Path, help="write it to a file too, as JSON")
+
+
+def _compare(args: argparse.Namespace) -> int:
+    try:
+        found = compare.files(args.baseline, args.current)
+    except compare.CompareError as error:
+        print(f"lemma-gate: error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    data = json.dumps(found, indent=2, ensure_ascii=False) + "\n"
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(data, encoding="utf-8")
+    print(data if args.format == "json" else compare.text(found), end="")
+    return EXIT_PASS
+
+
+def _add_portfolio(commands: argparse._SubParsersAction) -> None:
+    command = commands.add_parser(
+        "portfolio", help="one offline page about all modules, also those without a result",
+        description="Read the attestations that a manifest names, and write one HTML file: how "
+                    "many modules are planned and assessed, their dispositions, the review and "
+                    "what can be compared, with a link to the report of each module.",
+        epilog="Exit codes: 0 = the page was written, 2 = it was not.",
+    )  # fmt: skip
+    command.add_argument("--manifest", type=Path, default=Path("portfolio.yaml"))
+    command.add_argument("--out", type=Path, default=Path("portfolio_report.html"))
+
+
+def _portfolio(args: argparse.Namespace) -> int:
+    try:
+        notes = portfolio.write(args.manifest, args.out)
+    except (portfolio.PortfolioError, compare.CompareError, SaltError) as error:
+        print(f"lemma-gate: error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    for note in notes:
+        print(f"note: {note}")
+    print(args.out)
+    return EXIT_PASS
+
+
+def _add_declare_holdout(commands: argparse._SubParsersAction) -> None:
+    command = commands.add_parser(
+        "declare-holdout", help="the hash of the held-out faults, to commit before the run",
+        description="Make the faults, split them with the secret salt, and print the hash of the "
+                    "held-out half. No assertion is graded. Write the hash into the section "
+                    "policy of lemma.yaml and commit it before the run.",
+    )  # fmt: skip
+    command.add_argument("--config", type=Path, default=Path("lemma.yaml"))
+    command.add_argument("--jobs", "--max-workers", type=int, default=default_jobs())
+
+
+def _declare_holdout(args: argparse.Namespace) -> int:
+    try:
+        if not read_salt():
+            raise SaltError(f"set {SALT_VARIABLE} to a random value first. Without it, anybody "
+                            "who has the RTL can compute the split")  # fmt: skip
+        found = pipeline.held_out_commitment(load(args.config), args.jobs)
+    except (ConfigError, LexError, SaltError, UnsupportedSVA, ToolError) as error:
+        print(f"lemma-gate: error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    print(f"# {found['faults']} held-out faults\npolicy:\n"
+          f"  held_out_sha256: {found['held_out_sha256']}")  # fmt: skip
     return EXIT_PASS
 
 

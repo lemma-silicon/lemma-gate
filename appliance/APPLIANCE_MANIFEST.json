@@ -1,6 +1,6 @@
 {
   "schema": "lemma-gate/appliance/v1",
-  "release": "0.8.0",
+  "release": "0.9.0",
   "base_image": "ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09",
   "oss_cad_suite": {
     "release": "2026-12-09",
@@ -10,7 +10,7 @@
     }
   },
   "tools": {
-    "lemma-gate": "0.8.0",
+    "lemma-gate": "0.9.0",
     "verilator": "Verilator 5.055 devel rev v5.054-582-g3b026d650 (mod)",
     "yosys": "Yosys 0.71+220 (git sha1 0717fcbab)",
     "sby": "SBY v0.71-7-gb21f778",
@@ -46,6 +46,15 @@
   "self_check": {
     "config": "examples/axi_lite_handshake/lemma.yaml",
     "verdict": "PASS",
-    "cross_host_sha256": "3a18e6c205995862fd89f1909809564024562c8d487ad6904512784a63b01497"
+    "cross_host_sha256": "aa2118dbbad7cb6454e51012ac2e2de4c5ec1b59f836bc034cfeb41f65717c5d"
+  },
+  "differs_on": {
+    "linux-arm64": {
+      "why": "OSS CAD Suite 2026-12-09 has a Verilator that is one commit newer in its archive for this platform. The digest covers the tool versions, so it differs too. Every property and every fault has the same result",
+      "tools": {
+        "verilator": "Verilator 5.055 devel rev v5.054-583-g482cec57a (mod)"
+      },
+      "cross_host_sha256": "4dcc71d80086f12c52486a8824aa9c3f94ba20941ae93e83447b38dbfb8186e6"
+    }
   }
 }

@@ -1,0 +1,1347 @@
+{
+  "acceptance_policy": {
+    "accept_conditional": false,
+    "basis": "effective",
+    "declared_by_customer": true,
+    "held_out_sha256": "",
+    "min_certainty": 0.95,
+    "min_completeness": 0.95,
+    "min_held_out_effectiveness": 0.85,
+    "min_tuning_effectiveness": 0.85,
+    "name": "sample-policy",
+    "require_lower_bound": false,
+    "require_predeclared_holdout": false,
+    "require_replay": true,
+    "review_open_faults": [
+      "cwe_1262_lock_bypass",
+      "cwe_1280_access_guard",
+      "cwe_1271_reset_leak"
+    ],
+    "version": "1"
+  },
+  "attestation_sha256": "0832647903fa6ee99554f765f84c1857d408aef02461dd33a598fa2543390d8e",
+  "catalogue_settings": {
+    "coi_targets": [],
+    "cone_slicing": false,
+    "defines": {},
+    "depth": 12,
+    "engines": [
+      "smtbmc bitwuzla",
+      "abc pdr",
+      "smtbmc z3"
+    ],
+    "equivalence": true,
+    "equivalence_engine": "abc pdr",
+    "fault_classes": [
+      "operator"
+    ],
+    "held_out_fraction": 0.4,
+    "history_registers": false,
+    "inline_assertions": false,
+    "max_mutants": 100,
+    "max_mutants_per_split": 0,
+    "salted": false,
+    "sampling": "equal",
+    "seed": 20261223,
+    "strict_coverage_classes": [],
+    "targets": [],
+    "timeouts": {
+      "equivalence": 300,
+      "formal": 600,
+      "mutation": 120
+    }
+  },
+  "decision_support": "This record supports an engineering decision. It does not say that the design, the block or the silicon is correct, complete or ready for release, and it replaces no sign-off.",
+  "dimensions": {
+    "assertion_effectiveness": {
+      "held_out": {
+        "basis": "CENSUS",
+        "effective": {
+          "counted": 23,
+          "killed": 23,
+          "rate": 1.0,
+          "wilson_95": {
+            "high": 1.0,
+            "low": 0.856883
+          }
+        },
+        "raw": {
+          "counted": 23,
+          "killed": 23,
+          "rate": 1.0,
+          "wilson_95": {
+            "high": 1.0,
+            "low": 0.856883
+          }
+        }
+      },
+      "interval_method": "95 % Wilson score interval. For a sample it covers the sampling error for the faults of this catalogue. If every fault was graded, it reads them as a sample of faults like them. It covers no other error.",
+      "tuning": {
+        "basis": "CENSUS",
+        "effective": {
+          "counted": 32,
+          "killed": 30,
+          "rate": 0.9375,
+          "wilson_95": {
+            "high": 0.982689,
+            "low": 0.798529
+          }
+        },
+        "raw": {
+          "counted": 36,
+          "killed": 30,
+          "rate": 0.833333,
+          "wilson_95": {
+            "high": 0.921296,
+            "low": 0.681092
+          }
+        }
+      }
+    },
+    "assessment_completeness": {
+      "declared": 59,
+      "finished": 59,
+      "not_finished": {
+        "no_result": 0,
+        "time_limit": 0,
+        "tool_error": 0
+      },
+      "percent": 100.0,
+      "proof_obligations": {
+        "declared": 16,
+        "finished": 16
+      },
+      "stopped_by": null
+    },
+    "assessment_mode": "DEVELOPMENT",
+    "assessment_mode_basis": "The policy declares no hash of the held-out set.",
+    "catalogue_scope": {
+      "completed": 59,
+      "excluded": 7,
+      "fault_classes": [
+        "operator"
+      ],
+      "fault_classes_not_declared": [
+        "temporal",
+        "cwe_1262_lock_bypass",
+        "cwe_1280_access_guard",
+        "cwe_1271_reset_leak"
+      ],
+      "faults": {
+        "excluded": {
+          "does_not_elaborate": 7,
+          "no_effect_on_the_netlist": 0,
+          "not_drawn": 0,
+          "outside_the_declared_cone": 0,
+          "same_circuit_as_another": 0
+        },
+        "generated": 66,
+        "graded": 59
+      },
+      "inconclusive": 0,
+      "mutated_files": [
+        "rtl/axil_regs.sv"
+      ],
+      "statement": "The catalogue holds the faults that the operators of lemma-gate make in the named files under these settings. It is no list of the faults that the design can have, and nothing is claimed about a fault outside of it.",
+      "statements_not_triggered": [],
+      "statements_set_aside": [],
+      "unsupported": 0
+    },
+    "classification_certainty": {
+      "classified": 59,
+      "conclusive": 59,
+      "percent": 100.0,
+      "undecided": 0,
+      "undecided_check_not_finished": 0,
+      "undecided_equivalence": 0
+    },
+    "reproducibility_basis": "A second run in a new directory on the same host gave the same result. Every input is named with its SHA-256 and every tool with its version. The inputs are in no git commit.",
+    "reproducibility_status": "REPLAYED_IDENTICAL"
+  },
+  "disposition": "CRITERIA_MET",
+  "disposition_basis": {
+    "criteria": [
+      {
+        "id": "static_checks",
+        "measured": "no finding",
+        "requirement": "the RTL and the assertions elaborate, without a lint or portability finding",
+        "result": "MET",
+        "set_by": "method"
+      },
+      {
+        "id": "assertions_hold",
+        "measured": "all of them",
+        "requirement": "every assertion has an unbounded proof on the design",
+        "result": "MET",
+        "set_by": "method"
+      },
+      {
+        "id": "assertions_exercised",
+        "measured": "all of them",
+        "requirement": "every cover and every trigger is reached",
+        "result": "MET",
+        "set_by": "method"
+      },
+      {
+        "id": "held_out_effectiveness",
+        "measured": "23 of 23",
+        "requirement": "held-out effective kill rate of at least 85 %",
+        "result": "MET",
+        "set_by": "policy"
+      },
+      {
+        "id": "tuning_effectiveness",
+        "measured": "30 of 32",
+        "requirement": "tuning effective kill rate of at least 85 %",
+        "result": "MET",
+        "set_by": "policy"
+      },
+      {
+        "id": "completeness",
+        "measured": "59 of 59, 100 %",
+        "requirement": "at least 95 % of the declared fault checks ended",
+        "result": "MET",
+        "set_by": "policy"
+      },
+      {
+        "id": "certainty",
+        "measured": "59 of 59, 100 %",
+        "requirement": "at least 95 % of the graded faults have a conclusive class",
+        "result": "MET",
+        "set_by": "policy"
+      },
+      {
+        "id": "replay",
+        "measured": "REPLAYED_IDENTICAL",
+        "requirement": "a second run gives the same result",
+        "result": "MET",
+        "set_by": "policy"
+      }
+    ],
+    "meaning": "Every criterion of the policy is met, and no point is open.",
+    "open_points": []
+  },
+  "exports_sha256": {
+    "bind_sva.sv": "52091806909d3842c992915f11c4aec20b486e959773f5d2715baaaace486dd4",
+    "jasper_import.tcl": "937e6105da2c70e91a9230819eb4dc367cb7743c7a216fabf5503d493f281679",
+    "questa_formal_import.tcl": "f0de2f1078e7373614f193b308792258a68f79dda972a213a7b9b2db9cc6c037"
+  },
+  "failed_stages": [],
+  "input_roles": {
+    "lemma.yaml": "config",
+    "rtl/axil_regs.sv": "rtl",
+    "sva/axil_regs_sva.sv": "sva"
+  },
+  "limits": [
+    "BMC and mutant grading are bounded by formal.depth. A mutant that fails only later counts as survived.",
+    "PROVEN_EQUIVALENT rests on an unbounded proof under the assumptions listed with it. The effective kill rate leaves these mutants out and the raw kill rate counts them. A mutant that is undecided counts as a gap in both.",
+    "A kill rate measures these operators on this RTL. It is not a proof that the assertions are complete.",
+    "Asynchronous resets are modelled as synchronous (the SBY default), with one clock.",
+    "The portability check reads the source against IEEE 1800. No commercial tool was run.",
+    "A port-only check shows that the SVA uses no internal signal. It does not show that its author did not read the RTL.",
+    "The digest shows that the content is unchanged. It is not a signature and does not show who made it."
+  ],
+  "replay": [
+    {
+      "command": "lemma-gate check --config lemma.yaml",
+      "cwd": "config directory",
+      "step": "full gate"
+    },
+    {
+      "command": "verilator --lint-only --quiet --top-module axil_regs -Wall rtl/axil_regs.sv",
+      "cwd": "config directory",
+      "step": "lint, RTL only"
+    },
+    {
+      "command": "verilator --lint-only --quiet --top-module axil_regs --assert -Wno-fatal rtl/axil_regs.sv sva/axil_regs_sva.sv",
+      "cwd": "config directory",
+      "step": "lint, RTL with SVA"
+    },
+    {
+      "command": "sby -f golden_bmc.sby",
+      "cwd": "output directory",
+      "step": "golden bmc"
+    },
+    {
+      "command": "sby -f golden_prove.sby",
+      "cwd": "output directory",
+      "step": "golden prove"
+    },
+    {
+      "command": "sby -f golden_cover.sby",
+      "cwd": "output directory",
+      "step": "golden cover"
+    },
+    {
+      "command": "sby -f mutants/<id>.sby",
+      "cwd": "output directory",
+      "step": "one mutant"
+    }
+  ],
+  "schema": "lemma-gate/attestation/v2",
+  "schema_version": "lvef-1.0",
+  "settings": {
+    "depth": 12,
+    "engines": {
+      "bmc": "smtbmc bitwuzla",
+      "cover": "smtbmc z3",
+      "prove": "abc pdr"
+    },
+    "frontend": "slang",
+    "generated_assumptions": [
+      "aresetn is active (low) in the first cycle (generated: src/lemma_reset_env.sv)"
+    ],
+    "mutated_files": [
+      "rtl/axil_regs.sv"
+    ],
+    "parameters": {},
+    "read_slang": "plugin"
+  },
+  "source": {
+    "files_sha256": {
+      "lemma.yaml": "c77526d6b4495b3378c78e2fece001dc6eefdcab300eddb03f270cbbba9fa262",
+      "rtl/axil_regs.sv": "3a8ff8ebd22cf187dac39c6932a20c487683d1aa9d4c44d65fb51ad891e7a118",
+      "sva/axil_regs_sva.sv": "cca04495e59f80208498ed1727fb75f66b52bc6f2df2c80d1b1b8466cc0256b0"
+    },
+    "git_commit": null,
+    "git_dirty": null
+  },
+  "stages": {
+    "lint": {
+      "rtl_strict": {
+        "command": "verilator --lint-only --quiet --top-module axil_regs -Wall rtl/axil_regs.sv",
+        "exit_code": 0,
+        "messages": []
+      },
+      "rtl_with_sva": {
+        "command": "verilator --lint-only --quiet --top-module axil_regs --assert -Wno-fatal rtl/axil_regs.sv sva/axil_regs_sva.sv",
+        "exit_code": 0,
+        "messages": []
+      },
+      "status": "PASS",
+      "waived": []
+    },
+    "mutation": {
+      "commitments": {
+        "held_out_sha256": "f8ec9ed2ea74288397363e47b5263192ed1a9994842e2adbbaf46286134f535a",
+        "tuning_sha256": "4c377b466fb94fa3e46616411c7df6577d433c07e1fc135ee1cdccfb1173fcfb"
+      },
+      "drawn": 66,
+      "equivalence": {
+        "assumptions": [
+          "the assume properties of the SVA files, on the design side only",
+          "reset is active in the first cycle, if the config names a reset",
+          "both circuits power up in the same, arbitrary state"
+        ],
+        "method": "miter of all outputs, unbounded proof with abc pdr",
+        "timeout": 300
+      },
+      "generated": 66,
+      "held_out": {
+        "effective_kill_rate": 1.0,
+        "equiv_undecided": 0,
+        "equivalence_controls": {},
+        "killed": 23,
+        "mutants": [
+          {
+            "class": "KILLED",
+            "column": 23,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "8a2d7c3a2f3f",
+            "killed_by": [
+              "a_b_resp"
+            ],
+            "line": 57,
+            "operator": "guard",
+            "original": "aw_held",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 44,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "0b37744e476a",
+            "killed_by": [
+              "a_b_arrives"
+            ],
+            "line": 57,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 44,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "6df3d9fb4af7",
+            "killed_by": [
+              "a_aw_one_open",
+              "a_b_done",
+              "a_w_one_open"
+            ],
+            "line": 57,
+            "operator": "guard",
+            "original": "!s_bvalid",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 39,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "cb4ad5a3ce8b",
+            "killed_by": [
+              "a_b_resp"
+            ],
+            "line": 58,
+            "operator": "constant",
+            "original": "2'b00",
+            "outcome": "killed",
+            "replacement": "2'b01"
+          },
+          {
+            "class": "KILLED",
+            "column": 50,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "ead5f512560c",
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 59,
+            "operator": "constant",
+            "original": "2",
+            "outcome": "killed",
+            "replacement": "3"
+          },
+          {
+            "class": "KILLED",
+            "column": 11,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "8cb5624b8724",
+            "killed_by": [
+              "a_aw_ready_idle"
+            ],
+            "line": 67,
+            "operator": "guard",
+            "original": "s_awvalid",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "9c426455e944",
+            "killed_by": [
+              "a_aw_ready_idle"
+            ],
+            "line": 67,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 46,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "be061178c5df",
+            "killed_by": [
+              "a_aw_one_open"
+            ],
+            "line": 67,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 11,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "7a3da2a73311",
+            "killed_by": [
+              "a_w_ready_idle"
+            ],
+            "line": 68,
+            "operator": "guard",
+            "original": "s_wvalid",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "bdb00c3a22f4",
+            "killed_by": [
+              "a_w_ready_idle"
+            ],
+            "line": 71,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "e1e49c8b35a2",
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 82,
+            "operator": "guard",
+            "original": "s_wready",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 46,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "54dffa6d8a9e",
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 91,
+            "operator": "constant",
+            "original": "32'h0",
+            "outcome": "killed",
+            "replacement": "32'h1"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "5051465469c7",
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 92,
+            "operator": "guard",
+            "original": "commit",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 28,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "4e8cb0d07459",
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 92,
+            "operator": "guard",
+            "original": "aw_aligned",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 60,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "1492d07ca72e",
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 93,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          },
+          {
+            "class": "KILLED",
+            "column": 23,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "e8a9c1dedb2d",
+            "killed_by": [
+              "a_r_ready_idle"
+            ],
+            "line": 98,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 37,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "96f4fedfe8a5",
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 99,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 40,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "ad688dcc739d",
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 99,
+            "operator": "constant",
+            "original": "2'b00",
+            "outcome": "killed",
+            "replacement": "2'b01"
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "c318f39a441f",
+            "killed_by": [
+              "a_reset_quiet"
+            ],
+            "line": 103,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 28,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "890d30d915ee",
+            "killed_by": [
+              "a_r_has_cause"
+            ],
+            "line": 104,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 31,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "de546a789780",
+            "killed_by": [
+              "a_r_done"
+            ],
+            "line": 104,
+            "operator": "guard",
+            "original": "s_arready",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "625a8af6cf00",
+            "killed_by": [
+              "a_r_arrives"
+            ],
+            "line": 105,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "3d4c6b5e13f7",
+            "killed_by": [
+              "a_r_hold"
+            ],
+            "line": 112,
+            "operator": "guard",
+            "original": "s_arready",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          }
+        ],
+        "proven_equivalent": 0,
+        "raw_kill_rate": 1.0,
+        "survived_real": 0,
+        "threshold": 0.85,
+        "total": 23
+      },
+      "inactive": [],
+      "reasons": [],
+      "salted": false,
+      "seed": 20261223,
+      "status": "PASS",
+      "stillborn": [
+        "9a73ee5b0afd",
+        "907c1c0fd524",
+        "2460e58d37d0",
+        "aa3feaaf2e4a",
+        "3b6cb8262eb7",
+        "4da11e3a43c0",
+        "9a01db87c799"
+      ],
+      "threshold_basis": "effective",
+      "tuning": {
+        "effective_kill_rate": 0.9375,
+        "equiv_undecided": 0,
+        "equivalence_controls": {
+          "design_against_itself": {
+            "expected": "PASS",
+            "found": "PASS"
+          },
+          "killed_mutant": {
+            "expected": "FAIL",
+            "found": "FAIL"
+          }
+        },
+        "killed": 30,
+        "mutants": [
+          {
+            "class": "KILLED",
+            "column": 23,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "c6d6bdc7e80e",
+            "killed_by": [
+              "a_aw_ready_idle"
+            ],
+            "line": 55,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 23,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "326b4d083b9d",
+            "killed_by": [
+              "a_w_ready_idle"
+            ],
+            "line": 56,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 31,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "5236b20bfc32",
+            "killed_by": [
+              "a_b_resp"
+            ],
+            "line": 57,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 34,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "8a28ca34c5a5",
+            "killed_by": [
+              "a_b_has_cause"
+            ],
+            "line": 57,
+            "operator": "guard",
+            "original": "w_held",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 41,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "198e23529fb0",
+            "killed_by": [
+              "a_b_has_cause"
+            ],
+            "line": 57,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 36,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "a7516946ce2f",
+            "killed_by": [
+              "a_b_resp"
+            ],
+            "line": 58,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 66,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "0200d3d97224",
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 59,
+            "operator": "constant",
+            "original": "1",
+            "outcome": "killed",
+            "replacement": "2"
+          },
+          {
+            "class": "KILLED",
+            "column": 82,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "43448db4ca69",
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 59,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "3ec29d9f470c",
+            "killed_by": [
+              "a_aw_ready_idle"
+            ],
+            "line": 63,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "dfa1c50a49c3",
+            "killed_by": [
+              "a_w_ready_idle"
+            ],
+            "line": 64,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "18567abea9ba",
+            "killed_by": [
+              "a_reset_quiet"
+            ],
+            "line": 65,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 24,
+            "engine_status": "PASS",
+            "file": "rtl/axil_regs.sv",
+            "id": "a400addd2e73",
+            "killed_by": [],
+            "line": 67,
+            "operator": "guard",
+            "original": "s_awready",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 20,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "49e1cdfb0bf4",
+            "killed_by": [
+              "a_w_ready_idle"
+            ],
+            "line": 68,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 23,
+            "engine_status": "PASS",
+            "file": "rtl/axil_regs.sv",
+            "id": "64d3e2c09a58",
+            "killed_by": [],
+            "line": 68,
+            "operator": "guard",
+            "original": "s_wready",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 43,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "f72c956f334b",
+            "killed_by": [
+              "a_w_one_open"
+            ],
+            "line": 68,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 11,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "30f3962fb3cf",
+            "killed_by": [
+              "a_b_has_cause"
+            ],
+            "line": 69,
+            "operator": "guard",
+            "original": "commit",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "d57bd3cbc474",
+            "killed_by": [
+              "a_aw_ready_idle"
+            ],
+            "line": 70,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "8fe3bb74fbc2",
+            "killed_by": [
+              "a_aw_one_open",
+              "a_b_arrives",
+              "a_w_one_open"
+            ],
+            "line": 72,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 20,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "34eff9430911",
+            "killed_by": [
+              "a_b_hold"
+            ],
+            "line": 73,
+            "operator": "guard",
+            "original": "s_bready",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "c9111a897626",
+            "killed_by": [
+              "a_b_has_cause",
+              "a_b_resp"
+            ],
+            "line": 74,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 9,
+            "engine_status": "PASS",
+            "file": "rtl/axil_regs.sv",
+            "id": "bd582962df52",
+            "killed_by": [],
+            "line": 81,
+            "operator": "guard",
+            "original": "s_awvalid",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "bfb887964681",
+            "killed_by": [
+              "a_b_resp"
+            ],
+            "line": 81,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "8d0f673e3639",
+            "killed_by": [
+              "a_b_resp"
+            ],
+            "line": 81,
+            "operator": "guard",
+            "original": "s_awready",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 9,
+            "engine_status": "PASS",
+            "file": "rtl/axil_regs.sv",
+            "id": "5deadb271859",
+            "killed_by": [],
+            "line": 82,
+            "operator": "guard",
+            "original": "s_wvalid",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "c412772eb81e",
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 82,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 9,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "1d0b2effa7b6",
+            "killed_by": [
+              "a_b_hold"
+            ],
+            "line": 86,
+            "operator": "guard",
+            "original": "commit",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "01977bdb2087",
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 92,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 49,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "1f13e733359d",
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 93,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 51,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "bd073d861e33",
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 93,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 70,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "6c425587539f",
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 93,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "1f6578a29c62",
+            "killed_by": [
+              "a_r_has_cause"
+            ],
+            "line": 104,
+            "operator": "guard",
+            "original": "s_arvalid",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "e10a464c1d6e",
+            "killed_by": [
+              "a_r_hold"
+            ],
+            "line": 106,
+            "operator": "guard",
+            "original": "s_rready",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "2e66f4975493",
+            "killed_by": [
+              "a_r_has_cause"
+            ],
+            "line": 107,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 9,
+            "engine_status": "PASS",
+            "file": "rtl/axil_regs.sv",
+            "id": "b3ab7b4dd487",
+            "killed_by": [],
+            "line": 112,
+            "operator": "guard",
+            "original": "s_arvalid",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "854685b64f7e",
+            "killed_by": [
+              "a_r_hold"
+            ],
+            "line": 112,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 53,
+            "engine_status": "PASS",
+            "file": "rtl/axil_regs.sv",
+            "id": "28c223bc7e46",
+            "killed_by": [],
+            "line": 113,
+            "operator": "constant",
+            "original": "32'h0",
+            "outcome": "survived",
+            "replacement": "32'h1"
+          }
+        ],
+        "proven_equivalent": 4,
+        "raw_kill_rate": 0.8333,
+        "survived_real": 2,
+        "threshold": 0.85,
+        "total": 36
+      }
+    },
+    "non_vacuity": {
+      "covers": {
+        "c_read_written_data": true,
+        "c_w_before_aw": true,
+        "c_write_backpressure": true,
+        "c_write_okay": true,
+        "c_write_slverr": true,
+        "lemma_trigger_a_aw_one_open": true,
+        "lemma_trigger_a_aw_ready_idle": true,
+        "lemma_trigger_a_b_arrives": true,
+        "lemma_trigger_a_b_done": true,
+        "lemma_trigger_a_b_has_cause": true,
+        "lemma_trigger_a_b_hold": true,
+        "lemma_trigger_a_b_resp": true,
+        "lemma_trigger_a_r_arrives": true,
+        "lemma_trigger_a_r_data": true,
+        "lemma_trigger_a_r_done": true,
+        "lemma_trigger_a_r_has_cause": true,
+        "lemma_trigger_a_r_hold": true,
+        "lemma_trigger_a_r_ready_idle": true,
+        "lemma_trigger_a_reset_quiet": true,
+        "lemma_trigger_a_w_one_open": true,
+        "lemma_trigger_a_w_ready_idle": true
+      },
+      "reasons": [],
+      "required": [
+        "c_read_written_data",
+        "c_w_before_aw",
+        "c_write_backpressure",
+        "c_write_okay",
+        "c_write_slverr"
+      ],
+      "status": "PASS"
+    },
+    "portability": {
+      "findings": [],
+      "status": "PASS"
+    },
+    "soundness": {
+      "assertions": [
+        "a_aw_one_open",
+        "a_aw_ready_idle",
+        "a_b_arrives",
+        "a_b_done",
+        "a_b_has_cause",
+        "a_b_hold",
+        "a_b_resp",
+        "a_r_arrives",
+        "a_r_data",
+        "a_r_done",
+        "a_r_has_cause",
+        "a_r_hold",
+        "a_r_ready_idle",
+        "a_reset_quiet",
+        "a_w_one_open",
+        "a_w_ready_idle"
+      ],
+      "bmc": "PASS",
+      "failures": [],
+      "proof_jobs": [
+        "golden_prove"
+      ],
+      "prove": "PASS",
+      "reasons": [],
+      "status": "PASS",
+      "unproven": []
+    }
+  },
+  "tools": {
+    "bitwuzla": "0.9.1",
+    "lemma-gate": "0.9.0",
+    "sby": "SBY v0.71-7-gb21f778",
+    "verilator": "Verilator 5.055 devel rev v5.054-582-g3b026d650 (mod)",
+    "yosys": "Yosys 0.71+220 (git sha1 0717fcbab, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  },
+  "top": "axil_regs",
+  "verdict": "PASS"
+}

@@ -29,8 +29,14 @@ jobs:
       - name: Build the image, again if a server refuses. The action then takes the layers
         run: .github/build-image.sh
       - uses: ./
+        id: gate
         with:
           config: examples/axi_lite_handshake/lemma.yaml
+          mode: advisory
+      - name: The outputs and the review summary are there
+        env:
+          FOUND: ${{ steps.gate.outputs.verdict }} ${{ steps.gate.outputs.disposition }}
+        run: test "$FOUND" = "PASS CRITERIA_MET" && test -s lemma-out/PR_REVIEW_SUMMARY.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -38,6 +44,7 @@ jobs:
           path: |
             lemma-out/attestation.json
             lemma-out/REPORT.md
+            lemma-out/PR_REVIEW_SUMMARY.md
 
   # The tests that need the EDA tools, in the image that the action uses.
   eda:
@@ -160,6 +167,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the lifecycle test takes the previous release from its tag
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
@@ -178,6 +187,24 @@ jobs:
       - name: Verify the appliance without a network, against its manifest
         run: appliance/verify_appliance.sh | tee -a "$GITHUB_STEP_SUMMARY"
         shell: bash
+      # Install, first report, viewing in Chrome, upgrade from the previous release and rollback.
+      # It also compares sbom.cdx.json with what is in this image.
+      - name: Test the offline life of the appliance
+        env:
+          LEMMA_GATE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          status=0
+          appliance/test_offline_lifecycle.sh image.tar.gz lifecycle || status=$?
+          cat lifecycle/OFFLINE_VALIDATION_RECORD.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: offline-lifecycle-x64-linux
+          path: |
+            lifecycle/OFFLINE_VALIDATION_RECORD.md
+            lifecycle/*.html
+            lifecycle/results.json
       - name: Check the exports against their schemas
         run: |
           pip install -q '.[dev]'

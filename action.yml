@@ -11,9 +11,16 @@ inputs:
   out:
     description: Output directory, relative to the repository root. It must be empty or absent.
     default: lemma-out
+  mode:
+    description: >-
+      observe or advisory never fail the job because of a result, advisory adds a review summary,
+      and enforce applies the policy of lemma.yaml. Empty means that the verdict decides.
+    default: ""
 outputs:
   verdict:
-    description: PASS or FAIL. Empty if the gate could not run.
+    description: PASS, FAIL, or NOT_ISSUED if a limit ended the run. Empty if the gate could not run.
+  disposition:
+    description: The LVEF 1.0 disposition, for example CRITERIA_MET. Empty if the gate could not run.
   attestation-sha256:
     description: SHA-256 digest of the attestation
 runs:
@@ -23,3 +30,4 @@ runs:
   args:
     - ${{ inputs.config }}
     - ${{ inputs.out }}
+    - ${{ inputs.mode }}

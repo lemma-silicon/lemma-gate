@@ -1,0 +1,3640 @@
+{
+  "acceptance_policy": {
+    "accept_conditional": false,
+    "basis": "effective",
+    "declared_by_customer": false,
+    "held_out_sha256": "",
+    "min_certainty": 0.95,
+    "min_completeness": 0.95,
+    "min_held_out_effectiveness": 0.9,
+    "min_tuning_effectiveness": 0.9,
+    "name": "gate-thresholds",
+    "require_lower_bound": false,
+    "require_predeclared_holdout": false,
+    "require_replay": false,
+    "review_open_faults": [
+      "cwe_1262_lock_bypass",
+      "cwe_1280_access_guard",
+      "cwe_1271_reset_leak"
+    ],
+    "version": "1"
+  },
+  "assertion_assurance_record": {
+    "assertions": [
+      {
+        "clauses_checked": 2,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kills": {
+          "held_out": [
+            "073687bfe69e",
+            "bc3dc6357749"
+          ],
+          "tuning": [
+            "34e323e979e8",
+            "3dccf1c0a68b"
+          ]
+        },
+        "line": 68,
+        "name": "ClassDisabledNoEscTrig_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 3,
+        "clauses_dead": 1,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kills": {
+          "held_out": [
+            "5c6061babce9"
+          ],
+          "tuning": [
+            "73ee2a0a0d0b"
+          ]
+        },
+        "line": 70,
+        "name": "ClassDisabledNoEsc_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 2,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": [
+            "73ee2a0a0d0b"
+          ]
+        },
+        "line": 72,
+        "name": "EscDisabledNoEsc_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 8,
+        "clauses_dead": 1,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kills": {
+          "held_out": [
+            "07dd2ced6165",
+            "2ea569d6fc35",
+            "32ce2b65b22e",
+            "70ac2a05aa6f",
+            "e59018b69ce6",
+            "f2bfaab6949b"
+          ],
+          "tuning": [
+            "14c5ac7a96cd",
+            "35ba711c2cd4",
+            "6beba9c344df",
+            "c2d476f371ae",
+            "cfe7deda5d96",
+            "ffb739a9c879"
+          ]
+        },
+        "line": 78,
+        "name": "TimeoutEscTrig_A",
+        "only_killer_of": [
+          "07dd2ced6165",
+          "14c5ac7a96cd",
+          "35ba711c2cd4",
+          "cfe7deda5d96",
+          "e59018b69ce6"
+        ],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 7,
+        "clauses_dead": 1,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kills": {
+          "held_out": [
+            "2d2d7ee4fb25",
+            "2ea569d6fc35"
+          ],
+          "tuning": [
+            "90ea3774da8b",
+            "abee1270472c",
+            "c2d476f371ae"
+          ]
+        },
+        "line": 82,
+        "name": "AccumEscTrig_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 0,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": []
+        },
+        "line": 85,
+        "name": "EscCntOut_A",
+        "only_killer_of": [],
+        "trigger": "always",
+        "zero_kill": true
+      },
+      {
+        "clauses_checked": 6,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": []
+        },
+        "line": 90,
+        "name": "ClrCheck_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": true
+      },
+      {
+        "clauses_checked": 3,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kills": {
+          "held_out": [
+            "4d44275b21e5",
+            "d04300971eb6"
+          ],
+          "tuning": [
+            "343b11b9d9f2",
+            "38a678d72da2",
+            "39f8d243fe5d",
+            "8490812e54e0",
+            "94c8a3f69e26",
+            "e0670df7b1c1"
+          ]
+        },
+        "line": 94,
+        "name": "PhaseEscMap_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 6,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kills": {
+          "held_out": [
+            "073687bfe69e",
+            "4d61a20db4ae",
+            "758354d44859",
+            "9a571743a963",
+            "bc3dc6357749"
+          ],
+          "tuning": [
+            "19a2a20ce1f0",
+            "34e323e979e8",
+            "5eb07a5cc073",
+            "e49ea7d066d9",
+            "ea45e86c5707"
+          ]
+        },
+        "line": 114,
+        "name": "EscTrigBkwd_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 6,
+        "clauses_dead": 1,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kills": {
+          "held_out": [
+            "2d2d7ee4fb25",
+            "2ea569d6fc35"
+          ],
+          "tuning": [
+            "90ea3774da8b",
+            "abee1270472c",
+            "c2d476f371ae"
+          ]
+        },
+        "line": 116,
+        "name": "NoEscTrigBkwd_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 3,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kills": {
+          "held_out": [
+            "2ea569d6fc35",
+            "5c6061babce9"
+          ],
+          "tuning": [
+            "73ee2a0a0d0b",
+            "90ea3774da8b"
+          ]
+        },
+        "line": 121,
+        "name": "EscBkwd_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 4,
+        "clauses_dead": 1,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kills": {
+          "held_out": [
+            "0a65436e6e07",
+            "4d44275b21e5",
+            "57d428d5f68d",
+            "d04300971eb6"
+          ],
+          "tuning": [
+            "343b11b9d9f2",
+            "38a678d72da2",
+            "39f8d243fe5d",
+            "8490812e54e0",
+            "94c8a3f69e26",
+            "c9eb7d3cb54c",
+            "e0670df7b1c1"
+          ]
+        },
+        "line": 124,
+        "name": "NoEscBkwd_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 0,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/ip/prim/rtl/prim_count.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": [
+            "ffb739a9c879"
+          ]
+        },
+        "library": true,
+        "line": 200,
+        "name": "DecrNeverTrue_A",
+        "only_killer_of": [],
+        "trigger": "always"
+      },
+      {
+        "clauses_checked": 0,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/ip/prim/rtl/prim_count.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": []
+        },
+        "library": true,
+        "line": 208,
+        "name": "CntNext_A",
+        "only_killer_of": [],
+        "trigger": "reached"
+      },
+      {
+        "clauses_checked": 0,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/ip/prim/rtl/prim_count.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": []
+        },
+        "library": true,
+        "line": 217,
+        "name": "ClrFwd_A",
+        "only_killer_of": [],
+        "trigger": "reached"
+      },
+      {
+        "clauses_checked": 0,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/ip/prim/rtl/prim_count.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": []
+        },
+        "library": true,
+        "line": 227,
+        "name": "SetFwd_A",
+        "only_killer_of": [],
+        "trigger": "reached"
+      },
+      {
+        "clauses_checked": 0,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/ip/prim/rtl/prim_count.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": []
+        },
+        "library": true,
+        "line": 245,
+        "name": "IncrUpCnt_A",
+        "only_killer_of": [],
+        "trigger": "reached"
+      },
+      {
+        "clauses_checked": 0,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/ip/prim/rtl/prim_count.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": []
+        },
+        "library": true,
+        "line": 250,
+        "name": "IncrDnCnt_A",
+        "only_killer_of": [],
+        "trigger": "reached"
+      },
+      {
+        "clauses_checked": 0,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/ip/prim/rtl/prim_count.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": []
+        },
+        "library": true,
+        "line": 256,
+        "name": "UpCntIncrStable_A",
+        "only_killer_of": [],
+        "trigger": "never"
+      },
+      {
+        "clauses_checked": 0,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/ip/prim/rtl/prim_count.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": []
+        },
+        "library": true,
+        "line": 262,
+        "name": "DnCntIncrStable_A",
+        "only_killer_of": [],
+        "trigger": "never"
+      },
+      {
+        "clauses_checked": 0,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/ip/prim/rtl/prim_count.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": []
+        },
+        "library": true,
+        "line": 323,
+        "name": "ChangeBackward_A",
+        "only_killer_of": [],
+        "trigger": "reached"
+      },
+      {
+        "clauses_checked": 0,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/ip/prim/rtl/prim_count.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": []
+        },
+        "library": true,
+        "line": 330,
+        "name": "CntErrReported_A",
+        "only_killer_of": [],
+        "trigger": "reached"
+      },
+      {
+        "clauses_checked": 6,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": []
+        },
+        "line": 317,
+        "name": "CheckClr_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": true
+      },
+      {
+        "clauses_checked": 3,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [
+            "70ac2a05aa6f",
+            "b1b39b827f64",
+            "bc3dc6357749"
+          ],
+          "tuning": [
+            "09ed8fce8305",
+            "2dc3ca4d6ad8",
+            "34e323e979e8",
+            "3dccf1c0a68b"
+          ]
+        },
+        "line": 324,
+        "name": "CheckEn_A",
+        "only_killer_of": [
+          "09ed8fce8305",
+          "2dc3ca4d6ad8",
+          "b1b39b827f64"
+        ],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 5,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [
+            "70ac2a05aa6f"
+          ],
+          "tuning": [
+            "abee1270472c"
+          ]
+        },
+        "line": 333,
+        "name": "CheckAccumTrig0_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 5,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [
+            "2d2d7ee4fb25"
+          ],
+          "tuning": [
+            "c2d476f371ae"
+          ]
+        },
+        "line": 341,
+        "name": "CheckAccumTrig1_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 6,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [
+            "1b2811aa5df2",
+            "32ce2b65b22e",
+            "4d61a20db4ae",
+            "54fc5ea70e60",
+            "70ac2a05aa6f",
+            "b124d62c3e87",
+            "bc3dc6357749",
+            "f2bfaab6949b"
+          ],
+          "tuning": [
+            "00b6b6b6063e",
+            "34e323e979e8",
+            "4c756cfbc0b6",
+            "588c288c6689",
+            "6beba9c344df",
+            "850bccda8db1",
+            "a6d5000bf812",
+            "d5b70c9bc146"
+          ]
+        },
+        "line": 351,
+        "name": "CheckTimeout0_A",
+        "only_killer_of": [
+          "00b6b6b6063e",
+          "1b2811aa5df2",
+          "4c756cfbc0b6",
+          "54fc5ea70e60",
+          "588c288c6689",
+          "850bccda8db1",
+          "a6d5000bf812",
+          "b124d62c3e87",
+          "d5b70c9bc146"
+        ],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 6,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [
+            "758354d44859",
+            "9a571743a963"
+          ],
+          "tuning": [
+            "19a2a20ce1f0",
+            "5eb07a5cc073",
+            "e49ea7d066d9",
+            "ea45e86c5707"
+          ]
+        },
+        "line": 359,
+        "name": "CheckTimeoutSt1_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 4,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [
+            "7fca6e1b37d0",
+            "9a571743a963"
+          ],
+          "tuning": [
+            "19a2a20ce1f0",
+            "49fa3c64a8a0",
+            "5eb07a5cc073",
+            "e49ea7d066d9",
+            "ea45e86c5707"
+          ]
+        },
+        "line": 366,
+        "name": "CheckTimeoutSt2_A",
+        "only_killer_of": [
+          "49fa3c64a8a0",
+          "7fca6e1b37d0"
+        ],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 4,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": [
+            "04605564a771",
+            "c2d476f371ae"
+          ]
+        },
+        "line": 374,
+        "name": "CheckTimeoutStTrig_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 4,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [
+            "1e1d860ae8f1"
+          ],
+          "tuning": [
+            "04605564a771"
+          ]
+        },
+        "line": 382,
+        "name": "CheckPhase0_A",
+        "only_killer_of": [
+          "1e1d860ae8f1"
+        ],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 4,
+        "clauses_dead": 1,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": [
+            "cdbf0b663a54"
+          ]
+        },
+        "line": 389,
+        "name": "CheckPhase1_A",
+        "only_killer_of": [
+          "cdbf0b663a54"
+        ],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 4,
+        "clauses_dead": 1,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [
+            "f8c26210ea9c"
+          ],
+          "tuning": []
+        },
+        "line": 396,
+        "name": "CheckPhase2_A",
+        "only_killer_of": [
+          "f8c26210ea9c"
+        ],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 4,
+        "clauses_dead": 1,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": [
+            "a48d4686d449"
+          ]
+        },
+        "line": 403,
+        "name": "CheckPhase3_A",
+        "only_killer_of": [
+          "a48d4686d449"
+        ],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 1,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": [
+            "d3cab4e9b588"
+          ]
+        },
+        "line": 407,
+        "name": "AccuFailToFsmError_A",
+        "only_killer_of": [
+          "d3cab4e9b588"
+        ],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 1,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": []
+        },
+        "line": 411,
+        "name": "ErrorStIsTerminal_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": true
+      },
+      {
+        "clauses_checked": 1,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [
+            "0a65436e6e07",
+            "57d428d5f68d"
+          ],
+          "tuning": [
+            "343b11b9d9f2",
+            "c9eb7d3cb54c"
+          ]
+        },
+        "line": 415,
+        "name": "ErrorStAllEscAsserted_A",
+        "only_killer_of": [],
+        "trigger": "reached",
+        "zero_kill": false
+      },
+      {
+        "clauses_checked": 0,
+        "clauses_dead": 0,
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kills": {
+          "held_out": [],
+          "tuning": []
+        },
+        "line": 429,
+        "name": "EscStateOut_A",
+        "only_killer_of": [],
+        "trigger": "always",
+        "zero_kill": true
+      }
+    ],
+    "assumptions": [
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "fixes_inputs": {
+          "timeout_cyc_i": "bits 31:4 are never 1"
+        },
+        "hides": [],
+        "line": 51,
+        "name": "TimeoutCycles_M",
+        "needed_by": [
+          "TimeoutEscTrig_A"
+        ]
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "fixes_inputs": {},
+        "hides": [],
+        "line": 52,
+        "name": "TimeoutCyclesConst_M",
+        "needed_by": []
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "fixes_inputs": {
+          "phase_cyc_i": "bits 127:4 are never 1"
+        },
+        "hides": [],
+        "line": 54,
+        "name": "PhaseCycles_M",
+        "needed_by": []
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "fixes_inputs": {},
+        "hides": [],
+        "line": 55,
+        "name": "PhaseCyclesConst_M",
+        "needed_by": []
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "fixes_inputs": {},
+        "hides": [],
+        "line": 57,
+        "name": "CrashdumpPhaseConst_M",
+        "needed_by": []
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "fixes_inputs": {},
+        "hides": [],
+        "line": 59,
+        "name": "EscSelConst_M",
+        "needed_by": []
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "fixes_inputs": {},
+        "hides": [],
+        "line": 60,
+        "name": "PhaseSelConst_M",
+        "needed_by": []
+      }
+    ],
+    "clauses": {
+      "checked": 108,
+      "dead": [
+        {
+          "assertion": "ClassDisabledNoEsc_A",
+          "clause": "!en_i",
+          "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+          "kind": "condition",
+          "line": 70,
+          "meaning": "the condition `!en_i` can be dropped from the trigger",
+          "stronger": "@(posedge clk_i) disable iff ((!rst_ni) !== '0) esc_state_o == Idle && !alert_handler_esc_timer.fsm_error |-> !esc_sig_req_o",
+          "would_catch": []
+        },
+        {
+          "assertion": "TimeoutEscTrig_A",
+          "clause": "accu_trig_i",
+          "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+          "kind": "disable",
+          "line": 78,
+          "meaning": "the property also holds while `accu_trig_i` is true, and it looks away then",
+          "stronger": "@(posedge clk_i) disable iff ((!rst_ni || clr_i || accu_fail_i) !== '0) esc_state_o == Idle ##1 en_i && $rose(timeout_en_i) && (timeout_cyc_i > 0) ##1 timeout_en_i [*10] |=> esc_has_triggered_q",
+          "would_catch": []
+        },
+        {
+          "assertion": "AccumEscTrig_A",
+          "clause": "accu_fail_i",
+          "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+          "kind": "disable",
+          "line": 82,
+          "meaning": "the property also holds while `accu_fail_i` is true, and it looks away then",
+          "stronger": "@(posedge clk_i) disable iff ((!rst_ni || clr_i) !== '0) ##1 en_i && accu_trig_i && esc_state_o inside {Idle, Timeout} |=> esc_has_triggered_q",
+          "would_catch": []
+        },
+        {
+          "assertion": "NoEscTrigBkwd_A",
+          "clause": "!timeout_en_i",
+          "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+          "kind": "alternative",
+          "line": 116,
+          "meaning": "the alternative `!timeout_en_i` is never needed",
+          "stronger": "@(posedge clk_i) disable iff ((!rst_ni) !== '0) !esc_trig_o |-> !(esc_state_o inside {Idle, Timeout}) || !en_i || !accu_trig_i || clr_i",
+          "would_catch": []
+        },
+        {
+          "assertion": "NoEscBkwd_A",
+          "clause": "clr_i",
+          "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+          "kind": "disable",
+          "line": 124,
+          "meaning": "the property also holds while `clr_i` is true, and it looks away then",
+          "stronger": "@(posedge clk_i) disable iff ((!rst_ni) !== '0) !esc_sig_req_o[esc_sel] |-> !esc_en_i[esc_sel] || esc_state_o != Phases[esc_map_i[esc_sel]] && esc_state_o != FsmError",
+          "would_catch": []
+        },
+        {
+          "assertion": "CheckPhase1_A",
+          "clause": "esc_cnt_o >= phase_cyc_i[1]",
+          "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+          "kind": "condition",
+          "line": 389,
+          "meaning": "the condition `esc_cnt_o >= phase_cyc_i[1]` can be dropped from the trigger",
+          "stronger": "@(posedge clk_i) disable iff ((!rst_ni) !== '0) !accu_fail_i && state_q == Phase1St && !clr_i |=> state_q == Phase2St",
+          "would_catch": []
+        },
+        {
+          "assertion": "CheckPhase2_A",
+          "clause": "esc_cnt_o >= phase_cyc_i[2]",
+          "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+          "kind": "condition",
+          "line": 396,
+          "meaning": "the condition `esc_cnt_o >= phase_cyc_i[2]` can be dropped from the trigger",
+          "stronger": "@(posedge clk_i) disable iff ((!rst_ni) !== '0) !accu_fail_i && state_q == Phase2St && !clr_i |=> state_q == Phase3St",
+          "would_catch": []
+        },
+        {
+          "assertion": "CheckPhase3_A",
+          "clause": "esc_cnt_o >= phase_cyc_i[3]",
+          "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+          "kind": "condition",
+          "line": 403,
+          "meaning": "the condition `esc_cnt_o >= phase_cyc_i[3]` can be dropped from the trigger",
+          "stronger": "@(posedge clk_i) disable iff ((!rst_ni) !== '0) !accu_fail_i && state_q == Phase3St && !clr_i |=> state_q == TerminalSt",
+          "would_catch": []
+        }
+      ],
+      "found": 108,
+      "not_checked": 0,
+      "undecided": []
+    },
+    "depth": 24,
+    "environment": {
+      "checked": true,
+      "hidden_by_several_assumptions": {
+        "fixes_inputs": {},
+        "hides": []
+      },
+      "inputs_not_looked_at": []
+    },
+    "findings": [
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kind": "zero_kill",
+        "line": 85,
+        "name": "EscCntOut_A",
+        "text": "notices none of the 59 faults that the suite kills"
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kind": "zero_kill",
+        "line": 90,
+        "name": "ClrCheck_A",
+        "text": "notices none of the 59 faults that the suite kills"
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kind": "zero_kill",
+        "line": 317,
+        "name": "CheckClr_A",
+        "text": "notices none of the 59 faults that the suite kills"
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kind": "zero_kill",
+        "line": 411,
+        "name": "ErrorStIsTerminal_A",
+        "text": "notices none of the 59 faults that the suite kills"
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kind": "zero_kill",
+        "line": 429,
+        "name": "EscStateOut_A",
+        "text": "notices none of the 59 faults that the suite kills"
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kind": "dead_clause",
+        "line": 70,
+        "name": "ClassDisabledNoEsc_A",
+        "text": "the condition `!en_i` can be dropped from the trigger"
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kind": "dead_clause",
+        "line": 78,
+        "name": "TimeoutEscTrig_A",
+        "text": "the property also holds while `accu_trig_i` is true, and it looks away then"
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kind": "dead_clause",
+        "line": 82,
+        "name": "AccumEscTrig_A",
+        "text": "the property also holds while `accu_fail_i` is true, and it looks away then"
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kind": "dead_clause",
+        "line": 116,
+        "name": "NoEscTrigBkwd_A",
+        "text": "the alternative `!timeout_en_i` is never needed"
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kind": "dead_clause",
+        "line": 124,
+        "name": "NoEscBkwd_A",
+        "text": "the property also holds while `clr_i` is true, and it looks away then"
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kind": "dead_clause",
+        "line": 389,
+        "name": "CheckPhase1_A",
+        "text": "the condition `esc_cnt_o >= phase_cyc_i[1]` can be dropped from the trigger"
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kind": "dead_clause",
+        "line": 396,
+        "name": "CheckPhase2_A",
+        "text": "the condition `esc_cnt_o >= phase_cyc_i[2]` can be dropped from the trigger"
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "kind": "dead_clause",
+        "line": 403,
+        "name": "CheckPhase3_A",
+        "text": "the condition `esc_cnt_o >= phase_cyc_i[3]` can be dropped from the trigger"
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kind": "over_constraint",
+        "line": 51,
+        "name": "TimeoutCycles_M",
+        "text": "timeout_cyc_i: bits 31:4 are never 1"
+      },
+      {
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "kind": "over_constraint",
+        "line": 54,
+        "name": "PhaseCycles_M",
+        "text": "phase_cyc_i: bits 127:4 are never 1"
+      }
+    ],
+    "kill_matrix": {
+      "complete": true,
+      "faults": 59
+    },
+    "limits": [
+      "A dead clause is one without which an unbounded proof still succeeds. A clause that is needed has a counterexample.",
+      "What can be reached, what rests on an assumption and what an assertion notices is checked up to formal.depth steps. A case that happens only later counts as one that does not happen.",
+      "An assertion in an RTL file in which no fault is planted belongs to a library cell. It runs and can notice a fault, and it is not audited.",
+      "An assertion without a kill notices none of the faults that were graded. Another fault may still break it."
+    ],
+    "schema": "lemma-gate/assertion-assurance/v1",
+    "status": "REVIEW"
+  },
+  "attestation_sha256": "8951ac99c61e04a69782964061407d4bcc750ea905eb9652c5bb1ccfd4b38491",
+  "catalogue_settings": {
+    "coi_targets": [],
+    "cone_slicing": false,
+    "defines": {
+      "SYNTHESIS": ""
+    },
+    "depth": 24,
+    "engines": [
+      "smtbmc bitwuzla",
+      "abc pdr",
+      "smtbmc z3"
+    ],
+    "equivalence": true,
+    "equivalence_engine": "abc pdr",
+    "fault_classes": [
+      "operator",
+      "temporal",
+      "cwe_1262_lock_bypass",
+      "cwe_1280_access_guard",
+      "cwe_1271_reset_leak"
+    ],
+    "held_out_fraction": 0.4,
+    "history_registers": false,
+    "inline_assertions": true,
+    "max_mutants": 300,
+    "max_mutants_per_split": 0,
+    "salted": false,
+    "sampling": "equal",
+    "seed": 1,
+    "strict_coverage_classes": [
+      "cwe_1262_lock_bypass",
+      "cwe_1280_access_guard",
+      "cwe_1271_reset_leak",
+      "temporal"
+    ],
+    "targets": [
+      "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv"
+    ],
+    "timeouts": {
+      "equivalence": 300,
+      "formal": 300,
+      "mutation": 120
+    }
+  },
+  "decision_support": "This record supports an engineering decision. It does not say that the design, the block or the silicon is correct, complete or ready for release, and it replaces no sign-off.",
+  "dimensions": {
+    "assertion_effectiveness": {
+      "held_out": {
+        "basis": "CENSUS",
+        "effective": {
+          "counted": 39,
+          "killed": 24,
+          "rate": 0.615385,
+          "wilson_95": {
+            "high": 0.751086,
+            "low": 0.458991
+          }
+        },
+        "raw": {
+          "counted": 42,
+          "killed": 24,
+          "rate": 0.571429,
+          "wilson_95": {
+            "high": 0.708823,
+            "low": 0.422062
+          }
+        }
+      },
+      "interval_method": "95 % Wilson score interval. For a sample it covers the sampling error for the faults of this catalogue. If every fault was graded, it reads them as a sample of faults like them. It covers no other error.",
+      "tuning": {
+        "basis": "CENSUS",
+        "effective": {
+          "counted": 56,
+          "killed": 35,
+          "rate": 0.625,
+          "wilson_95": {
+            "high": 0.739898,
+            "low": 0.494054
+          }
+        },
+        "raw": {
+          "counted": 65,
+          "killed": 35,
+          "rate": 0.538462,
+          "wilson_95": {
+            "high": 0.654097,
+            "low": 0.418534
+          }
+        }
+      }
+    },
+    "assessment_completeness": {
+      "declared": 107,
+      "finished": 107,
+      "not_finished": {
+        "no_result": 0,
+        "time_limit": 0,
+        "tool_error": 0
+      },
+      "percent": 100.0,
+      "proof_obligations": {
+        "declared": 39,
+        "finished": 39
+      },
+      "stopped_by": null
+    },
+    "assessment_mode": "DEVELOPMENT",
+    "assessment_mode_basis": "The policy declares no hash of the held-out set.",
+    "catalogue_scope": {
+      "completed": 107,
+      "excluded": 158,
+      "fault_classes": [
+        "operator",
+        "temporal",
+        "cwe_1262_lock_bypass",
+        "cwe_1280_access_guard",
+        "cwe_1271_reset_leak"
+      ],
+      "fault_classes_not_declared": [],
+      "faults": {
+        "excluded": {
+          "does_not_elaborate": 3,
+          "no_effect_on_the_netlist": 155,
+          "not_drawn": 0,
+          "outside_the_declared_cone": 0,
+          "same_circuit_as_another": 0
+        },
+        "generated": 265,
+        "graded": 107
+      },
+      "inconclusive": 0,
+      "mutated_files": [
+        "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv"
+      ],
+      "statement": "The catalogue holds the faults that the operators of lemma-gate make in the named files under these settings. It is no list of the faults that the design can have, and nothing is claimed about a fault outside of it.",
+      "statements_not_triggered": [
+        "lemma_trigger_DnCntIncrStable_A",
+        "lemma_trigger_UpCntIncrStable_A"
+      ],
+      "statements_set_aside": [
+        "TerminalState_A",
+        "CrashdumpTrigger_A"
+      ],
+      "unsupported": 2
+    },
+    "classification_certainty": {
+      "classified": 107,
+      "conclusive": 107,
+      "percent": 100.0,
+      "undecided": 0,
+      "undecided_check_not_finished": 0,
+      "undecided_equivalence": 0
+    },
+    "reproducibility_basis": "The run was not repeated. Every input is named with its SHA-256 and every tool with its version. The inputs are in no git commit.",
+    "reproducibility_status": "NOT_REPLAYED"
+  },
+  "disposition": "REVIEW_REQUIRED",
+  "disposition_basis": {
+    "criteria": [
+      {
+        "id": "static_checks",
+        "measured": "no finding",
+        "requirement": "the RTL and the assertions elaborate, without a lint or portability finding",
+        "result": "MET",
+        "set_by": "method"
+      },
+      {
+        "id": "assertions_hold",
+        "measured": "all of them",
+        "requirement": "every assertion has an unbounded proof on the design",
+        "result": "MET",
+        "set_by": "method"
+      },
+      {
+        "id": "assertions_exercised",
+        "measured": "all of them",
+        "requirement": "every cover and every trigger is reached",
+        "result": "MET",
+        "set_by": "method"
+      },
+      {
+        "id": "held_out_effectiveness",
+        "measured": "24 of 39; held_out effective kill rate 61.54% is below 90.00%",
+        "requirement": "held-out effective kill rate of at least 90 %",
+        "result": "NOT_MET",
+        "set_by": "policy"
+      },
+      {
+        "id": "tuning_effectiveness",
+        "measured": "35 of 56; tuning effective kill rate 62.50% is below 90.00%",
+        "requirement": "tuning effective kill rate of at least 90 %",
+        "result": "NOT_MET",
+        "set_by": "policy"
+      },
+      {
+        "id": "completeness",
+        "measured": "107 of 107, 100 %",
+        "requirement": "at least 95 % of the declared fault checks ended",
+        "result": "MET",
+        "set_by": "policy"
+      },
+      {
+        "id": "certainty",
+        "measured": "107 of 107, 100 %",
+        "requirement": "at least 95 % of the graded faults have a conclusive class",
+        "result": "MET",
+        "set_by": "policy"
+      }
+    ],
+    "meaning": "A criterion is not met, and nothing that is unfinished or undecided could change that.",
+    "open_points": [
+      {
+        "count": 1,
+        "kind": "open_fault_for_review",
+        "text": "open fault of a class that the policy names"
+      },
+      {
+        "count": 2,
+        "kind": "statement_set_aside",
+        "text": "statements of the suite were not checked, because the engine cannot"
+      },
+      {
+        "count": 2,
+        "kind": "not_triggered",
+        "text": "covers or triggers are not reached within the depth, as the config says"
+      },
+      {
+        "count": 15,
+        "kind": "audit_finding",
+        "text": "findings about the assertions that pass: 8 dead_clause, 2 over_constraint, 5 zero_kill"
+      }
+    ]
+  },
+  "exports_sha256": {
+    "bind_sva.sv": "f7ec285e36f4005a032889a4e1377881d02f3914169bb4a7e0fb18915248aaf9",
+    "jasper_import.tcl": "2c81f22b8ce445739316605f10a64c63ff9411fcfd0be22fdd74c52626b5adc4",
+    "questa_formal_import.tcl": "a2d64507c2ad1e59aac392c17771441883d61d78973bdfa28426c745977d63e5"
+  },
+  "failed_stages": [
+    "mutation"
+  ],
+  "input_roles": {
+    "lemma.yaml": "config",
+    "opentitan/hw/ip/prim/rtl/prim_assert.sv": "header",
+    "opentitan/hw/ip/prim/rtl/prim_assert_dummy_macros.svh": "header",
+    "opentitan/hw/ip/prim/rtl/prim_assert_sec_cm.svh": "header",
+    "opentitan/hw/ip/prim/rtl/prim_assert_standard_macros.svh": "header",
+    "opentitan/hw/ip/prim/rtl/prim_assert_yosys_macros.svh": "header",
+    "opentitan/hw/ip/prim/rtl/prim_count.sv": "rtl",
+    "opentitan/hw/ip/prim/rtl/prim_count_pkg.sv": "rtl",
+    "opentitan/hw/ip/prim/rtl/prim_fifo_assert.svh": "header",
+    "opentitan/hw/ip/prim/rtl/prim_flop_macros.sv": "header",
+    "opentitan/hw/ip/prim/rtl/prim_sparse_fsm_flop.sv": "rtl",
+    "opentitan/hw/ip/prim_generic/rtl/prim_flop.sv": "rtl",
+    "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/tb/alert_handler_esc_timer_bind_fpv.sv": "sva",
+    "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv": "sva",
+    "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv": "rtl",
+    "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_pkg.sv": "rtl",
+    "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_reg_pkg.sv": "rtl"
+  },
+  "limits": [
+    "BMC and mutant grading are bounded by formal.depth. A mutant that fails only later counts as survived.",
+    "PROVEN_EQUIVALENT rests on an unbounded proof under the assumptions listed with it. The effective kill rate leaves these mutants out and the raw kill rate counts them. A mutant that is undecided counts as a gap in both.",
+    "A kill rate measures these operators on this RTL. It is not a proof that the assertions are complete.",
+    "Asynchronous resets are modelled as synchronous (the SBY default), with one clock.",
+    "The portability check reads the source against IEEE 1800. No commercial tool was run.",
+    "A port-only check shows that the SVA uses no internal signal. It does not show that its author did not read the RTL.",
+    "The digest shows that the content is unchanged. It is not a signature and does not show who made it.",
+    "Strict coverage means that every mutant which lemma-gate makes for these classes was graded and none was sampled. It does not mean that every weakness of that kind was tried: locks, enables and checks are found by their names."
+  ],
+  "replay": [
+    {
+      "command": "lemma-gate check --config lemma.yaml",
+      "cwd": "config directory",
+      "step": "full gate"
+    },
+    {
+      "command": "verilator --lint-only --quiet --top-module alert_handler_esc_timer -DSYNTHESIS -Iopentitan/hw/ip/prim/rtl -Wall -Wno-PINCONNECTEMPTY -Wno-UNUSEDPARAM opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_reg_pkg.sv opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_pkg.sv opentitan/hw/ip/prim/rtl/prim_count_pkg.sv opentitan/hw/ip/prim_generic/rtl/prim_flop.sv opentitan/hw/ip/prim/rtl/prim_count.sv opentitan/hw/ip/prim/rtl/prim_sparse_fsm_flop.sv opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+      "cwd": "config directory",
+      "step": "lint, RTL only"
+    },
+    {
+      "command": "verilator --lint-only --quiet --top-module alert_handler_esc_timer -DSYNTHESIS -Iopentitan/hw/ip/prim/rtl --assert -Wno-fatal opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_reg_pkg.sv opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_pkg.sv opentitan/hw/ip/prim/rtl/prim_count_pkg.sv opentitan/hw/ip/prim_generic/rtl/prim_flop.sv <output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv opentitan/hw/ip/prim/rtl/prim_sparse_fsm_flop.sv <output directory>/suite/opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv <output directory>/suite/opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/tb/alert_handler_esc_timer_bind_fpv.sv <output directory>/suite/opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+      "cwd": "config directory",
+      "step": "lint, RTL with SVA"
+    },
+    {
+      "command": "sby -f golden_bmc.sby",
+      "cwd": "output directory",
+      "step": "golden bmc"
+    },
+    {
+      "command": "sby -f golden_prove.sby",
+      "cwd": "output directory",
+      "step": "golden prove"
+    },
+    {
+      "command": "sby -f golden_prove_1.sby",
+      "cwd": "output directory",
+      "step": "golden prove 1"
+    },
+    {
+      "command": "sby -f golden_prove_2.sby",
+      "cwd": "output directory",
+      "step": "golden prove 2"
+    },
+    {
+      "command": "sby -f golden_cover.sby",
+      "cwd": "output directory",
+      "step": "golden cover"
+    },
+    {
+      "command": "sby -f mutants/<id>.sby",
+      "cwd": "output directory",
+      "step": "one mutant"
+    }
+  ],
+  "schema": "lemma-gate/attestation/v2",
+  "schema_version": "lvef-1.0",
+  "settings": {
+    "assurance": {
+      "fail_on": [],
+      "max_clauses": 200,
+      "timeout": 120
+    },
+    "depth": 24,
+    "engines": {
+      "bmc": "smtbmc bitwuzla",
+      "cover": "smtbmc z3",
+      "prove": "abc pdr"
+    },
+    "frontend": "slang",
+    "generated_assumptions": [
+      "rst_ni is active (low) in the first cycle (generated: src/lemma_reset_env.sv)"
+    ],
+    "mutated_files": [
+      "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv"
+    ],
+    "parameters": {},
+    "read_slang": "plugin",
+    "strict_coverage_classes": [
+      "cwe_1262_lock_bypass",
+      "cwe_1280_access_guard",
+      "cwe_1271_reset_leak",
+      "temporal"
+    ]
+  },
+  "source": {
+    "files_sha256": {
+      "lemma.yaml": "eacfd6b544a88dec4dccb13fa61609135b9ba62b0f3f31ac7153df48e95520c6",
+      "opentitan/hw/ip/prim/rtl/prim_assert.sv": "d717d5dbcba3b5aa8a731ef9f8af18b036b49edef282f0a43a51f5ad2dd9bb40",
+      "opentitan/hw/ip/prim/rtl/prim_assert_dummy_macros.svh": "cac4a930105da662547de873f0b80246074fb22df9a398663e1c8ac3e7998218",
+      "opentitan/hw/ip/prim/rtl/prim_assert_sec_cm.svh": "25db89fe5f250c1bcbd808d0b4808206b9e85ac337b26e4ebb23f2ad569e1a13",
+      "opentitan/hw/ip/prim/rtl/prim_assert_standard_macros.svh": "4835706249e017eae999256ea807c526a39a49729196fc0aa18bb8818de86ab6",
+      "opentitan/hw/ip/prim/rtl/prim_assert_yosys_macros.svh": "d1fd8c350785a7c6d8cccc0b0c385392b71575397e7dc58c70f07716c8f9f3a3",
+      "opentitan/hw/ip/prim/rtl/prim_count.sv": "d1004b35b275b79e45325e475f9570342e557d562ae66f8d332ea7f69a1c215a",
+      "opentitan/hw/ip/prim/rtl/prim_count_pkg.sv": "8e465ed25b7d59f29faf0f315243a774cf0e50d178ec2068d8c71983cb2f18df",
+      "opentitan/hw/ip/prim/rtl/prim_fifo_assert.svh": "4d695096c6582de1e723474e06ca002d3aa2cc87f85e9ffd25bb8c8275ff6118",
+      "opentitan/hw/ip/prim/rtl/prim_flop_macros.sv": "2e8e6c2ee484899ae5d0020eaf0c9732c31537c60c30cb2a0a0acd2e92baee03",
+      "opentitan/hw/ip/prim/rtl/prim_sparse_fsm_flop.sv": "7c9fdf97523bb5eac16f0d219668811a790c2b5bc591660340e75b1cf429d11f",
+      "opentitan/hw/ip/prim_generic/rtl/prim_flop.sv": "fb37474bc9fd82e648f7fda5f935d83f0f9269fe9193e82a8d47e458151460a8",
+      "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/tb/alert_handler_esc_timer_bind_fpv.sv": "dd64d2e1544440f27cabd6feb430036a6b4042df9ae328b99586cd956e5f6fdb",
+      "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv": "78a33f53c956f78abab71c5d7fa17c23ba7f2e14111fccb8bcd89a8d026c8a36",
+      "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv": "5f14ff6296bd8f11740653243711b05de9fc3d9f7023a4c1fb05ebb8a1fbaa1b",
+      "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_pkg.sv": "5b22c3ee4a93c38fac03ac0fbffa492293e1dac5bc6c35d2de9f4fc875bf1475",
+      "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_reg_pkg.sv": "1e59306d6cbef1431c628c07132b2e194ea81528c279715d2d6f0db9e6ca81a2"
+    },
+    "git_commit": null,
+    "git_dirty": null
+  },
+  "stages": {
+    "lint": {
+      "rtl_strict": {
+        "command": "verilator --lint-only --quiet --top-module alert_handler_esc_timer -DSYNTHESIS -Iopentitan/hw/ip/prim/rtl -Wall -Wno-PINCONNECTEMPTY -Wno-UNUSEDPARAM opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_reg_pkg.sv opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_pkg.sv opentitan/hw/ip/prim/rtl/prim_count_pkg.sv opentitan/hw/ip/prim_generic/rtl/prim_flop.sv opentitan/hw/ip/prim/rtl/prim_count.sv opentitan/hw/ip/prim/rtl/prim_sparse_fsm_flop.sv opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+        "exit_code": 0,
+        "messages": []
+      },
+      "rtl_with_sva": {
+        "command": "verilator --lint-only --quiet --top-module alert_handler_esc_timer -DSYNTHESIS -Iopentitan/hw/ip/prim/rtl --assert -Wno-fatal opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_reg_pkg.sv opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_pkg.sv opentitan/hw/ip/prim/rtl/prim_count_pkg.sv opentitan/hw/ip/prim_generic/rtl/prim_flop.sv <output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv opentitan/hw/ip/prim/rtl/prim_sparse_fsm_flop.sv <output directory>/suite/opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv <output directory>/suite/opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/tb/alert_handler_esc_timer_bind_fpv.sv <output directory>/suite/opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "exit_code": 0,
+        "messages": [
+          {
+            "file": "<output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv",
+            "line": 190,
+            "message": "Logical operator LOGNOT expects 1 bit on the LHS, but LHS's AND generates 4 bits.",
+            "rule": "WIDTHTRUNC",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv",
+            "line": 193,
+            "message": "Logical operator LOGNOT expects 1 bit on the LHS, but LHS's AND generates 4 bits.",
+            "rule": "WIDTHTRUNC",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv",
+            "line": 196,
+            "message": "Logical operator LOGNOT expects 1 bit on the LHS, but LHS's AND generates 4 bits.",
+            "rule": "WIDTHTRUNC",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv",
+            "line": 199,
+            "message": "Logical operator LOGNOT expects 1 bit on the LHS, but LHS's AND generates 4 bits.",
+            "rule": "WIDTHTRUNC",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv",
+            "line": 211,
+            "message": "Logical operator GENIF expects 1 bit on the If, but If's AND generates 4 bits.",
+            "rule": "WIDTHTRUNC",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv",
+            "line": 221,
+            "message": "Logical operator GENIF expects 1 bit on the If, but If's AND generates 4 bits.",
+            "rule": "WIDTHTRUNC",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv",
+            "line": 231,
+            "message": "Logical operator LOGAND expects 1 bit on the LHS, but LHS's AND generates 4 bits.",
+            "rule": "WIDTHTRUNC",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv",
+            "line": 231,
+            "message": "Logical operator LOGAND expects 1 bit on the RHS, but RHS's AND generates 4 bits.",
+            "rule": "WIDTHTRUNC",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv",
+            "line": 240,
+            "message": "Logical operator LOGAND expects 1 bit on the LHS, but LHS's AND generates 4 bits.",
+            "rule": "WIDTHTRUNC",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv",
+            "line": 265,
+            "message": "Logical operator LOGAND expects 1 bit on the LHS, but LHS's AND generates 4 bits.",
+            "rule": "WIDTHTRUNC",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv",
+            "line": 279,
+            "message": "Logical operator LOGAND expects 1 bit on the LHS, but LHS's AND generates 4 bits.",
+            "rule": "WIDTHTRUNC",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv",
+            "line": 304,
+            "message": "Logical operator LOGAND expects 1 bit on the LHS, but LHS's AND generates 4 bits.",
+            "rule": "WIDTHTRUNC",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv",
+            "line": 245,
+            "message": "Operator ADD expects 34 bits on the LHS, but LHS's PAST generates 32 bits.",
+            "rule": "WIDTHEXPAND",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv",
+            "line": 245,
+            "message": "Operator EQ expects 34 bits on the LHS, but LHS's VARREF 'cnt_o' generates 32 bits.",
+            "rule": "WIDTHEXPAND",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/ip/prim/rtl/prim_count.sv",
+            "line": 250,
+            "message": "Operator EQ expects 34 bits on the LHS, but LHS's SEL generates 32 bits.",
+            "rule": "WIDTHEXPAND",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+            "line": 54,
+            "message": "Operator LT expects 128 bits on the RHS, but RHS's VARREF 'MAX_PHASE_CYCLES' generates 32 bits.",
+            "rule": "WIDTHEXPAND",
+            "severity": "warning"
+          },
+          {
+            "file": "<output directory>/suite/opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+            "line": 70,
+            "message": "Logical operator LOGNOT expects 1 bit on the LHS, but LHS's VARREF 'esc_sig_req_o' generates 4 bits.",
+            "rule": "WIDTHTRUNC",
+            "severity": "warning"
+          }
+        ]
+      },
+      "status": "PASS",
+      "waived": [
+        "PINCONNECTEMPTY",
+        "UNUSEDPARAM"
+      ]
+    },
+    "mutation": {
+      "commitments": {
+        "held_out_sha256": "b24f81c102ea84807eba8b32fa0e9131276059df9a389ce34a519d0dfe3ded23",
+        "tuning_sha256": "ffb9c2dd8ebad1f401f935f3773b14a7da7b87022d8ce5ad2348f9b2ddf065e3"
+      },
+      "drawn": 265,
+      "duplicates": [],
+      "equivalence": {
+        "assumptions": [
+          "the assume properties of the SVA files, on the design side only",
+          "reset is active in the first cycle, if the config names a reset",
+          "both circuits power up in the same, arbitrary state"
+        ],
+        "method": "miter of all outputs, unbounded proof with abc pdr",
+        "timeout": 300
+      },
+      "fault_classes": [
+        "operator",
+        "temporal",
+        "cwe_1262_lock_bypass",
+        "cwe_1280_access_guard",
+        "cwe_1271_reset_leak"
+      ],
+      "generated": 265,
+      "held_out": {
+        "by_fault_class": {
+          "cwe_1280_access_guard": {
+            "effective_kill_rate": 1.0,
+            "equiv_undecided": 0,
+            "killed": 2,
+            "proven_equivalent": 1,
+            "raw_kill_rate": 0.6667,
+            "survived_real": 0,
+            "total": 3
+          },
+          "operator": {
+            "effective_kill_rate": 0.5946,
+            "equiv_undecided": 0,
+            "killed": 22,
+            "proven_equivalent": 2,
+            "raw_kill_rate": 0.5641,
+            "survived_real": 15,
+            "total": 39
+          }
+        },
+        "effective_kill_rate": 0.6154,
+        "equiv_undecided": 0,
+        "equivalence_controls": {
+          "design_against_itself": {
+            "expected": "PASS",
+            "found": "PASS"
+          },
+          "killed_mutant": {
+            "expected": "FAIL",
+            "found": "FAIL"
+          }
+        },
+        "killed": 24,
+        "mutants": [
+          {
+            "class": "SURVIVED_REAL",
+            "column": 26,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "b3dddd40946c",
+            "killed_by": [],
+            "line": 71,
+            "operator": "constant",
+            "original": "1",
+            "outcome": "survived",
+            "replacement": "2"
+          },
+          {
+            "class": "KILLED",
+            "column": 15,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "e59018b69ce6",
+            "killed_by": [
+              "TimeoutEscTrig_A"
+            ],
+            "line": 75,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "f2bfaab6949b",
+            "killed_by": [
+              "CheckTimeout0_A"
+            ],
+            "line": 136,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "07dd2ced6165",
+            "killed_by": [
+              "TimeoutEscTrig_A"
+            ],
+            "line": 137,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "073687bfe69e",
+            "killed_by": [
+              "ClassDisabledNoEscTrig_A",
+              "EscTrigBkwd_A"
+            ],
+            "line": 138,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "5c6061babce9",
+            "killed_by": [
+              "ClassDisabledNoEsc_A"
+            ],
+            "line": 139,
+            "operator": "constant",
+            "original": "'0",
+            "outcome": "killed",
+            "replacement": "'1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 25,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "34dabc4756c5",
+            "killed_by": [],
+            "line": 142,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 13,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "4d61a20db4ae",
+            "killed_by": [
+              "EscTrigBkwd_A"
+            ],
+            "line": 151,
+            "operator": "guard",
+            "original": "accu_trig_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 33,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "bc3dc6357749",
+            "killed_by": [
+              "ClassDisabledNoEscTrig_A",
+              "EscTrigBkwd_A"
+            ],
+            "line": 151,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 36,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "e7bea83202c5",
+            "killed_by": [],
+            "line": 151,
+            "operator": "guard",
+            "original": "!clr_i",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 24,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "add7031d6383",
+            "killed_by": [],
+            "line": 153,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 38,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "32ce2b65b22e",
+            "killed_by": [
+              "CheckTimeout0_A"
+            ],
+            "line": 157,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 46,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "b1b39b827f64",
+            "killed_by": [
+              "CheckEn_A"
+            ],
+            "line": 157,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 29,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "32306e68031a",
+            "killed_by": [],
+            "line": 171,
+            "operator": "guard",
+            "original": "en_i",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 34,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "9a571743a963",
+            "killed_by": [
+              "EscTrigBkwd_A"
+            ],
+            "line": 171,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 37,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "2d2d7ee4fb25",
+            "killed_by": [
+              "NoEscTrigBkwd_A"
+            ],
+            "line": 171,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 49,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "758354d44859",
+            "killed_by": [
+              "EscTrigBkwd_A"
+            ],
+            "line": 171,
+            "operator": "guard",
+            "original": "cnt_ge",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 59,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "7fca6e1b37d0",
+            "killed_by": [
+              "CheckTimeoutSt2_A"
+            ],
+            "line": 171,
+            "operator": "guard",
+            "original": "timeout_en_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "2ea569d6fc35",
+            "killed_by": [
+              "NoEscTrigBkwd_A"
+            ],
+            "line": 175,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 23,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "3f5bbb515a71",
+            "killed_by": [],
+            "line": 187,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 48,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "3bb0fd028f20",
+            "killed_by": [],
+            "line": 191,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "survived",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 13,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "1e1d860ae8f1",
+            "killed_by": [
+              "CheckPhase0_A"
+            ],
+            "line": 193,
+            "operator": "guard",
+            "original": "clr_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 21,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "09bf4de636ae",
+            "killed_by": [],
+            "line": 199,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 21,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "e54f540316cc",
+            "killed_by": [],
+            "line": 200,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "1b2811aa5df2",
+            "killed_by": [
+              "CheckTimeout0_A"
+            ],
+            "line": 212,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 21,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "f7d4d5dabde7",
+            "killed_by": [],
+            "line": 217,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "d04300971eb6",
+            "killed_by": [
+              "NoEscBkwd_A"
+            ],
+            "line": 222,
+            "operator": "constant",
+            "original": "2",
+            "outcome": "killed",
+            "replacement": "3"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 48,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "d5f83d4a4cfc",
+            "killed_by": [],
+            "line": 225,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "survived",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 13,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "f8c26210ea9c",
+            "killed_by": [
+              "CheckPhase2_A"
+            ],
+            "line": 228,
+            "operator": "guard",
+            "original": "clr_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "54fc5ea70e60",
+            "killed_by": [
+              "CheckTimeout0_A"
+            ],
+            "line": 230,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "b124d62c3e87",
+            "killed_by": [
+              "CheckTimeout0_A"
+            ],
+            "line": 231,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 22,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "27952f05eca7",
+            "killed_by": [],
+            "line": 232,
+            "operator": "guard",
+            "original": "cnt_ge",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 21,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "b227d4961882",
+            "killed_by": [],
+            "line": 234,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 23,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "4d44275b21e5",
+            "killed_by": [
+              "NoEscBkwd_A"
+            ],
+            "line": 239,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 51,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "f840d1a920b1",
+            "killed_by": [],
+            "line": 242,
+            "operator": "constant",
+            "original": "2'b11",
+            "outcome": "survived",
+            "replacement": "2'b10"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 22,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "28dbf69e5bc3",
+            "killed_by": [],
+            "line": 248,
+            "operator": "guard",
+            "original": "cnt_ge",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 21,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "2fbc0395f3ef",
+            "killed_by": [],
+            "line": 251,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 13,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "619091710044",
+            "killed_by": [],
+            "line": 260,
+            "operator": "guard",
+            "original": "clr_i",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "0a65436e6e07",
+            "killed_by": [
+              "ErrorStAllEscAsserted_A"
+            ],
+            "line": 269,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 21,
+            "engine_status": "PASS",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "a3314cdd551a",
+            "killed_by": [],
+            "line": 276,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 9,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "70ac2a05aa6f",
+            "killed_by": [
+              "CheckTimeout0_A"
+            ],
+            "line": 283,
+            "operator": "guard",
+            "original": "accu_fail_i || cnt_error",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 61,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "57d428d5f68d",
+            "killed_by": [
+              "ErrorStAllEscAsserted_A"
+            ],
+            "line": 295,
+            "operator": "ignored",
+            "original": "fsm_error",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          }
+        ],
+        "proven_equivalent": 3,
+        "raw_kill_rate": 0.5714,
+        "survived_real": 15,
+        "threshold": 0.9,
+        "total": 42
+      },
+      "inactive": [
+        "548aef19267f",
+        "62d09fd17584",
+        "85882cf61268",
+        "3e02a9d29155",
+        "4b94a856dd08",
+        "4bb02775bbb0",
+        "7ec48b2ca84a",
+        "cdcaaddf31b6",
+        "c887daf4df61",
+        "12417635abb0",
+        "936ccc223142",
+        "945d6d369337",
+        "7522e73b8232",
+        "967585c22dae",
+        "53d1ffd65677",
+        "7938c8050f47",
+        "8399ba27c018",
+        "615afcc98fb5",
+        "ff44762fd067",
+        "8f06e69ed079",
+        "d7fcb467365b",
+        "58c3a85e8c5a",
+        "fa6482ba915b",
+        "9f125778f06c",
+        "3c41fc4bd393",
+        "ef2b2dcf4240",
+        "9cdd6eed804a",
+        "18c7752e6f34",
+        "d6f469b85f55",
+        "e638c0c1e215",
+        "a5cb41b05c75",
+        "dbf33ddc9ef0",
+        "086409e68802",
+        "30df43e838f1",
+        "59b79bb8ba6f",
+        "a263e2c395dd",
+        "7329e5e0d73d",
+        "fab356c55fe0",
+        "b0e3aff7198f",
+        "c77d63de00fb",
+        "bd4b85c1ecfd",
+        "36d82dccd3c7",
+        "868d5d086df6",
+        "0b55219ab6ca",
+        "fd1636744c3f",
+        "bb8b55f9fec8",
+        "c609d8f0132a",
+        "43d544e6109c",
+        "6f151080e60e",
+        "4c72228ce1cf",
+        "ebff17cd5970",
+        "d3c6a2f656c5",
+        "417317a0a87f",
+        "38f7fd31f72e",
+        "5b8cb9b92868",
+        "4b8d28c17af8",
+        "b598fc7fe0e5",
+        "1cd17fd22a12",
+        "1ed3500bf86d",
+        "a61bad8d6c88",
+        "9f6927d3cec3",
+        "945d08015a5a",
+        "648b86780b2a",
+        "1b54bf4a0108",
+        "1613e36332b8",
+        "d477c562c501",
+        "fa43b9f07412",
+        "b47633071b5f",
+        "5f2f3362bf2a",
+        "b3c3aaa443c4",
+        "23ed09c3dfe4",
+        "1b9e0263be4e",
+        "96f791b5a02b",
+        "36da1ecbb5aa",
+        "54d02c3a6f59",
+        "0df2731e7ad8",
+        "e15efe919ee4",
+        "6f7a9a50522e",
+        "b143e7007365",
+        "71a42a62b3a7",
+        "d16e533a3101",
+        "84c4a0ffc1bd",
+        "4b045760a3c2",
+        "a1d4d7b8058e",
+        "140279190570",
+        "909546b98375",
+        "85786017730c",
+        "e8e7f0a446b6",
+        "5121dc9b7caf",
+        "93ad12b002d5",
+        "ee207e1a53ba",
+        "67ef1b2ee856",
+        "f694f6cb1764",
+        "59d905b90a3f",
+        "c1beae521f6d",
+        "927d9f6ff699",
+        "b2ad035c7b29",
+        "9ad004257585",
+        "f91d4767fa04",
+        "9d4c193138eb",
+        "78cb9af5ea25",
+        "74866a7cb5fa",
+        "ec0a10a519fa",
+        "2483894970f5",
+        "7970884dd7dd",
+        "60984afd3d61",
+        "7759d8a34a08",
+        "c21751393ce9",
+        "a1a846cd55e4",
+        "ad97f8a87bb5",
+        "57bc2a4bb161",
+        "fe2ae433401c",
+        "37de94230bef",
+        "4ae27ed179e0",
+        "d1227f683f8a",
+        "7b6752b297c0",
+        "6674242c1c94",
+        "a191e50b8afe",
+        "b1cd36d6872c",
+        "cb8d64cdc243",
+        "9f02edda2835",
+        "9f2d42c2cb3b",
+        "3fdd43ed2dcd",
+        "44712ec83314",
+        "63934f357caa",
+        "5ed1471dce35",
+        "f27620745c22",
+        "ca8ce0e19df0",
+        "4b4ffdb23dca",
+        "a265767b56f4",
+        "e34a27855c2d",
+        "a21558a6c0ba",
+        "49cecdb4ba0a",
+        "1dfcb5282f80",
+        "bf9b52ca1dce",
+        "12f7a45bc2ea",
+        "17b863cf13ba",
+        "0227d4262e56",
+        "e91679c0bf8e",
+        "847c81a70724",
+        "69a67cb0dedb",
+        "90631edb3390",
+        "cb8d490949d7",
+        "b0b9fa4f4178",
+        "d6b6c86b27d8",
+        "7c2406d55d3f",
+        "18d5ae8d43a6",
+        "59a9507e679a",
+        "11c5e0a6d993",
+        "6b6a6b37181f",
+        "35fba8e051d1",
+        "b0ee6c723d04",
+        "fdbeb0ef026f",
+        "52a39d8dbd0e",
+        "706f966ecb11"
+      ],
+      "reasons": [
+        "tuning effective kill rate 62.50% is below 90.00%",
+        "held_out effective kill rate 61.54% is below 90.00%"
+      ],
+      "salted": false,
+      "seed": 1,
+      "status": "FAIL",
+      "stillborn": [
+        "06b6e438cf9e",
+        "3c60fa789bc7",
+        "44134e4ab403"
+      ],
+      "strict_coverage": {
+        "by_fault_class": {
+          "cwe_1262_lock_bypass": {
+            "does_not_elaborate": 0,
+            "generated": 0,
+            "graded": 0,
+            "no_effect": 0,
+            "outside_the_cone": 0,
+            "same_circuit_as_another": 0
+          },
+          "cwe_1271_reset_leak": {
+            "does_not_elaborate": 0,
+            "generated": 0,
+            "graded": 0,
+            "no_effect": 0,
+            "outside_the_cone": 0,
+            "same_circuit_as_another": 0
+          },
+          "cwe_1280_access_guard": {
+            "does_not_elaborate": 1,
+            "generated": 9,
+            "graded": 8,
+            "no_effect": 0,
+            "outside_the_cone": 0,
+            "same_circuit_as_another": 0
+          },
+          "temporal": {
+            "does_not_elaborate": 0,
+            "generated": 0,
+            "graded": 0,
+            "no_effect": 0,
+            "outside_the_cone": 0,
+            "same_circuit_as_another": 0
+          }
+        },
+        "classes": [
+          "cwe_1262_lock_bypass",
+          "cwe_1280_access_guard",
+          "cwe_1271_reset_leak",
+          "temporal"
+        ]
+      },
+      "threshold_basis": "effective",
+      "tuning": {
+        "by_fault_class": {
+          "cwe_1280_access_guard": {
+            "effective_kill_rate": 0.75,
+            "equiv_undecided": 0,
+            "killed": 3,
+            "proven_equivalent": 1,
+            "raw_kill_rate": 0.6,
+            "survived_real": 1,
+            "total": 5
+          },
+          "operator": {
+            "effective_kill_rate": 0.6154,
+            "equiv_undecided": 0,
+            "killed": 32,
+            "proven_equivalent": 8,
+            "raw_kill_rate": 0.5333,
+            "survived_real": 20,
+            "total": 60
+          }
+        },
+        "effective_kill_rate": 0.625,
+        "equiv_undecided": 0,
+        "equivalence_controls": {
+          "design_against_itself": {
+            "expected": "PASS",
+            "found": "PASS"
+          },
+          "killed_mutant": {
+            "expected": "FAIL",
+            "found": "FAIL"
+          }
+        },
+        "killed": 35,
+        "mutants": [
+          {
+            "class": "SURVIVED_REAL",
+            "column": 12,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "92720e27f8cb",
+            "killed_by": [],
+            "line": 69,
+            "operator": "guard",
+            "original": "cnt_clr",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 20,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "1d7542a51ad8",
+            "killed_by": [],
+            "line": 69,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "survived",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 23,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "6beba9c344df",
+            "killed_by": [
+              "CheckTimeout0_A"
+            ],
+            "line": 69,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 23,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "8dcf6478a00f",
+            "killed_by": [],
+            "line": 69,
+            "operator": "guard",
+            "original": "!cnt_en",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 12,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "14c5ac7a96cd",
+            "killed_by": [
+              "TimeoutEscTrig_A"
+            ],
+            "line": 70,
+            "operator": "guard",
+            "original": "cnt_clr",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 20,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "cfe7deda5d96",
+            "killed_by": [
+              "TimeoutEscTrig_A"
+            ],
+            "line": 70,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 23,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "443074e7a4c2",
+            "killed_by": [],
+            "line": 70,
+            "operator": "guard",
+            "original": "cnt_en",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 16,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "ffb739a9c879",
+            "killed_by": [
+              "DecrNeverTrue_A"
+            ],
+            "line": 73,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 23,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "c2ee2a993969",
+            "killed_by": [],
+            "line": 74,
+            "operator": "constant",
+            "original": "1",
+            "outcome": "survived",
+            "replacement": "2"
+          },
+          {
+            "class": "KILLED",
+            "column": 30,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "04605564a771",
+            "killed_by": [
+              "CheckPhase0_A"
+            ],
+            "line": 85,
+            "operator": "relational",
+            "original": ">=",
+            "outcome": "killed",
+            "replacement": ">"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 19,
+            "engine_status": "PASS",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "0a7abbd652c0",
+            "killed_by": [],
+            "line": 141,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 19,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "42ecf436fe5d",
+            "killed_by": [],
+            "line": 148,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 25,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "34e323e979e8",
+            "killed_by": [
+              "EscTrigBkwd_A"
+            ],
+            "line": 151,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "KILLED",
+            "column": 28,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "3dccf1c0a68b",
+            "killed_by": [
+              "ClassDisabledNoEscTrig_A"
+            ],
+            "line": 151,
+            "operator": "guard",
+            "original": "en_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 36,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "abee1270472c",
+            "killed_by": [
+              "NoEscTrigBkwd_A"
+            ],
+            "line": 151,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": ""
+          },
+          {
+            "class": "KILLED",
+            "column": 24,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "90ea3774da8b",
+            "killed_by": [
+              "NoEscTrigBkwd_A"
+            ],
+            "line": 154,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 22,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "4956d73d858c",
+            "killed_by": [],
+            "line": 157,
+            "operator": "guard",
+            "original": "timeout_en_i",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 35,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "2dc3ca4d6ad8",
+            "killed_by": [
+              "CheckEn_A"
+            ],
+            "line": 157,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 38,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "d9625a03a254",
+            "killed_by": [],
+            "line": 157,
+            "operator": "guard",
+            "original": "!cnt_ge",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 49,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "09ed8fce8305",
+            "killed_by": [
+              "CheckEn_A"
+            ],
+            "line": 157,
+            "operator": "guard",
+            "original": "en_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 21,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "a446217523dd",
+            "killed_by": [],
+            "line": 158,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 13,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "19a2a20ce1f0",
+            "killed_by": [
+              "EscTrigBkwd_A"
+            ],
+            "line": 171,
+            "operator": "guard",
+            "original": "(accu_trig_i && en_i && !clr_i) || (cnt_ge && timeout_en_i)",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 14,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "ea45e86c5707",
+            "killed_by": [
+              "EscTrigBkwd_A"
+            ],
+            "line": 171,
+            "operator": "guard",
+            "original": "accu_trig_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 26,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "e49ea7d066d9",
+            "killed_by": [
+              "EscTrigBkwd_A"
+            ],
+            "line": 171,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 37,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "ffe49d6e1afd",
+            "killed_by": [],
+            "line": 171,
+            "operator": "guard",
+            "original": "!clr_i",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 45,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "c2d476f371ae",
+            "killed_by": [
+              "NoEscTrigBkwd_A"
+            ],
+            "line": 171,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "class": "KILLED",
+            "column": 56,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "5eb07a5cc073",
+            "killed_by": [
+              "EscTrigBkwd_A"
+            ],
+            "line": 171,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 24,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "1b7995a422d0",
+            "killed_by": [],
+            "line": 173,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 24,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "9fe1cd2b32de",
+            "killed_by": [],
+            "line": 174,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 22,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "49fa3c64a8a0",
+            "killed_by": [
+              "CheckTimeoutSt2_A"
+            ],
+            "line": 178,
+            "operator": "guard",
+            "original": "timeout_en_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "35ba711c2cd4",
+            "killed_by": [
+              "TimeoutEscTrig_A"
+            ],
+            "line": 179,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "850bccda8db1",
+            "killed_by": [
+              "CheckTimeout0_A"
+            ],
+            "line": 182,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "8490812e54e0",
+            "killed_by": [
+              "PhaseEscMap_A"
+            ],
+            "line": 188,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "killed",
+            "replacement": "1"
+          },
+          {
+            "class": "KILLED",
+            "column": 23,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "38a678d72da2",
+            "killed_by": [
+              "PhaseEscMap_A"
+            ],
+            "line": 188,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 35,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "9e2738d3cacd",
+            "killed_by": [],
+            "line": 189,
+            "operator": "constant",
+            "original": "0",
+            "outcome": "survived",
+            "replacement": "1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 51,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "3ed443ac192d",
+            "killed_by": [],
+            "line": 191,
+            "operator": "constant",
+            "original": "2'b00",
+            "outcome": "survived",
+            "replacement": "2'b01"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "4c756cfbc0b6",
+            "killed_by": [
+              "CheckTimeout0_A"
+            ],
+            "line": 195,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "588c288c6689",
+            "killed_by": [
+              "CheckTimeout0_A"
+            ],
+            "line": 196,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 22,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "db934428dfd9",
+            "killed_by": [],
+            "line": 197,
+            "operator": "guard",
+            "original": "cnt_ge",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 23,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "82163ea3cd44",
+            "killed_by": [],
+            "line": 204,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 18,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "94c8a3f69e26",
+            "killed_by": [
+              "NoEscBkwd_A"
+            ],
+            "line": 205,
+            "operator": "constant",
+            "original": "1",
+            "outcome": "killed",
+            "replacement": "2"
+          },
+          {
+            "class": "KILLED",
+            "column": 23,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "e0670df7b1c1",
+            "killed_by": [
+              "NoEscBkwd_A"
+            ],
+            "line": 205,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 35,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "1b938176c8d2",
+            "killed_by": [],
+            "line": 206,
+            "operator": "constant",
+            "original": "1",
+            "outcome": "survived",
+            "replacement": "2"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 48,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "0d5f66bc3a09",
+            "killed_by": [],
+            "line": 208,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "survived",
+            "replacement": "!="
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 51,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "a99c0148cf41",
+            "killed_by": [],
+            "line": 208,
+            "operator": "constant",
+            "original": "2'b01",
+            "outcome": "survived",
+            "replacement": "2'b00"
+          },
+          {
+            "class": "KILLED",
+            "column": 13,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "cdbf0b663a54",
+            "killed_by": [
+              "CheckPhase1_A"
+            ],
+            "line": 210,
+            "operator": "guard",
+            "original": "clr_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "d5b70c9bc146",
+            "killed_by": [
+              "CheckTimeout0_A"
+            ],
+            "line": 213,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 22,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "6a200c571510",
+            "killed_by": [],
+            "line": 214,
+            "operator": "guard",
+            "original": "cnt_ge",
+            "outcome": "survived",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 21,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "1b17937070a9",
+            "killed_by": [],
+            "line": 216,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 23,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "d8db832774c4",
+            "killed_by": [],
+            "line": 221,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 23,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "39f8d243fe5d",
+            "killed_by": [
+              "NoEscBkwd_A"
+            ],
+            "line": 222,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 35,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "0a4755ba93e3",
+            "killed_by": [],
+            "line": 223,
+            "operator": "constant",
+            "original": "2",
+            "outcome": "survived",
+            "replacement": "3"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 51,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "735fae369423",
+            "killed_by": [],
+            "line": 225,
+            "operator": "constant",
+            "original": "2'b10",
+            "outcome": "survived",
+            "replacement": "2'b11"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 23,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "a3073239cdd7",
+            "killed_by": [],
+            "line": 238,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 48,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "b887dd9752c4",
+            "killed_by": [],
+            "line": 242,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "survived",
+            "replacement": "!="
+          },
+          {
+            "class": "KILLED",
+            "column": 13,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "a48d4686d449",
+            "killed_by": [
+              "CheckPhase3_A"
+            ],
+            "line": 244,
+            "operator": "guard",
+            "original": "clr_i",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "a6d5000bf812",
+            "killed_by": [
+              "CheckTimeout0_A"
+            ],
+            "line": 246,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "00b6b6b6063e",
+            "killed_by": [
+              "CheckTimeout0_A"
+            ],
+            "line": 247,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1"
+          },
+          {
+            "class": "SURVIVED_REAL",
+            "column": 21,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "1923afbe053d",
+            "killed_by": [],
+            "line": 250,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 19,
+            "engine_status": "PASS",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "f5c1b83a0901",
+            "killed_by": [],
+            "line": 258,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 21,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "d3cab4e9b588",
+            "killed_by": [
+              "AccuFailToFsmError_A"
+            ],
+            "line": 283,
+            "operator": "guard",
+            "original": "||",
+            "outcome": "killed",
+            "replacement": "&&"
+          },
+          {
+            "class": "PROVEN_EQUIVALENT",
+            "column": 24,
+            "engine_status": "PASS",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "168101f461df",
+            "killed_by": [],
+            "line": 283,
+            "operator": "ignored",
+            "original": "cnt_error",
+            "outcome": "survived",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 19,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "c9eb7d3cb54c",
+            "killed_by": [
+              "ErrorStAllEscAsserted_A"
+            ],
+            "line": 285,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0"
+          },
+          {
+            "class": "KILLED",
+            "column": 47,
+            "engine_status": "FAIL",
+            "fault_class": "operator",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "73ee2a0a0d0b",
+            "killed_by": [
+              "ClassDisabledNoEsc_A"
+            ],
+            "line": 295,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|"
+          },
+          {
+            "class": "KILLED",
+            "column": 59,
+            "engine_status": "FAIL",
+            "fault_class": "cwe_1280_access_guard",
+            "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv",
+            "id": "343b11b9d9f2",
+            "killed_by": [
+              "NoEscBkwd_A"
+            ],
+            "line": 295,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&"
+          }
+        ],
+        "proven_equivalent": 9,
+        "raw_kill_rate": 0.5385,
+        "survived_real": 21,
+        "threshold": 0.9,
+        "total": 65
+      }
+    },
+    "non_vacuity": {
+      "covers": {
+        "lemma_trigger_AccuFailToFsmError_A": true,
+        "lemma_trigger_AccumEscTrig_A": true,
+        "lemma_trigger_ChangeBackward_A": true,
+        "lemma_trigger_CheckAccumTrig0_A": true,
+        "lemma_trigger_CheckAccumTrig1_A": true,
+        "lemma_trigger_CheckClr_A": true,
+        "lemma_trigger_CheckEn_A": true,
+        "lemma_trigger_CheckPhase0_A": true,
+        "lemma_trigger_CheckPhase1_A": true,
+        "lemma_trigger_CheckPhase2_A": true,
+        "lemma_trigger_CheckPhase3_A": true,
+        "lemma_trigger_CheckTimeout0_A": true,
+        "lemma_trigger_CheckTimeoutSt1_A": true,
+        "lemma_trigger_CheckTimeoutSt2_A": true,
+        "lemma_trigger_CheckTimeoutStTrig_A": true,
+        "lemma_trigger_ClassDisabledNoEscTrig_A": true,
+        "lemma_trigger_ClassDisabledNoEsc_A": true,
+        "lemma_trigger_ClrCheck_A": true,
+        "lemma_trigger_ClrFwd_A": true,
+        "lemma_trigger_CntErrReported_A": true,
+        "lemma_trigger_CntNext_A": true,
+        "lemma_trigger_DnCntIncrStable_A": false,
+        "lemma_trigger_ErrorStAllEscAsserted_A": true,
+        "lemma_trigger_ErrorStIsTerminal_A": true,
+        "lemma_trigger_EscBkwd_A": true,
+        "lemma_trigger_EscDisabledNoEsc_A": true,
+        "lemma_trigger_EscTrigBkwd_A": true,
+        "lemma_trigger_IncrDnCnt_A": true,
+        "lemma_trigger_IncrUpCnt_A": true,
+        "lemma_trigger_NoEscBkwd_A": true,
+        "lemma_trigger_NoEscTrigBkwd_A": true,
+        "lemma_trigger_PhaseEscMap_A": true,
+        "lemma_trigger_SetFwd_A": true,
+        "lemma_trigger_TimeoutEscTrig_A": true,
+        "lemma_trigger_UpCntIncrStable_A": false
+      },
+      "known_unreached": [
+        "lemma_trigger_DnCntIncrStable_A",
+        "lemma_trigger_UpCntIncrStable_A"
+      ],
+      "reasons": [],
+      "required": [],
+      "status": "PASS"
+    },
+    "portability": {
+      "findings": [],
+      "status": "PASS"
+    },
+    "soundness": {
+      "assertions": [
+        "AccuFailToFsmError_A",
+        "AccumEscTrig_A",
+        "AssertConnected_A",
+        "ChangeBackward_A",
+        "CheckAccumTrig0_A",
+        "CheckAccumTrig1_A",
+        "CheckClr_A",
+        "CheckEn_A",
+        "CheckPhase0_A",
+        "CheckPhase1_A",
+        "CheckPhase2_A",
+        "CheckPhase3_A",
+        "CheckTimeout0_A",
+        "CheckTimeoutSt1_A",
+        "CheckTimeoutSt2_A",
+        "CheckTimeoutStTrig_A",
+        "ClassDisabledNoEscTrig_A",
+        "ClassDisabledNoEsc_A",
+        "ClrCheck_A",
+        "ClrFwd_A",
+        "CntErrReported_A",
+        "CntNext_A",
+        "DecrNeverTrue_A",
+        "DnCntIncrStable_A",
+        "ErrorStAllEscAsserted_A",
+        "ErrorStIsTerminal_A",
+        "EscBkwd_A",
+        "EscCntOut_A",
+        "EscDisabledNoEsc_A",
+        "EscStateOut_A",
+        "EscTrigBkwd_A",
+        "IncrDnCnt_A",
+        "IncrUpCnt_A",
+        "NoEscBkwd_A",
+        "NoEscTrigBkwd_A",
+        "PhaseEscMap_A",
+        "SetFwd_A",
+        "TimeoutEscTrig_A",
+        "UpCntIncrStable_A"
+      ],
+      "bmc": "PASS",
+      "failures": [],
+      "proof_jobs": [
+        "golden_prove",
+        "golden_prove_1",
+        "golden_prove_2"
+      ],
+      "prove": "PASS",
+      "reasons": [],
+      "status": "PASS",
+      "unproven": []
+    }
+  },
+  "suite": {
+    "assertions_checked": 38,
+    "assertions_written": 40,
+    "assumptions": 7,
+    "covers": 0,
+    "defines": [
+      "FPV_ON"
+    ],
+    "free_signals": [
+      "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv:esc_sel",
+      "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv:phase_sel"
+    ],
+    "inline": {
+      "assertions": {
+        "opentitan/hw/ip/prim/rtl/prim_count.sv": 10,
+        "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv": 16
+      },
+      "not_in_this_configuration": [
+        "ClrNeverTrue_A",
+        "DecrDnCntWrap_A",
+        "DecrDnCnt_A",
+        "DecrUpCntWrap_A",
+        "DecrUpCnt_A",
+        "DnCntDecrStable_A",
+        "IncrDecrUpDnCnt_A",
+        "IncrDnCntWrap_A",
+        "IncrNeverTrue_A",
+        "IncrUpCntWrap_A",
+        "SetNeverTrue_A",
+        "UpCntDecrStable_A"
+      ]
+    },
+    "macros_expanded": true,
+    "set_aside": [
+      {
+        "directive": "assert",
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "line": 98,
+        "name": "TerminalState_A",
+        "reason": "'TerminalState_A' uses 'strong', which the open-source engine cannot check here; use one top-level |-> or |=>, bounded ## delays and boolean expressions"
+      },
+      {
+        "directive": "assert",
+        "file": "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv",
+        "line": 105,
+        "name": "CrashdumpTrigger_A",
+        "reason": "'CrashdumpTrigger_A' is clocked by the expression 'posedge esc_state_o == FsmError', and not by a clock"
+      }
+    ]
+  },
+  "tools": {
+    "bitwuzla": "0.9.1",
+    "lemma-gate": "0.9.0",
+    "sby": "SBY v0.71-7-gb21f778",
+    "verilator": "Verilator 5.055 devel rev v5.054-582-g3b026d650 (mod)",
+    "yosys": "Yosys 0.71+220 (git sha1 0717fcbab, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  },
+  "top": "alert_handler_esc_timer",
+  "verdict": "FAIL"
+}

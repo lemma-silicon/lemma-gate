@@ -125,6 +125,36 @@ def test_a_second_clock_and_assertions_in_the_rtl_are_mentioned(tree):
     assert any("inside the RTL" in n for n in found.notes)
 
 
+@pytest.mark.parametrize("clocks", [(), ("clk_b",)])
+def test_the_config_of_a_large_design_can_be_read_with_any_number_of_clocks(tmp_path, clocks):
+    """Slicing is for one clock. A config with both is refused, so init must not write it."""
+    from lemma_gate.config import Config, Reset
+
+    for name in ("a.sv", "a_sva.sv"):
+        (tmp_path / name).write_text("")
+    config = Config(path=tmp_path / "lemma.yaml", top="a", clock="clk", reset=Reset("rst_n", "low"),
+                    rtl=(tmp_path / "a.sv",), sva=(tmp_path / "a_sva.sv",),
+                    multiclock=bool(clocks), more_clocks=clocks)  # fmt: skip
+    config.path.write_text(onboard.render(config, cells=onboard.LARGE))
+    assert load(config.path).mutation.cone_slicing == (not clocks)
+
+
+@pytest.mark.eda
+def test_init_does_not_warn_of_what_the_gate_can_read(tmp_path):
+    """Verilator does not know $global_clock. The gate gives it a copy that it can read."""
+    from test_multiclock import BODY, CROSS, PORTS
+
+    body = BODY + "  m_start: assume property (@($global_clock) rst_a_n |-> rst_b_n);\n"
+    links = ", ".join(f".{p.strip()}({p.strip()})" for p in PORTS.split(","))
+    (tmp_path / "sync_level.sv").write_text(CROSS)
+    (tmp_path / "sva.sv").write_text(
+        f"module sync_level_sva (input logic {PORTS});\n{body}\nendmodule\n"
+        f"bind sync_level sync_level_sva u_sva ({links});\n"
+    )
+    words = ["init", str(tmp_path / "sync_level.sv"), "--sva", str(tmp_path / "sva.sv")]
+    assert cli.main([*words, "--out", str(tmp_path / "lemma.yaml")]) == 0
+
+
 def test_an_operator_that_the_engine_cannot_check_is_said_now(tree):
     bad = checker("a_x: assert property (@(posedge clk) in_valid |-> s_eventually out_valid);")
     found = tree({"slot.sv": RTL, "chk.sv": bad})

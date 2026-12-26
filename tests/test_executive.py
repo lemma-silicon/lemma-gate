@@ -137,7 +137,8 @@ def test_the_published_crossbar_run_gives_its_own_numbers():
     for text in ("50 of 60", "50 of 53", "[84.6%, 98.1%]", "83.3%", "94.3%", "3,245",
                  attestation[report.DIGEST], report.cross_host_digest(attestation)):  # fmt: skip
         assert text in page, text
-    assert page.count('<li class="') == 3 and "a sample" in page and "100 %:" not in page
+    places = re.findall(r'<tr class="(?:security|timing|operator)">', page)
+    assert len(places) == 3 and "a sample" in page and "100 %:" not in page
 
 
 @pytest.mark.parametrize("name", ["opentitan_rv_timer", "opentitan_xbar_main"])
@@ -169,9 +170,9 @@ def test_the_page_loads_nothing_and_is_the_same_each_time(tmp_path):
 
 def test_what_does_not_fit_is_counted():
     page = executive.render(material([row(k, "operator") for k in range(9)], []))
-    assert page.count('<li class="operator">') == executive.MOST
-    assert "4 more places with 8 open faults are in" in page
-    page = executive.render(material([row(k, "operator") for k in range(6)], []))
+    assert page.count('<tr class="operator">') == executive.MOST == 4
+    assert "5 more places with 10 open faults are in" in page
+    page = executive.render(material([row(k, "operator") for k in range(5)], []))
     assert "1 more place with" in page
 
 

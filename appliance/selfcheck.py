@@ -9,7 +9,9 @@ Four checks, and no network in any of them:
 3. The tool binaries have the SHA-256 of the manifest, on the platforms that it lists.
 4. The gate runs on the reference example and gives the digest of the manifest. That digest
    covers the outcome for every property and every mutant, the inputs, the settings and the
-   tool releases. It is the same on each platform, see cross_host_digest in report.py.
+   tool releases. It is the same on each platform with the same tool releases, see
+   cross_host_digest in report.py. Where a platform has another one, the manifest says so in
+   "differs_on".
 
 The exit code is 0 if all of them hold, and 1 if one does not. verify_appliance.sh starts it.
 """
@@ -30,6 +32,21 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SUITE = Path("/opt/oss-cad-suite")
+
+
+def this_platform() -> str:
+    """linux-x64, linux-arm64, or "" on a platform for which there is no image"""
+    machine = {"x86_64": "linux-x64", "aarch64": "linux-arm64"}.get(platform.machine(), "")
+    return machine if sys.platform == "linux" else ""
+
+
+def for_this_platform(manifest: dict) -> dict:
+    """The manifest with the versions and the digest that count here."""
+    other = manifest.get("differs_on", {}).get(this_platform())
+    if not other:
+        return manifest
+    check = {**manifest["self_check"], "cross_host_sha256": other["cross_host_sha256"]}
+    return {**manifest, "tools": {**manifest["tools"], **other["tools"]}, "self_check": check}
 
 
 def network_is_off() -> tuple[bool, str]:
@@ -61,8 +78,7 @@ def version_of(tool: str) -> str:
 
 
 def binaries(manifest: dict) -> list[tuple[bool, str]]:
-    machine = {"x86_64": "linux-x64", "aarch64": "linux-arm64"}.get(platform.machine(), "")
-    listed = manifest["binaries"].get(machine) if sys.platform == "linux" else None
+    listed = manifest["binaries"].get(this_platform())
     if not listed or not SUITE.is_dir():
         return [(True, f"the manifest lists no binaries for {sys.platform} {platform.machine()}; "
                        "versions and results are compared instead")]  # fmt: skip
@@ -97,7 +113,7 @@ def main() -> int:
     parser.add_argument("--any-network", action="store_true",
                         help="report the state of the network, and do not fail on it")  # fmt: skip
     args = parser.parse_args()
-    manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
+    manifest = for_this_platform(json.loads(args.manifest.read_text(encoding="utf-8")))
     ok = True
 
     def show(good: bool, name: str, text: str) -> None:

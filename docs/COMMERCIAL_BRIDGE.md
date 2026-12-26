@@ -19,17 +19,18 @@ This reads a finished attestation and writes it in other formats. It runs no pro
 
 | Rule | Level | Meaning |
 | --- | --- | --- |
-| `LG-UNSOUND`, `LG-UNPROVEN`, `LG-VACUOUS`, `LG-LINT`, `LG-PORTABILITY`, `LG-PORT-ONLY`, `LG-GATE` | error | why the gate failed |
+| `LG-UNSOUND`, `LG-VACUOUS`, `LG-LINT`, `LG-PORTABILITY`, `LG-PORT-ONLY`, `LG-GATE` | error | a criterion that is not met |
+| `LG-INCOMPLETE`, `LG-INCONCLUSIVE`, `LG-UNSUPPORTED` | none | a check without a result. This is no finding about the RTL |
 | `LG-GAP-TEMPORAL`, `LG-GAP-CWE-1262-LOCK-BYPASS`, `LG-GAP-CWE-1280-ACCESS-GUARD`, `LG-GAP-CWE-1271-RESET-LEAK` | warning | a surviving mutant of this class |
 | `LG-GAP-OPERATOR` | note | a surviving operator mutant |
 
-A `LG-GAP` finding is **not a defect of the RTL**. lemma-gate put a fault there on purpose, and no assertion noticed. The text of each finding says so, because a security dashboard shows it next to real defects. A mutant that could not be decided has the kind `review`.
+A `LG-GAP` finding is **not a defect of the RTL**. lemma-gate put a fault there on purpose, and no assertion noticed. The text of each finding says so, because a security dashboard shows it next to real defects. A mutant that could not be decided has the kind `review`, and one whose check did not end has the kind `open`. [CI_FORMATS.md](CI_FORMATS.md) has the whole mapping.
 
 GitLab reads `artifacts:reports:sarif` from version 19.2, in the tier Ultimate, and only from a job that succeeds. That is why our template has two jobs. The JUnit report works in every tier.
 
 ## JUnit: one test for each assertion
 
-There is one suite for each stage: `static`, `assertions`, `non_vacuity` and `mutation`. A test case fails if and only if the gate failed because of it. Survivors are in the output of their fault class and are no failures of their own, because the gate has a threshold for that.
+There is one suite for each stage, `static`, `assertions`, `non_vacuity` and `mutation`, and one for the run as a whole, `assessment`. A `<failure>` is a check that ended with a result that is not good enough. An `<error>` is a check without a result, for example after a timeout. [CI_FORMATS.md](CI_FORMATS.md) says which is which. Survivors are in the output of their fault class and are no failures of their own, because the policy has a threshold for that.
 
 ## UCIS: mutants beside your coverage
 

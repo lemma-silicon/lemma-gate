@@ -1,23 +1,26 @@
 # lemma-gate for GitLab CI, on GitLab.com or on your own server.
 #
 # 1. Build the image once and push it to your registry. After that nothing here needs GitHub:
-#      docker build -t registry.example.com/eda/lemma-gate:0.8.0 \
-#        https://github.com/lemma-silicon/lemma-gate.git#v0.8.0
+#      docker build -t registry.example.com/eda/lemma-gate:0.9.0 \
+#        https://github.com/lemma-silicon/lemma-gate.git#v0.9.0
 # 2. Copy this file into your repository, and include it in .gitlab-ci.yml:
 #      include:
 #        - local: ci/.gitlab-ci.lemma-gate.yml
 # 3. Set LEMMA_GATE_IMAGE and LEMMA_GATE_CONFIG below, or as CI/CD variables.
 #
 # There are two jobs, because GitLab reads a SARIF report only if its job succeeds. The first job
-# runs the gate and succeeds if there is a verdict. The second one fails if the verdict is FAIL.
+# runs the gate and succeeds if there is a record. The second one passes the exit code on: without a
+# mode it fails if the verdict is FAIL. LEMMA_GATE_MODE can be observe, advisory or enforce, see
+# docs/CI_FORMATS.md. With enforce, the code 3 says that the run could not decide.
 #
 # "reports: junit" works in every tier. "reports: sarif" needs GitLab 19.2 or later and the tier
 # Ultimate. On other servers, remove that line: the file is still in lemma-dist/.
 
 variables:
-  LEMMA_GATE_IMAGE: registry.example.com/eda/lemma-gate:0.8.0
+  LEMMA_GATE_IMAGE: registry.example.com/eda/lemma-gate:0.9.0
   LEMMA_GATE_CONFIG: lemma.yaml
   LEMMA_GATE_WORKERS: "2" # one for each 4 GB of memory of the runner
+  LEMMA_GATE_MODE: "" # observe, advisory or enforce; empty: the verdict of the gate decides
 
 lemma-gate:
   stage: test
@@ -29,8 +32,8 @@ lemma-gate:
       git config --global --add safe.directory "$CI_PROJECT_DIR"
       code=0
       lemma-gate check --config "$LEMMA_GATE_CONFIG" --out lemma-out \
-        --max-workers "$LEMMA_GATE_WORKERS" || code=$?
-      if [ "$code" -gt 1 ]; then exit "$code"; fi # 2: the gate could not run
+        --max-workers "$LEMMA_GATE_WORKERS" ${LEMMA_GATE_MODE:+--mode "$LEMMA_GATE_MODE"} || code=$?
+      case "$code" in 0|1|3) ;; *) exit "$code" ;; esac # the others: there is no record
       lemma-gate report --attestation lemma-out/attestation.json --out lemma-dist/report.html
       lemma-gate export --attestation lemma-out/attestation.json --config "$LEMMA_GATE_CONFIG" \
         --out-dir lemma-dist

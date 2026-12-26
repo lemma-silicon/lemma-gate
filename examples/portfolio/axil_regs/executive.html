@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="lemma-gate 0.9.0">
+<title>axil_regs: CRITERIA_MET, executive triage report</title>
+<style>
+/* Two sheets of paper. On a screen they follow the theme of the reader, in print they are light.
+   The height of a sheet is that of US Letter and its width that of A4, so both papers work. */
+:root {
+  color-scheme: dark;
+  --canvas: #0C1017; --surface: #131924; --line: rgba(148, 163, 184, 0.20);
+  --text: #E2E8F0; --text-2: #A3B1C6; --label: #8291A8; --track: rgba(148, 163, 184, 0.18);
+  --accent: #2EC4B6; --amber: #E5A93B; --fail: #F08A84; --raw: #6F8FEA; --hit: rgba(240, 138, 132, 0.16);
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --head: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --canvas: #EEF1F5; --surface: #FFFFFF; --line: rgba(15, 23, 42, 0.14);
+    --text: #0F172A; --text-2: #3F4D63; --label: #566479; --track: rgba(15, 23, 42, 0.08);
+    --accent: #0F766E; --amber: #9A4A07; --fail: #B42318; --raw: #3B5BDB; --hit: rgba(180, 35, 24, 0.10);
+  }
+}
+@page { size: portrait; margin: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--canvas); color: var(--text);
+  font: 11.5px/1.45 var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+main { display: grid; gap: 28px; justify-content: center; padding: 28px 12px; }
+.sheet {
+  width: 210mm; max-width: 100%; min-height: 278mm; padding: 11mm 13mm 9mm; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 6px; display: flex; flex-direction: column;
+}
+header {
+  display: flex; gap: 14px; align-items: baseline; padding-bottom: 7px; margin-bottom: 12px;
+  border-bottom: 1px solid var(--line); color: var(--label); font-size: 10.5px;
+}
+.brand { font: 700 13px var(--head); color: var(--text); }
+header span:nth-child(2) { margin-right: auto; }
+h1 { margin: 0 0 2px; font: 700 21px/1.2 var(--head); overflow-wrap: anywhere; }
+h2 { margin: 13px 0 4px; font: 700 13px/1.35 var(--head); }
+p { margin: 0; }
+code { font: 0.92em var(--mono); overflow-wrap: anywhere; }
+small { display: block; font-weight: 400; font-size: 10px; line-height: 1.35; color: var(--label); }
+.note { margin-top: 5px; font-size: 10px; color: var(--label); }
+
+.verdict { display: flex; gap: 18px; align-items: center; }
+.verdict p:not(.word) { font-size: 13px; color: var(--text-2); }
+.word {
+  font: 700 34px/1 var(--head); padding: 10px 14px; border-radius: 8px; border: 2px solid;
+}
+.word.long { font-size: 20px; line-height: 1.12; max-width: 190px; text-align: center; }
+.pass .word { color: var(--accent); }
+.conditional .word { color: var(--amber); }
+.open .word { color: var(--text-2); }
+.fail .word { color: var(--fail); }
+.why { margin: 8px 0 0; padding: 0 0 0 16px; color: var(--text-2); font-size: 10.5px; line-height: 1.38; }
+.why li { margin: 1px 0; }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 600; vertical-align: top; }
+thead th { font-size: 10.5px; color: var(--text-2); padding: 0 10px 5px 0; }
+tbody th, td { padding: 4px 10px 4px 0; border-top: 1px solid var(--line); vertical-align: top; }
+td { font-variant-numeric: tabular-nums; }
+.rates th:first-child { width: 24%; }
+.rates .part th { padding-left: 12px; font-weight: 500; }
+.rates .whole strong { font-size: 17px; line-height: 1.2; }
+.rates .part strong { font-size: 13px; }
+.ci { color: var(--text-2); }
+.count { float: right; color: var(--label); }
+.bar { position: relative; display: block; height: 5px; margin-top: 4px; border-radius: 3px;
+  background: var(--track); }
+.bar i, .bar b { position: absolute; top: 0; height: 5px; border-radius: 3px; }
+.bar i { left: 0; background: var(--accent); }
+.rates td:nth-child(2) .bar i { background: var(--raw); }
+.bar b { top: -2px; height: 9px; border: solid var(--text); border-width: 0 1.5px; border-radius: 0; }
+.audit td, .audit thead th:not(:first-child) { text-align: right; }
+.audit td.none { text-align: left; }
+.audit .good { color: var(--accent); font-weight: 600; }
+.audit .gap { color: var(--fail); font-weight: 700; }
+
+dl, dd { margin: 0; }
+.tiles { display: flex; flex-wrap: wrap; gap: 8px 30px; }
+.tiles dt { font-size: 10px; color: var(--label); }
+.tiles dd { font: 700 16px/1.3 var(--head); }
+.facts { margin-top: auto; padding-top: 12px; }
+.facts div { display: flex; gap: 12px; padding: 2px 0; }
+.facts dt { flex: 0 0 128px; color: var(--text-2); }
+.facts dd { font: 10px/1.6 var(--mono); overflow-wrap: anywhere; }
+
+.dims { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0 14px; }
+.dims dt { font-size: 10px; color: var(--label); }
+.dims dd { font: 700 11.5px/1.35 var(--head); overflow-wrap: anywhere; }
+.dims dd.more { font: 400 9.5px/1.35 var(--body); color: var(--text-2); }
+
+.list { font-size: 21px; }
+.lead { color: var(--text-2); font-size: 12px; margin-bottom: 8px; }
+.plan { table-layout: fixed; }
+.plan thead th:nth-child(1) { width: 46px; }
+.plan thead th:nth-child(3) { width: 23.5%; }
+.plan thead th:nth-child(4) { width: 11.5%; }
+.plan thead th:nth-child(5) { width: 19.5%; }
+.plan tr { break-inside: avoid; }
+.plan td { font-size: 10px; line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; }
+.plan tbody th { font: 700 14px/1.2 var(--head); color: var(--label); }
+.plan h2 { margin: 0 0 1px; font: 600 11px/1.45 var(--head); color: var(--text); }
+.plan .empty td { font-size: 13px; }
+.plan .wave { max-width: 270px; margin-top: 2px; }
+.note.end { margin-top: auto; padding-top: 6px; }
+.also { font-weight: 400; color: var(--label); }
+.tag { padding: 1px 6px; border-radius: 4px; border: 1px solid; font-size: 9.5px; }
+.tag.security { color: var(--fail); }
+.tag.timing { color: var(--amber); }
+.tag.operator { color: var(--raw); }
+.tag.undecided { color: var(--label); }
+.none { color: var(--label); }
+
+.wave { display: block; width: 100%; height: auto; }
+.wave text { font: 8px var(--mono); fill: var(--text-2); }
+.wave .s-cycle, .wave .s-value { text-anchor: middle; }
+.wave .s-cycle { fill: var(--label); }
+.wave .s-value { font-size: 7px; fill: var(--text); }
+.s-line { fill: none; stroke: var(--text-2); stroke-width: 1.2; }
+.s-clock { stroke: var(--label); stroke-width: 0.8; }
+.s-good { stroke: var(--accent); }
+.s-bad { stroke: var(--fail); stroke-dasharray: 3 1.5; }
+.s-hit { fill: var(--hit); }
+
+@media screen and (max-width: 760px) {
+  .sheet { min-height: 0; padding: 20px 16px; }
+  header { flex-wrap: wrap; }
+  .verdict { flex-direction: column; align-items: flex-start; }
+  .dims { grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+  .wide { overflow-x: auto; }
+  .plan { min-width: 640px; }
+  .audit { display: block; overflow-x: auto; }
+  .count { float: none; display: block; }
+}
+@media print {
+  :root {
+    color-scheme: light;
+    --surface: #FFFFFF; --line: #C9D1DC; --text: #0F172A; --text-2: #334155; --label: #566479;
+    --track: #E4E9F0; --accent: #0F766E; --amber: #9A4A07; --fail: #B42318; --raw: #3B5BDB;
+    --hit: #FBE3E0;
+  }
+  body { background: #FFFFFF; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  main { display: block; padding: 0; }
+  .sheet { min-height: 0; height: 278mm; border: 0; border-radius: 0; margin: 0 auto;
+    break-inside: avoid; }
+  .sheet + .sheet { break-before: page; }
+}
+</style>
+</head>
+<body>
+<main>
+<section class="sheet" id="verdict">
+<header><span class="brand">Lemma Silicon</span><span>Assertion trust report</span><span>lemma-gate 0.9.0</span><span>Page 1 of 2</span></header>
+<div class="verdict pass"><p class="word long">CRITERIA MET</p>
+<div><h1>axil_regs</h1><p>The assertions notice 54 of the 55 faults that count. The other one is at 1 place in the RTL, see page 2.</p></div></div>
+<ul class="why"><li>Every criterion of the policy is met, and no point is open.</li></ul>
+<h2>Assessment dimensions</h2><dl class="dims"><div><dt>Assessment completeness</dt><dd>100 %</dd><dd class="more">59 of 59 fault checks ended</dd></div><div><dt>Classification certainty</dt><dd>100 %</dd><dd class="more">59 conclusive, 0 undecided, of 59</dd></div><div><dt>Catalogue scope</dt><dd>59 completed, 7 excluded, 0 unsupported, 0 inconclusive</dd><dd class="more">of 66 faults made; unsupported are statements</dd></div><div><dt>Reproducibility status</dt><dd>REPLAYED IDENTICAL</dd><dd class="more">A second run in a new directory on the same host gave the same result. Every input is named with its SHA-256 and every tool with its version. The inputs are in no git commit.</dd></div><div><dt>Assessment mode</dt><dd>DEVELOPMENT</dd><dd class="more">The policy declares no hash of the held-out set.</dd></div></dl><h2>Kill rates</h2><table class="rates"><thead><tr><th></th><th scope="col">Raw kill rate<small>all graded faults</small></th><th scope="col">Effective kill rate<small>without faults that are proven to change nothing</small></th></tr></thead><tbody><tr class="whole"><th scope="row">Held-out faults</th><td><strong>100.0%</strong> <span class="ci">[85.7%, 100.0%]</span><span class="count">23 of 23</span><span class="bar" aria-hidden="true"><i style="width:100.00%"></i><b style="left:85.69%;width:14.31%"></b></span></td><td><strong>100.0%</strong> <span class="ci">[85.7%, 100.0%]</span><span class="count">23 of 23</span><span class="bar" aria-hidden="true"><i style="width:100.00%"></i><b style="left:85.69%;width:14.31%"></b></span></td></tr><tr class="whole"><th scope="row">Tuning faults</th><td><strong>86.1%</strong> <span class="ci">[71.3%, 93.9%]</span><span class="count">31 of 36</span><span class="bar" aria-hidden="true"><i style="width:86.11%"></i><b style="left:71.34%;width:22.58%"></b></span></td><td><strong>96.9%</strong> <span class="ci">[84.3%, 99.4%]</span><span class="count">31 of 32</span><span class="bar" aria-hidden="true"><i style="width:96.88%"></i><b style="left:84.26%;width:15.19%"></b></span></td></tr></tbody></table><p class="note">Every fault was graded, none was left to a sample. Brackets: 95 % Wilson interval, which reads them as a sample of all faults like them. The gate asks for 85.0% (effective).</p><h2>Security and timing audit</h2><table class="audit"><thead><tr><th scope="col">Weakness</th><th scope="col">Made</th><th scope="col">Graded</th><th scope="col">Noticed</th><th scope="col">No effect, proven</th><th scope="col">Open</th><th scope="col">Coverage</th></tr></thead><tbody><tr><th scope="row">CWE-1262<small>A register lock or write enable that does not hold</small></th><td colspan="6" class="none">not tried in this run</td></tr><tr><th scope="row">CWE-1280<small>An error, privilege or address check, weakened or late</small></th><td colspan="6" class="none">not tried in this run</td></tr><tr><th scope="row">CWE-1271<small>A register with a wrong value after reset</small></th><td colspan="6" class="none">not tried in this run</td></tr><tr><th scope="row">Temporal<small>An output one cycle late, or a pulse cut short</small></th><td colspan="6" class="none">not tried in this run</td></tr></tbody></table><p class="note">The faults are examples of each weakness, not a full test for it. Use --strict-coverage to grade all of them.</p>
+<h2>Design and cost</h2>
+<dl class="tiles"><div><dt>Faults graded</dt><dd>59</dd></div></dl>
+<dl class="facts"><div><dt>Acceptance policy</dt><dd>Policy sample-policy, version 1: declared in lemma.yaml.</dd></div><div><dt>Attestation SHA-256</dt><dd>e9f12f9f610c4a5be5d0f3fa830767e269aed7df63e307fe141f8d28623cec24</dd></div><div><dt>The same on any host</dt><dd>4a3fcef24db693edaea9ccd2b9166e7e4e7afe77ba9eb1110a32a2c17c0625c5</dd></div><div><dt>Commit of the inputs</dt><dd>not recorded</dd></div></dl>
+<p class="note">Split: public split, no salt. Time and memory are from this host and in no digest. The digest shows that the content is unchanged; it is not a signature.</p>
+<p class="note">This record supports an engineering decision. It does not say that the design, the block or the silicon is correct, complete or ready for release, and it replaces no sign-off.</p>
+</section>
+<section class="sheet" id="actions">
+<header><span class="brand">Lemma Silicon</span><span>Assertion trust report</span><span>lemma-gate 0.9.0</span><span>Page 2 of 2</span></header>
+<h1 class="list">Engineering Action Plan</h1>
+<p class="lead">A fault below changes an output, and no assertion was seen to fail. P1 comes before any decision, P2 before the next milestone, P3 as time allows.</p>
+<div class="wide"><table class="plan"><thead><tr><th scope="col">Priority</th><th scope="col">Observation</th><th scope="col">Recommended Action</th><th scope="col">Owner Role</th><th scope="col">Closure Evidence</th></tr></thead>
+<tbody><tr class="operator"><th scope="row">P3</th><td><h2><span class="tag operator">Operator</span> <code>axil_regs.sv:112</code> <code>s_arvalid</code> → <code>1&#x27;b1</code></h2><p>A wrong operator, guard or constant here would pass your regression. First seen in cycle 1 of aclk: <code>s_rdata</code> is <code>00000000</code> and should be <code>08000000</code>.</p><svg class="wave" role="img" viewBox="0 0 360 63" width="360" height="63" aria-label="s_rdata in the design and in the faulty version"><rect class="s-hit" x="170" y="0" width="38" height="63"/><text class="s-cycle" x="151" y="9">0</text><text class="s-cycle" x="189" y="9">1</text><text class="s-name" x="0" y="24">aclk</text><path class="s-line s-clock" d="M132 25V16H151V25H170M170 25V16H189V25H208"/><text class="s-name" x="0" y="40">s_rdata, design</text><rect class="s-line s-bus s-good" x="133" y="32" width="74" height="9" rx="2"/><text class="s-value" x="170" y="39.5">08000000</text><text class="s-name" x="0" y="56">s_rdata, faulty</text><rect class="s-line s-bus s-bad" x="133" y="48" width="36" height="9" rx="2"/><text class="s-value" x="151" y="55.5">08000…</text><rect class="s-line s-bus s-bad" x="171" y="48" width="36" height="9" rx="2"/><text class="s-value" x="189" y="55.5">00000…</text></svg></td><td>Assert the value of <code>s_rdata</code>, not only that it is stable or known: <code>08000000</code> is right in this trace.</td><td>Verification engineer</td><td>Fault b3ab7b4dd487 is KILLED in a new record, or its acceptance is signed.</td></tr></tbody></table></div>
+<p class="note end">A proposed property comes from one trace. Prove it on the design before you keep it.</p>
+<p class="note">This record supports an engineering decision. It does not say that the design, the block or the silicon is correct, complete or ready for release, and it replaces no sign-off.</p>
+</section>
+</main>
+</body>
+</html>
