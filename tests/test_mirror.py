@@ -6,7 +6,7 @@ import time
 
 import pytest
 import yaml
-from conftest import RTL
+from conftest import RTL, checker
 from test_suite import BINDER, CHECKER, INLINE, MACROS
 
 from lemma_gate import assurance, onboard
@@ -108,6 +108,11 @@ def test_one_command_grades_an_unmodified_suite(block, capsys, monkeypatch):
     assert main(["check", "--config", str(out / "lemma.yaml"), "--out", str(again), "--jobs",
                  "2"]) == code  # fmt: skip
     assert (again / "attestation.json").read_bytes() == (out / "attestation.json").read_bytes()
+    # The other formats can be made from it later, also the kit for a commercial tool.
+    kit = block / "kit"
+    words = ["export", "--attestation", str(out / "attestation.json"), "--out-dir", str(kit)]
+    assert main([*words, "--config", str(out / "lemma.yaml")]) == 0
+    assert (kit / "commercial_kit" / "MANIFEST.json").is_file()
     # A second run may replace what the first one made.
     assert mirror(block, "--sva-define", "FPV_ON", "--strict-coverage", "temporal") == code
 
@@ -127,6 +132,40 @@ def test_an_assertion_that_fails_is_no_grade(block, capsys):
     assert mirror(block) == 1
     printed = capsys.readouterr().out
     assert "do not all pass" in printed and "Ready_A" in printed
+
+
+@pytest.mark.eda
+def test_a_label_in_two_checkers_and_functions_that_the_engine_lacks(tmp_path, capsys):
+    (tmp_path / "slot.sv").write_bytes(("\ufeff" + RTL.replace("\n", "\r\n")).encode())
+    clock = "@(posedge clk) disable iff (!rst_n)"
+    first = checker(f"""\
+a_same: assert property ({clock} in_ready == !out_valid);
+a_known: assert property ({clock} !$isunknown(out_valid));
+a_real: assert property ({clock}
+    $bitstoshortreal({{31'b0, out_valid}}) == 0 || 1);
+c_busy: cover property ({clock} out_valid);""")
+    second = checker(f"a_same: assert property ({clock} out_valid || !out_valid);", "second_sva")
+    (tmp_path / "one.sv").write_text(first)
+    (tmp_path / "two.sv").write_text(second)
+    out = tmp_path / "grade"
+    words = ["mirror", str(tmp_path / "slot.sv"), "--sva", str(tmp_path / "one.sv"),
+             str(tmp_path / "two.sv"), "--out-dir", str(out), "--max-workers", "2"]  # fmt: skip
+    assert main([*words, "--max-mutants", "12"]) in (0, 1)
+    printed = capsys.readouterr().out
+    assert "a_same is used more than once; the one at two.sv:" in printed
+    result = json.loads((out / "attestation.json").read_text())
+    sound = result["stages"]["soundness"]
+    assert set(sound["assertions"]) == {"a_same", "a_same_2"} and sound["status"] == "PASS"
+    assert [(r["name"], r["label"], r["file"]) for r in sound["renamed"]] == [
+        ("a_same_2", "a_same", "two.sv")
+    ]
+    assert {a["name"] for a in result["suite"]["set_aside"]} == {"a_known", "a_real"}
+    rows = {(a["file"], a["name"]): a for a in result[assurance.RECORD]["assertions"]}
+    # The second one is always true. As one assertion, the two would share the kills of the first.
+    kills = [sum(map(len, rows[k]["kills"].values())) for k in (("one.sv", "a_same"),
+             ("two.sv", "a_same_2"))]  # fmt: skip
+    assert kills[0] and not kills[1]
+    assert "`a_same_2` is `a_same` at two.sv:" in (out / "REPORT.md").read_text()
 
 
 @pytest.mark.eda

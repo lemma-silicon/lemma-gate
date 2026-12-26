@@ -131,6 +131,27 @@ def test_an_operator_that_the_engine_cannot_check_is_said_now(tree):
     assert len(found.problems) == 1 and "chk.sv" in found.problems[0]
 
 
+def test_a_file_that_is_not_utf8_is_named_in_the_error(tree):
+    tree.root.mkdir()
+    (tree.root / "slot.sv").write_bytes(b"// r\xe9sum\xe9\n" + RTL.encode())
+    with pytest.raises(onboard.OnboardError, match=r"no file declares.*slot\.sv .* not UTF-8"):
+        tree({})
+
+
+def test_a_byte_order_mark_and_windows_lines_change_nothing(tree):
+    tree.root.mkdir()
+    (tree.root / "slot.sv").write_bytes(("\ufeff" + RTL.replace("\n", "\r\n")).encode())
+    found = tree({"chk.sv": checker(GOOD)})
+    assert (found.top, found.clock, found.problems) == ("slot", "clk", [])
+
+
+def test_a_label_that_is_used_twice_is_said(tree):
+    second = checker(GOOD).replace("slot_sva", "slot_more")
+    found = tree({"slot.sv": RTL, "one.sv": checker(GOOD), "two.sv": second})
+    assert not found.problems
+    assert any("is used more than once; the one at two.sv:" in n for n in found.notes)
+
+
 def test_nothing_that_exists_is_replaced(tree, capsys):
     tree({"slot.sv": RTL, "chk.sv": checker(GOOD), "lemma.yaml": "mine"})
     words = ["init", str(tree.root), "--out", str(tree.root / "lemma.yaml")]

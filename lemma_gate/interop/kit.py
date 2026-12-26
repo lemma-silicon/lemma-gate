@@ -76,9 +76,13 @@ def _way(folder: Path, root: Path) -> str:
 
 
 def _bind_sva(evidence: Evidence) -> str:
-    """The hand-over file of the run. Its hash is in the attestation."""
+    """The hand-over file of the run. Its hash is in the attestation.
+
+    ``lemma-gate mirror`` keeps the run in a folder of its own, below the attestation.
+    """
     wanted = evidence.attestation["exports_sha256"].get(SVA)
-    for folder in (evidence.directory / "export", evidence.directory):
+    here = evidence.directory
+    for folder in (here / "export", here, here / "run" / "export"):
         if (folder / SVA).is_file():
             text = (folder / SVA).read_text(encoding="utf-8")
             if hashlib.sha256(text.encode()).hexdigest() == wanted:

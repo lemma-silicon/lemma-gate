@@ -139,6 +139,9 @@ class Evidence:
         known = self.attestation["source"]["files_sha256"]
         if match and match["file"] in known:
             return Place(match["file"], int(match["line"]), int(match["column"]))
+        for row in self.stages.get("soundness", {}).get("renamed", []):
+            if row["name"] == label:
+                return Place(row["file"], row["line"], 1)
         for name, text in self.sva.items():
             written = rf"(?<![\w$]){re.escape(label)}\s*:"
             if self.macros:  # `ASSERT(Label_A, ...)

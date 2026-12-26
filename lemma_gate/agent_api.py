@@ -346,6 +346,10 @@ class AgentSession:
                 if a.text in (self._config.top, "$root") and b.text == "."
             ]
             lowered = lower(sva, PROPOSAL)
+            problems += [
+                f"{PROPOSAL}: the suite already has an assertion '{label}'; use another label"
+                for label in self._workspace.used_again(PROPOSAL, sva)
+            ]
             if not lowered.assertions:
                 problems.append("the proposal has no 'assert property'")
         except (LexError, UnsupportedSVA) as error:

@@ -23,7 +23,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import faults, formal, lint, ports, suite, tools
+from . import faults, formal, lint, lowering, ports, suite, tools
 from .config import Assurance, Config, ConfigError, Formal, Lint, Mutation, Reset, Suite, load
 from .lexer import CLOSERS, OPENERS, LexError, Token, match_forward, tokenize
 from .lowering import Aside, UnsupportedSVA, lower, parsed
@@ -45,6 +45,12 @@ _DIRECTIVES = {
     "`endcelldefine", "`begin_keywords", "`end_keywords",
 }  # fmt: skip
 _DEFINE = re.compile(r"^[ \t]*`define[ \t]+(\w+)((?:\\\r?\n|[^\n])*)", re.MULTILINE)
+# What the engine says at a statement that it cannot check: file:line: ERROR: ...
+_ENGINE_ERROR = re.compile(
+    r"^(?P<file>[^\s:]+):(?P<line>\d+): (?:ERROR|error): (?P<what>.+)$", re.M
+)
+_ENGINE_LIMIT = re.compile(r"unsupported|not supported|no global clocking|not valid in concurrent")
+_STATEMENT = re.compile(r"\b(?P<label>[A-Za-z_]\w*): (?P<directive>assert|assume|cover) ")
 MIRROR_MARKER = ".lemma-mirror"  # a folder with what lemma-gate mirror wrote
 # How many mutants a first run grades. It should end while the user still watches.
 FIRST_RUN = 60
@@ -178,7 +184,10 @@ def read_all(paths: Iterable[Path]) -> tuple[list[Source], list[str]]:
     for path in paths:
         try:
             sources.append(read(path))
-        except (LexError, UnicodeDecodeError) as error:
+        except UnicodeDecodeError:
+            notes.append(f"{path.name} was left out, because it is not UTF-8 text. Convert it, for "
+                         "example with iconv -f latin1 -t utf-8")  # fmt: skip
+        except LexError as error:
             notes.append(f"{path.name} was left out: {error}")
     return sources, notes
 
@@ -315,8 +324,20 @@ def discover(
     choices: Choices = Choices(),
 ) -> Found:  # fmt: skip
     """Everything that the config needs. ``paths`` and ``sva`` are what the user named."""
-    given = {p.resolve() for p in collect(sva)}
     sources, notes = read_all(collect([*paths, *sva]))
+    try:
+        return _discover(sources, notes, top, sva, clock, reset, choices)
+    except OnboardError as error:
+        if not notes:
+            raise
+        raise OnboardError(f"{error}. Note that {'; '.join(notes)}") from error
+
+
+def _discover(
+    sources: list[Source], notes: list[str], top: str, sva: Iterable[Path], clock: str,
+    reset: str, choices: Choices,
+) -> Found:  # fmt: skip
+    given = {p.resolve() for p in collect(sva)}
     checkers = {checker for s in sources for _, checker in s.binds}
     included = {name for s in sources for name in s.includes}
 
@@ -647,11 +668,19 @@ def _look_at_assertions(
 ) -> None:
     """Say now what the gate would say later about each suite."""
     count = 0
+    texts = {str(s.path): s.text for s in asserting}
+    try:
+        renames = lowering.distinct(texts) if not found.macros and not choices.set_aside else []
+    except UnsupportedSVA:
+        renames = []  # the loop below says what is wrong
+    found.notes += _named_again(renames)
     for source in asserting:
         # What is made by a macro is read later, when the tools have expanded it.
         if not found.macros and not choices.set_aside:
             try:
-                count += len(lower(source.text, source.path.name).assertions)
+                own = [r for r in renames if r.file == str(source.path)]
+                text = lowering.renamed(source.text, own)
+                count += len(lower(text, source.path.name).assertions)
             except UnsupportedSVA as error:
                 found.problems.append(str(error))
         if source.immediate:
@@ -668,6 +697,14 @@ def _look_at_assertions(
             f"{inner} assertion(s) stand inside the RTL. They are checked, and they never count "
             "as the reason for a kill; to grade them, use --inline or move them to a checker"
         )
+
+
+def _named_again(renames: list[lowering.Rename]) -> list[str]:
+    return [
+        f"{r.label} is used more than once; the one at {Path(r.file).name}:{r.line} is called "
+        f"{r.name}"
+        for r in renames
+    ]
 
 
 def starter(owner: Source, top: str, clock: str, reset: Reset | None) -> str:
@@ -762,6 +799,32 @@ def elaborate(config: Config) -> str:
     return "\n".join(lines[:5]) or output.strip()[-300:]
 
 
+def refused(config: Config, error: str) -> dict[str, Aside]:
+    """The statements that ``error`` is about, if it says that the engine lacks something.
+
+    An error of another kind, for example a name that does not exist, is for the user to repair.
+    """
+    places = {
+        (m["file"], int(m["line"])): m["what"] for m in _ENGINE_ERROR.finditer(error)
+        if _ENGINE_LIMIT.search(m["what"])
+    }  # fmt: skip
+    if not places:
+        return {}
+    found = {}
+    with tempfile.TemporaryDirectory(prefix="lemma-init-") as scratch:
+        workspace = formal.Workspace(config, Path(scratch) / "work")
+        for name, lowered in workspace.lowered.items():
+            lines = lowered.text.split("\n")
+            staged = f"../inline/{name}" if name in workspace.inline else name
+            for (file, line), what in places.items():
+                if file not in (name, staged) or line > len(lines):
+                    continue
+                for m in _STATEMENT.finditer(lines[line - 1]):
+                    if m["label"] in lowered.lines:
+                        found[m["label"]] = Aside(m["label"], m["directive"], line, what)
+    return found
+
+
 def waivers(config: Config) -> tuple[tuple[str, ...], list[str]]:
     """The Verilator rules that the RTL breaks today, and the errors that cannot be waived."""
     found = lint.check(config)
@@ -811,14 +874,25 @@ def read_suite(found: Found, config: Config, choices: Choices) -> Config:
             staged = Path(scratch) / config.name(path)
             staged.parent.mkdir(parents=True, exist_ok=True)
             staged.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+        texts = {}
         for path in (*config.sva, *(config.rtl if inline else ())):
-            name, rtl = config.name(path), path in config.rtl
+            name = config.name(path)
             try:
                 text = suite.expand(config, name, Path(scratch))
-                if rtl and not parsed(text, name)[1]:
-                    continue
-                read = lower(text, name, set_aside=True, rtl=rtl)
+                if path not in config.rtl or parsed(text, name)[1]:
+                    lowering.distinct({name: text})  # each statement can be read
+                    texts[name] = text
             except (ToolError, UnsupportedSVA) as error:
+                found.problems.append(str(error))
+        renames = lowering.distinct(texts)
+        found.notes += [n for n in _named_again(renames) if n not in found.notes]
+        modules = {config.name(p) for p in config.rtl}
+        for name, text in texts.items():
+            rtl = name in modules
+            try:
+                text = lowering.renamed(text, [r for r in renames if r.file == name])
+                read = lower(text, name, set_aside=True, rtl=rtl)
+            except UnsupportedSVA as error:
                 found.problems.append(str(error))
                 continue
             count += len(read.assertions)
@@ -878,6 +952,13 @@ def write(
         config = read_suite(found, config, choices)
     if checked and not found.problems:
         config, error = choose_frontend(config, progress)
+        while error and choices.set_aside and (more := refused(config, error)):
+            found.aside |= more
+            names = tuple(sorted(found.aside))
+            config = replace(config, suite=replace(config.suite, set_aside=names))
+            config, error = choose_frontend(config, lambda _: None)
+            progress(f"front end    without {', '.join(more)}: "
+                     f"{'ok' if not error else 'cannot elaborate the design'}")  # fmt: skip
         if error:
             found.problems.append(f"no front end elaborates the design:\n{error}")
         else:

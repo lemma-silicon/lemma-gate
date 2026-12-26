@@ -39,7 +39,7 @@ _OPERATORS = [
 
 _TOKEN = re.compile(
     r"""
-    (?P<skip>\s+|\\\r?\n|//[^\n]*|/\*.*?\*/)
+    (?P<skip>[\s\ufeff]+|\\\r?\n|//[^\n]*|/\*.*?\*/)
   | (?P<string>"(?:\\.|[^"\\])*")
   | (?P<number>(?:\d[\d_]*\s*)?'[sS]?[bBoOdDhH]\s*[0-9a-fA-FxXzZ?_]+
              | '[01xXzZ](?![\w'])

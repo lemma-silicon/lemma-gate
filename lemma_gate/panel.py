@@ -47,12 +47,13 @@ def tiles(record: dict) -> list[Tile]:
     weak = {(row["file"], row["assertion"]) for row in checked["dead"]}
     made = len(record["assumptions"])
     limiting = sum(bool(a["hides"] or a["fixes_inputs"]) for a in record["assumptions"])
+    noticed = record["kill_matrix"]["faults"]
     left = f", {checked['not_checked']} not checked" if checked["not_checked"] else ""
     if checked["undecided"]:
         left += f", {len(checked['undecided'])} undecided"
     return [
         Tile("Assertions without a kill", f"{idle} of {len(graded)}" if graded else "not graded",
-             f"{record['kill_matrix']['faults']} killed faults, each run against all assertions",
+             f"{noticed} killed fault{'s' * (noticed != 1)}, each run against all assertions",
              idle > 0),
         Tile("Assertions with a dead clause", f"{len(weak)} of {len(rows)}",
              f"{len(checked['dead'])} of {checked['checked']} clauses{left}", bool(weak)),

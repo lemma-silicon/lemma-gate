@@ -1,7 +1,7 @@
 import pytest
 
 from lemma_gate.lexer import LexError, tokenize
-from lemma_gate.lowering import UnsupportedSVA, lower
+from lemma_gate.lowering import UnsupportedSVA, distinct, lower, renamed
 
 
 def squash(text: str) -> str:
@@ -114,6 +114,53 @@ def test_other_temporal_operators_are_errors(body):
 def test_errors_name_the_problem(source, message):
     with pytest.raises(UnsupportedSVA, match=message):
         lower(source)
+
+
+def test_a_function_that_the_engine_lacks_is_named_and_can_be_set_aside():
+    source = (
+        "a: assert property (@(posedge c) !$isunknown(x));\nb: assert property (@(posedge c) y);"
+    )
+    with pytest.raises(UnsupportedSVA, match=r"<sva>:1: 'a': \$isunknown asks for unknown values"):
+        lower(source)
+    read = lower(source, set_aside=True)
+    assert list(read.assertions) == ["b"]
+    assert [(a.name, a.line) for a in read.aside] == [("a", 1)]
+
+
+def test_sampled_is_what_an_assertion_reads_anyway():
+    written = "a: assert property (@(posedge c) $sampled(x) == 1 |=> $sampled(y));"
+    plain = "a: assert property (@(posedge c) (x) == 1 |=> (y));"
+    assert lower(written).text == lower(plain).text
+
+
+def test_each_statement_gets_a_name_of_its_own():
+    line = "a_full: assert property (@(posedge c) x);"
+    texts = {
+        "one.sv": f"module m; {line} endmodule\nmodule n; {line} a_full_2: {line[8:]} endmodule\n",
+        "two.sv": f"module o; {line} {line[8:]} endmodule\n",
+        "three.sv": f"module p;\n{line[8:]} endmodule\n",
+    }
+    renames = distinct(texts)
+    assert [(r.file, r.line, r.label, r.name) for r in renames] == [
+        ("one.sv", 2, "a_full", "a_full_3"),
+        ("two.sv", 1, "a_full", "a_full_4"),
+    ]
+    made = {f: renamed(t, [r for r in renames if r.file == f]) for f, t in texts.items()}
+    names = [name for f, t in made.items() for name in lower(t, f).assertions]
+    assert len(names) == len(set(names)) == 6
+    assert not distinct(made) and made["three.sv"] == texts["three.sv"]
+    assert made["one.sv"] == texts["one.sv"].replace("n; a_full:", "n; a_full_3:")
+
+
+def test_a_statement_without_a_label_can_be_renamed():
+    source = "assert property (@(posedge c) x);"
+    renames = distinct({"rtl/a.sv": source, "sva/a.sv": source})
+    text = renamed(source, renames)
+    assert [r.file for r in renames] == ["sva/a.sv"] and text == f"{renames[0].name}: {source}"
+
+
+def test_lexer_accepts_a_byte_order_mark():
+    assert [t.text for t in tokenize("\ufeffmodule m;\r\n")] == ["module", "m", ";"]
 
 
 def test_lexer_ignores_comments_and_strings_and_rejects_garbage():

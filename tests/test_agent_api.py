@@ -117,6 +117,15 @@ def test_wrong_order_and_wrong_params_are_errors(session):
         call(session, "counterexample_feedback")
 
 
+def test_a_proposal_cannot_use_a_label_of_the_suite_again(project, tmp_path):
+    session = AgentSession(project(GOOD), tmp_path / "session", jobs=2)
+    label = f"a_{sorted(GIVEN)[0]}"
+    text = checker(f"{label}: assert property ({AT} in_ready |-> !out_valid);", name="proposal")
+    answer = call(session, "propose_sva", sva=text)
+    assert not answer["accepted"]
+    assert f"already has an assertion '{label}'" in " ".join(answer["problems"])
+
+
 def test_given_assertions_are_proven_once_and_again_for_the_seal(project, tmp_path):
     session = AgentSession(project(GOOD), tmp_path / "session", jobs=2)
     proposal = checker(f"a_new: assert property ({AT} in_ready |-> !out_valid);", name="proposal")

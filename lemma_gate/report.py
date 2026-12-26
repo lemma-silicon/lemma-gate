@@ -316,6 +316,9 @@ def render(attestation: dict) -> str:
     ]
 
     lines += _scale_and_cost(attestation)
+    if names := stages["soundness"].get("renamed"):
+        lines += ["", "Some labels are used more than once. Here each statement has its own name:"]
+        lines += ["", *(f"- `{r['name']}` is `{r['label']}` at {panel.place(r)}" for r in names)]
     problems = _problems(stages)
     if problems:
         lines += ["", "## Findings", "", *(f"- {p}" for p in problems)]

@@ -131,7 +131,10 @@ def summary(attestation: dict) -> list[str]:
         reasons = "; ".join(sound.get("reasons", [])) or "the assertions were not checked"
         return [f"The assertions do not all pass on the design, so nothing was graded: {reasons}"]
     checked = attestation.get("suite", {}).get("assertions_checked", len(sound["assertions"]))
-    lines = [f"{checked} assertions pass, each with an unbounded proof."]
+    lines = [
+        f"{checked} assertions pass, each with an unbounded proof." if checked != 1
+        else "1 assertion passes, with an unbounded proof."
+    ]  # fmt: skip
     if record := panel.record_of(attestation):
         lines += [f"{t.label}: {t.value} ({t.detail})." for t in panel.tiles(record)]
     if mutation["status"] == "NOT_RUN":
@@ -143,7 +146,7 @@ def summary(attestation: dict) -> list[str]:
     )
     lines.append(
         f"{real} fault{'s' * (real != 1)} escaped with every assertion still passing, "
-        f"and {killed} were noticed. "
+        f"and {killed} {'was' if killed == 1 else 'were'} noticed. "
         f"Proven to change nothing that a port can show: {equal}."
         + f" Undecided: {open_}." * bool(open_)
     )  # fmt: skip

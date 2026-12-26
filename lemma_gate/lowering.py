@@ -50,6 +50,17 @@ _STATEMENT_STARTS = {";", "endfunction", "endtask", "begin", "end", "generate", 
                      "endsequence", "endclocking"}  # fmt: skip
 _INNER, _INNER_ENDS = ("function", "task", "begin"), ("endfunction", "endtask", "end")
 _DECLARATIONS = {"property", "sequence", "clocking"}
+# System functions that yosys-slang refuses in an assertion. The first one is in many suites.
+_LACKING = {
+    "$isunknown": "asks for unknown values (x and z), which the open-source engine does not have",
+    **dict.fromkeys(
+        ("$countbits", "$time", "$stime", "$realtime", "$random", "$urandom", "$urandom_range",
+         "$test$plusargs", "$value$plusargs", "$itor", "$rtoi", "$ln", "$cast", "$past_gclk",
+         "$rose_gclk", "$fell_gclk", "$stable_gclk", "$changed_gclk", "$future_gclk",
+         "$rising_gclk", "$falling_gclk", "$steady_gclk", "$changing_gclk"),
+        "is a function that the open-source engine does not have",
+    ),
+}  # fmt: skip
 _MESSAGES = {"$error", "$fatal", "$warning", "$info", "$display"}
 
 
@@ -172,6 +183,69 @@ def lower(
     )  # fmt: skip
 
 
+@dataclass(frozen=True)
+class Rename:
+    """The nth statement of a file, and its new name because another one has its label."""
+
+    file: str
+    place: int
+    line: int
+    label: str
+    name: str
+
+
+def distinct(texts: dict[str, str]) -> list[Rename]:
+    """What to rename in these files, so that no two statements have the same name.
+
+    IEEE 1800 lets each module use a label again. The tools report a statement by its label, so two
+    assertions with one label would be counted as one, with the kills of both.
+    """
+    found = []
+    for file, text in texts.items():
+
+        def fail(token: Token, what: str, file: str = file) -> UnsupportedSVA:
+            return UnsupportedSVA(f"{file}:{token.line}: {what}")
+
+        tokens = tokenize(text)
+        places = enumerate(_directives(tokens))
+        found += [(file, n, tokens[i].line, _statement(tokens, i, fail).label) for n, i in places]
+    taken, seen, renames = {label for *_, label in found}, set(), []
+    for file, n, line, label in found:
+        if label in seen:
+            number = next(k for k in range(2, len(found) + 3) if f"{label}_{k}" not in taken)
+            renames.append(Rename(file, n, line, label, f"{label}_{number}"))
+            taken.add(renames[-1].name)
+        seen.add(label)
+    return renames
+
+
+def renamed(source: str, renames: list[Rename]) -> str:
+    """The source with these names. A statement without a label gets one."""
+    names = {r.place: r.name for r in renames}
+    if not names:
+        return source
+    tokens = tokenize(source)
+    out, copied = [], 0
+    for n, i in enumerate(_directives(tokens)):
+        if n not in names:
+            continue
+        first = tokens[_statement(tokens, i, _fail_at_line).first]
+        out += [source[copied : first.start], names[n]]
+        copied = first.end
+        if first is tokens[i]:
+            out.append(": ")
+            copied = first.start
+    return "".join([*out, source[copied:]])
+
+
+def _directives(tokens: list[Token]) -> list[int]:
+    """Where each concurrent assertion, assumption or cover of a text begins."""
+    return [
+        i for i, token in enumerate(tokens[:-1])
+        if token.text in _DIRECTIVES and tokens[i + 1].text == "property"
+    ]  # fmt: skip
+
+
 class _Every:
     def __contains__(self, _: object) -> bool:
         return True
@@ -210,9 +284,7 @@ def _rewritten(source: str, write: Callable[[Statement, list[Token]], str | None
     """The source with some statements replaced. ``write`` gives the new text, or None."""
     tokens = tokenize(source)
     out, copied = [], 0
-    for i, token in enumerate(tokens[:-1]):
-        if token.text not in _DIRECTIVES or tokens[i + 1].text != "property":
-            continue
+    for i in _directives(tokens):
         found = _statement(tokens, i, _fail_at_line)
         text = write(found, tokens)
         if text is None:
@@ -257,14 +329,13 @@ def parsed(source: str, path: str = "<sva>") -> tuple[str, list[Parsed]]:
     source = inline(source, fail)
     tokens = tokenize(source)
     known, found = constants(tokens), []
-    for i, token in enumerate(tokens[:-1]):
-        if token.text not in _DIRECTIVES or tokens[i + 1].text != "property":
-            continue
+    for i in _directives(tokens):
         one = _statement(tokens, i, fail)
         clock, off, body = _split_spec(tokens, one.opening + 1, one.close, one.label, fail)
         content = _unwrapped(_with_numbers(tokens[body : one.close], known))
         stop = tokens[one.end].end
-        found.append(Parsed(one.label, one.directive, token.line, stop, clock, off, content))
+        line = tokens[i].line
+        found.append(Parsed(one.label, one.directive, line, stop, clock, off, content))
     return source, found
 
 
@@ -428,7 +499,15 @@ def _lowered(
         raise fail(tokens[found.first], f"'{label}' has an action block that is not a message")
 
     clock, off, body = _split_spec(tokens, found.opening + 1, close, label, fail)
-    content = sequence.unrolled(_with_numbers(tokens[body:close], known), label, fail)
+    for token in tokens[found.opening + 1 : close]:
+        if token.text in _LACKING:
+            raise fail(token, f"'{label}': {token.text} {_LACKING[token.text]}")
+    # A concurrent assertion reads sampled values anyway, so $sampled(e) is e in its body.
+    plain = [
+        t for k, t in enumerate(tokens[body:close], body)
+        if t.text != "$sampled" or tokens[k + 1].text != "("
+    ]  # fmt: skip
+    content = sequence.unrolled(_with_numbers(plain, known), label, fail)
     content = _negation(_unwrapped(content))
     depth = 0
     implication = None

@@ -237,7 +237,9 @@ a_data:  assert property (@(posedge clk) disable iff (!rst_n) done |-> q == $pas
 
 Yosys cannot read an implication or a sequence, so lemma-gate rewrites it for the engine: to a boolean property, and for delays to a shift register that follows each attempt. Your file is not changed, and the export holds it as you wrote it. The test suite compares each of these forms with Verilator's own implementation on random stimulus, over 50,000 cycles for each property, with resets in the middle of an attempt, overlapping attempts, and attempts that are never triggered.
 
-Everything else stops the gate with an error and is never skipped: repetition with a range (`[*m:n]`), `throughout`, liveness operators, unbounded delays, local variables, a clocking block with signals, and a range on the left side. In a suite that you do not want to change, name such a statement in `suite.set_aside`. It is then taken out, and listed in every report.
+Two assertions can have the same label, for example in two checkers. The second one then gets a name of its own, `a_ready_2`, and every report says which statement that is.
+
+Everything else stops the gate with an error and is never skipped: `$isunknown`, since the engine has no `x`, repetition with a range (`[*m:n]`), `throughout`, liveness operators, unbounded delays, local variables, a clocking block with signals, and a range on the left side. In a suite that you do not want to change, name such a statement in `suite.set_aside`. It is then taken out, and listed in every report.
 
 For `a ##[1:2] b |-> c`, write one assertion for each delay. IEEE 1800 asks for `c` after every match, and Verilator 5.055 misses matches that overlap, so there is no reference to compare a rewrite with. [docs/MULTI_CYCLE_SVA.md](docs/MULTI_CYCLE_SVA.md) shows this with a trace of four cycles, which a test repeats.
 

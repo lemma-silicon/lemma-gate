@@ -50,12 +50,16 @@ class Workspace:
         self._create()
         for source in (*config.rtl, *config.headers):
             self._write(f"src/{config.name(source)}", source.read_text(encoding="utf-8"))
-        for source in config.sva:
-            name = config.name(source)
+        names = [config.name(source) for source in config.sva]
+        for name, source in zip(names, config.sva, strict=True):
             self._write(f"src/{name}", source.read_text(encoding="utf-8"))
-            self.add_sva(name, edit(name, suite.expand(config, name, self.path / "src")))
+        texts = {name: suite.expand(config, name, self.path / "src") for name in names}
+        inside = self._rtl_with_assertions() if config.suite.inline else {}
+        self.renames = lowering.distinct(texts | inside)
+        for name, text in texts.items():
+            self.add_sva(name, edit(name, self._with_names(name, text)))
         if config.suite.inline:
-            self._read_inline()
+            self._read_inline(inside)
         self._check_set_aside()
         self.environment = [f"{RESET_ENVIRONMENT}.sv"] if config.resets else []
         if config.resets:
@@ -123,17 +127,23 @@ class Workspace:
         aside, several = self.config.suite.set_aside, self.config.multiclock
         return lowering.lower(text, name, without=aside, rtl=rtl, multiclock=several)
 
-    def _read_inline(self) -> None:
-        """Find the RTL files that hold assertions, and which of these are in the design.
+    def _with_names(self, file: str, text: str) -> str:
+        """The text in which each statement has a name of its own, see ``lowering.distinct``."""
+        return lowering.renamed(text, [r for r in self.renames if r.file == file])
+
+    def _rtl_with_assertions(self) -> dict[str, str]:
+        """{file: text} of each RTL file that holds assertions, with its macros expanded."""
+        names = [self.config.name(p) for p in self.config.rtl]
+        texts = {n: suite.expand(self.config, n, self.path / "src") for n in names}
+        return {n: text for n, text in texts.items() if lowering.parsed(text, n)[1]}
+
+    def _read_inline(self, texts: dict[str, str]) -> None:
+        """Take these RTL files into the suite, and find which assertions are in the design.
 
         A generate block can leave assertions out. Those are listed in the attestation.
         """
         folder = self.path / "src"
-        for path in self.config.rtl:
-            name = self.config.name(path)
-            text = suite.expand(self.config, name, folder)
-            if lowering.parsed(text, name)[1]:
-                self.inline[name] = self._edit(name, text)
+        self.inline = {n: self._edit(n, self._with_names(n, t)) for n, t in texts.items()}
         self._lower()
         words = [*self.reader(), *self.tops(False), *ports.arguments(self.config)]
         words += [f"../inline/{n}" if n in self.inline else n for n in self._rtl_files()]
@@ -192,9 +202,16 @@ class Workspace:
 
     def add_proposal(self, name: str, text: str) -> Path:
         """Stage SVA that is not in the config. Return the file with the original text."""
+        if again := self.used_again(name, text):
+            raise lowering.UnsupportedSVA(f"{name}: another file already has {', '.join(again)}")
         self.add_sva(name, text)
         self._write(f"proposal/{name}", text)
         return self.path / "proposal" / name
+
+    def used_again(self, name: str, text: str) -> list[str]:
+        """The labels of this SVA that an assertion of another file has already."""
+        others = [set(item.assertions) for n, item in self.lowered.items() if n != name]
+        return sorted(set(lowering.lower(text, name).assertions) & set().union(*others))
 
     # ----------------------------------------------------------- Unbounded proofs
 
@@ -341,7 +358,7 @@ class Workspace:
         if mutant.file in self.inline:
             source = f"../mutants/{mutant.id}.sv"
             text = suite.expand(self.config, mutant.file, self.path / "src", source)
-            text = self._edit(mutant.file, text)
+            text = self._edit(mutant.file, self._with_names(mutant.file, text))
             made = self._engine_form(mutant.file, text, rtl=True)
             self._write(f"mutants/{mutant.id}_inline.sv", made.text)
         if self.config.frontend == "verilog":
@@ -461,6 +478,12 @@ def check_golden(workspace: Workspace, jobs: int, proposal: str = "") -> dict:
     soundness = judge_soundness(
         bmc, merge(list(results.values())), workspace.expected_assertions, sorted(unproven)
     )
+    names = [
+        {"name": r.name, "label": r.label, "file": r.file, "line": r.line}
+        for r in workspace.renames
+    ]  # fmt: skip
+    if names:
+        soundness["renamed"] = names
     return {
         "soundness": {**soundness, "proof_jobs": list(groups)},
         "non_vacuity": judge_vacuity(
@@ -595,8 +618,10 @@ def judge_vacuity(
         reasons.append(f"cover: {cover.status} {cover.message}".strip())
     else:
         if not cover.covers:
-            reasons.append("there is no cover property and no implication, so nothing shows "
-                           "that the assertions are exercised")  # fmt: skip
+            reasons.append(
+                "there is no cover property and no implication, so nothing shows that the "
+                "assertions are exercised. One 'cover property' is enough"
+            )
         if unreached:
             reasons.append("unreachable: " + ", ".join(unreached))
         if missing:
