@@ -34,7 +34,7 @@ RUN set -eu; \
       *) echo "unsupported architecture" >&2; exit 1 ;; \
     esac; \
     file="oss-cad-suite-linux-${arch}-$(echo "$SUITE_RELEASE" | tr -d -).tgz"; \
-    curl -fsSL --retry 3 -o /tmp/suite.tgz \
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/suite.tgz \
       "https://github.com/YosysHQ/oss-cad-suite-build/releases/download/${SUITE_RELEASE}/${file}"; \
     echo "${sha}  /tmp/suite.tgz" | sha256sum -c -; \
     tar -xzf /tmp/suite.tgz -C /opt \

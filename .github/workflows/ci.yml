@@ -26,6 +26,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the image, again if a server refuses. The action then takes the layers
+        run: .github/build-image.sh
       - uses: ./
         with:
           config: examples/axi_lite_handshake/lemma.yaml
@@ -42,21 +44,18 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build the image, again if the registry refuses once
-        run: |
-          for wait in 20 60 0; do
-            docker build -t lemma-gate . && exit 0
-            sleep "$wait"
-          done
-          exit 1
+      - name: Build the image, again if a server refuses
+        run: .github/build-image.sh
       - name: Run the EDA tests
         run: |
           docker run --rm -v "$PWD:/repo:ro" --entrypoint sh lemma-gate -c '
             set -e
+            echo "Acquire::Retries \"5\";" > /etc/apt/apt.conf.d/80-retries
             apt-get update -qq && apt-get install -y -qq g++ make >/dev/null
             cp -r /repo /work && cd /work
+            for fetch in benchmarks/*/fetch.py; do python3.12 "$fetch"; done
             python3.12 -m venv /tmp/venv && /tmp/venv/bin/pip install -q ".[dev]"
-            /tmp/venv/bin/pytest -m eda -n 4 -rs'
+            /tmp/venv/bin/pytest -m eda -n 4 -rs --durations 15'
 
   # The OpenTitan benchmark on x64 Linux: the sealed grade, the baseline, which
   # behaviour OpenTitan can reach, and the assertion for the gap that the suite leaves
@@ -79,13 +78,8 @@ jobs:
             command: gap_closure/check.py /out
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build the image, again if the registry refuses once
-        run: |
-          for wait in 20 60 0; do
-            docker build -t lemma-gate . && exit 0
-            sleep "$wait"
-          done
-          exit 1
+      - name: Build the image, again if a server refuses
+        run: .github/build-image.sh
       - name: Run ${{ matrix.command }}
         run: |
           mkdir out
@@ -136,13 +130,8 @@ jobs:
             command: replay.py --out /out --exact attestation_x64_linux.json
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build the image, again if the registry refuses once
-        run: |
-          for wait in 20 60 0; do
-            docker build -t lemma-gate . && exit 0
-            sleep "$wait"
-          done
-          exit 1
+      - name: Build the image, again if a server refuses
+        run: .github/build-image.sh
       - name: Run ${{ matrix.command }}
         run: |
           mkdir out
@@ -176,7 +165,7 @@ jobs:
           python-version: "3.12"
       - name: Pack the image, again if the registry refuses once
         run: |
-          for wait in 20 60 0; do
+          for wait in 20 60 180 0; do
             templates/ci/run_airgapped.sh pack image.tar.gz && exit 0
             sleep "$wait"
           done
@@ -199,7 +188,7 @@ jobs:
           FROM jenkins/jenkins:lts-jdk21
           RUN jenkins-plugin-cli --plugins workflow-aggregator docker-workflow junit htmlpublisher
           EOF
-          for wait in 30 90 0; do # the plugin server does not always answer
+          for wait in 30 90 240 0; do # the plugin server does not always answer
             docker build -q -t jenkins-linter - < linter.dockerfile && break
             sleep "$wait"
           done

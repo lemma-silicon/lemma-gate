@@ -25,6 +25,7 @@ from lemma_gate.config import load  # noqa: E402
 from lemma_gate.tools import run_sby  # noqa: E402
 
 FILE, LINE = "tlul_sram_byte.sv", 328
+ATTEMPTS = 3  # of the unbounded proof at once; the first one that ends counts
 
 
 def main() -> int:
@@ -41,7 +42,9 @@ def main() -> int:
         base.mutation.seed, base.mutation.max_mutants,
     )  # fmt: skip
     mutants = [m for m in drawn if m.file == base.name(path) and m.line == LINE]
-    workspace.write_job("prove", "prove", base.formal.prove_engine)
+    # ABC searches in another order each time. The same proof ends after 15 seconds or after 15
+    # minutes, so it is started several times, and the slow ones do not matter.
+    workspace.write_job("prove", "prove", "\n".join([base.formal.prove_engine] * ATTEMPTS))
     workspace.write_job("cover", "cover", base.formal.cover_engine)
     with ThreadPoolExecutor(2) as pool:
         prove, cover = pool.map(lambda job: run_sby(job, workspace.path), ("prove", "cover"))

@@ -72,7 +72,8 @@ def crossbar(out: Path) -> str:
     read = " ".join([*read_slang(), "-D SYNTHESIS --top crossbar_rules", f"-I {ip}/prim/rtl",
                      *sources, str(HERE / "crossbar_rules.sv")])  # fmt: skip
     found = {}
-    for mode, engine in (("prove", "abc pdr"), ("cover", "smtbmc z3")):
+    # ABC searches in another order each time, so the proof is started three times at once.
+    for mode, engine in (("prove", "\n".join(["abc pdr"] * 3)), ("cover", "smtbmc z3")):
         (out / f"{mode}.sby").write_text(
             f"[options]\nmode {mode}\ntimeout 600\n" + "depth 6\n" * (mode == "cover")
             + f"[engines]\n{engine}\n[script]\n" + "\n".join(read.split("; "))
