@@ -1,9 +1,12 @@
 """Which stronger properties are asked, for each form of a clause."""
 
+import itertools
+
 import pytest
 
 from lemma_gate import clauses
 from lemma_gate.lowering import lower
+from lemma_gate.tools import read_slang, run
 
 AT = "@(posedge clk)"
 
@@ -54,8 +57,22 @@ def asked(body: str, off: str = "") -> set[tuple[str, str, str]]:
                 ("window", "##[1:3]", "q |-> ##[2:3] g"),
             },
         ),
-        # Below `==` a clause is left out as if it was not written.
-        ("k == (q && !s)", {("condition", "q", "k == (!s)"), ("condition", "!s", "k == (q)")}),
+        # Below `==` neither direction asks for more, so the property has to hold in both forms.
+        ("k == (q && !s)", {("condition", "q", "((k == (q && !s)) && (k == (!s)))"),
+                            ("condition", "!s", "((k == (q && !s)) && (k == (q)))")}),
+        # Operators without parentheses are read as in IEEE 1800, and not from left to right.
+        ("en |-> ~n < m", {("condition", "en", "1'b1 |-> ~n < m")}),
+        ("en |-> ~n <= m", {("condition", "en", "1'b1 |-> ~n <= m"),
+                            ("bound", "~n <= m", "en |-> ~n < m")}),
+        ("p && q <-> s |-> r", {("condition", "p && q <-> s", "1'b1 |-> r")}),
+        ("p ^ q & s |-> r", {("condition", "p ^ q & s", "1'b1 |-> r")}),
+        # Two front ends group this one in two ways, so no part of it is changed.
+        ("en |-> p ? q : s -> t", {("condition", "en", "1'b1 |-> p ? q : s -> t")}),
+        # Without the two bits of m, `~n` has one bit. So this is no question about `~n` alone.
+        ("~n & m |-> r", {("condition", "~n & m", "1'b1 |-> r"),
+                          ("condition", "~n", "((~n & m) || (m)) |-> r"),
+                          ("condition", "m", "((~n & m) || (~n)) |-> r")}),
+        ("s inside {A, B} == q |-> r", {("condition", "s inside {A, B} == q", "1'b1 |-> r")}),
         # A case of the trigger is a question of its own: does it happen?
         (
             "a || b |-> r",
@@ -131,3 +148,46 @@ def test_the_limit_is_shared_among_the_assertions():
     assert len(chosen) == 7
     assert {v.assertion for v in chosen} == {f"a{k}" for k in range(5)}
     assert chosen == clauses.choose(found, 7)
+
+
+_BINARY = ("&&", "||", "|", "&", "^", "==", "<", "<=", ">", ">=", "->", "<->")
+
+
+def _mixed(part: int, parts: int) -> list[str]:
+    """Expressions in which two operators meet without parentheses."""
+    shapes = ("{x}a {o} b {p} c", "a {o} {x}b {p} c", "{x}(a {o} b) {p} c", "a {o} (b {p} {x}c)",
+              "a {o} b ? {x}c : d {p} a", "{x}a ? b {o} c : d {p} b")  # fmt: skip
+    made = (
+        shape.format(o=o, p=p, x=x)
+        for shape, o, p, x in itertools.product(shapes, _BINARY, _BINARY, ("", "!", "~"))
+    )
+    return sorted(set(made))[part::parts]
+
+
+@pytest.mark.eda
+@pytest.mark.parametrize("ports", ["[1:0] a, b, c, d", "[1:0] a, c, input logic b, d",
+                                   "[1:0] b, d, input logic a, c", "a, b, c, d"])  # fmt: skip
+@pytest.mark.parametrize("part", range(2))
+def test_a_solver_agrees_that_each_changed_property_asks_for_more(part, ports, tmp_path):
+    """A clause is called dead if the changed property is proven. That says something about the
+    assertion only if the changed property implies it."""
+    checks = []
+    for number, expression in enumerate(_mixed(part, 2)):
+        for left, right in ((expression, "d"), ("d", expression)):
+            source = f"module m; p{number}: assert property ({AT} {left} |-> {right}); endmodule"
+            for item in clauses.variants(source, "m.sv", frozenset()):
+                if not item.cover:
+                    trigger, answer = item.text.removeprefix(AT).split("|->")
+                    checks.append(f"assert (((({trigger}) && !({answer}))) || "
+                                  f"!(({left}) && !({right})));")  # fmt: skip
+    assert len(checks) > 3000
+    body = "\n".join(checks)
+    (tmp_path / "m.sv").write_text(
+        f"module m(input logic {ports});\nalways_comb begin\n{body}\nend\nendmodule\n"
+    )
+    steps = (
+        f"{' '.join(read_slang())} --top m m.sv; prep; chformal -lower; sat -verify -prove-asserts"
+    )
+    code, output = run(["yosys", "-p", steps], tmp_path, timeout=300)
+    assert code == 0, output[-2000:]
+    assert "SAT proof finished - no model found: SUCCESS!" in output

@@ -42,11 +42,15 @@ MEANING = {
     DISABLE: "the property also holds while `{clause}` is true, and it looks away then",
     CASE: "the case `{clause}` of the trigger never happens",
 }
-_ZERO, _ONE = "1'b0", "1'b1"
+_ONE = "1'b1"
+_ALL = ("'0", "'1")  # every bit of a branch, whatever its width
+_EXCLUSIVE = ("^", "^~", "~^")
 _CONSTANT = re.compile(r"\d*'?[bdhoBDHO]?[01]+")
 _TIGHTER = {"<=": "<", ">=": ">"}
 _LOOSER = {"<": "<=", ">": ">="}
+_SIZED = {"~", "!", "&&", "||", "->", "<->", "inside"}  # and the comparisons, see below
 _COMPARISONS = {"==", "!=", "===", "!==", "<", "<=", ">", ">=", "==?", "!=?"}
+_SIZED |= _COMPARISONS
 _UNARY_AFTER = {
     "(", "[", "{", "'{", ",", "?", ":", "=", "!", "~", "&&", "||", "&", "|", "^", "+", "-", "*",
     "/", "%", "->", "<->", "~^", "^~", "<<", ">>", "<<<", ">>>", *_COMPARISONS,
@@ -80,6 +84,7 @@ class Edit:
     kind: str
     clause: str
     tokens: list[Token]
+    widths: bool = False  # the change can give a bitwise operator another number of bits
 
 
 # ------------------------------------------------------------------ Variants of a file
@@ -166,7 +171,8 @@ def _edits(item: Parsed, source: str, resets: frozenset[str]) -> Iterator[tuple[
 class _Clauses:
     """Finds the edits. ``want`` is the value that makes the property stronger if a part of the
     expression has it: 1 in a trigger, 0 in an answer. Below ``!`` it is the other one. None means
-    that neither does, as below ``==``. A clause is then left out as if it were not written.
+    that neither does, as below ``==``. A clause is then left out as if it were not written, and
+    the property has to hold in both forms, which asks for more in any case.
     """
 
     def __init__(self, source: str, resets: frozenset[str]):
@@ -208,10 +214,11 @@ class _Clauses:
     def _element(self, tokens: list[Token], want: int) -> Iterator[Edit]:
         if not tokens:
             return
-        parts = _split(_bare(tokens), "&&")
-        if want and len(parts) == 1 and self._worth(tokens):
+        if want and not _conjunction(_bare(tokens)) and self._worth(tokens):
             yield Edit(CONDITION, self.show(tokens), [_number(_ONE)])
-        yield from self.expression(tokens, want)
+        for edit in self.expression(tokens, want):
+            unsure = edit.widths and edit.kind not in (BOUND, CASE)
+            yield _both(tokens, edit, want) if unsure else edit
 
     def _window(self, tokens: list[Token], at: int) -> Iterator[Edit]:
         low, high = tokens[at + 2], tokens[at + 4]
@@ -232,24 +239,36 @@ class _Clauses:
             for edit in self.expression(tokens[1:-1], want):
                 yield _around(tokens[:1], edit, tokens[-1:])
             return
-        question = _find(tokens, "?")
-        if question is not None:
-            yield from self._ternary(tokens, question, want)
-            return
-        arrow = _find(tokens, "->")
+        # From the operator that binds least to the one that binds most, as in IEEE 1800.
+        arrow, question = _arrow(tokens), _find(tokens, "?")
+        if arrow is not None and question is not None:
+            return  # slang and Verilator do not agree on which part of `a ? b : c -> d` is which
         if arrow is not None:
-            yield from self._implies(tokens, arrow, want)
+            if tokens[arrow].text == "->":
+                yield from self._implies(tokens, arrow, want)
+            else:
+                yield from self._leaf(tokens, want)
             return
-        for operator in ("||", "&&", "|", "&"):
+        if question is not None:
+            widths = any(t.text == "~" for t in tokens)
+            for edit in self._ternary(tokens, question, want):
+                yield replace(edit, widths=edit.widths or widths)
+            return
+        for operator in ("||", "&&", "|", *_EXCLUSIVE, "&"):
             parts = _split(tokens, operator)
-            if len(parts) > 1:
+            if len(parts) == 1:
+                continue
+            if operator in _EXCLUSIVE:
+                yield from self._leaf(tokens, want)
+            else:
                 yield from self._joined(parts, operator, want)
-                return
-        if tokens[0].text in ("!", "~"):
+            return
+        if tokens[0].text in ("!", "~") and _operand(tokens, 1) == len(tokens):
             flipped = None if want is None else 1 - want
             for edit in self.expression(tokens[1:], flipped):
                 if edit.kind != CASE:
-                    yield _around(tokens[:1], edit, [])
+                    changed = _around(tokens[:1], edit, [])
+                    yield replace(changed, widths=edit.widths or tokens[0].text == "~")
             return
         if tokens[0].text == "$past" and match_forward(tokens, 1) == len(tokens) - 1:
             end = next((k for k, t in _outside(tokens[2:-1]) if t.text == ","), len(tokens) - 3)
@@ -276,7 +295,7 @@ class _Clauses:
             yield Edit(BRANCH, self.show(second), first)
             yield Edit(BRANCH, self.show(first), second)
         else:
-            constant = [_number(_ONE if want else _ZERO)]
+            constant = [_number(_ALL[want])]
             for part, changed in (
                 (first, [*test, *constant, *tokens[colon:]]),
                 (second, [*tokens[: colon + 1], *constant]),
@@ -302,6 +321,9 @@ class _Clauses:
         """``a && b`` or ``a || b``, also in the form with one sign."""
         both = operator in ("&&", "&")
         between = [_op(operator)]
+        # `~a & b` has as many bits as the wider one, and `a && b` below `&` has one. A change that
+        # makes the other operand wider or narrower also changes the bits that `~` sets.
+        widths = operator in ("&", "|") and any(t.text in _SIZED for p in parts for t in p)
 
         def join(items: list[list[Token]]) -> list[Token]:
             joined: list[Token] = []
@@ -313,21 +335,22 @@ class _Clauses:
             before, after = parts[:k], parts[k + 1 :]
             if (want is None or want == both) and self._worth(part):
                 kind = CONDITION if both else ALTERNATIVE
-                yield Edit(kind, self.show(part), join([*before, *after]))
+                yield Edit(kind, self.show(part), join([*before, *after]), widths)
             elif want == 1 and not both and self._worth(part):
                 # Does this case of the trigger ever happen?
                 yield Edit(CASE, self.show(part), part)
             for edit in self.expression(part, want):
-                if edit.kind == CASE:
-                    others = join([*before, edit.tokens, *after]) if both else edit.tokens
-                    yield replace(edit, tokens=others)
-                else:
-                    yield replace(edit, tokens=join([*before, edit.tokens, *after]))
+                alone = edit.kind == CASE and not both
+                changed = edit.tokens if alone else join([*before, edit.tokens, *after])
+                yield replace(edit, tokens=changed, widths=edit.widths or widths)
 
     def _leaf(self, tokens: list[Token], want: int | None) -> Iterator[Edit]:
-        """An expression without a logic operator outside of brackets."""
+        """An expression without a logic operator outside of brackets, or one with ``^``."""
+        compared = [k for k, t in _outside(tokens) if t.text in _COMPARISONS]
         inside = _find(tokens, "inside")
-        if inside is not None and tokens[inside + 1].text == "{" and want is not None:
+        alone = _arrow(tokens) is None and all(len(_split(tokens, o)) == 1 for o in _EXCLUSIVE)
+        listed = inside is not None and match_forward(tokens, inside + 1) == len(tokens) - 1
+        if inside is not None and listed and alone and not compared and want is not None:
             members = _split(tokens[inside + 2 : -1], ",")
             for k, member in enumerate(members if len(members) > 1 else []):
                 left = [m for n, m in enumerate(members) if n != k]
@@ -335,8 +358,7 @@ class _Clauses:
                 kind, kept = (CASE, member) if want else (ALTERNATIVE, joined)
                 yield Edit(kind, self.show(member), [*tokens[: inside + 2], *kept, tokens[-1]])
             return
-        compared = [k for k, t in _outside(tokens) if t.text in _COMPARISONS]
-        if len(compared) == 1 and want is not None:
+        if len(compared) == 1 and alone and inside is None and want is not None:
             k = compared[0]
             other = (_LOOSER if want else _TIGHTER).get(tokens[k].text)
             zero = tokens[k].text == ">" and tokens[-1].text == "0"  # as if it was dropped
@@ -352,7 +374,8 @@ class _Clauses:
             called = k > 0 and (tokens[k - 1].kind in ("ident", "sys") or tokens[k - 1].text == "'")
             if not called:
                 for edit in self.expression(tokens[k + 1 : close], None):
-                    yield _around(tokens[: k + 1], edit, tokens[close:])
+                    changed = _around(tokens[: k + 1], edit, tokens[close:])
+                    yield changed if want is None else _both(tokens, changed, want)
             k = close + 1
 
     # ---------------------------------------------------------------------- Disable
@@ -396,6 +419,12 @@ def _around(before: list[Token], edit: Edit, after: list[Token]) -> Edit:
     return replace(edit, tokens=[*before, *edit.tokens, *after])
 
 
+def _both(tokens: list[Token], edit: Edit, want: int) -> Edit:
+    """The expression as it was, together with the changed one, so that more is asked for."""
+    joined = [_op("("), *tokens, _op(")"), _op("||" if want else "&&"), _op("("), *edit.tokens]
+    return replace(edit, tokens=[_op("("), *joined, _op(")"), _op(")")])
+
+
 def _outside(tokens: list[Token]) -> Iterator[tuple[int, Token]]:
     """(place, token) of each token outside of brackets, with the opening ones."""
     depth = 0
@@ -420,6 +449,33 @@ def _bare(tokens: list[Token]) -> list[Token]:
 
 def _find(tokens: list[Token], text: str) -> int | None:
     return next((k for k, t in _outside(tokens) if t.text == text), None)
+
+
+def _conjunction(tokens: list[Token]) -> bool:
+    """Whether ``&&`` is the operator that binds least, so that each part is asked by itself."""
+    looser = _arrow(tokens) is not None or _find(tokens, "?") is not None
+    return not looser and len(_split(tokens, "||")) == 1 and len(_split(tokens, "&&")) > 1
+
+
+def _arrow(tokens: list[Token]) -> int | None:
+    """The first ``->`` or ``<->``, which bind less than ``c ? a : b``. One in ``a`` is not it."""
+    open_ = 0
+    for k, token in _outside(tokens):
+        open_ += (token.text == "?") - (token.text == ":")
+        if token.text in ("->", "<->") and not open_:
+            return k
+    return None
+
+
+def _operand(tokens: list[Token], k: int) -> int:
+    """Where the operand ends that starts at ``k``: a name or a number, a call, an index."""
+    while k < len(tokens) and tokens[k].kind == "op" and tokens[k].text not in OPENERS:
+        k += 1  # more operators with one operand
+    k = match_forward(tokens, k) + 1 if k < len(tokens) and tokens[k].text in OPENERS else k + 1
+    while k < len(tokens) and (tokens[k].text in OPENERS or tokens[k].text in (".", "::", "'")):
+        k = match_forward(tokens, k) + 1 if tokens[k].text in OPENERS else k + 1
+        k += tokens[k - 1].text in (".", "::")
+    return k
 
 
 def _split(tokens: list[Token], operator: str) -> list[list[Token]]:

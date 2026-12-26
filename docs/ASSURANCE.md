@@ -18,7 +18,7 @@ For each assertion, lemma-gate makes variants that ask for **more** than the ass
 | `branch` | one side of `c ? a : b` is replaced by the constant that asks for more | this branch is never needed |
 | `case` | asked as a cover: can this alternative of the left side happen? | this case was never checked |
 
-Below `!`, dropping a clause has the opposite effect, so the direction turns around there. Where a clause is used both ways, for example below `==`, both sides are asked with the clause left out.
+Below `!`, dropping a clause has the opposite effect, so the direction turns around there. Where neither direction asks for more, for example below `==`, the property is asked to hold in both forms, with the clause and without it. So each variant implies the assertion that it comes from.
 
 Two changes are not made, because the answer is known before:
 
