@@ -52,6 +52,7 @@
   "self_check": {
     "config": "examples/axi_lite_handshake/lemma.yaml",
     "verdict": "PASS",
+    "enforce_exit_code": 1,
     "cross_host_sha256": "8b387519be62338e6e57211d5e4bebcd6a3e29f57ded136e12aa146fc5c0f87e"
   },
   "differs_on": {

@@ -4,11 +4,11 @@ import random
 
 import pytest
 import yaml
+from test_channel28_invariance import AT, CONFIG, RTL, SVA
 
 from lemma_gate import aig, distance, formal, lvef, pipeline
 from lemma_gate.classes import CLASSES
 from lemma_gate.config import Config, ConfigError, load
-from tests.test_channel28_invariance import AT, CONFIG, RTL, SVA
 
 PORTS = """\
     input logic clk_i, rst_ni, we_i, set_lock_i, locked_o, err_o,

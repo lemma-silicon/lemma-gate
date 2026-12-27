@@ -4,11 +4,11 @@ import json
 
 import pytest
 import yaml
+from test_channel28_invariance import AT, CONFIG, RTL, SVA
 
 from lemma_gate import lvef, pipeline, report
 from lemma_gate.config import ConfigError, load
 from lemma_gate.requirements import tags
-from tests.test_channel28_invariance import AT, CONFIG, RTL, SVA
 
 TEXT = """\
 // @req:A-1
@@ -144,7 +144,7 @@ def test_the_status_of_an_assertion_is_what_the_engines_know():
 
 @pytest.mark.eda
 def test_a_requirement_that_only_a_copy_checks_is_unknown(check):
-    from tests.test_distance import COPY
+    from test_distance import COPY
 
     only = COPY.replace("  a_copy:", "  // @req:ERR-1\n  a_copy:")
     suite = TAGGED.replace("  // @req:ERR-1\n", "") + only

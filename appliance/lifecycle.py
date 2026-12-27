@@ -108,8 +108,10 @@ def first_report(checks: Checks, manifest: dict, project: Path, out: Path) -> di
     done = gate("check", "--config", project / "lemma.yaml", "--out", out / "run", "--jobs", 2,
                 "--mode", "enforce")  # fmt: skip
     record = out / "run/attestation.json"
-    if not checks.add(FIRST, "the reference project is graded, --mode enforce",
-                      done.returncode == 0 and record.is_file(), last(done)):  # fmt: skip
+    # The example is conditional, and its policy does not accept that: a gate has to say so.
+    code = manifest["self_check"]["enforce_exit_code"]
+    if not checks.add(FIRST, f"the reference project is graded, and --mode enforce gives {code}",
+                      done.returncode == code and record.is_file(), last(done)):  # fmt: skip
         return None
     data = json.loads(record.read_text(encoding="utf-8"))
     made = [
