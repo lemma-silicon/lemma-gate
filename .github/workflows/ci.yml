@@ -233,6 +233,7 @@ jobs:
             folder: opentitan_rv_timer
           - check: xbar_main
             folder: opentitan_xbar_main
+            workers: --jobs 3 # with 4, GitHub lost the runner after 100 minutes
           - check: upstream_suite
             folder: upstream_suite_alert_handler_esc_timer
           - check: multiclock
@@ -245,13 +246,23 @@ jobs:
         env:
           # Secret until the crossbar has its record. Then revealed_salt.txt takes its place.
           LEMMA_GATE_HELD_OUT_SALT: ${{ matrix.check == 'xbar_main' && secrets.HELD_OUT_SALT_XBAR_MAIN || '' }}
+        # A runner that is lost takes its log with it. So the container has a limit for the memory, and
+        # machine.txt shows what was free.
         run: |
           mkdir out
-          docker run --rm -e LEMMA_GATE_HELD_OUT_SALT -v "$PWD:/repo:ro" -v "$PWD/out:/out" --entrypoint sh lemma-gate -c '
+          while sleep 120; do
+            echo "$(date -u +%H:%M) free: $(df -m . | awk 'END {print $4}') MB of disk," \
+              "$(free -m | awk '/^Mem/ {print $7}') MB of memory. Started so far:" \
+              "$(find out/run/mutants -name '*.sby' 2>/dev/null | wc -l) checks of faults," \
+              "$(find out/run/equivalence -name '*.sby' 2>/dev/null | wc -l) comparisons"
+          done > machine.txt 2>&1 &
+          trap "kill $!" EXIT
+          docker run --rm --memory 14g --memory-swap 17g -e LEMMA_GATE_HELD_OUT_SALT \
+            -v "$PWD:/repo:ro" -v "$PWD/out:/out" --entrypoint sh lemma-gate -c '
             set -e
             cp -r /repo/benchmarks /work && cd /work
-            /opt/lemma-gate/bin/python replay_certified.py ${{ matrix.folder }} --out /out/run' \
-            2>&1 | tee log.txt
+            timeout 325m /opt/lemma-gate/bin/python replay_certified.py ${{ matrix.folder }} \
+              --out /out/run ${{ matrix.workers }}' 2>&1 | tee log.txt
           { echo '```'; cat log.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
         shell: bash
       - name: Write the pages, the badge and the predicate
@@ -284,6 +295,7 @@ jobs:
           name: certified-${{ matrix.check }}-x64-linux
           path: |
             log.txt
+            machine.txt
             out/run/attestation.json
             out/run/REPORT.md
             out/run/witnesses.json
