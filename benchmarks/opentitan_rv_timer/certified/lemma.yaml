@@ -72,7 +72,7 @@ policy:
   name: rv-timer-certified
   version: "1"
   profile: milestone         # 90 % certified in both halves, exact lower bounds, a full census
-  held_out_sha256: ""
+  held_out_sha256: 439c87b2ef359e5d434fd772b0f1f5837bcd73e3eb736795ee90bf3b4a483784
   require_predeclared_holdout: true
 mutation:
   seed: 20261227

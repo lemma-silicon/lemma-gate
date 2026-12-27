@@ -1,0 +1,40 @@
+{
+  "schema_version": "lemma-gate-commitment-1",
+  "tool": "lemma-gate 1.0.0",
+  "top": "cc_cdc_fifo_gray",
+  "held_out_sha256": "ef2fd6223f04d8bd0719a25a4c11e2443229e7b8932c20a9502751af5e5d3fb3",
+  "held_out_faults": 20,
+  "salt_sha256": "c1035669588816bb3dec237fc4af18580da1503f47e06796539ee41d198f8cf4",
+  "settings": {
+    "method": "certified",
+    "seed": 20261227,
+    "held_out_fraction": 0.4,
+    "fault_classes": [
+      "operator",
+      "temporal",
+      "cwe_1262_lock_bypass",
+      "cwe_1280_access_guard",
+      "cwe_1271_reset_leak",
+      "part_select",
+      "shift_op",
+      "ternary_mux",
+      "case_drop",
+      "fsm_redirect",
+      "const_boundary",
+      "concat_reorder"
+    ],
+    "holdout_families_drawn_by_the_salt": 0
+  },
+  "rtl_sha256": {
+    "pulp/tech_cells_generic/src/rtl/tc_sync.sv": "4e5155a2a8b3794ce9a9dc8220669b4ac28fa9155f29e1eb9cb198bf1a6aa416",
+    "pulp/common_cells/src/cc_gray_to_binary.sv": "af6ea8c7bccc71783330e3f251f91bffb00ce8ec17e7546c9e7b5cbb7535674d",
+    "pulp/common_cells/src/cc_binary_to_gray.sv": "1194d14306408bc594cafb3a0c2f5af557644465b661ce3b6738d9f35923d79c",
+    "pulp/common_cells/src/cc_spill_register_flushable.sv": "734e199551750b46f0da373d6d8c70f13c84db24e8d61e06146717219e155f9b",
+    "pulp/common_cells/src/cc_spill_register.sv": "9fa980c80e230330d8ac7ef3af35bcec60014fd81a43f7adaf2ce3e6a4666094",
+    "pulp/common_cells/src/cc_cdc_fifo_gray.sv": "d3957e376134fa3020f45edc9573fdae10f504167ebc7d6aadf71fbd7474680a",
+    "pulp/common_cells/include/common_cells/registers.svh": "cd2133df2638447e7d55e4b3b16e4e856cb21d53bea03b35985f31abfecaa868",
+    "pulp/common_cells/include/common_cells/assertions.svh": "e9606c554d2562f2d282455a676503dd14655da51774c7069ee59773061b4a31",
+    "pulp/common_cells/include/common_cells/deprecated/registers.svh": "be67e5fa153d49da2c35cba286fedc94bbdde8d873bd2c6d3a58f3b78b4d1754"
+  },
+  "note": "The salt is secret until the run is published. Nothing here says which faults are held out. Who has the salt can make them again with: lemma-gate commit-hash --check holdout_commitment.json"
+}

@@ -62,7 +62,7 @@ policy:
   name: esc-timer-certified
   version: "1"
   profile: milestone         # 90 % certified in both halves, exact lower bounds, a full census
-  held_out_sha256: ""
+  held_out_sha256: b75a53bf427fb7908c898c0ec7285e52cb087ab15b21a95c72e2c604f66642ba
   require_predeclared_holdout: true
 mutation:
   seed: 20261227

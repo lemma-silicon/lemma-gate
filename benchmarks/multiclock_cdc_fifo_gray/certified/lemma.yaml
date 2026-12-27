@@ -44,7 +44,7 @@ policy:
   name: cdc-fifo-gray-certified
   version: "1"
   profile: milestone         # 90 % certified in both halves, exact lower bounds, a full census
-  held_out_sha256: ""
+  held_out_sha256: ef2fd6223f04d8bd0719a25a4c11e2443229e7b8932c20a9502751af5e5d3fb3
   require_predeclared_holdout: true
 mutation:
   seed: 20261227
