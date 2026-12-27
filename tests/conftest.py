@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 
@@ -47,6 +48,13 @@ def checker(body: str, name: str = "slot_sva", bind: bool = True) -> str:
     text = f"module {name} ({ports});\n{body}\nendmodule\n"
     links = ", ".join(f".{p}({p})" for p in PORTS)
     return text + (f"bind slot {name} u_{name} ({links});\n" if bind else "")
+
+
+@pytest.fixture
+def certified_record() -> dict:
+    """A real record of LVEF 2.0, see tests/data/README.md."""
+    path = Path(__file__).parent / "data/lvef_2_0/axil_regs.json"
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 @pytest.fixture

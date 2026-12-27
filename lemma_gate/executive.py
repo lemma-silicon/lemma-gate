@@ -322,11 +322,14 @@ def _rates(mutation: dict) -> str:
                 ("Operator faults", how, score["sampled"], ""),
                 ("Strict classes", "all graded", score["exhaustive"], full),
             ]
+        known = scaling.shown_intervals(score) if "population" in mutation else None
+        if known == {}:  # a census, and since LVEF 2.0 it has no interval
+            parts = [(*rest, without or "all graded") for *rest, without in parts]
         for number, (name, note, part, without) in enumerate(parts):
             if not part["total"]:
                 continue
             label = f"<small>{note}</small>" if note else ""
-            cells = "".join(_rate_cell(part, b, without) for b in ("raw", _best(mutation)))
+            cells = "".join(_rate_cell(part, b, without, known) for b in ("raw", _best(mutation)))
             rows.append(f'<tr class="{"part" if number else "whole"}"><th scope="row">{name}'
                         f"{label}</th>{cells}</tr>")  # fmt: skip
     basis = mutation["threshold_basis"]
@@ -338,8 +341,11 @@ def _rates(mutation: dict) -> str:
         found = low[basis]
         rule = (f"The gate asks for {percent(limit)} ({basis}), also of the exact lower bound for "
                 f"all {found['population']} faults, which is {percent(found['low'])}.")  # fmt: skip
-    brackets = "Brackets: 95 % Wilson interval of a sample."
-    if not _is_sample(mutation):
+    exact = "population" in mutation
+    brackets = f"Brackets: {'exact 95 %' if exact else '95 % Wilson'} interval of a sample."
+    if not _is_sample(mutation) and exact:
+        brackets = "Every fault was graded, so the rates are counts and have no interval."
+    elif not _is_sample(mutation):
         brackets = (
             "Every fault was graded, none was left to a sample. Brackets: 95 % Wilson interval for "
             "faults like them."
@@ -353,7 +359,9 @@ def _rates(mutation: dict) -> str:
     )
 
 
-def _rate_cell(score: dict, basis: str, without: str) -> str:
+def _rate_cell(
+    score: dict, basis: str, without: str, known: dict[str, tuple[float, float]] | None
+) -> str:
     """One rate with its interval, or with the words ``without`` in place of an interval."""
     total = verdicts.denominator(score, basis)
     if not total:
@@ -362,7 +370,7 @@ def _rate_cell(score: dict, basis: str, without: str) -> str:
     interval = without
     bar = f'<i style="width:{value:.2%}"></i>'
     if not without:
-        low, high = scaling.wilson(score["killed"], total)
+        low, high = known[basis] if known else scaling.wilson(score["killed"], total)
         interval = f"[{percent(low)}, {percent(high)}]"
         bar += f'<b style="left:{low:.2%};width:{high - low:.2%}"></b>'
     return (f'<td><strong>{percent(value)}</strong> <span class="ci">{interval}</span>'
@@ -485,8 +493,10 @@ def _page_one(found: Material, open_: list[Action]) -> str:
     a = found.attestation
     mutation = a["stages"]["mutation"]
     record = lvef.is_record(a)
-    word = a["disposition"] if record else a["verdict"]
-    tone = TONE.get(word, "open") if record else "pass" if a["verdict"] == "PASS" else "fail"
+    word = lvef.label(a) if record else a["verdict"]
+    tone = "pass" if a["verdict"] == "PASS" else "fail"
+    if record:
+        tone = TONE.get(a["disposition"], "open")
     reasons = _not_met(a) if record else _reasons(a)
     why = "".join(f"<li>{escape(_clip(r, 200))}</li>" for r in reasons[:3])
     if len(reasons) > 3:
@@ -535,7 +545,7 @@ def _not_met(attestation: dict) -> list[str]:
         f"{c['result'].replace('_', ' ')}: {c['requirement']}. Measured: {c['measured']}"
         for c in basis["criteria"] if c["result"] not in (lvef.MET, lvef.NOT_EVALUATED)
     ]  # fmt: skip
-    return found + [f"Open: {p['count']} {p['text']}" for p in basis["open_points"]]
+    return found + [f"Open: {report.point(p)}" for p in basis["open_points"]]
 
 
 def _dimensions(attestation: dict) -> str:

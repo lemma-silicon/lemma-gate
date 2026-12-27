@@ -12,7 +12,9 @@ from typing import Any
 
 import yaml
 
-from .classes import CLASSES, OPERATOR, SECURITY, SHORT, in_full
+from . import profiles
+from .classes import CLASSES, CLASSES_1_0, OPERATOR, SECURITY, SHORT, in_full
+from .profiles import BLOCKING
 from .salt import SALT_VARIABLE
 
 REQUIREMENT_ID = r"[A-Za-z][\w.-]*"
@@ -62,7 +64,19 @@ class Effort:
     search_conflicts: int = 200_000  # abc bmc3 -C: the search for a witness before the proof
     # Cycles that a kill may come later than the first difference at an output.
     witness_margin: int = 4
-    ric3: str = "auto"  # auto: if it is on PATH; on: it must be; off
+    ric3: str = "auto"  # a second opinion only. auto: if it is on PATH; on: it must be; off
+
+
+@dataclass(frozen=True)
+class Simulate:
+    """The simulation before the proofs, see simulation.py. It can only add kills, and only save
+    time. For ``mutation.method: certified``."""
+
+    mode: str = "auto"  # auto: if there is a C++ compiler; on: there must be one; off
+    episodes: int = 96  # random runs from the reset on
+    cycles: int = 64  # of a run; every eighth one is four times as long
+    confirm: int = 3  # kills of each split that the formal engine repeats as a control
+    timeout: int = 1800  # a fuse only
 
 
 @dataclass(frozen=True)
@@ -71,7 +85,7 @@ class Mutation:
     # which their sealed records are replayed. See verdicts.py.
     method: str = "certified"
     seed: int = 1
-    max_mutants: int = 100
+    max_mutants: int = 100  # 0: every mutant
     held_out_fraction: float = 0.4
     tuning_threshold: float = 0.9
     held_out_threshold: float = 0.9
@@ -105,6 +119,12 @@ class Mutation:
     # Classes of which every mutant is graded and none is left to a sample. max_mutants and
     # max_mutants_per_split then limit the other classes only. A class named here is also made.
     strict_coverage_classes: tuple[str, ...] = ()
+    # Whole classes that are held out: no tuning score shows that such a fault exists. All of their
+    # mutants are graded. A split inside each class only asks if a suite was fitted to single
+    # faults. This asks if it was fitted to the kinds of faults that it was shown.
+    holdout_families: tuple[str, ...] = ()
+    # So many more classes, drawn by the secret salt. Then not even this file names them.
+    holdout_families_drawn: int = 0
     # Take the outputs that carry an alert, an error, a lock or a privilege as coi_targets. They
     # are known by their names, see faults.py.
     security_coi: bool = False
@@ -201,6 +221,12 @@ class Policy:
     # Assertions that a person looked at and that are no copy of the RTL, although lemma-gate
     # suspects them. Without this, a suspect does not count for the certified kill rate.
     accepted_rtl_copies: tuple[str, ...] = ()
+    # A named set of rules, see profiles.py. What this file says itself wins over it.
+    profile: str = ""
+    # With --mode enforce: does CONDITIONAL pass if no open point is blocking?
+    accept_advisory: bool = False
+    # The kinds of open points that are blocking. The others are advisory.
+    blocking: tuple[str, ...] = BLOCKING
 
 
 # {setting of the policy: the older name of the same threshold in ``mutation``}
@@ -330,6 +356,7 @@ class Config:
     assurance: Assurance = Assurance()
     policy: Policy = Policy()
     effort: Effort = Effort()
+    simulation: Simulate = Simulate()
     copy_check: CopyCheck = CopyCheck()
     output_qualifiers: tuple[Qualifier, ...] = ()
     requirements: tuple[Requirement, ...] = ()
@@ -407,6 +434,8 @@ def load(path: str | Path, method: str | None = None) -> Config:
     if raw.get("version") != 1:
         raise ConfigError("'version' must be 1")
 
+    if (method or (raw.get("mutation") or {}).get("method")) != "bounded":  # it refuses a profile
+        raw = profiles.fill(raw, POLICY_NAMES)
     clock = _identifier(raw, "clock")
     reset = None
     if raw.get("reset") is not None:
@@ -454,6 +483,7 @@ def load(path: str | Path, method: str | None = None) -> Config:
         assurance=_section(raw, "assurance", Assurance),
         policy=_section(raw, "policy", Policy),
         effort=_section(raw, "effort", Effort),
+        simulation=_section(raw, "simulation", Simulate),
         copy_check=_section(raw, "copy_check", CopyCheck),
         output_qualifiers=_qualifiers(raw, lines),
         requirements=_requirements(raw, lines),
@@ -468,10 +498,11 @@ def load(path: str | Path, method: str | None = None) -> Config:
             mutation,
             fault_classes=in_full(mutation.fault_classes),
             strict_coverage_classes=in_full(mutation.strict_coverage_classes),
+            holdout_families=in_full(mutation.holdout_families),
         ),
     )
     _check_ranges(config)
-    return _security_targets(_make_strict(config))
+    return _security_targets(_make_strict(hold_out(config, config.mutation.holdout_families)))
 
 
 def _with_method(config: Config, raw: dict, method: str | None) -> Config:
@@ -579,6 +610,18 @@ def with_strict_coverage(config: Config, names: Iterable[str]) -> Config:
     mutation = replace(config.mutation, strict_coverage_classes=ordered)
     shown = ",".join(c for c in CLASSES if c in asked)
     return _make_strict(replace(config, mutation=mutation, options=("--strict-coverage", shown)))
+
+
+def hold_out(config: Config, families: Iterable[str]) -> Config:
+    """Hold out these classes as a whole. A sample of a class would leave its rate open, and there
+    is no second half that could make up for that, so every mutant of them is graded."""
+    m, families = config.mutation, set(families)
+    if not families:
+        return config
+    whole = tuple(c for c in CLASSES if c in families)
+    strict = tuple(c for c in CLASSES if c in {*m.strict_coverage_classes, *families})
+    mutation = replace(m, holdout_families=whole, strict_coverage_classes=strict)
+    return replace(config, mutation=mutation)
 
 
 def _make_strict(config: Config) -> Config:
@@ -699,7 +742,7 @@ def _check_ranges(config: Config) -> None:
     for name, value in (
         ("formal.depth", f.depth),
         ("formal.timeout", f.timeout),
-        ("mutation.max_mutants", m.max_mutants),
+        ("mutation.max_mutants", m.max_mutants + m.certified),
         ("mutation.timeout", m.timeout),
         ("mutation.equivalence_timeout", m.equivalence_timeout),
         ("assurance.max_clauses", config.assurance.max_clauses),
@@ -709,6 +752,9 @@ def _check_ranges(config: Config) -> None:
         ("effort.pdr_conflicts", config.effort.pdr_conflicts),
         ("effort.induction_depth", config.effort.induction_depth),
         ("effort.search_conflicts", config.effort.search_conflicts),
+        ("simulation.episodes", config.simulation.episodes),
+        ("simulation.cycles", config.simulation.cycles),
+        ("simulation.timeout", config.simulation.timeout),
         ("copy_check.min_cells", config.copy_check.min_cells),
         ("copy_check.min_copied_cells", config.copy_check.min_copied_cells),
     ):
@@ -716,6 +762,10 @@ def _check_ranges(config: Config) -> None:
             raise ConfigError(f"'{name}' must be at least 1")
     if config.effort.ric3 not in RIC3:
         raise ConfigError(f"'effort.ric3' must be one of: {', '.join(RIC3)}")
+    if config.simulation.mode not in RIC3:
+        raise ConfigError(f"'simulation.mode' must be one of: {', '.join(RIC3)}")
+    if config.simulation.confirm < 0:
+        raise ConfigError("'simulation.confirm' must be at least 0")
     if config.effort.witness_margin < 0:
         raise ConfigError("'effort.witness_margin' must be at least 0")
     if config.copy_check.rule not in COPY_RULES:
@@ -745,7 +795,14 @@ def _check_ranges(config: Config) -> None:
         raise ConfigError(
             f"'mutation.strict_coverage_classes' must name some of: {', '.join(CLASSES)}"
         )
-    for name in ("fault_classes", "strict_coverage_classes"):
+    whole, drawn = m.holdout_families, m.holdout_families_drawn
+    if not set(whole) <= set(m.fault_classes):
+        raise ConfigError("'mutation.holdout_families' must name some of the 'fault_classes'")
+    if drawn < 0:
+        raise ConfigError("'mutation.holdout_families_drawn' must be at least 0")
+    if (whole or drawn) and len(whole) + drawn >= len(m.fault_classes):
+        raise ConfigError("the held-out families must leave a fault class for the tuning split")
+    for name in ("fault_classes", "strict_coverage_classes", "holdout_families"):
         if len(set(getattr(m, name))) != len(getattr(m, name)):
             raise ConfigError(f"'mutation.{name}' names a class twice")
     if m.security_coi and m.coi_targets:
@@ -782,14 +839,20 @@ def _check_method(config: Config) -> None:
     if m.certified:
         if m.sequential and m.strict_coverage_classes:
             raise ConfigError("'mutation.sampling: sequential' has no 'strict_coverage_classes'")
+        if m.sequential and (m.holdout_families or m.holdout_families_drawn):
+            raise ConfigError("'mutation.sampling: sequential' has no 'holdout_families'")
         return
     for name, used in (
         ("mutation.threshold_basis: certified", m.threshold_basis == "certified"),
         ("mutation.sampling: sequential", m.sequential),
+        ("mutation.holdout_families", bool(m.holdout_families or m.holdout_families_drawn)),
         ("output_qualifiers", bool(config.output_qualifiers)),
         ("requirements", bool(config.requirements)),
         ("policy.min_requirement_coverage", config.policy.min_requirement_coverage > 0),
         ("policy.accepted_rtl_copies", bool(config.policy.accepted_rtl_copies)),
+        ("policy.profile", bool(config.policy.profile)),
+        ("mutation.max_mutants: 0", m.max_mutants == 0),
+        ("the fault classes of RTL bugs", not set(m.fault_classes) <= set(CLASSES_1_0)),
     ):
         if used:
             raise ConfigError(f"'{name}' needs 'mutation.method: certified'")
@@ -800,6 +863,10 @@ def _check_policy(policy: Policy, requirements: tuple[Requirement, ...]) -> None
                  "min_certainty", "min_requirement_coverage"):  # fmt: skip
         if not 0 <= getattr(policy, name) <= 1:
             raise ConfigError(f"'policy.{name}' must be from 0 to 1")
+    if policy.profile and policy.profile not in profiles.PROFILES:
+        raise ConfigError(f"'policy.profile' must be one of: {', '.join(profiles.PROFILES)}")
+    if not set(policy.blocking) <= set(profiles.POINTS):
+        raise ConfigError(f"'policy.blocking' must name some of: {', '.join(profiles.POINTS)}")
     if not set(policy.review_open_faults) <= set(CLASSES):
         raise ConfigError(f"'policy.review_open_faults' must name some of: {', '.join(CLASSES)}")
     if policy.min_requirement_coverage and not requirements:

@@ -19,7 +19,15 @@ from __future__ import annotations
 import json
 
 from .. import lvef, verdicts
-from ..classes import ACCESS_GUARD, LOCK_BYPASS, OPERATOR, RESET_LEAK, TEMPORAL
+from ..classes import (
+    ACCESS_GUARD,
+    LOCK_BYPASS,
+    OPERATOR,
+    RESET_LEAK,
+    RTL_BUGS,
+    TEMPORAL,
+    TITLES,
+)
 from .evidence import Evidence, Place, triggers_of, written_covers
 from .failure import LIMIT, NOT_MET, UNDECIDED, UNSUPPORTED, class_of, criteria
 
@@ -36,7 +44,9 @@ _GAPS = {
     LOCK_BYPASS: ("a register write that ignores its lock", "1262"),
     ACCESS_GUARD: ("a missing or late access check", "1280"),
     RESET_LEAK: ("a register that keeps its value through reset", "1271"),
-}
+    **{name: (text[0].lower() + text[1:], "") for name, (_, text) in TITLES.items()
+       if name in RTL_BUGS},
+}  # fmt: skip
 _RULES = {
     "LG-UNSOUND": ("AssertionViolated", "An assertion that the design violates", "error"),
     "LG-VACUOUS": ("PropertyNotReached", "A cover or a trigger that cannot be reached", "error"),

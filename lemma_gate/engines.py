@@ -6,12 +6,17 @@ that a machine cannot change:
     pdr   ABC's property directed reachability, ``-F`` time frames and ``-C`` conflicts for each
           call of its SAT solver
     kind  k-induction with yosys-smtbmc, up to ``k`` cycles
-    ric3  the IC3 engine rIC3, if it is on PATH. It has no such budget, so it can only add an
-          answer. That the budgets are used up is said only after it has ended as well.
 
-Every engine is sound, so any proof or counterexample settles the question, whichever engine comes
-first. The engines are started one after the other, because most questions end in a second. When
-one has an answer, the others are stopped.
+Both are sound, so any proof or counterexample settles the question, whichever comes first. The
+engines are started one after the other, because most questions end in a second. When one has an
+answer, the other is stopped.
+
+The IC3 engine rIC3 gives a second opinion, if it is on PATH. It has no budget that can be counted:
+its ``--end`` is no bound for IC3, and what it solves in a minute on one machine it does not solve
+on another. If its answer decided, a verdict could depend on the machine. So it never decides. It
+starts late, on hard questions only, and is stopped when the two engines above have ended. If both
+sides have an answer and they differ, a tool is wrong, and the question ends as ERROR. How often it
+had an answer is in the telemetry, which no digest covers.
 
 What a question can end with:
 
@@ -39,6 +44,7 @@ from .tools import OutOfMemory, SbyResult, ToolError, run_sby
 
 PDR, KIND, RIC3 = "pdr", "kind", "ric3"
 HEAD_START = 3.0  # seconds before the next engine starts. It changes the cost, never the answer.
+OPINION_START = 10.0  # seconds before rIC3 starts, which never changes the answer either
 SETTLED = ("PASS", "FAIL")
 
 # write(job, engine line of SBY, depth): writes the job of one engine. The depth is 0 if the engine
@@ -104,14 +110,14 @@ def has_ric3(effort: Effort) -> bool:
 
 
 def engines(effort: Effort, first: str = "abc pdr") -> dict[str, tuple[str, int]]:
-    """{name: (engine line of SBY, depth)}, in the order in which they start."""
-    found = {
+    """{name: (engine line of SBY, depth)} of those that decide, in the order of their start."""
+    return {
         PDR: (budgeted(first, effort), 0),
         KIND: ("smtbmc bitwuzla", effort.induction_depth),
     }
-    if has_ric3(effort):
-        found[RIC3] = ("aiger rIC3 -e ic3", 0)
-    return found
+
+
+OPINION = ("aiger rIC3 -e ic3", 0)
 
 
 def describe(effort: Effort) -> dict:
@@ -123,7 +129,7 @@ def describe(effort: Effort) -> dict:
         "induction_depth": effort.induction_depth,
         "search_conflicts": effort.search_conflicts,
         "witness_margin": effort.witness_margin,
-        "without_budget": [RIC3] if has_ric3(effort) else [],
+        "second_opinion": {RIC3: OPINION[0]} if has_ric3(effort) else {},
         "wall_clock": "a fuse only: a check that it stops has no result, and the run no verdict",
     }
 
@@ -132,43 +138,58 @@ def prove(job: str, cwd: Path, effort: Effort, write: Write, first: str = "abc p
     """Ask every engine, each in a job of its own. SBY can run several engines in one job, and it
     then ends all of them when the first one gives up."""
     lines = engines(effort, first)
+    every = {**lines, RIC3: OPINION} if has_ric3(effort) else lines
     answers: dict[str, Answer] = {}
     failed: list[BaseException] = []
     change = threading.Condition()
     done = threading.Event()  # stops the engines that still run
 
     def ask(name: str) -> None:
-        own, (engine, depth) = f"{job}_{name}", lines[name]
+        own, (engine, depth) = f"{job}_{name}", every[name]
         try:
             write(own, engine, depth)
             result = run(own, cwd, done)
             answer = Answer(result.status, own, name, result)
         except OutOfMemory as error:
             answer = Answer("MEMORY", own, name)
-            failed.append(error)
+            if name in lines:
+                failed.append(error)
         except ToolError as error:
             answer = Answer("ERROR", own, name, SbyResult("ERROR", (), (), {}, str(error)))
         with change:
             answers[name] = answer
             change.notify_all()
 
+    def decided() -> bool:
+        own = [answers[n] for n in lines if n in answers]
+        return len(own) == len(lines) or any(a.settled for a in own)
+
     threads = []
     with change:
-        for name in lines:
+        began = time.monotonic()
+        for name in every:
+            start = began + (OPINION_START if name == RIC3 else HEAD_START * len(threads))
+            while not decided() and time.monotonic() < start:
+                if name != RIC3 and len(answers) == len(threads):
+                    break  # the one before has given up, so nothing is gained by waiting
+                change.wait(start - time.monotonic())
+            if decided():
+                break
             thread = threading.Thread(target=ask, args=(name,), daemon=True)
             thread.start()
             threads.append(thread)
-            limit = time.monotonic() + HEAD_START
-            while len(answers) < len(threads) and time.monotonic() < limit:
-                change.wait(limit - time.monotonic())
-            if any(a.settled for a in answers.values()):
-                break
-        while len(answers) < len(threads) and not any(a.settled for a in answers.values()):
+        while not decided():
             change.wait()
         winner = next((answers[n] for n in lines if n in answers and answers[n].settled), None)
+        opinion = answers.get(RIC3)
     done.set()
     for thread in threads:
         thread.join()
+    if opinion and opinion.settled:
+        METER.opinion(opinion.status, winner.status if winner else "")
+        if winner and winner.status != opinion.status:
+            words = f"{winner.engine} says {winner.status}, and rIC3 says {opinion.status}"
+            return Answer("ERROR", winner.job, "", SbyResult("ERROR", (), (), {}, words))
     if winner:
         METER.won(winner.engine)
         return winner

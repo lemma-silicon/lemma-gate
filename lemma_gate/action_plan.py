@@ -11,20 +11,29 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import lvef, panel, verdicts
-from .classes import ACCESS_GUARD, LOCK_BYPASS, OPERATOR, RESET_LEAK, SECURITY, TEMPORAL
+from .classes import (
+    ACCESS_GUARD,
+    LOCK_BYPASS,
+    OPERATOR,
+    RESET_LEAK,
+    RTL_BUGS,
+    SECURITY,
+    TEMPORAL,
+    TITLES,
+)
 
 TITLE = "Engineering Action Plan"
 COLUMNS = ("Priority", "Observation", "Recommended Action", "Owner Role", "Closure Evidence")
-RANK = (LOCK_BYPASS, ACCESS_GUARD, RESET_LEAK, TEMPORAL, OPERATOR)
+RANK = (LOCK_BYPASS, ACCESS_GUARD, RESET_LEAK, TEMPORAL, *RTL_BUGS, OPERATOR)
 RISK = {
     LOCK_BYPASS: "Software could change a register that should be locked or write-protected.",
     ACCESS_GUARD: "An error, privilege or address check could be weaker, or act too late.",
     RESET_LEAK: "A register could leave reset with a wrong value.",
     TEMPORAL: "A neighbour block could sample this output in the wrong cycle.",
     OPERATOR: "A wrong operator, guard or constant here would pass your regression.",
+    **{name: f"{TITLES[name][1]} would pass your regression." for name in RTL_BUGS},
 }
-SHORT = {OPERATOR: "Operator", TEMPORAL: "Temporal", LOCK_BYPASS: "CWE-1262",
-         ACCESS_GUARD: "CWE-1280", RESET_LEAK: "CWE-1271"}  # fmt: skip
+SHORT = {name: short for name, (short, _) in TITLES.items()}
 DESIGNER, VERIFIER = "RTL designer", "Verification engineer"
 SECURITY_VERIFIER, FORMAL = "Security verification engineer", "Formal verification engineer"
 RUNNER, LEAD = "CAD or compute owner", "Verification lead"
@@ -189,10 +198,24 @@ def _points(attestation: dict) -> list[Step]:
         "audit_finding": (
             3, "", "Take the stronger property that the report proposes, or note why the "
             "assertion stays as it is.", VERIFIER, signed),
+        "not_influenced": (
+            3, "", "Assert something about each one, or note why no assertion has to see it.",
+            VERIFIER, "state_and_output_coverage counts it as observed in a new record."),
+        "rtl_copy_suspect": (
+            2, "", "Write the assertion from the specification, or sign for it in "
+            "policy.accepted_rtl_copies.", VERIFIER, signed),
+        "requirement_not_proven": (
+            2, "", "Write or strengthen the assertions with these tags.", VERIFIER,
+            "requirement_traceability shows each one as PROVEN in a new record."),
+        "requirement_tag_astray": (
+            3, "", "Correct the tag, or add the requirement to lemma.yaml.", VERIFIER,
+            "No tag is listed as astray in a new record."),
     }  # fmt: skip
     for point in lvef.of(attestation)["disposition_basis"]["open_points"]:
         if point["kind"] in words:
             priority, more, *rest = words[point["kind"]]
+            if point.get("severity") == lvef.BLOCKING:
+                priority = 1  # LVEF 2.0: somebody has to close it before anything is decided
             found.append(Step(priority, f"{point['count']} {point['text']}.{more}", *rest))
     return found
 

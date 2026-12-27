@@ -238,7 +238,8 @@ def test_the_fullest_report_fits_on_two_pages(tmp_path, paper, font, with_lvef):
     steps = executive.MOST_STEPS if with_lvef else 0
     faults = min(executive.MOST, executive.MOST_ROWS - steps)
     assert (page.count('<tr class="step">'), page.count("<svg")) == (steps, faults)
-    assert f"{10 - faults} more places with {20 - 2 * faults} open faults are in REPORT.md" in page
+    places = 2 * len(executive.RANK) - faults  # each place has two faults
+    assert f"{places} more places with {2 * places} open faults are in REPORT.md" in page
     assert printed_pages(page, tmp_path, paper, FONTS[font]) == 2
 
 

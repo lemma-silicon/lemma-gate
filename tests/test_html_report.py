@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from lemma_gate import html_report
-from lemma_gate.classes import CLASSES, OPERATOR, TEMPORAL
+from lemma_gate.classes import CLASSES, CLASSES_1_0, OPERATOR, TEMPORAL
 from lemma_gate.cli import main
 from lemma_gate.html_report import CYCLE, HEAD, ROW, TALL, ReportError, Trace, waveform
 from lemma_gate.report import DIGEST, digest
@@ -225,7 +225,7 @@ def test_the_matrix_shows_each_class_in_both_splits(folder):
     assert cells[0] == ["1", "0", "0", "0", "100.0%", "1", "0", "0", "0", "100.0%"]
     assert cells[1] == ["1", "1", "0", "0", "100.0%", "0", "0", "1", "0", "0.0%"]
     assert cells[2][5:] == ["none in this split"]
-    assert cells[-1] == ["5", "1", "0", "0", "100.0%", "1", "0", "1", "0", "50.0%"]
+    assert cells[-1] == ["12", "1", "0", "0", "100.0%", "1", "0", "1", "0", "50.0%"]
     assert "1 mutants count as gaps" in text
 
 
@@ -268,7 +268,7 @@ def test_the_report_of_rv_timer(tmp_path):
                   "22 not proven in time", "6 false on the design"):  # fmt: skip
         assert words in text, words
     assert "78.9%" in text and "79.0%" not in text  # 105 / 133, rounded once
-    assert text.count("not made in this run") == 2 * (len(CLASSES) - 1)
+    assert text.count("not made in this run") == 2 * (len(CLASSES_1_0) - 1)
     (chart,) = [s for s in svgs if s.get("id") == "convergence"]
     counts = [t.text for t in chart.iter("text") if t.get("class") == "c-count"]
     assert counts == ["0", "22", "6", "0"]

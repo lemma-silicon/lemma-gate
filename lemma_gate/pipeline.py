@@ -12,6 +12,8 @@ from pathlib import Path
 
 from . import (
     assurance,
+    ast_mutate,
+    dataflow,
     distance,
     engines,
     equivalence,
@@ -22,16 +24,18 @@ from . import (
     mutate,
     portability,
     ports,
+    prepass,
     report,
     requirements,
     salt,
     scaling,
+    subsumption,
     suite,
     tools,
     verdicts,
     witness,
 )  # fmt: skip
-from .config import Config, ConfigError, Mutation
+from .config import Config, ConfigError, Mutation, hold_out
 from .lowering import UnsupportedSVA
 from .meter import METER
 from .thresholds import is_census, meets, shortfalls
@@ -56,6 +60,7 @@ class Bank:
     coi: dict = field(default_factory=dict)  # with coi_targets only
     strict: dict = field(default_factory=dict)  # with strict_coverage_classes only
     population: dict = field(default_factory=dict)  # with the method "certified" only
+    generator: dict = field(default_factory=dict)  # the same: what made the mutants
     # With sequential sampling only: both sets in the order in which they are graded. Nothing of
     # them was elaborated yet, and ``tuning`` and ``held_out`` are empty until it was.
     queues: dict[str, list[mutate.Mutant]] = field(default_factory=dict)
@@ -83,10 +88,16 @@ def grade_nothing(prover: equivalence.Prover, mutants: list[mutate.Mutant], jobs
     return prover.classify({"mutants": rows}, mutants, jobs)
 
 
-def build_bank(workspace: formal.Workspace, jobs: int) -> Bank:
-    config = workspace.config
+def generated(config: Config, folder: Path) -> tuple[list[mutate.Mutant], dict]:
+    """(every mutant of the design, how they were made). ``folder`` holds the sources."""
     settings = config.mutation
-    everything = [
+    tree, traced, record = None, {}, {}
+    if settings.certified:
+        tree = ast_mutate.read(config, folder)
+        record = {"engine": tree.engine, **({"reason": tree.reason} if tree.reason else {})}
+        if settings.classified:
+            traced, record["data_flow"] = dataflow.trace(config, folder, tree.instances)
+    found = [
         mutant
         for path in config.mutated
         for mutant in mutate.generate(
@@ -95,16 +106,36 @@ def build_bank(workspace: formal.Workspace, jobs: int) -> Bank:
             settings.fault_classes,
             config.multiclock,
             settings.certified,
+            tree.edits.get(config.name(path), ()) if tree and not tree.reason else None,
+            traced.get(config.name(path)),
         )
     ]
+    return found, record
+
+
+def build_bank(workspace: formal.Workspace, jobs: int) -> Bank:
+    config = workspace.config
+    everything, generator = generated(config, workspace.path / "src")
+    if drawn := config.mutation.holdout_families_drawn:
+        secret, m = salt.read(), config.mutation
+        if not secret:
+            raise salt.SaltError(f"'mutation.holdout_families_drawn' needs {salt.SALT_VARIABLE}")
+        families = mutate.draw_families(everything, m.seed, secret, drawn, m.holdout_families)
+        config = workspace.config = hold_out(config, {*m.holdout_families, *families})
+    settings = config.mutation
     population, coi = everything, {}
     if settings.coi_targets:
         found = scaling.cone(config, workspace.path / "src")
         sources = {config.name(p): p.read_text(encoding="utf-8") for p in config.mutated}
         population = scaling.prune(everything, found, sources)
         coi = found.record(len(everything), len(population))
+    look = None
+    if settings.certified:
+        workspace.prepass = prepass.PrePass(workspace, jobs)
+        workspace.prepass.prepare(population)
+        look = workspace.prepass.marks
     if settings.sequential:
-        return _queued_bank(settings, everything, population, coi)
+        return replace(_queued_bank(settings, everything, population, coi), generator=generator)
     # Every mutant of a class with strict coverage is taken. The limits are for the others.
     classes = settings.strict_coverage_classes
     every, rest = _by_coverage(population, classes)
@@ -112,14 +143,16 @@ def build_bank(workspace: formal.Workspace, jobs: int) -> Bank:
         # The order is public. What is secret is which of these mutants are held out.
         ordered = scaling.stratified_order(rest, settings.seed, "")
         size = scaling.sample_size(settings.max_mutants_per_split, settings.held_out_fraction)
-        parts = formal.draw(workspace, ordered, size, jobs, every)
+        parts = formal.draw(workspace, ordered, size, jobs, every, look)
     else:
-        drawn = mutate.select(rest, settings.seed, settings.max_mutants)
-        parts = formal.triage(workspace, [*every, *drawn], jobs)
+        drawn = mutate.select(rest, settings.seed, settings.max_mutants or len(rest))
+        parts = formal.triage(workspace, [*every, *drawn], jobs, look)
     secret = salt.read()
     # Both groups are split on their own, so that each limit holds for each split.
     halves = [
-        mutate.partition(group, settings.seed, settings.held_out_fraction, secret)
+        mutate.partition(
+            group, settings.seed, settings.held_out_fraction, secret, settings.holdout_families
+        )
         for group in _by_coverage(parts[0], classes)
     ]
     tuning, held_out = (mutate.by_position([*a, *b]) for a, b in zip(*halves, strict=True))
@@ -135,7 +168,8 @@ def build_bank(workspace: formal.Workspace, jobs: int) -> Bank:
             len(everything), population, parts, classes, settings.sampling
         )
     return Bank(
-        tuning, held_out, *parts[1:], len(everything), bool(secret), sampling, coi, strict, known
+        tuning, held_out, *parts[1:], len(everything), bool(secret), sampling, coi, strict, known,
+        generator,
     )  # fmt: skip
 
 
@@ -252,6 +286,7 @@ def run_check(
             raise
         stopped = {"kind": "memory_limit", "stage": stage, "detail": str(error)}
         progress(f"stopped      {error}")
+    config = workspace.config
 
     stages = {"lint": linted, "portability": portable, **stages, **golden, "mutation": mutation}
     read_suite = suite.describe(workspace) if config.suite.used else None
@@ -264,7 +299,8 @@ def run_check(
             seen = traced["coverage"]
             progress(f"requirements {seen['proven']} of {seen['of']} proven")
     scale, telemetry = None, None
-    if config.mutation.scaled and not stopped:
+    certified = config.mutation.certified and config.frontend == "slang"
+    if (config.mutation.scaled or certified) and not stopped:
         scale = scaling.describe(config, workspace.path / "src")
         telemetry = METER.summary(jobs)
     attestation = report.build(
@@ -366,10 +402,12 @@ def held_out_commitment(config: Config, jobs: int) -> dict:
     scaling.check_targets(config)
     with tempfile.TemporaryDirectory(prefix="lemma-holdout-") as scratch:
         bank = build_bank(formal.Workspace(config, Path(scratch) / "work"), jobs)
+    secret = salt.read()
     return {
         "held_out_sha256": bank.commitments["held_out_sha256"],
         "faults": len(bank.held_out),
         "salted": bank.salted,
+        "salt_sha256": salt.commitment(secret) if secret else "",
     }
 
 
@@ -394,8 +432,8 @@ def _grade(
     """The stage ``mutation``, a witness for each survivor that a checker could kill, and the
     mutants with their class.
     """
-    settings = workspace.config.mutation
     bank = build_bank(workspace, jobs)
+    settings = workspace.config.mutation  # with the families that the salt has drawn
     prover = equivalence.prover(workspace)
     scores: dict[str, dict] = {}
     if bank.queues:
@@ -426,8 +464,16 @@ def _grade(
         result["strict_ci_gate"] = True
     if settings.certified:
         result["method"] = settings.method
+        if families := settings.holdout_families:
+            result["holdout_families"] = {
+                "classes": list(families),
+                "drawn_by_the_salt": settings.holdout_families_drawn,
+            }
+        if secret := salt.read():
+            result["commitments"] = {**bank.commitments, "salt_sha256": salt.commitment(secret)}
         result["effort"] = engines.describe(workspace.config.effort)
         result["population"] = bank.population
+        result["generator"] = bank.generator
         if rules := workspace.config.output_qualifiers:
             result["output_qualifiers"] = {r.output: r.when for r in rules}
     reasons, witnesses, seen = [], [], {}
@@ -440,16 +486,24 @@ def _grade(
         if name not in scores:
             scores[name] = grade_split(prover, workspace, mutants, jobs)
     if settings.certified:
-        for name, other in (("tuning", "held_out"), ("held_out", "tuning")):
+        result["simulation"] = workspace.prepass.record()
+        for (name, mutants, _), other in zip(parts, ("held_out", "tuning"), strict=True):
             found = scaling.bounds(bank.population, scores[name], [scores[other]])
             scores[name]["lower_bounds"] = found
+            shown_by = workspace.prepass.shown(mutants)
+            scores[name]["minimal_set"] = subsumption.score(scores[name]["mutants"], shown_by)
+        workspace.prepass.finish()
+        METER.early(workspace.prepass.seconds)
+        if observed := workspace.prepass.observed:
+            result["state_and_output_coverage"] = observed
     for name, mutants, threshold in parts:
         graded = scores[name]
         graded["threshold"] = threshold
         if settings.stratified:
             apart = scaling.split_by_coverage(graded, settings.strict_coverage_classes)
             graded["sampled_size"] = apart["sampled"]["total"]
-            graded["confidence_intervals"] = scaling.intervals(apart["sampled"])
+            if not settings.certified:  # that method has exact ones, in "lower_bounds"
+                graded["confidence_intervals"] = scaling.intervals(apart["sampled"])
             if bank.strict:
                 graded |= apart
         reasons += shortfalls(name, graded, settings, threshold, is_census(bank.sampling))
@@ -517,7 +571,8 @@ def _grade_queues(
             bank.generated, everything, (valid, *passed), (), settings.sampling
         )
 
-    draw = formal.Drawing(workspace, jobs)
+    early = workspace.prepass
+    draw = formal.Drawing(workspace, jobs, early.marks if early else None)
     for name, queue in bank.queues.items():
         taken[name], rows[name] = [], []
         most = settings.max_mutants_per_split or len(queue)
@@ -569,7 +624,8 @@ def _clear(
     ):  # fmt: skip
         return f"the lower bound, {bound['low']:.2%}, meets the threshold"
     size = bound["population"]
-    high = Fraction(scaling.sequence_bounds(bound["killed"], bound["counted"], size)[1] + 1, size)
+    most = scaling.sequence_bounds(bound["killed"], bound["counted"], size, scaling.EACH)[1]
+    high = Fraction(most + 1, size)
     if high < least:
         return f"the upper bound, {float(high):.2%}, is below the threshold"
     return ""
@@ -580,13 +636,18 @@ def grade_split(
 ) -> dict:
     """Grade one set of mutants, then classify the survivors if the config asks for it."""
     began = time.monotonic()
-    graded = formal.grade(workspace, mutants, jobs)
-    METER.graded(len(mutants), time.monotonic() - began)
     settings = workspace.config.mutation
+    known: dict[str, dict] = {}
+    if workspace.prepass and isinstance(prover, equivalence.Certifier):
+        known = workspace.prepass.before_formal(prover, mutants)
+    graded = formal.grade(workspace, [m for m in mutants if m.id not in known], jobs)
+    known |= {r["id"]: r for r in graded["mutants"]}
+    graded = {**graded, "mutants": [known[m.id] for m in mutants]}
+    METER.graded(len(mutants), time.monotonic() - began)
     if settings.equivalence:
         return prover.classify(graded, mutants, jobs)
     rows = [
-        {**m, "class": equivalence.KILLED if m["outcome"] == "killed" else equivalence.UNDECIDED}
+        {"class": equivalence.KILLED if m["outcome"] == "killed" else equivalence.UNDECIDED, **m}
         for m in graded["mutants"]
     ]
     score = equivalence.summarize(rows, settings.certified)

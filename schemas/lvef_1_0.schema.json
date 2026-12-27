@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/lemma-silicon/lemma-gate/main/schemas/lvef_1_0.schema.json",
   "title": "LVEF 1.0 assessment record",
-  "description": "The file attestation.json of lemma-gate 0.9.0 and later. The fields and values for the grading method \"certified\" came with 1.0.0. docs/LVEF_v1_0.md defines every term. The blocks of LVEF are closed: a field that is not here is an error in them. The evidence of the engine (stages, settings, tools, source) stands beside them and can get new fields. attestation_sha256 covers the whole file except telemetry.",
+  "description": "The file attestation.json of lemma-gate 0.9.0 and later. docs/LVEF_v1_0.md defines every term. The blocks of LVEF are closed: a field that is not here is an error in them. The evidence of the engine (stages, settings, tools, source) stands beside them and can get new fields. attestation_sha256 covers the whole file except telemetry.",
   "type": "object",
   "required": [
     "schema",
@@ -68,14 +68,6 @@
           "items": {
             "$ref": "#/$defs/open_point"
           }
-        },
-        "decided_by": {
-          "description": "The criteria that decided, each with the line of lemma.yaml that it rests on.",
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/pointer"
-          },
-          "minItems": 1
         }
       },
       "additionalProperties": false
@@ -183,130 +175,6 @@
     },
     "attestation_sha256": {
       "$ref": "#/$defs/sha256"
-    },
-    "copy_check": {
-      "description": "Which assertions may repeat the RTL. See chapter 7.",
-      "type": "object",
-      "required": [
-        "rule",
-        "checked",
-        "assertions",
-        "not_graded"
-      ],
-      "properties": {
-        "rule": {
-          "enum": [
-            "structure",
-            "meaning"
-          ]
-        },
-        "checked": {
-          "type": "boolean"
-        },
-        "not_graded": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "assertions": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "name",
-              "file",
-              "line",
-              "ast_kind",
-              "rule_id",
-              "status"
-            ],
-            "properties": {
-              "status": {
-                "enum": [
-                  "RTL_COPY_SUSPECT",
-                  "ACCEPTED_COPY",
-                  "INDEPENDENT",
-                  "NOT_CHECKED"
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    "requirement_traceability": {
-      "description": "Which assertions check which requirement, and what is known about them. See chapter 7.",
-      "type": "object",
-      "required": [
-        "requirements",
-        "counts",
-        "coverage"
-      ],
-      "properties": {
-        "requirements": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": [
-              "id",
-              "file",
-              "line",
-              "ast_kind",
-              "rule_id",
-              "status",
-              "because",
-              "assertions"
-            ],
-            "properties": {
-              "status": {
-                "enum": [
-                  "PROVEN",
-                  "BOUNDED",
-                  "UNKNOWN",
-                  "MISSING"
-                ]
-              },
-              "assertions": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "required": [
-                    "name",
-                    "file",
-                    "line",
-                    "ast_kind",
-                    "rule_id",
-                    "status",
-                    "tag"
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "counts": {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/$defs/count"
-          }
-        },
-        "coverage": {
-          "type": "object",
-          "required": [
-            "proven",
-            "of"
-          ]
-        }
-      }
-    },
-    "stage0": {
-      "description": "The design as slang elaborates it: ports with their widths, parameters with their values, clock and reset. If slang cannot read it, the reason.",
-      "type": "object"
-    },
-    "policy_source": {
-      "description": "For each rule of the policy the line of lemma.yaml.",
-      "type": "object"
     }
   },
   "allOf": [
@@ -556,8 +424,7 @@
             "memory_limit",
             "tool_error",
             "no_result",
-            "unsupported",
-            "effort_limit"
+            "unsupported"
           ]
         },
         "stage": {
@@ -571,7 +438,7 @@
       "additionalProperties": false
     },
     "rate": {
-      "description": "raw counts every graded fault. effective leaves out faults that are proven equivalent, also under the assume properties or the qualifiers. certified leaves out only those that are proven equivalent on the design alone.",
+      "description": "raw counts proven equivalent faults, effective does not.",
       "type": "object",
       "required": [
         "killed",
@@ -622,9 +489,6 @@
               "type": "null"
             }
           ]
-        },
-        "lower_bound_95": {
-          "$ref": "#/$defs/lower_bound"
         }
       },
       "additionalProperties": false
@@ -640,9 +504,6 @@
           "$ref": "#/$defs/rate"
         },
         "effective": {
-          "$ref": "#/$defs/rate"
-        },
-        "certified": {
           "$ref": "#/$defs/rate"
         }
       },
@@ -688,9 +549,6 @@
                 }
               },
               "additionalProperties": false
-            },
-            "certified": {
-              "$ref": "#/$defs/rate"
             }
           },
           "additionalProperties": false
@@ -760,7 +618,8 @@
               "type": "object",
               "required": [
                 "time_limit",
-                "tool_error"
+                "tool_error",
+                "no_result"
               ],
               "properties": {
                 "time_limit": {
@@ -771,25 +630,9 @@
                 },
                 "no_result": {
                   "$ref": "#/$defs/count"
-                },
-                "effort_limit": {
-                  "$ref": "#/$defs/count"
                 }
               },
-              "additionalProperties": false,
-              "description": "The method certified has effort_limit in place of no_result: every engine used up its budget.",
-              "oneOf": [
-                {
-                  "required": [
-                    "no_result"
-                  ]
-                },
-                {
-                  "required": [
-                    "effort_limit"
-                  ]
-                }
-              ]
+              "additionalProperties": false
             },
             "proof_obligations": {
               "description": "The assertions with an unbounded proof or a counterexample, of all that were read.",
@@ -1049,9 +892,6 @@
         },
         "measured": {
           "type": "string"
-        },
-        "source": {
-          "$ref": "#/$defs/pointer"
         }
       },
       "additionalProperties": false
@@ -1071,14 +911,7 @@
             "open_fault_for_review",
             "statement_set_aside",
             "not_triggered",
-            "audit_finding",
-            "effort_used_up",
-            "assumption_masked",
-            "rate_without_lower_bound",
-            "rtl_copy_suspect",
-            "rtl_copy_accepted",
-            "requirement_not_proven",
-            "requirement_tag_astray"
+            "audit_finding"
           ]
         },
         "count": {
@@ -1132,7 +965,6 @@
         },
         "basis": {
           "enum": [
-            "certified",
             "effective",
             "raw"
           ]
@@ -1180,19 +1012,6 @@
         "declared_by_customer": {
           "description": "false: lemma.yaml has no section policy, so these are the thresholds of the gate.",
           "type": "boolean"
-        },
-        "min_requirement_coverage": {
-          "description": "The share of the declared requirements that has to be proven. 0: no rule.",
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1
-        },
-        "accepted_rtl_copies": {
-          "description": "Suspected copies of the RTL that somebody has signed for. They count in the rates.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
         }
       },
       "additionalProperties": false
@@ -1277,8 +1096,7 @@
         "sampling": {
           "enum": [
             "equal",
-            "stratified",
-            "sequential"
+            "stratified"
           ]
         },
         "max_mutants": {
@@ -1335,94 +1153,6 @@
             }
           },
           "additionalProperties": false
-        },
-        "method": {
-          "description": "The grading method. A record without it was graded with the bounded method of the releases before 1.0.",
-          "const": "certified"
-        }
-      },
-      "additionalProperties": false
-    },
-    "lower_bound": {
-      "description": "Only with the method certified: with 95 % confidence, the rate over all faults that can be graded is at least low. null: it cannot be given, because nothing was counted.",
-      "anyOf": [
-        {
-          "type": "object",
-          "required": [
-            "method",
-            "killed",
-            "counted",
-            "population",
-            "low"
-          ],
-          "properties": {
-            "method": {
-              "description": "census: every fault was graded, so low is the rate itself. hypergeometric: exact, for a sample without replacement. confidence_sequence: valid at every time at which a sequential run can stop.",
-              "enum": [
-                "census",
-                "hypergeometric",
-                "confidence_sequence"
-              ]
-            },
-            "killed": {
-              "$ref": "#/$defs/count"
-            },
-            "counted": {
-              "$ref": "#/$defs/count"
-            },
-            "population": {
-              "description": "All faults that can be graded, the undrawn ones included.",
-              "$ref": "#/$defs/count"
-            },
-            "low": {
-              "type": [
-                "number",
-                "null"
-              ],
-              "minimum": 0,
-              "maximum": 1
-            }
-          },
-          "additionalProperties": false
-        },
-        {
-          "type": "null"
-        }
-      ]
-    },
-    "pointer": {
-      "description": "Where a decision comes from: the line, and the kind of text or the rule that stands there.",
-      "type": "object",
-      "required": [
-        "file",
-        "line",
-        "ast_kind",
-        "rule_id"
-      ],
-      "properties": {
-        "file": {
-          "type": "string",
-          "minLength": 1
-        },
-        "line": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "ast_kind": {
-          "type": "string",
-          "minLength": 1
-        },
-        "rule_id": {
-          "type": "string",
-          "minLength": 1
-        },
-        "is_default": {
-          "description": "true: lemma.yaml does not say it, so the default holds and the line is that of \"top\".",
-          "type": "boolean"
-        },
-        "criterion": {
-          "type": "string",
-          "pattern": "^[a-z_]+$"
         }
       },
       "additionalProperties": false

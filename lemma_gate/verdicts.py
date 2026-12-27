@@ -5,12 +5,14 @@ There are two methods, see ``mutation.method`` in config.py.
 ``certified`` is the method of lemma-gate 1.0. A mutant leaves the denominator of the Certified
 Kill Rate only if it is proven equal to the design without any assumption of a user:
 
+    KILLED_SIM                an assertion fails in the simulation before the proofs, and the trace
+                              is in the record
     KILLED                    an assertion fails within formal.depth
     KILLED_LATE               an assertion fails, and only after formal.depth
     PROVEN_EQUIVALENT_DESIGN  no output ever differs, whatever the environment does
     ASSUMPTION_MASKED         an output can differ, but not while the assume properties hold
     EQUIVALENT_UNDER_PROTOCOL an output can differ, but only where output_qualifiers excuse it
-    CERTIFIED_GAP             an output can differ, and no assertion fails at any depth
+    CERTIFIED_ESCAPE          an output can differ, and no assertion fails at any depth
     UNDECIDED_EFFORT          the effort budget ended before a kill or a proof
     EQUIV_UNDECIDED           no assertion fails at any depth, and nobody knows if an output differs
 
@@ -21,25 +23,28 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-KILLED, KILLED_LATE = "KILLED", "KILLED_LATE"
+KILLED, KILLED_LATE, KILLED_SIM = "KILLED", "KILLED_LATE", "KILLED_SIM"
 # The method "bounded". UNDECIDED belongs to both.
 EQUIVALENT, REAL, UNDECIDED = "PROVEN_EQUIVALENT", "SURVIVED_REAL", "EQUIV_UNDECIDED"
 CLASSES = (KILLED, EQUIVALENT, REAL, UNDECIDED)
 # The method "certified".
 DESIGN, MASKED = "PROVEN_EQUIVALENT_DESIGN", "ASSUMPTION_MASKED"
 PROTOCOL = "EQUIVALENT_UNDER_PROTOCOL"
-GAP, EFFORT = "CERTIFIED_GAP", "UNDECIDED_EFFORT"
-CERTIFIED_CLASSES = (KILLED, KILLED_LATE, DESIGN, MASKED, PROTOCOL, GAP, EFFORT, UNDECIDED)
+ESCAPE, EFFORT = "CERTIFIED_ESCAPE", "UNDECIDED_EFFORT"
+CERTIFIED_CLASSES = (
+    KILLED_SIM, KILLED, KILLED_LATE, DESIGN, MASKED, PROTOCOL, ESCAPE, EFFORT, UNDECIDED,
+)  # fmt: skip
 
-KILLS = frozenset({KILLED, KILLED_LATE})
+KILLS = frozenset({KILLED_SIM, KILLED, KILLED_LATE})
 # What the effective kill rate leaves out: under the assumptions of the suite nobody can see it.
 UNSEEN = frozenset({EQUIVALENT, DESIGN, MASKED})
 # A fault that the suite misses, or may miss. A person has to look at it.
-OPEN = frozenset({REAL, GAP, EFFORT, UNDECIDED})
+OPEN = frozenset({REAL, ESCAPE, EFFORT, UNDECIDED})
 # The search for a kill or a proof has ended for good. Nothing that is undecided is in here.
-SETTLED = frozenset({KILLED, KILLED_LATE, EQUIVALENT, REAL, DESIGN, MASKED, PROTOCOL, GAP})
+SETTLED = KILLS | {EQUIVALENT, REAL, DESIGN, MASKED, PROTOCOL, ESCAPE}
 
 MEANING = {
+    KILLED_SIM: "an assertion fails in the simulation",
     KILLED: "an assertion fails within the depth",
     KILLED_LATE: "an assertion fails, and only after the depth",
     EQUIVALENT: "no output differs under the assumptions of the suite",
@@ -47,7 +52,7 @@ MEANING = {
     DESIGN: "no output differs, with no assume property",
     MASKED: "an output differs, but not while the assume properties hold",
     PROTOCOL: "an output differs only where a declared output qualifier excuses it",
-    GAP: "an output differs and the assertions are proven not to see it at any depth",
+    ESCAPE: "an output differs and the assertions are proven not to see it at any depth",
     EFFORT: "the effort budget ended before a kill or a proof",
     UNDECIDED: "it is not known whether an output differs",
 }
@@ -62,7 +67,7 @@ def real(row: dict) -> bool:
     """Is an output known to differ, on a mutant that no assertion killed?"""
     if row["class"] == EFFORT:
         return row["equivalence"]["design"] == "FAIL"
-    return row["class"] in (REAL, GAP, PROTOCOL)
+    return row["class"] in (REAL, ESCAPE, PROTOCOL)
 
 
 def summarize(rows: list[dict], certified: bool = False) -> dict:
@@ -95,11 +100,12 @@ def count(rows: list[dict], certified: bool = False) -> dict:
     }
     if certified:
         found |= {
+            "killed_sim": counts[KILLED_SIM],
             "killed_late": counts[KILLED_LATE],
             "proven_equivalent_design": counts[DESIGN],
             "assumption_masked": counts[MASKED],
             "protocol_equivalent": counts[PROTOCOL],
-            "certified_gap": counts[GAP],
+            "certified_escapes": counts[ESCAPE],
             "undecided_effort": counts[EFFORT],
             "certified_kill_rate": rate(killed, total - counts[DESIGN]),
         }
@@ -121,14 +127,15 @@ def columns(score: dict) -> dict[str, str | int]:
             "Effective kill rate": f"{score['effective_kill_rate']:.2%}",
         }  # fmt: skip
     known = sum(score[k] for k in ("killed", "proven_equivalent", "protocol_equivalent",
-                                   "certified_gap", "undecided_effort"))  # fmt: skip
+                                   "certified_escapes", "undecided_effort"))  # fmt: skip
     return {
         "Mutants": score["total"], "Killed": score["killed"],
+        "Of these in simulation": score["killed_sim"],
         "Of these only after the depth": score["killed_late"],
         "Equivalent to the design": score["proven_equivalent_design"],
         "Masked by assumptions": score["assumption_masked"],
         "Excused by the protocol": score["protocol_equivalent"],
-        "Certified gaps": score["certified_gap"],
+        "Certified escapes": score["certified_escapes"],
         "Undecided": score["undecided_effort"] + score["total"] - known,
         "Raw kill rate": f"{score['raw_kill_rate']:.2%}",
         "Certified kill rate": f"{score['certified_kill_rate']:.2%}",
@@ -151,7 +158,7 @@ def because(row: dict) -> str:
     if kind == PROTOCOL:
         rules = places(row["excused_by"], lambda r: f"{r['output']}: {r['qualifier']}")
         return f"excused by {rules}"
-    if kind == GAP:
+    if kind == ESCAPE:
         length = row["equivalence"]["witness_length"]
         seen = f"an output differs in cycle {length}, and" if length else "an output differs, and"
         return f"{seen} no assertion fails at any depth"

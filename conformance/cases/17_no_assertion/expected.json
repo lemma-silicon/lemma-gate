@@ -1,0 +1,233 @@
+{
+  "dimensions": {
+    "assertion_effectiveness": {
+      "cluster_method": "percentile bootstrap, 95 %, two-sided, 2000 resamples of whole clusters. A cluster holds all faults of one source line, because these are often noticed or missed together",
+      "family_wise": {
+        "correction": "Bonferroni",
+        "criteria": [],
+        "false_acceptance": 0.0,
+        "statement": "The chance that the lower bound of the tuning or of the held-out rate is above the truth is at most 5 % together (Bonferroni: 2.5 % for each). So a policy accepts a suite with a true rate below a threshold in at most 5 % of all runs. A census adds nothing to this risk"
+      },
+      "held_out": null,
+      "interval_method": "exact interval of the hypergeometric distribution or of the confidence sequence, 95 %, two-sided. Only a sample has one. If every fault of the catalogue was graded, the rate is a count, and nothing is estimated",
+      "tuning": null
+    },
+    "assessment_completeness": {
+      "declared": null,
+      "finished": null,
+      "not_finished": {
+        "no_result": 0,
+        "time_limit": 0,
+        "tool_error": 0
+      },
+      "percent": null,
+      "proof_obligations": {
+        "declared": 0,
+        "finished": 0
+      },
+      "stopped_by": null
+    },
+    "assessment_mode": "DEVELOPMENT",
+    "assessment_mode_basis": "No held-out set was graded.",
+    "catalogue_scope": {
+      "completed": null,
+      "excluded": null,
+      "fault_classes": [
+        "operator"
+      ],
+      "fault_classes_not_declared": [
+        "temporal",
+        "cwe_1262_lock_bypass",
+        "cwe_1280_access_guard",
+        "cwe_1271_reset_leak",
+        "part_select",
+        "shift_op",
+        "ternary_mux",
+        "case_drop",
+        "fsm_redirect",
+        "const_boundary",
+        "concat_reorder"
+      ],
+      "faults": null,
+      "inconclusive": null,
+      "mutated_files": [
+        "dut.sv"
+      ],
+      "statement": "The catalogue holds the faults that the operators of lemma-gate make in the named files under these settings. It is no list of the faults that the design can have, and nothing is claimed about a fault outside of it.",
+      "statements_not_triggered": [],
+      "statements_set_aside": [],
+      "unsupported": 0
+    },
+    "classification_certainty": {
+      "classified": null,
+      "conclusive": null,
+      "percent": null,
+      "undecided": null,
+      "undecided_check_not_finished": null,
+      "undecided_equivalence": null
+    },
+    "reproducibility_basis": "The run was not repeated. Every input is named with its SHA-256 and every tool with its version. The inputs are those of the git commit.",
+    "reproducibility_status": "NOT_REPLAYED",
+    "requirement_traceability": null,
+    "state_and_output_coverage": {
+      "measured": false,
+      "outputs": null,
+      "reason": "there was no simulation",
+      "registers": null
+    }
+  },
+  "disposition": "NOT_ASSESSED",
+  "disposition_basis": {
+    "criteria": [
+      {
+        "id": "static_checks",
+        "measured": "no finding",
+        "requirement": "the RTL and the assertions elaborate, without a lint or portability finding",
+        "result": "MET",
+        "set_by": "method",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 1,
+          "rule_id": "lvef.method.static_checks"
+        }
+      },
+      {
+        "id": "assertions_hold",
+        "measured": "the SVA files contain no concurrent assertion",
+        "requirement": "every assertion has an unbounded proof on the design",
+        "result": "NOT_MET",
+        "set_by": "method",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 1,
+          "rule_id": "lvef.method.assertions_hold"
+        }
+      },
+      {
+        "id": "assertions_exercised",
+        "measured": "not run",
+        "requirement": "every cover and every trigger is reached",
+        "result": "NOT_EVALUATED",
+        "set_by": "method",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 1,
+          "rule_id": "lvef.method.assertions_exercised"
+        }
+      },
+      {
+        "id": "held_out_effectiveness",
+        "measured": "nothing was graded",
+        "requirement": "held-out certified kill rate of at least 90 %, and for a sample its lower bound too (95 % for both splits together)",
+        "result": "NOT_EVALUATED",
+        "set_by": "policy",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 1,
+          "rule_id": "lvef.policy.held_out_effectiveness"
+        }
+      },
+      {
+        "id": "tuning_effectiveness",
+        "measured": "nothing was graded",
+        "requirement": "tuning certified kill rate of at least 90 %, and for a sample its lower bound too (95 % for both splits together)",
+        "result": "NOT_EVALUATED",
+        "set_by": "policy",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 1,
+          "rule_id": "lvef.policy.tuning_effectiveness"
+        }
+      },
+      {
+        "id": "completeness",
+        "measured": "nothing was graded",
+        "requirement": "at least 95 % of the declared fault checks ended",
+        "result": "NOT_EVALUATED",
+        "set_by": "policy",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 1,
+          "rule_id": "lvef.policy.completeness"
+        }
+      },
+      {
+        "id": "certainty",
+        "measured": "nothing was graded",
+        "requirement": "at least 95 % of the graded faults have a conclusive class",
+        "result": "NOT_EVALUATED",
+        "set_by": "policy",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 1,
+          "rule_id": "lvef.policy.certainty"
+        }
+      }
+    ],
+    "decided_by": [
+      {
+        "ast_kind": "YamlMapping",
+        "criterion": "assertions_exercised",
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1,
+        "rule_id": "lvef.method.assertions_exercised"
+      },
+      {
+        "ast_kind": "YamlMapping",
+        "criterion": "held_out_effectiveness",
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1,
+        "rule_id": "lvef.policy.held_out_effectiveness"
+      },
+      {
+        "ast_kind": "YamlMapping",
+        "criterion": "tuning_effectiveness",
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1,
+        "rule_id": "lvef.policy.tuning_effectiveness"
+      },
+      {
+        "ast_kind": "YamlMapping",
+        "criterion": "completeness",
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1,
+        "rule_id": "lvef.policy.completeness"
+      },
+      {
+        "ast_kind": "YamlMapping",
+        "criterion": "certainty",
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1,
+        "rule_id": "lvef.policy.certainty"
+      }
+    ],
+    "meaning": "Nothing was assessed.",
+    "open_point_counts": {
+      "advisory": 0,
+      "blocking": 0
+    },
+    "open_points": []
+  },
+  "label": "Not assessed",
+  "schema_version": "lvef-2.0",
+  "scores": {}
+}

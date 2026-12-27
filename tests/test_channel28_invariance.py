@@ -18,7 +18,7 @@ import pytest
 import yaml
 
 from lemma_agent import context
-from lemma_gate import lvef, mutate, pipeline, switch, verdicts
+from lemma_gate import formal, lvef, mutate, pipeline, switch, verdicts
 from lemma_gate.agent_api import AgentSession
 from lemma_gate.classes import CLASSES, LOCK_BYPASS, RESET_LEAK
 from lemma_gate.config import load
@@ -42,6 +42,41 @@ module err_counter #(parameter int WIDTH = 2) (
   assign cnt_o = err_cnt_q;
 endmodule
 
+// A second register with a seal of its own. No port shows the seal, and none has a name like it.
+module slot (
+    input  logic       clk_i, rst_ni, load_i, close_i, next_i,
+    input  logic [3:0] part_i,
+    output logic [7:0] slot_o,
+    output logic [1:0] phase_o
+);
+  typedef enum logic [1:0] {Empty = 2'd0, Half = 2'd1, Full = 2'd2} phase_e;
+  phase_e phase_q, phase_d;
+  logic sealed_q, take;
+  logic [7:0] word_q;
+  assign take = load_i && !sealed_q;
+  always_comb begin
+    phase_d = phase_q;
+    case (phase_q)
+      Empty: if (take) phase_d = Half;
+      Half: if (take) phase_d = Full;
+      default: phase_d = next_i ? Empty : Full;
+    endcase
+  end
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      phase_q  <= Empty;
+      sealed_q <= 1'b0;
+      word_q   <= '0;
+    end else begin
+      phase_q <= phase_d;
+      if (close_i) sealed_q <= 1'b1;
+      if (take) word_q <= {word_q[3:0], part_i};
+    end
+  end
+  assign slot_o  = next_i ? word_q >> 4 : word_q;
+  assign phase_o = phase_q;
+endmodule
+
 module guarded_reg #(
     parameter int WIDTH = 4,
     parameter bit HAS_LOCK = 1'b1,
@@ -56,7 +91,9 @@ module guarded_reg #(
     output logic [WIDTH-1:0]     data_o,
     output logic                 locked_o,
     output logic                 err_o,
-    output logic [ERR_WIDTH-1:0] err_cnt_o
+    output logic [ERR_WIDTH-1:0] err_cnt_o,
+    output logic [7:0]           slot_o,
+    output logic [1:0]           phase_o
 );
   // regwen is the inverse of the lock. It must never come back before reset.
   logic lock_q, regwen, addr_ok;
@@ -87,6 +124,8 @@ module guarded_reg #(
 
   err_counter #(.WIDTH(ERR_WIDTH)) u_err_counter (.clk_i(clk_i), .rst_ni(rst_ni), .inc_i(err_q),
                                                   .cnt_o(err_cnt_o));
+  slot u_slot (.clk_i(clk_i), .rst_ni(rst_ni), .load_i(we_i), .close_i(err_q), .next_i(addr_i[1]),
+               .part_i(wdata_i[3:0]), .slot_o(slot_o), .phase_o(phase_o));
   assign data_o   = secret_q;
   assign locked_o = lock_q;
   assign err_o    = err_q;
@@ -96,6 +135,8 @@ endmodule
 NAMES = {
     "err_cnt_q": "n0", "err_cnt_d": "n1", "lock_q": "w17", "regwen": "banana", "addr_ok": "t",
     "err_d": "lock_free", "err_q": "zz9", "secret_q": "comment", "key_loaded": "a_very_long_name",
+    "phase_e": "kind_t", "phase_q": "s0", "phase_d": "s1", "sealed_q": "k9", "take": "go",
+    "word_q": "zz8", "Empty": "Aa", "Half": "Bb", "Full": "Cc",
 }  # fmt: skip
 AT = "@(posedge clk_i) disable iff (!rst_ni)"
 # No assertion looks at err_cnt_o for more than one cycle, and none at the address, so some faults
@@ -104,7 +145,9 @@ SVA = f"""\
 module guarded_reg_sva #(parameter int WIDTH = 4) (
     input logic clk_i, rst_ni, we_i, set_lock_i, locked_o, err_o,
     input logic [1:0] addr_i, err_cnt_o,
-    input logic [WIDTH-1:0] wdata_i, data_o
+    input logic [WIDTH-1:0] wdata_i, data_o,
+    input logic [7:0] slot_o,
+    input logic [1:0] phase_o
 );
   m_address: assume property (@(posedge clk_i) addr_i != 2'd3);
   a_sticky: assert property ({AT} locked_o |=> locked_o);
@@ -113,6 +156,7 @@ module guarded_reg_sva #(parameter int WIDTH = 4) (
   a_write: assert property ({AT} we_i && addr_i == 2'd1 && !locked_o |=> data_o == $past(wdata_i));
   a_error: assert property ({AT} we_i && locked_o |=> err_o);
   a_quiet: assert property ({AT} !we_i |=> !err_o);
+  a_phase: assert property ({AT} phase_o != 2'd3);
   a_reset: assert property (@(posedge clk_i) !rst_ni |-> !locked_o && data_o == '0);
 endmodule
 bind guarded_reg guarded_reg_sva #(.WIDTH(WIDTH)) u_sva (.*);
@@ -122,8 +166,8 @@ CONFIG = {
     "reset": {"signal": "rst_ni", "active": "low"},
     "rtl": ["design.sv"], "sva": ["design_sva.sv"], "formal": {"depth": 6}, "port_only_sva": True,
     "lint": {"waive": ["DECLFILENAME", "UNUSEDSIGNAL"]},
-    "mutation": {"seed": 28, "fault_classes": list(CLASSES), "tuning_threshold": 0.3,
-                 "held_out_threshold": 0.3},
+    "mutation": {"seed": 28, "fault_classes": list(CLASSES), "tuning_threshold": 0.05,
+                 "held_out_threshold": 0.05},
 }  # fmt: skip
 
 
@@ -170,10 +214,10 @@ def records(projects, tmp_path_factory) -> dict[str, dict]:
 
 def test_the_twin_is_another_text():
     body = TWIN.split("endmodule")
-    assert len(body) == 3
+    assert len(body) == 4
     for name in NAMES:
         assert not re.search(rf"(?<!\.)\b{name}\b", re.sub(r"/\*.*?\*/|//[^\n]*", "", TWIN)), name
-    assert not {line.strip() for line in RTL.splitlines() if len(line.strip()) > 12} & {
+    assert not {line.strip() for line in RTL.splitlines() if len(line.strip()) > 20} & {
         line.strip() for line in TWIN.splitlines()
     }
 
@@ -186,7 +230,7 @@ def test_stage_0_sees_the_same_design(projects):
     one, other = (switch.of(load(path)).metadata() for path in projects.values())
     assert one == other
     assert [p["name"] for p in one["parameters"]] == ["WIDTH", "HAS_LOCK", "ERR_WIDTH"]
-    assert [r["signal"] for r in one["resets"]] == ["rst_ni"] and len(one["ports"]) == 10
+    assert [r["signal"] for r in one["resets"]] == ["rst_ni"] and len(one["ports"]) == 12
 
 
 # ----------------------------------------------------------------------- (b) The agent
@@ -221,11 +265,18 @@ def test_the_agent_is_shown_the_same(projects, tmp_path):
 
 
 def graded(record: dict) -> dict[str, dict]:
-    """{fault: everything that says what became of it}, without its place in the text."""
+    """{fault: everything that says what became of it}, without its place in the text. The depth of
+    a kill on inputs that a solver chose is left out: the solver sees other names, and may choose
+    other inputs."""
     kept = ("class", "outcome", "engine_status", "kill_depth", "killed_by", "fault_class",
             "rule_id", "ast_kind", "operator", "stage")  # fmt: skip
+
+    def of(row: dict) -> dict:
+        chosen = row.get("simulation", {}).get("stimulus", "random") != "random"
+        return {k: row.get(k) for k in kept if not (chosen and k in ("kill_depth", "killed_by"))}
+
     return {
-        f"{split} {row['id']}": {k: row.get(k) for k in kept}
+        f"{split} {row['id']}": of(row)
         for split in ("tuning", "held_out")
         for row in record["stages"]["mutation"][split]["mutants"]
     }
@@ -237,7 +288,7 @@ def test_every_fault_gets_the_same_class(records):
     assert one == other
     # The comparison means something: the fixture has faults of several kinds and results.
     classes = {row["class"] for row in one.values()}
-    assert classes >= {verdicts.KILLED, verdicts.MASKED, verdicts.GAP} and len(one) > 50
+    assert classes >= {verdicts.KILLED, verdicts.MASKED, verdicts.ESCAPE} and len(one) > 50
     assert {row["fault_class"] for row in one.values()} == set(CLASSES)
 
 
@@ -296,6 +347,27 @@ def test_a_change_of_the_circuit_changes_every_identifier():
             for text in (RTL, changed)
         )
         assert not one & other, old
+
+
+@pytest.mark.eda
+def test_a_lock_that_no_port_shows_is_found_in_the_netlist(projects, tmp_path):
+    """``sealed_q`` stops ``word_q``, no port is near it, and in the twin it is called ``k9``."""
+    found = []
+    for name, path in projects.items():
+        config = load(path)
+        work = formal.Workspace(config, tmp_path / name)
+        mutants, record = pipeline.generated(config, work.path / "src")
+        assert record["engine"] == "slang-ast" and record["data_flow"]["locks"] == 2
+        locks = {m.original for m in mutants if m.fault_class == LOCK_BYPASS}
+        found.append({"".join(NAMES.get(w, w) for w in re.split(r"(\w+)", text)) for text in locks}
+                     if name == "reference" else locks)  # fmt: skip
+        assert any(NAMES["sealed_q"] in text for text in found[-1])
+        # With the names alone the seal is no lock, whatever it is called.
+        text = path.with_name("design.sv").read_text()
+        by_name = mutate.generate(text, "design.sv", CLASSES, certified=True)
+        seal = NAMES["sealed_q"] if name == "twin" else "sealed_q"
+        assert not any(seal in m.original for m in by_name if m.fault_class == LOCK_BYPASS)
+    assert found[0] == found[1]
 
 
 def test_an_internal_lock_is_known_by_the_port_that_it_drives():

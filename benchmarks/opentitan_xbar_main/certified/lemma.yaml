@@ -1,0 +1,119 @@
+# xbar_main of OpenTitan with the sealed suite of this benchmark, unchanged.
+#
+# Graded with the method of lemma-gate 1.0 (LVEF 2.0): every fault of all twelve classes, proofs
+# without a depth limit, and the policy profile "milestone" as it is. Nobody has changed an
+# assertion or an assumption for this run. These settings and the hash of the hidden half were
+# committed before the run, and the salt after it.
+version: 1
+top: xbar_main
+clock: clk_main_i
+reset: {signal: rst_main_ni, active: low}
+frontend: slang
+port_only_sva: true
+defines: {SYNTHESIS: ""}   # turns the assertion macros inside the RTL off
+
+sva: [../xbar_main_env.sv, ../lemma_proposal.sv]
+
+headers:
+  - ../opentitan/hw/ip/prim/rtl/prim_assert.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_assert_dummy_macros.svh
+  - ../opentitan/hw/ip/prim/rtl/prim_assert_sec_cm.svh
+  - ../opentitan/hw/ip/prim/rtl/prim_fifo_assert.svh
+  - ../opentitan/hw/ip/prim/rtl/prim_flop_macros.sv
+rtl:
+  - ../opentitan/hw/ip/prim/rtl/prim_util_pkg.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_mubi_pkg.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_secded_pkg.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_count_pkg.sv
+  - ../opentitan/hw/top_earlgrey/rtl/top_pkg.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_pkg.sv
+  - ../opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/tl_main_pkg.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_count.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_fifo_sync_cnt.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_fifo_async.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_arbiter_ppc.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_leading_one_ppc.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_cdc_rand_delay.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_enc.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_enc.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_secded_inv_39_32_dec.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_secded_inv_64_57_dec.sv
+  - ../opentitan/hw/ip/prim_generic/rtl/prim_flop.sv
+  - ../opentitan/hw/ip/prim_generic/rtl/prim_flop_2sync.sv
+  - ../opentitan/hw/ip/prim_generic/rtl/prim_buf.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_data_integ_enc.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_data_integ_dec.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_gen.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_cmd_intg_chk.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_rsp_intg_gen.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_fifo_async.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv
+  - ../opentitan/hw/ip/tlul/rtl/tlul_socket_m1.sv
+  - ../opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv
+
+lint:
+  waive: [ALWCOMBORDER, PINCONNECTEMPTY, UNUSEDPARAM, UNUSEDSIGNAL, WIDTHEXPAND]
+formal:
+  depth: 10
+  timeout: 1800
+  prove_engine: abc scorr -F 2; pdr
+  cover_engine: smtbmc bitwuzla
+
+policy:
+  name: xbar-main-certified
+  version: "1"
+  profile: milestone         # 90 % certified in both halves, exact lower bounds, a full census
+  held_out_sha256: ""
+  require_predeclared_holdout: true
+mutation:
+  seed: 20261227
+  cone_slicing: true
+  timeout: 1800              # a fuse only: what decides is the effort budget
+  equivalence_timeout: 1800
+  # Every output except the six behind an asynchronous FIFO (peri, spi_host0, spi_host1, usbdev,
+  # i3c0, i3c1). Those run on other clocks in the chip, and this run models one clock.
+  coi_targets:
+    - tl_rv_core_ibex__corei_o
+    - tl_cheriot_mem_sys__cored_o
+    - tl_cheriot_mem_sys__tbre_o
+    - tl_rv_dm__sba_o
+    - tl_rv_dm__regs_o
+    - tl_rv_dm__mem_o
+    - tl_rom_ctrl__rom_o
+    - tl_rom_ctrl__regs_o
+    - tl_rram_ctrl__core_o
+    - tl_rram_macro__prim_o
+    - tl_rram_ctrl__host_o
+    - tl_hmac_o
+    - tl_kmac_o
+    - tl_aes_o
+    - tl_entropy_src_o
+    - tl_csrng_o
+    - tl_edn0_o
+    - tl_edn1_o
+    - tl_rv_plic_o
+    - tl_otbn_o
+    - tl_keymgr_dpe_o
+    - tl_rv_core_ibex__cfg_o
+    - tl_sram_ctrl_main__regs_o
+    - tl_sram_ctrl_main__ram_o
+    - tl_sram_ctrl_sec__regs_o
+    - tl_sram_ctrl_meta__regs_o
+    - tl_sram_ctrl_sec__ram_o
+    - tl_cheriot_mem_sys__regs_o
+    - tl_cheriot_mem_sys__revbm_o
+  targets:
+    - ../opentitan/hw/ip/prim/rtl/prim_fifo_sync_cnt.sv
+    - ../opentitan/hw/ip/prim/rtl/prim_fifo_sync.sv
+    - ../opentitan/hw/ip/prim/rtl/prim_fifo_async.sv
+    - ../opentitan/hw/ip/prim/rtl/prim_arbiter_ppc.sv
+    - ../opentitan/hw/ip/prim/rtl/prim_leading_one_ppc.sv
+    - ../opentitan/hw/ip/tlul/rtl/tlul_fifo_sync.sv
+    - ../opentitan/hw/ip/tlul/rtl/tlul_fifo_async.sv
+    - ../opentitan/hw/ip/tlul/rtl/tlul_err_resp.sv
+    - ../opentitan/hw/ip/tlul/rtl/tlul_socket_1n.sv
+    - ../opentitan/hw/ip/tlul/rtl/tlul_socket_m1.sv
+    - ../opentitan/hw/top_earlgrey/ip/xbar_main/rtl/autogen/xbar_main.sv

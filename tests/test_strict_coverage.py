@@ -12,7 +12,7 @@ from conftest import RTL
 from lemma_gate import cli, equivalence, pipeline, scaling
 from lemma_gate.classes import (
     ACCESS_GUARD,
-    CLASSES,
+    CLASSES_1_0,
     LOCK_BYPASS,
     OPERATOR,
     RESET_LEAK,
@@ -77,10 +77,10 @@ def test_short_names_and_the_command_line_give_the_same_settings(project):
     from_words = with_strict_coverage(load(project(mutation=SCALED)), names)
     for config in (from_file, from_words):
         assert set(config.mutation.strict_coverage_classes) == set(STRICT)
-        assert set(config.mutation.fault_classes) == set(CLASSES)  # they are made too
+        assert set(config.mutation.fault_classes) == set(CLASSES_1_0)  # they are made too
     assert from_words.options[0] == "--strict-coverage" and not from_file.options
     more = with_strict_coverage(from_file, ["operator"])
-    assert set(more.mutation.strict_coverage_classes) == set(CLASSES)  # it never removes one
+    assert set(more.mutation.strict_coverage_classes) == set(CLASSES_1_0)  # it never removes one
 
 
 @pytest.mark.parametrize(

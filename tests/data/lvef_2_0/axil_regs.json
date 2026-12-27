@@ -1,0 +1,3090 @@
+{
+  "acceptance_policy": {
+    "accept_advisory": false,
+    "accept_conditional": false,
+    "accepted_rtl_copies": [],
+    "basis": "certified",
+    "blocking": [
+      "check_not_finished",
+      "open_fault_for_review",
+      "assumption_masked",
+      "rtl_copy_suspect",
+      "requirement_not_proven",
+      "statement_set_aside"
+    ],
+    "declared_by_customer": false,
+    "held_out_sha256": "",
+    "min_certainty": 0.95,
+    "min_completeness": 0.95,
+    "min_held_out_effectiveness": 0.85,
+    "min_requirement_coverage": 0.0,
+    "min_tuning_effectiveness": 0.85,
+    "name": "gate-thresholds",
+    "profile": null,
+    "require_lower_bound": true,
+    "require_predeclared_holdout": false,
+    "require_replay": false,
+    "review_open_faults": [
+      "cwe_1262_lock_bypass",
+      "cwe_1280_access_guard",
+      "cwe_1271_reset_leak"
+    ],
+    "version": "1"
+  },
+  "attestation_sha256": "213b3bf594f04a1afae5c4ca3e9f3a693791cd0bbe8c29ed38dc27f364efff62",
+  "catalogue_settings": {
+    "coi_targets": [],
+    "cone_slicing": false,
+    "defines": {},
+    "depth": 12,
+    "engines": [
+      "smtbmc bitwuzla",
+      "abc pdr",
+      "smtbmc z3"
+    ],
+    "equivalence": true,
+    "equivalence_engine": "abc pdr",
+    "fault_classes": [
+      "operator"
+    ],
+    "held_out_fraction": 0.4,
+    "history_registers": false,
+    "holdout_families": [],
+    "holdout_families_drawn": 0,
+    "inline_assertions": false,
+    "max_mutants": 100,
+    "max_mutants_per_split": 0,
+    "method": "certified",
+    "profile": null,
+    "salted": false,
+    "sampling": "equal",
+    "seed": 20261223,
+    "strict_coverage_classes": [],
+    "targets": [],
+    "timeouts": {
+      "equivalence": 300,
+      "formal": 600,
+      "mutation": 120
+    }
+  },
+  "copy_check": {
+    "assertions": [
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 4,
+        "cone_share": 0.1739,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 86,
+        "name": "a_reset_quiet",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 11,
+        "cone_share": 0.44,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 90,
+        "name": "a_b_hold",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 8,
+        "cone_share": 0.4444,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 93,
+        "name": "a_b_done",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 16,
+        "cone_share": 0.8889,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 96,
+        "name": "a_b_has_cause",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 11,
+        "cone_share": 0.44,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 99,
+        "name": "a_b_resp",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 22,
+        "cone_share": 1.2222,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 102,
+        "name": "a_b_arrives",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 13,
+        "cone_share": 0.7222,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 105,
+        "name": "a_aw_one_open",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 13,
+        "cone_share": 0.7222,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 108,
+        "name": "a_w_one_open",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 12,
+        "cone_share": 0.6667,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 111,
+        "name": "a_aw_ready_idle",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 12,
+        "cone_share": 0.6667,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 114,
+        "name": "a_w_ready_idle",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 14,
+        "cone_share": 0.2059,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 118,
+        "name": "a_r_hold",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 10,
+        "cone_share": 1.4286,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 121,
+        "name": "a_r_done",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 10,
+        "cone_share": 1.4286,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 124,
+        "name": "a_r_has_cause",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 7,
+        "cone_share": 1.0,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 127,
+        "name": "a_r_arrives",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 1,
+        "cone_share": 0.1429,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 130,
+        "name": "a_r_ready_idle",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 97,
+        "cone_share": 1.4265,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 133,
+        "name": "a_r_data",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      },
+      {
+        "ast_kind": "ConcurrentAssertion",
+        "cells": 12,
+        "cone_share": 0.1765,
+        "copied": [],
+        "file": "sva/axil_regs_sva.sv",
+        "line": 137,
+        "name": "a_r_misaligned",
+        "rule_id": "distance.structure",
+        "status": "INDEPENDENT"
+      }
+    ],
+    "checked": true,
+    "max_cone_share": 0.6,
+    "min_cells": 12,
+    "min_copied_cells": 8,
+    "not_graded": [],
+    "reason": "",
+    "rule": "structure"
+  },
+  "decision_support": "This record supports an engineering decision. It does not say that the design, the block or the silicon is correct, complete or ready for release, and it replaces no sign-off.",
+  "design_scale": {
+    "dff_count": 208,
+    "instance_count": 1,
+    "memory_bits": 0,
+    "module_count": 1,
+    "port_bits": 92,
+    "unit": "word-level Yosys cells after prep -flatten, not gates; dff_count in bits",
+    "wire_count": 72,
+    "yosys_cell_count": 63
+  },
+  "dimensions": {
+    "assertion_effectiveness": {
+      "cluster_method": "percentile bootstrap, 95 %, two-sided, 2000 resamples of whole clusters. A cluster holds all faults of one source line, because these are often noticed or missed together",
+      "family_wise": {
+        "correction": "Bonferroni",
+        "criteria": [],
+        "false_acceptance": 0.0,
+        "statement": "The lower bounds of the tuning and the held-out rate are both above the truth with a chance of at most 5 % together (Bonferroni: 2.5 % for each). So a policy accepts a suite whose true rate is below a threshold in at most 5 % of all runs. A census adds nothing to this risk"
+      },
+      "held_out": {
+        "basis": "CENSUS",
+        "certified": {
+          "counted": 21,
+          "killed": 21,
+          "rate": 1.0
+        },
+        "effective": {
+          "counted": 21,
+          "killed": 21,
+          "rate": 1.0
+        },
+        "minimal_set": {
+          "certified_rate": 1.0,
+          "elements": 14,
+          "killed": 14,
+          "method": "dynamic mutant subsumption (Ammann, Delamaro and Offutt, ICST 2014) over pairs of a random episode and an output of the design",
+          "mutants": 21,
+          "tests": 556,
+          "without_a_test": 1
+        },
+        "raw": {
+          "counted": 22,
+          "killed": 21,
+          "rate": 0.954545
+        }
+      },
+      "interval_method": "exact interval of the hypergeometric distribution or of the confidence sequence, 95 %, two-sided. Only a sample has one. If every fault of the catalogue was graded, the rate is a count, and nothing is estimated",
+      "tuning": {
+        "basis": "CENSUS",
+        "certified": {
+          "counted": 32,
+          "killed": 31,
+          "rate": 0.96875
+        },
+        "effective": {
+          "counted": 32,
+          "killed": 31,
+          "rate": 0.96875
+        },
+        "minimal_set": {
+          "certified_rate": 0.941176,
+          "elements": 17,
+          "killed": 16,
+          "method": "dynamic mutant subsumption (Ammann, Delamaro and Offutt, ICST 2014) over pairs of a random episode and an output of the design",
+          "mutants": 32,
+          "tests": 573,
+          "without_a_test": 2
+        },
+        "raw": {
+          "counted": 35,
+          "killed": 31,
+          "rate": 0.885714
+        }
+      }
+    },
+    "assessment_completeness": {
+      "declared": 57,
+      "finished": 57,
+      "not_finished": {
+        "effort_limit": 0,
+        "time_limit": 0,
+        "tool_error": 0
+      },
+      "percent": 100.0,
+      "proof_obligations": {
+        "declared": 17,
+        "finished": 17
+      },
+      "stopped_by": null
+    },
+    "assessment_mode": "DEVELOPMENT",
+    "assessment_mode_basis": "The policy declares no hash of the held-out set.",
+    "catalogue_scope": {
+      "completed": 57,
+      "excluded": 6,
+      "fault_classes": [
+        "operator"
+      ],
+      "fault_classes_not_declared": [
+        "temporal",
+        "cwe_1262_lock_bypass",
+        "cwe_1280_access_guard",
+        "cwe_1271_reset_leak",
+        "part_select",
+        "shift_op",
+        "ternary_mux",
+        "case_drop",
+        "fsm_redirect",
+        "const_boundary",
+        "concat_reorder"
+      ],
+      "faults": {
+        "excluded": {
+          "does_not_elaborate": 6,
+          "no_effect_on_the_netlist": 0,
+          "not_drawn": 0,
+          "outside_the_declared_cone": 0,
+          "same_circuit_as_another": 0
+        },
+        "generated": 63,
+        "graded": 57
+      },
+      "inconclusive": 0,
+      "mutated_files": [
+        "rtl/axil_regs.sv"
+      ],
+      "statement": "The catalogue holds the faults that the operators of lemma-gate make in the named files under these settings. It is no list of the faults that the design can have, and nothing is claimed about a fault outside of it.",
+      "statements_not_triggered": [],
+      "statements_set_aside": [],
+      "unsupported": 0
+    },
+    "classification_certainty": {
+      "classified": 57,
+      "conclusive": 57,
+      "percent": 100.0,
+      "undecided": 0,
+      "undecided_check_not_finished": 0,
+      "undecided_equivalence": 0
+    },
+    "reproducibility_basis": "The run was not repeated. Every input is named with its SHA-256 and every tool with its version. The inputs are those of the git commit.",
+    "reproducibility_status": "NOT_REPLAYED",
+    "requirement_traceability": null,
+    "state_and_output_coverage": {
+      "measured": true,
+      "outputs": {
+        "in_cone": 0,
+        "not_observed": [],
+        "not_reached": 0,
+        "observed": 8,
+        "percent": 100.0,
+        "total": 8
+      },
+      "registers": {
+        "in_cone": 0,
+        "not_observed": [],
+        "not_reached": 0,
+        "observed": 11,
+        "percent": 100.0,
+        "total": 11
+      }
+    }
+  },
+  "disposition": "CONDITIONAL",
+  "disposition_basis": {
+    "criteria": [
+      {
+        "id": "static_checks",
+        "measured": "no finding",
+        "requirement": "the RTL and the assertions elaborate, without a lint or portability finding",
+        "result": "MET",
+        "set_by": "method",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 3,
+          "rule_id": "lvef.method.static_checks"
+        }
+      },
+      {
+        "id": "assertions_hold",
+        "measured": "all of them",
+        "requirement": "every assertion has an unbounded proof on the design",
+        "result": "MET",
+        "set_by": "method",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 3,
+          "rule_id": "lvef.method.assertions_hold"
+        }
+      },
+      {
+        "id": "assertions_exercised",
+        "measured": "all of them",
+        "requirement": "every cover and every trigger is reached",
+        "result": "MET",
+        "set_by": "method",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 3,
+          "rule_id": "lvef.method.assertions_exercised"
+        }
+      },
+      {
+        "id": "held_out_effectiveness",
+        "measured": "21 of 21, all that can be graded",
+        "requirement": "held-out certified kill rate of at least 85 %, also of the lower end of the 95 % interval of a sample",
+        "result": "MET",
+        "set_by": "policy",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": false,
+          "line": 29,
+          "rule_id": "lvef.policy.held_out_effectiveness"
+        }
+      },
+      {
+        "id": "tuning_effectiveness",
+        "measured": "31 of 32, all that can be graded",
+        "requirement": "tuning certified kill rate of at least 85 %, also of the lower end of the 95 % interval of a sample",
+        "result": "MET",
+        "set_by": "policy",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": false,
+          "line": 28,
+          "rule_id": "lvef.policy.tuning_effectiveness"
+        }
+      },
+      {
+        "id": "completeness",
+        "measured": "57 of 57, 100 %",
+        "requirement": "at least 95 % of the declared fault checks ended",
+        "result": "MET",
+        "set_by": "policy",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 3,
+          "rule_id": "lvef.policy.completeness"
+        }
+      },
+      {
+        "id": "certainty",
+        "measured": "57 of 57, 100 %",
+        "requirement": "at least 95 % of the graded faults have a conclusive class",
+        "result": "MET",
+        "set_by": "policy",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 3,
+          "rule_id": "lvef.policy.certainty"
+        }
+      }
+    ],
+    "decided_by": [
+      {
+        "ast_kind": "YamlMapping",
+        "criterion": "static_checks",
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 3,
+        "rule_id": "lvef.method.static_checks"
+      },
+      {
+        "ast_kind": "YamlMapping",
+        "criterion": "assertions_hold",
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 3,
+        "rule_id": "lvef.method.assertions_hold"
+      },
+      {
+        "ast_kind": "YamlMapping",
+        "criterion": "assertions_exercised",
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 3,
+        "rule_id": "lvef.method.assertions_exercised"
+      },
+      {
+        "ast_kind": "YamlMapping",
+        "criterion": "held_out_effectiveness",
+        "file": "lemma.yaml",
+        "is_default": false,
+        "line": 29,
+        "rule_id": "lvef.policy.held_out_effectiveness"
+      },
+      {
+        "ast_kind": "YamlMapping",
+        "criterion": "tuning_effectiveness",
+        "file": "lemma.yaml",
+        "is_default": false,
+        "line": 28,
+        "rule_id": "lvef.policy.tuning_effectiveness"
+      },
+      {
+        "ast_kind": "YamlMapping",
+        "criterion": "completeness",
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 3,
+        "rule_id": "lvef.policy.completeness"
+      },
+      {
+        "ast_kind": "YamlMapping",
+        "criterion": "certainty",
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 3,
+        "rule_id": "lvef.policy.certainty"
+      }
+    ],
+    "meaning": "Every criterion of the policy is met. The open points need a person who accepts or closes them.",
+    "open_point_counts": {
+      "advisory": 1,
+      "blocking": 0
+    },
+    "open_points": [
+      {
+        "count": 1,
+        "kind": "open_fault",
+        "severity": "advisory",
+        "text": "open fault of a class that the policy does not name"
+      }
+    ]
+  },
+  "exports_sha256": {
+    "bind_sva.sv": "3a9769f563f128a3083fada78363f0490a5b56c0791c32cfa6f044abce0b8056",
+    "jasper_import.tcl": "937e6105da2c70e91a9230819eb4dc367cb7743c7a216fabf5503d493f281679",
+    "questa_formal_import.tcl": "f0de2f1078e7373614f193b308792258a68f79dda972a213a7b9b2db9cc6c037"
+  },
+  "failed_stages": [],
+  "input_roles": {
+    "lemma.yaml": "config",
+    "rtl/axil_regs.sv": "rtl",
+    "sva/axil_regs_sva.sv": "sva"
+  },
+  "limits": [
+    "The first search on a mutant is bounded by formal.depth. A mutant that it does not kill gets an unbounded proof of the suite within the effort budget. CERTIFIED_ESCAPE says that the assertions cannot fail on it at any depth, and UNDECIDED_EFFORT that the budget was used up.",
+    "The certified kill rate leaves out only what is proven equal to the design with no assume property of a user. Mutants that an assume property hides count as not killed. The effective kill rate leaves those out too, and the raw kill rate counts every mutant.",
+    "A kill rate measures these operators on this RTL. It is not a proof that the assertions are complete.",
+    "Asynchronous resets are modelled as synchronous (the SBY default), with one clock.",
+    "The portability check reads the source against IEEE 1800. No commercial tool was run.",
+    "A port-only check shows that the SVA uses no internal signal. It does not show that its author did not read the RTL.",
+    "The digest shows that the content is unchanged. It is not a signature and does not show who made it.",
+    "The design size is in word-level Yosys cells. These are not gates, and a cell can be a wide adder or multiplexer."
+  ],
+  "policy_source": {
+    "accept_advisory": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    },
+    "accept_conditional": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    },
+    "accepted_rtl_copies": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    },
+    "basis": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    },
+    "blocking": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    },
+    "held_out_sha256": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    },
+    "min_certainty": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    },
+    "min_completeness": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    },
+    "min_held_out_effectiveness": {
+      "file": "lemma.yaml",
+      "is_default": false,
+      "line": 29
+    },
+    "min_requirement_coverage": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    },
+    "min_tuning_effectiveness": {
+      "file": "lemma.yaml",
+      "is_default": false,
+      "line": 28
+    },
+    "name": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    },
+    "profile": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    },
+    "require_lower_bound": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    },
+    "require_predeclared_holdout": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    },
+    "require_replay": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    },
+    "review_open_faults": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    },
+    "version": {
+      "file": "lemma.yaml",
+      "is_default": true,
+      "line": 3
+    }
+  },
+  "replay": [
+    {
+      "command": "lemma-gate check --config lemma.yaml",
+      "cwd": "config directory",
+      "step": "full gate"
+    },
+    {
+      "command": "verilator --lint-only --quiet --top-module axil_regs -Wall -Wno-EOFNEWLINE -Wno-MISINDENT rtl/axil_regs.sv",
+      "cwd": "config directory",
+      "step": "lint, RTL only"
+    },
+    {
+      "command": "verilator --lint-only --quiet --top-module axil_regs --assert -Wno-fatal rtl/axil_regs.sv sva/axil_regs_sva.sv",
+      "cwd": "config directory",
+      "step": "lint, RTL with SVA"
+    },
+    {
+      "command": "sby -f golden_bmc.sby",
+      "cwd": "output directory",
+      "step": "golden bmc"
+    },
+    {
+      "command": "sby -f golden_prove.sby",
+      "cwd": "output directory",
+      "step": "golden prove"
+    },
+    {
+      "command": "sby -f golden_cover.sby",
+      "cwd": "output directory",
+      "step": "golden cover"
+    },
+    {
+      "command": "sby -f mutants/<id>.sby",
+      "cwd": "output directory",
+      "step": "one mutant"
+    }
+  ],
+  "schema": "lemma-gate/attestation/v2",
+  "schema_version": "lvef-2.0",
+  "settings": {
+    "depth": 12,
+    "engines": {
+      "bmc": "smtbmc bitwuzla",
+      "cover": "smtbmc z3",
+      "prove": "abc pdr"
+    },
+    "frontend": "slang",
+    "generated_assumptions": [
+      "aresetn is active (low) in the first cycle (generated: src/lemma_reset_env.sv)"
+    ],
+    "mutated_files": [
+      "rtl/axil_regs.sv"
+    ],
+    "parameters": {},
+    "read_slang": "plugin",
+    "scaling": {
+      "coi_targets": [],
+      "cone_slicing": false,
+      "max_mutants_per_split": 0,
+      "sampling": "equal",
+      "strict_ci_gate": true
+    }
+  },
+  "source": {
+    "files_sha256": {
+      "lemma.yaml": "e87994ba4be19646fab42f7c061c1339131c30d3863547afacddf95f7a9b20cf",
+      "rtl/axil_regs.sv": "3a8ff8ebd22cf187dac39c6932a20c487683d1aa9d4c44d65fb51ad891e7a118",
+      "sva/axil_regs_sva.sv": "5ff0acfdb2e5c185f840c1c20bad91ce092711cee689070059e762e0de896b6e"
+    },
+    "git_commit": "e7759f846a6176869a7803316826f2210e47c4ce",
+    "git_dirty": false
+  },
+  "stage0": {
+    "checkers": [
+      {
+        "ast_kind": "Instance",
+        "file": "sva/axil_regs_sva.sv",
+        "instance": "u_axil_regs_sva",
+        "line": 159,
+        "module": "axil_regs_sva",
+        "parameters": {}
+      }
+    ],
+    "clocks": [
+      {
+        "ast_kind": "SignalEvent",
+        "blocks": 5,
+        "edge": "posedge",
+        "file": "rtl/axil_regs.sv",
+        "line": 61,
+        "signal": "aclk"
+      }
+    ],
+    "dispatch": [
+      {
+        "because": [
+          {
+            "ast_kind": "SignalEvent",
+            "file": "rtl/axil_regs.sv",
+            "line": 61
+          }
+        ],
+        "decision": "posedge, the only clock",
+        "rule_id": "S0-CLOCK",
+        "subject": "aclk"
+      },
+      {
+        "because": [
+          {
+            "ast_kind": "ProceduralBlock",
+            "file": "rtl/axil_regs.sv",
+            "line": 61
+          }
+        ],
+        "decision": "asynchronous, active low",
+        "rule_id": "S0-RESET",
+        "subject": "aresetn"
+      },
+      {
+        "because": [
+          {
+            "ast_kind": "Instance",
+            "file": "sva/axil_regs_sva.sv",
+            "line": 159
+          }
+        ],
+        "decision": "checked with no parameters",
+        "rule_id": "S0-CHECKER",
+        "subject": "u_axil_regs_sva"
+      }
+    ],
+    "generate_blocks_built": [],
+    "parameters": [
+      {
+        "ast_kind": "Parameter",
+        "declared": "body",
+        "file": "rtl/axil_regs.sv",
+        "flag": false,
+        "kind": "localparam",
+        "line": 39,
+        "name": "OKAY",
+        "value": 0,
+        "width": 2
+      },
+      {
+        "ast_kind": "Parameter",
+        "declared": "body",
+        "file": "rtl/axil_regs.sv",
+        "flag": false,
+        "kind": "localparam",
+        "line": 40,
+        "name": "SLVERR",
+        "value": 2,
+        "width": 2
+      }
+    ],
+    "ports": [
+      {
+        "ast_kind": "Port",
+        "direction": "input",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 13,
+        "name": "aclk",
+        "signed": false,
+        "type": "logic",
+        "unpacked": "",
+        "width": 1
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "input",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 14,
+        "name": "aresetn",
+        "signed": false,
+        "type": "logic",
+        "unpacked": "",
+        "width": 1
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "input",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 16,
+        "name": "s_awvalid",
+        "signed": false,
+        "type": "logic",
+        "unpacked": "",
+        "width": 1
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "output",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 17,
+        "name": "s_awready",
+        "signed": false,
+        "type": "logic",
+        "unpacked": "",
+        "width": 1
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "input",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 18,
+        "name": "s_awaddr",
+        "signed": false,
+        "type": "logic[3:0]",
+        "unpacked": "",
+        "width": 4
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "input",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 20,
+        "name": "s_wvalid",
+        "signed": false,
+        "type": "logic",
+        "unpacked": "",
+        "width": 1
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "output",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 21,
+        "name": "s_wready",
+        "signed": false,
+        "type": "logic",
+        "unpacked": "",
+        "width": 1
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "input",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 22,
+        "name": "s_wdata",
+        "signed": false,
+        "type": "logic[31:0]",
+        "unpacked": "",
+        "width": 32
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "input",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 23,
+        "name": "s_wstrb",
+        "signed": false,
+        "type": "logic[3:0]",
+        "unpacked": "",
+        "width": 4
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "output",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 25,
+        "name": "s_bvalid",
+        "signed": false,
+        "type": "logic",
+        "unpacked": "",
+        "width": 1
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "input",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 26,
+        "name": "s_bready",
+        "signed": false,
+        "type": "logic",
+        "unpacked": "",
+        "width": 1
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "output",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 27,
+        "name": "s_bresp",
+        "signed": false,
+        "type": "logic[1:0]",
+        "unpacked": "",
+        "width": 2
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "input",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 29,
+        "name": "s_arvalid",
+        "signed": false,
+        "type": "logic",
+        "unpacked": "",
+        "width": 1
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "output",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 30,
+        "name": "s_arready",
+        "signed": false,
+        "type": "logic",
+        "unpacked": "",
+        "width": 1
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "input",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 31,
+        "name": "s_araddr",
+        "signed": false,
+        "type": "logic[3:0]",
+        "unpacked": "",
+        "width": 4
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "output",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 33,
+        "name": "s_rvalid",
+        "signed": false,
+        "type": "logic",
+        "unpacked": "",
+        "width": 1
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "input",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 34,
+        "name": "s_rready",
+        "signed": false,
+        "type": "logic",
+        "unpacked": "",
+        "width": 1
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "output",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 35,
+        "name": "s_rdata",
+        "signed": false,
+        "type": "logic[31:0]",
+        "unpacked": "",
+        "width": 32
+      },
+      {
+        "ast_kind": "Port",
+        "direction": "output",
+        "fields": [],
+        "file": "rtl/axil_regs.sv",
+        "line": 36,
+        "name": "s_rresp",
+        "signed": false,
+        "type": "logic[1:0]",
+        "unpacked": "",
+        "width": 2
+      }
+    ],
+    "resets": [
+      {
+        "active": "low",
+        "ast_kind": "ProceduralBlock",
+        "blocks": 3,
+        "file": "rtl/axil_regs.sv",
+        "kind": "asynchronous",
+        "line": 61,
+        "signal": "aresetn"
+      }
+    ],
+    "source": "slang --ast-json",
+    "top": "axil_regs"
+  },
+  "stages": {
+    "lint": {
+      "rtl_strict": {
+        "command": "verilator --lint-only --quiet --top-module axil_regs -Wall -Wno-EOFNEWLINE -Wno-MISINDENT rtl/axil_regs.sv",
+        "exit_code": 0,
+        "messages": []
+      },
+      "rtl_with_sva": {
+        "command": "verilator --lint-only --quiet --top-module axil_regs --assert -Wno-fatal rtl/axil_regs.sv sva/axil_regs_sva.sv",
+        "exit_code": 0,
+        "messages": []
+      },
+      "status": "PASS",
+      "waived": []
+    },
+    "mutation": {
+      "commitments": {
+        "held_out_sha256": "d5f8e6eb97fb30fd4a619f82673841d2b67a4c88f48a2427aadc17f1f478be59",
+        "tuning_sha256": "cea5eefd73e7f8eb6fbf1903ae9f1d9731c0b653388fd74dc2895b7f44e94a81"
+      },
+      "drawn": 63,
+      "effort": {
+        "engines": {
+          "kind": "smtbmc bitwuzla",
+          "pdr": "abc pdr -l -F 400 -C 200000"
+        },
+        "induction_depth": 24,
+        "pdr_conflicts_per_call": 200000,
+        "pdr_frames": 400,
+        "search_conflicts": 200000,
+        "second_opinion": {
+          "ric3": "aiger rIC3 -e ic3"
+        },
+        "wall_clock": "a fuse only: a check that it stops has no result, and the run no verdict",
+        "witness_margin": 4
+      },
+      "equivalence": {
+        "assumptions": [
+          "reset is active in the first cycle, if the config names a reset",
+          "both circuits power up in the same, arbitrary state",
+          "PROVEN_EQUIVALENT_DESIGN uses no assume property of a user, and only this class leaves the denominator of the certified kill rate",
+          "ASSUMPTION_MASKED also uses the assume properties, on the design side only, and names those that hide the fault"
+        ],
+        "fuse_s": 300,
+        "method": "structural comparison and one induction step on the netlists after opt and opt_clean, then a miter of all outputs, first without any assume property and then with those of the suite; every proof is unbounded"
+      },
+      "generated": 63,
+      "generator": {
+        "engine": "slang-ast"
+      },
+      "held_out": {
+        "assumption_masked": 0,
+        "certified_escapes": 0,
+        "certified_kill_rate": 1.0,
+        "effective_kill_rate": 1.0,
+        "equiv_undecided": 0,
+        "equivalence_controls": {
+          "design_against_itself": {
+            "expected": "PASS",
+            "found": "PASS"
+          },
+          "killed_mutant": {
+            "expected": "FAIL",
+            "found": "FAIL"
+          },
+          "killed_mutant_by_step": {
+            "expected": "FAIL",
+            "found": "FAIL"
+          }
+        },
+        "killed": 21,
+        "killed_late": 0,
+        "killed_sim": 20,
+        "lower_bounds": {
+          "certified": {
+            "counted": 21,
+            "killed": 21,
+            "low": 1.0,
+            "method": "census",
+            "population": 53
+          },
+          "effective": {
+            "counted": 21,
+            "killed": 21,
+            "low": 1.0,
+            "method": "census",
+            "population": 53
+          },
+          "raw": {
+            "counted": 22,
+            "killed": 21,
+            "low": 0.954545,
+            "method": "census",
+            "population": 57
+          }
+        },
+        "minimal_set": {
+          "certified_rate": 1.0,
+          "elements": 14,
+          "killed": 14,
+          "method": "dynamic mutant subsumption (Ammann, Delamaro and Offutt, ICST 2014) over pairs of a random episode and an output of the design",
+          "mutants": 21,
+          "open": [],
+          "tests": 556,
+          "without_a_test": 1
+        },
+        "mutants": [
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 31,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "f93ef9b8cc4d",
+            "kill_depth": 5,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_b_has_cause"
+            ],
+            "line": 57,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 4,
+              "episode": 14,
+              "mutsel": 5,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 34,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "d19db322482d",
+            "kill_depth": 5,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_b_has_cause"
+            ],
+            "line": 57,
+            "operator": "guard",
+            "original": "w_held",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 4,
+              "episode": 29,
+              "mutsel": 6,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 44,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "dccc426418e0",
+            "kill_depth": 5,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_b_arrives"
+            ],
+            "line": 57,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": "",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 4,
+              "episode": 44,
+              "mutsel": 8,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED_SIM",
+            "column": 39,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "efea46e8cb78",
+            "kill_depth": 5,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_b_resp"
+            ],
+            "line": 58,
+            "operator": "constant",
+            "original": "2'b00",
+            "outcome": "killed",
+            "replacement": "2'b01",
+            "rule_id": "mutate.operator.constant",
+            "simulation": {
+              "cycle": 4,
+              "episode": 51,
+              "mutsel": 11,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED_SIM",
+            "column": 19,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "b7815d5f5cfe",
+            "kill_depth": 3,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_aw_ready_idle"
+            ],
+            "line": 63,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.constant",
+            "simulation": {
+              "cycle": 2,
+              "episode": 9,
+              "mutsel": 12,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED_SIM",
+            "column": 19,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "1fe106b47c05",
+            "kill_depth": 2,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_reset_quiet"
+            ],
+            "line": 65,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.constant",
+            "simulation": {
+              "cycle": 1,
+              "episode": 0,
+              "mutsel": 14,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 21,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "17c1155a7326",
+            "kill_depth": 4,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_aw_ready_idle"
+            ],
+            "line": 67,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 3,
+              "episode": 9,
+              "mutsel": 16,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 11,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "c044dac3f987",
+            "kill_depth": 4,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_b_has_cause"
+            ],
+            "line": 69,
+            "operator": "guard",
+            "original": "commit",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 3,
+              "episode": 9,
+              "mutsel": 21,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED_SIM",
+            "column": 21,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "c0ea1469f51b",
+            "kill_depth": 5,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_aw_ready_idle"
+            ],
+            "line": 70,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.constant",
+            "simulation": {
+              "cycle": 4,
+              "episode": 44,
+              "mutsel": 22,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED_SIM",
+            "column": 21,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "1c1a1e37426b",
+            "kill_depth": 5,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_aw_one_open",
+              "a_b_arrives",
+              "a_w_one_open"
+            ],
+            "line": 72,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0",
+            "rule_id": "mutate.operator.constant",
+            "simulation": {
+              "cycle": 4,
+              "episode": 44,
+              "mutsel": 24,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 20,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "767bcf593ebd",
+            "kill_depth": 6,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_b_hold"
+            ],
+            "line": 73,
+            "operator": "guard",
+            "original": "s_bready",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 5,
+              "episode": 44,
+              "mutsel": 25,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "PROVEN_EQUIVALENT_DESIGN",
+            "column": 9,
+            "engine_status": "PASS",
+            "equivalence": {
+              "assumed": null,
+              "by": "miter",
+              "design": "PASS",
+              "witness_length": null
+            },
+            "file": "rtl/axil_regs.sv",
+            "id": "5570ac3dbb7c",
+            "kill_depth": null,
+            "killed_by": [],
+            "line": 82,
+            "operator": "guard",
+            "original": "s_wvalid",
+            "outcome": "survived",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "stage": null
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 18,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "d55d3b20f252",
+            "kill_depth": 21,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 82,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 20,
+              "episode": 5,
+              "mutsel": 31,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED",
+            "column": 46,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "a496089cd984",
+            "kill_depth": 4,
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 91,
+            "operator": "constant",
+            "original": "32'h0",
+            "outcome": "killed",
+            "replacement": "32'h1",
+            "rule_id": "mutate.operator.constant",
+            "stage": 1
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 18,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "a220cdbe5423",
+            "kill_depth": 6,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 92,
+            "operator": "guard",
+            "original": "commit",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 5,
+              "episode": 30,
+              "mutsel": 34,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 25,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "43eb7675c049",
+            "kill_depth": 6,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 92,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 5,
+              "episode": 30,
+              "mutsel": 35,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 28,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "4dfc9a7442f8",
+            "kill_depth": 10,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 92,
+            "operator": "guard",
+            "original": "aw_aligned",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 9,
+              "episode": 29,
+              "mutsel": 36,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "BinaryOp",
+            "class": "KILLED_SIM",
+            "column": 70,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "ecf669e1dcf6",
+            "kill_depth": 12,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 93,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|",
+            "rule_id": "mutate.operator.bitwise",
+            "simulation": {
+              "cycle": 11,
+              "episode": 23,
+              "mutsel": 40,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 23,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "a82398f468c5",
+            "kill_depth": 3,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_ready_idle"
+            ],
+            "line": 98,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": "",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 2,
+              "episode": 9,
+              "mutsel": 41,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 18,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "ef02687b960c",
+            "kill_depth": 4,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_has_cause"
+            ],
+            "line": 104,
+            "operator": "guard",
+            "original": "s_arvalid",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 3,
+              "episode": 14,
+              "mutsel": 45,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 28,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "c291345aa556",
+            "kill_depth": 4,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_has_cause"
+            ],
+            "line": 104,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 3,
+              "episode": 14,
+              "mutsel": 46,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED_SIM",
+            "column": 19,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "0bb9dc2975d9",
+            "kill_depth": 4,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_has_cause"
+            ],
+            "line": 107,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.constant",
+            "simulation": {
+              "cycle": 3,
+              "episode": 14,
+              "mutsel": 50,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          }
+        ],
+        "protocol_equivalent": 0,
+        "proven_equivalent": 1,
+        "proven_equivalent_design": 1,
+        "raw_kill_rate": 0.9545,
+        "survived_real": 0,
+        "threshold": 0.85,
+        "total": 22,
+        "undecided_effort": 0
+      },
+      "inactive": [],
+      "method": "certified",
+      "population": {
+        "census": true,
+        "examined": 63,
+        "generated": 63,
+        "gradable_at_most": {
+          "operator": 57
+        },
+        "graded": 57,
+        "in_scope": 63,
+        "sampling": "equal",
+        "strict_coverage_classes": []
+      },
+      "reasons": [],
+      "salted": false,
+      "seed": 20261223,
+      "simulation": {
+        "controls": {
+          "confirmed_by_formal": {
+            "1c1a1e37426b": "PASS",
+            "9a00ad068e92": "PASS",
+            "9c6796596282": "PASS",
+            "ce6fdf3f5343": "PASS",
+            "d55d3b20f252": "PASS",
+            "dccc426418e0": "PASS"
+          },
+          "design_is_silent": "PASS",
+          "mutsel_0_is_the_design": "structure"
+        },
+        "cycles": 9472,
+        "episodes": 109,
+        "killed": 49,
+        "left_for_formal": 8,
+        "meta_mutant": {
+          "elaborated_alone": 9,
+          "elaborations": 1,
+          "mutants_in_one_netlist": 54
+        },
+        "seed": 20261223,
+        "settings": {
+          "cycles": 64,
+          "episodes": 96
+        },
+        "simulated": 54,
+        "used": true
+      },
+      "state_and_output_coverage": {
+        "output": {
+          "s_arready": {
+            "by": [
+              "a_r_ready_idle"
+            ],
+            "status": "observed"
+          },
+          "s_awready": {
+            "by": [
+              "a_aw_ready_idle"
+            ],
+            "status": "observed"
+          },
+          "s_bresp": {
+            "by": [
+              "a_b_resp"
+            ],
+            "status": "observed"
+          },
+          "s_bvalid": {
+            "by": [
+              "a_reset_quiet"
+            ],
+            "status": "observed"
+          },
+          "s_rdata": {
+            "by": [
+              "a_r_data"
+            ],
+            "status": "observed"
+          },
+          "s_rresp": {
+            "by": [
+              "a_r_data"
+            ],
+            "status": "observed"
+          },
+          "s_rvalid": {
+            "by": [
+              "a_reset_quiet"
+            ],
+            "status": "observed"
+          },
+          "s_wready": {
+            "by": [
+              "a_w_ready_idle"
+            ],
+            "status": "observed"
+          }
+        },
+        "register": {
+          "aw_addr": {
+            "by": [
+              "a_b_resp"
+            ],
+            "status": "observed"
+          },
+          "aw_held": {
+            "by": [
+              "a_aw_ready_idle"
+            ],
+            "status": "observed"
+          },
+          "regs": {
+            "by": [
+              "a_r_data"
+            ],
+            "status": "observed"
+          },
+          "s_bresp": {
+            "by": [
+              "a_b_resp"
+            ],
+            "status": "observed"
+          },
+          "s_bvalid": {
+            "by": [
+              "a_reset_quiet"
+            ],
+            "status": "observed"
+          },
+          "s_rdata": {
+            "by": [
+              "a_r_data"
+            ],
+            "status": "observed"
+          },
+          "s_rresp": {
+            "by": [
+              "a_r_data"
+            ],
+            "status": "observed"
+          },
+          "s_rvalid": {
+            "by": [
+              "a_reset_quiet"
+            ],
+            "status": "observed"
+          },
+          "w_data": {
+            "by": [
+              "a_r_data"
+            ],
+            "status": "observed"
+          },
+          "w_held": {
+            "by": [
+              "a_w_ready_idle"
+            ],
+            "status": "observed"
+          },
+          "w_mask": {
+            "by": [
+              "a_r_data"
+            ],
+            "status": "observed"
+          }
+        }
+      },
+      "status": "PASS",
+      "stillborn": [
+        "7619879f2e46",
+        "1c50de47e495",
+        "23abcf7540c2",
+        "afcb2887e9f6",
+        "c04b1fe8a520",
+        "047b992f2c0e"
+      ],
+      "strict_ci_gate": true,
+      "threshold_basis": "certified",
+      "tuning": {
+        "assumption_masked": 0,
+        "certified_escapes": 1,
+        "certified_kill_rate": 0.9688,
+        "effective_kill_rate": 0.9688,
+        "equiv_undecided": 0,
+        "equivalence_controls": {
+          "design_against_itself": {
+            "expected": "PASS",
+            "found": "PASS"
+          },
+          "killed_mutant": {
+            "expected": "FAIL",
+            "found": "FAIL"
+          },
+          "killed_mutant_by_step": {
+            "expected": "FAIL",
+            "found": "FAIL"
+          }
+        },
+        "killed": 31,
+        "killed_late": 0,
+        "killed_sim": 29,
+        "lower_bounds": {
+          "certified": {
+            "counted": 32,
+            "killed": 31,
+            "low": 0.96875,
+            "method": "census",
+            "population": 53
+          },
+          "effective": {
+            "counted": 32,
+            "killed": 31,
+            "low": 0.96875,
+            "method": "census",
+            "population": 53
+          },
+          "raw": {
+            "counted": 35,
+            "killed": 31,
+            "low": 0.885714,
+            "method": "census",
+            "population": 57
+          }
+        },
+        "minimal_set": {
+          "certified_rate": 0.941176,
+          "elements": 17,
+          "killed": 16,
+          "method": "dynamic mutant subsumption (Ammann, Delamaro and Offutt, ICST 2014) over pairs of a random episode and an output of the design",
+          "mutants": 32,
+          "open": [
+            "e0319f84358b"
+          ],
+          "tests": 573,
+          "without_a_test": 2
+        },
+        "mutants": [
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 23,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "99fc0b7b03c0",
+            "kill_depth": 3,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_aw_ready_idle"
+            ],
+            "line": 55,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": "",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 2,
+              "episode": 9,
+              "mutsel": 1,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 23,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "a753d0b056bd",
+            "kill_depth": 3,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_w_ready_idle"
+            ],
+            "line": 56,
+            "operator": "guard",
+            "original": "!",
+            "outcome": "killed",
+            "replacement": "",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 2,
+              "episode": 9,
+              "mutsel": 2,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 23,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "f7fe3f25a849",
+            "kill_depth": 5,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_b_has_cause"
+            ],
+            "line": 57,
+            "operator": "guard",
+            "original": "aw_held",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 4,
+              "episode": 14,
+              "mutsel": 3,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 23,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "9bb9419db757",
+            "kill_depth": 4,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_b_has_cause",
+              "a_b_resp"
+            ],
+            "line": 57,
+            "operator": "guard",
+            "original": "aw_held && w_held",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 3,
+              "episode": 9,
+              "mutsel": 4,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 41,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "7cc516ba0615",
+            "kill_depth": 4,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_b_has_cause",
+              "a_b_resp"
+            ],
+            "line": 57,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 3,
+              "episode": 9,
+              "mutsel": 7,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 44,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "1de10cb220f9",
+            "kill_depth": 7,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_aw_one_open",
+              "a_w_one_open"
+            ],
+            "line": 57,
+            "operator": "guard",
+            "original": "!s_bvalid",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 6,
+              "episode": 44,
+              "mutsel": 9,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "BinaryOp",
+            "class": "KILLED_SIM",
+            "column": 36,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "d98d6259677d",
+            "kill_depth": 5,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_b_resp"
+            ],
+            "line": 58,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!=",
+            "rule_id": "mutate.operator.relational",
+            "simulation": {
+              "cycle": 4,
+              "episode": 44,
+              "mutsel": 10,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED_SIM",
+            "column": 19,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "c8716b7e1af5",
+            "kill_depth": 3,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_w_ready_idle"
+            ],
+            "line": 64,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.constant",
+            "simulation": {
+              "cycle": 2,
+              "episode": 9,
+              "mutsel": 13,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 11,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "59a6078cff8c",
+            "kill_depth": 4,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_aw_ready_idle"
+            ],
+            "line": 67,
+            "operator": "guard",
+            "original": "s_awvalid",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 3,
+              "episode": 9,
+              "mutsel": 15,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "PROVEN_EQUIVALENT_DESIGN",
+            "column": 24,
+            "engine_status": "PASS",
+            "equivalence": {
+              "assumed": null,
+              "by": "induction_step",
+              "design": "PASS",
+              "witness_length": null
+            },
+            "file": "rtl/axil_regs.sv",
+            "id": "7b75aca4c491",
+            "kill_depth": null,
+            "killed_by": [],
+            "line": 67,
+            "operator": "guard",
+            "original": "s_awready",
+            "outcome": "survived",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "stage": null
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED",
+            "column": 46,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "191320dfd074",
+            "kill_depth": 4,
+            "killed_by": [
+              "a_aw_one_open"
+            ],
+            "line": 67,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0",
+            "rule_id": "mutate.operator.constant",
+            "stage": 1
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 11,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "ebf44e23fccb",
+            "kill_depth": 4,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_w_ready_idle"
+            ],
+            "line": 68,
+            "operator": "guard",
+            "original": "s_wvalid",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 3,
+              "episode": 9,
+              "mutsel": 18,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 20,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "9a00ad068e92",
+            "kill_depth": 4,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_w_ready_idle"
+            ],
+            "line": 68,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 3,
+              "episode": 9,
+              "mutsel": 19,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "PROVEN_EQUIVALENT_DESIGN",
+            "column": 23,
+            "engine_status": "PASS",
+            "equivalence": {
+              "assumed": null,
+              "by": "induction_step",
+              "design": "PASS",
+              "witness_length": null
+            },
+            "file": "rtl/axil_regs.sv",
+            "id": "67feae206a10",
+            "kill_depth": null,
+            "killed_by": [],
+            "line": 68,
+            "operator": "guard",
+            "original": "s_wready",
+            "outcome": "survived",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "stage": null
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED",
+            "column": 43,
+            "engine_status": "FAIL",
+            "file": "rtl/axil_regs.sv",
+            "id": "d4e4d9b9d18f",
+            "kill_depth": 4,
+            "killed_by": [
+              "a_w_one_open"
+            ],
+            "line": 68,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0",
+            "rule_id": "mutate.operator.constant",
+            "stage": 1
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED_SIM",
+            "column": 21,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "ce3bb641dc89",
+            "kill_depth": 5,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_w_ready_idle"
+            ],
+            "line": 71,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.constant",
+            "simulation": {
+              "cycle": 4,
+              "episode": 44,
+              "mutsel": 23,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED_SIM",
+            "column": 21,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "fb9b677b6cdc",
+            "kill_depth": 4,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_b_has_cause",
+              "a_w_ready_idle"
+            ],
+            "line": 74,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.constant",
+            "simulation": {
+              "cycle": 3,
+              "episode": 14,
+              "mutsel": 26,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "PROVEN_EQUIVALENT_DESIGN",
+            "column": 9,
+            "engine_status": "PASS",
+            "equivalence": {
+              "assumed": null,
+              "by": "miter",
+              "design": "PASS",
+              "witness_length": null
+            },
+            "file": "rtl/axil_regs.sv",
+            "id": "fab526e09912",
+            "kill_depth": null,
+            "killed_by": [],
+            "line": 81,
+            "operator": "guard",
+            "original": "s_awvalid",
+            "outcome": "survived",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "stage": null
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 19,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "a7e1768f0c4e",
+            "kill_depth": 6,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_b_resp"
+            ],
+            "line": 81,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 5,
+              "episode": 45,
+              "mutsel": 28,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 22,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "3d4c8eb752c6",
+            "kill_depth": 6,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_b_resp"
+            ],
+            "line": 81,
+            "operator": "guard",
+            "original": "s_awready",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 5,
+              "episode": 45,
+              "mutsel": 29,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 21,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "87eb377c01fb",
+            "kill_depth": 21,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 82,
+            "operator": "guard",
+            "original": "s_wready",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 20,
+              "episode": 5,
+              "mutsel": 32,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 9,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "ce6fdf3f5343",
+            "kill_depth": 11,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_b_hold"
+            ],
+            "line": 86,
+            "operator": "guard",
+            "original": "commit",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 10,
+              "episode": 13,
+              "mutsel": 33,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "BinaryOp",
+            "class": "KILLED_SIM",
+            "column": 49,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "1b50bce40234",
+            "kill_depth": 12,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 93,
+            "operator": "bitwise",
+            "original": "&",
+            "outcome": "killed",
+            "replacement": "|",
+            "rule_id": "mutate.operator.bitwise",
+            "simulation": {
+              "cycle": 11,
+              "episode": 23,
+              "mutsel": 37,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "BinaryOp",
+            "class": "KILLED_SIM",
+            "column": 51,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "bfe1084dae91",
+            "kill_depth": 22,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 93,
+            "operator": "bitwise",
+            "original": "~",
+            "outcome": "killed",
+            "replacement": "",
+            "rule_id": "mutate.operator.bitwise",
+            "simulation": {
+              "cycle": 21,
+              "episode": 51,
+              "mutsel": 38,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "BinaryOp",
+            "class": "KILLED_SIM",
+            "column": 60,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "3d96c0f27cb6",
+            "kill_depth": 12,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 93,
+            "operator": "bitwise",
+            "original": "|",
+            "outcome": "killed",
+            "replacement": "&",
+            "rule_id": "mutate.operator.bitwise",
+            "simulation": {
+              "cycle": 11,
+              "episode": 23,
+              "mutsel": 39,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "BinaryOp",
+            "class": "KILLED_SIM",
+            "column": 37,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "3eb298d7807f",
+            "kill_depth": 4,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_misaligned"
+            ],
+            "line": 99,
+            "operator": "relational",
+            "original": "==",
+            "outcome": "killed",
+            "replacement": "!=",
+            "rule_id": "mutate.operator.relational",
+            "simulation": {
+              "cycle": 3,
+              "episode": 9,
+              "mutsel": 42,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED_SIM",
+            "column": 40,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "07a5d35ff9a0",
+            "kill_depth": 4,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_data"
+            ],
+            "line": 99,
+            "operator": "constant",
+            "original": "2'b00",
+            "outcome": "killed",
+            "replacement": "2'b01",
+            "rule_id": "mutate.operator.constant",
+            "simulation": {
+              "cycle": 3,
+              "episode": 25,
+              "mutsel": 43,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED_SIM",
+            "column": 19,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "3f33b4baa41d",
+            "kill_depth": 2,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_reset_quiet"
+            ],
+            "line": 103,
+            "operator": "constant",
+            "original": "1'b0",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.constant",
+            "simulation": {
+              "cycle": 1,
+              "episode": 0,
+              "mutsel": 44,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 31,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "6a66f4182337",
+            "kill_depth": 5,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_done"
+            ],
+            "line": 104,
+            "operator": "guard",
+            "original": "s_arready",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 4,
+              "episode": 25,
+              "mutsel": 47,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED_SIM",
+            "column": 19,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "c2ce3e1325a8",
+            "kill_depth": 4,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_arrives"
+            ],
+            "line": 105,
+            "operator": "constant",
+            "original": "1'b1",
+            "outcome": "killed",
+            "replacement": "1'b0",
+            "rule_id": "mutate.operator.constant",
+            "simulation": {
+              "cycle": 3,
+              "episode": 9,
+              "mutsel": 48,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 18,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "ee3b2c2c81ce",
+            "kill_depth": 5,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_hold"
+            ],
+            "line": 106,
+            "operator": "guard",
+            "original": "s_rready",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 4,
+              "episode": 9,
+              "mutsel": 49,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "CERTIFIED_ESCAPE",
+            "column": 9,
+            "engine_status": "PASS",
+            "equivalence": {
+              "assumed": "FAIL",
+              "by": "simulation",
+              "design": "FAIL",
+              "witness_length": 2
+            },
+            "file": "rtl/axil_regs.sv",
+            "id": "e0319f84358b",
+            "kill_depth": null,
+            "killed_by": [],
+            "line": 112,
+            "operator": "guard",
+            "original": "s_arvalid",
+            "outcome": "survived",
+            "proof": "PASS",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "stage": null
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 19,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "5559579b40a0",
+            "kill_depth": 5,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_hold"
+            ],
+            "line": 112,
+            "operator": "guard",
+            "original": "&&",
+            "outcome": "killed",
+            "replacement": "||",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 4,
+              "episode": 45,
+              "mutsel": 52,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "ConditionalStatement",
+            "class": "KILLED_SIM",
+            "column": 22,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "9c6796596282",
+            "kill_depth": 5,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_hold"
+            ],
+            "line": 112,
+            "operator": "guard",
+            "original": "s_arready",
+            "outcome": "killed",
+            "replacement": "1'b1",
+            "rule_id": "mutate.operator.guard",
+            "simulation": {
+              "cycle": 4,
+              "episode": 45,
+              "mutsel": 53,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          },
+          {
+            "ast_kind": "IntegerLiteral",
+            "class": "KILLED_SIM",
+            "column": 53,
+            "engine_status": "SIM",
+            "file": "rtl/axil_regs.sv",
+            "id": "bd0ad840e164",
+            "kill_depth": 4,
+            "kill_depth_is_least": false,
+            "killed_by": [
+              "a_r_misaligned"
+            ],
+            "line": 113,
+            "operator": "constant",
+            "original": "32'h0",
+            "outcome": "killed",
+            "replacement": "32'h1",
+            "rule_id": "mutate.operator.constant",
+            "simulation": {
+              "cycle": 3,
+              "episode": 9,
+              "mutsel": 54,
+              "stimulus": "random",
+              "sweep": 1
+            },
+            "stage": 0
+          }
+        ],
+        "protocol_equivalent": 0,
+        "proven_equivalent": 3,
+        "proven_equivalent_design": 3,
+        "raw_kill_rate": 0.8857,
+        "survived_real": 1,
+        "threshold": 0.85,
+        "total": 35,
+        "undecided_effort": 0
+      }
+    },
+    "non_vacuity": {
+      "covers": {
+        "c_read_written_data": true,
+        "c_w_before_aw": true,
+        "c_write_backpressure": true,
+        "c_write_okay": true,
+        "c_write_slverr": true,
+        "lemma_trigger_a_aw_one_open": true,
+        "lemma_trigger_a_aw_ready_idle": true,
+        "lemma_trigger_a_b_arrives": true,
+        "lemma_trigger_a_b_done": true,
+        "lemma_trigger_a_b_has_cause": true,
+        "lemma_trigger_a_b_hold": true,
+        "lemma_trigger_a_b_resp": true,
+        "lemma_trigger_a_r_arrives": true,
+        "lemma_trigger_a_r_data": true,
+        "lemma_trigger_a_r_done": true,
+        "lemma_trigger_a_r_has_cause": true,
+        "lemma_trigger_a_r_hold": true,
+        "lemma_trigger_a_r_misaligned": true,
+        "lemma_trigger_a_r_ready_idle": true,
+        "lemma_trigger_a_reset_quiet": true,
+        "lemma_trigger_a_w_one_open": true,
+        "lemma_trigger_a_w_ready_idle": true
+      },
+      "reasons": [],
+      "required": [
+        "c_read_written_data",
+        "c_w_before_aw",
+        "c_write_backpressure",
+        "c_write_okay",
+        "c_write_slverr"
+      ],
+      "status": "PASS"
+    },
+    "portability": {
+      "findings": [],
+      "status": "PASS"
+    },
+    "soundness": {
+      "assertions": [
+        "a_aw_one_open",
+        "a_aw_ready_idle",
+        "a_b_arrives",
+        "a_b_done",
+        "a_b_has_cause",
+        "a_b_hold",
+        "a_b_resp",
+        "a_r_arrives",
+        "a_r_data",
+        "a_r_done",
+        "a_r_has_cause",
+        "a_r_hold",
+        "a_r_misaligned",
+        "a_r_ready_idle",
+        "a_reset_quiet",
+        "a_w_one_open",
+        "a_w_ready_idle"
+      ],
+      "bmc": "PASS",
+      "failures": [],
+      "proof_jobs": [
+        "golden_prove"
+      ],
+      "prove": "PASS",
+      "reasons": [],
+      "status": "PASS",
+      "unproven": []
+    }
+  },
+  "telemetry": {
+    "before_the_proofs_s": {
+      "elaborate": 0.2,
+      "model": 4.1,
+      "sweeps": 0.12,
+      "triage": 0.3
+    },
+    "mutants_per_minute": 53.9,
+    "note": "measured on the host of this run and in no digest; peak_rss_mb is the largest single tool process, and a solver time includes the preparation by Yosys and SBY",
+    "peak_rss_mb": 186.4,
+    "settled_by_engine": {
+      "pdr": 3
+    },
+    "simulated_cycles": 691456,
+    "solver_jobs": 28,
+    "solver_p50_p95_max_s": [
+      1.28,
+      20.5,
+      22.51
+    ],
+    "wall_s": 82.7,
+    "workers": 3
+  },
+  "tools": {
+    "bitwuzla": "0.9.1",
+    "lemma-gate": "1.0.0rc1",
+    "rIC3": "rIC3 1.5.2",
+    "sby": "SBY v0.71-7-gb21f778",
+    "slang": "slang version 12.1.0+42710c788",
+    "verilator": "Verilator 5.055 devel rev v5.054-582-g3b026d650 (mod)",
+    "yosys": "Yosys 0.71+220 (git sha1 0717fcbab, Release, Clang /usr/local/osxcross/target/bin/aarch64-apple-darwin25.5-clang++ 21.1.8)",
+    "z3": "Z3 version 4.15.5 - 64 bit"
+  },
+  "top": "axil_regs",
+  "verdict": "PASS"
+}

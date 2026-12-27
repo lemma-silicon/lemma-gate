@@ -28,8 +28,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import __version__, action_plan, lvef, panel, scaling, verdicts
-from .classes import ACCESS_GUARD, CLASSES, LOCK_BYPASS, OPERATOR, RESET_LEAK, TEMPORAL
+from .classes import CLASSES, CLASSES_1_0, OPERATOR, TITLES
 from .report import (
+    BRACKETS,
     DIGEST,
     SCHEMA,
     TELEMETRY,
@@ -51,13 +52,7 @@ from .report import (
 from .salt import guard
 
 X64, BUGS = "attestation_x64_linux.json", "bug_hunt.json"
-CLASS_NAMES = {
-    OPERATOR: ("Operator", "One wrong operator, guard or constant"),
-    TEMPORAL: ("Temporal", "An output one cycle late, or a pulse cut short"),
-    LOCK_BYPASS: ("CWE-1262", "A register lock or write enable that does not hold"),
-    ACCESS_GUARD: ("CWE-1280", "An error, privilege or address check, weakened or late"),
-    RESET_LEAK: ("CWE-1271", "A register with a wrong value after reset"),
-}
+CLASS_NAMES = TITLES
 SPLITS = (("tuning", "Tuning"), ("held_out", "Sealed held-out"))
 TONE = {
     lvef.CRITERIA_MET: "pass", lvef.CONDITIONAL: "conditional", lvef.REVIEW_REQUIRED: "fail",
@@ -673,7 +668,8 @@ def _matrix(attestation: dict) -> str:
     certified = verdicts.is_certified(mutation["held_out"])
     names = tuple(n for n, _, _ in _cells_of(mutation["held_out"]))
     body = []
-    for name in CLASSES:
+    # The classes of RTL bugs came with LVEF 2.0. An older record could not have made them.
+    for name in [c for c in CLASSES if c in CLASSES_1_0 or c in made]:
         label, meaning = CLASS_NAMES[name]
         cells = f'<th scope="row"><strong>{label}</strong><small>{escape(meaning)}</small></th>'
         for split, _ in SPLITS:
@@ -733,7 +729,7 @@ def _cells_of(score: dict) -> list[tuple[str, int, bool]]:
         ("Equal to the design", score["proven_equivalent_design"], False),
         ("Masked by assumptions", score["assumption_masked"], True),
         ("Excused by the protocol", score["protocol_equivalent"], False),
-        ("Certified gaps", score["certified_gap"], True),
+        ("Certified escapes", score["certified_escapes"], True),
         ("Undecided", int(shown["Undecided"]), True),
     ]
 
@@ -875,7 +871,7 @@ def _banner(found: Material) -> str:
     if passed:
         tone = "pass"
     if lvef.is_record(a):
-        word, tone = a["disposition"].replace("_", " "), TONE.get(a["disposition"], "open")
+        word, tone = lvef.label(a).replace("_", " "), TONE.get(a["disposition"], "open")
         said = a["disposition_basis"]["meaning"]
     return (
         f'<section id="verdict" class="{tone}"><p class="verdict">{word}</p>'
@@ -884,12 +880,20 @@ def _banner(found: Material) -> str:
     )
 
 
+def _point(point: dict) -> str:
+    """An open point, with a tag for its severity since LVEF 2.0."""
+    text = f"{point['count']} {escape(point['text'])}"
+    if severity := point.get("severity"):
+        return f'<span class="severity {severity}">{severity}</span> {text}'
+    return text
+
+
 def _assessment(attestation: dict) -> str:
-    """The dimensions, what the policy asks for, and the next steps. Only for LVEF 1.0."""
+    """The dimensions, what the policy asks for, and the next steps. Only for records with LVEF."""
     if not lvef.is_record(attestation):
         return ""
     basis = attestation["disposition_basis"]
-    points = "".join(f"<li>{p['count']} {escape(p['text'])}</li>" for p in basis["open_points"])
+    points = "".join(f"<li>{_point(p)}</li>" for p in basis["open_points"])
     open_ = f"<p>A person has to accept or close these points:</p><ul>{points}</ul>" * bool(points)
     rows = [step.cells() for step in action_plan.steps(attestation)]
     plan = _table(action_plan.COLUMNS, rows) if rows else "<p>No step follows from this record.</p>"
@@ -897,7 +901,7 @@ def _assessment(attestation: dict) -> str:
     return (
         '<section id="assessment"><h2>Assessment dimensions</h2>'
         f"{_table(('Dimension', 'Value', 'Detail'), dimension_rows(attestation))}"
-        f'<p class="hint">Brackets: 95 % Wilson interval. There is no total score. {escape(scope)}'
+        f'<p class="hint">{BRACKETS[attestation["schema_version"]]} {escape(scope)}'
         f"</p><h2>Acceptance criteria</h2><p>{escape(policy_line(attestation))}</p>"
         f"{_table(('Criterion', 'Set by', 'Result', 'Measured'), criterion_rows(attestation))}"
         f'{open_}<h2 id="plan">{action_plan.TITLE}</h2>{plan}'
@@ -995,9 +999,10 @@ def _intervals(mutation: dict) -> str:
     """The kill rates with their confidence intervals, one line for each."""
     rows = [
         (f"{title}, {name}", name, _RATES[name](part),
-         score["confidence_intervals"][name], score["threshold"])
+         shown[name], score["threshold"])
         for split, title in reversed(_splits(mutation).items())
-        for score in [mutation.get(split, {})] if score.get("confidence_intervals")
+        for score in [mutation.get(split, {})]
+        for shown in [scaling.shown_intervals(score)] if shown
         for part in [sampled(score)]
         for name in verdicts.bases(score)
     ]  # fmt: skip
@@ -1016,7 +1021,7 @@ def _intervals(mutation: dict) -> str:
     ]
     basis = mutation["threshold_basis"]
     for number, (label, name, rate, ci, threshold) in enumerate(rows):
-        y, low, top = number * high + 22, ci["wilson_ci_95_low"], ci["wilson_ci_95_high"]
+        y, (low, top) = number * high + 22, ci
         colour = _COLOUR[name]
         if name == basis:
             parts.append(f'<path class="c-limit" d="M{x(threshold):g} {y - 13}V{y + 13}"/>')
@@ -1028,6 +1033,7 @@ def _intervals(mutation: dict) -> str:
             f"[{percent(low)}, {percent(top)}]</text>"
         )
     strict = mutation.get("strict_coverage")
+    kind = "exact" if "population" in mutation else "Wilson"
     what = "The operator mutants are a sample." if strict else "The mutants are a sample."
     rule = "the measured rate"
     if mutation.get("strict_ci_gate"):
@@ -1038,7 +1044,7 @@ def _intervals(mutation: dict) -> str:
                              f"({title.lower()})" for s, title in _splits(mutation).items())
             )  # fmt: skip
     return (
-        f"<h3>Kill rates with 95% Wilson intervals</h3><p>{what} The line shows "
+        f"<h3>Kill rates with {kind} 95% intervals</h3><p>{what} The line shows "
         "where the rate of all gradable mutants plausibly lies. The dashed mark is the threshold, "
         f"which is compared with {rule}.</p>"
         f'<div class="chart"><svg id="intervals" role="img" width="{wide}" height="{floor + 26}" '

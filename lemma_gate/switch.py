@@ -152,7 +152,7 @@ def understood(
     tree: Node, top: str, checkers: set[str], names: Mapping[str, str], problems: list[str]
 ) -> Switch:
     """The switch from the syntax tree of slang."""
-    reader = _Reader(tree["design"], checkers, names)
+    reader = Reader(tree["design"], checkers, names)
     owner = next(
         (m for m in tree["design"]["members"] if m["kind"] == "Instance" and m["name"] == top), None
     )  # fmt: skip
@@ -215,11 +215,11 @@ class _Block:
     constant: bool  # the branch under the condition only assigns constants
 
 
-class _Reader:
+class Reader:
     def __init__(self, design: Node, checkers: set[str], names: Mapping[str, str]):
         self._names, self._checkers = names, checkers
         self._bodies: dict[str, Node] = {}
-        self._named: dict[str, Node] = {}  # the types that have a name, by their address
+        self.named: dict[str, Node] = {}  # the types that have a name, by their address
         self._given: dict[str, set[str]] = {}  # what a type parameter is in each instance
         self._known: dict[str, Type] = {}
         self._index(design)
@@ -251,7 +251,7 @@ class _Reader:
                     if m["kind"] == "TypeParameter" and "type" in m:
                         self._given.setdefault(f"{node['name']}.{m['name']}", set()).add(m["type"])
             elif kind in ("TypeAlias", "EnumType"):
-                self._named[str(node["addr"])] = node
+                self.named[str(node["addr"])] = node
             stack.extend(v for v in node.values() if isinstance(v, (dict, list)))
 
     def place(self, node: Node, kind: str = "") -> dict:
@@ -298,7 +298,7 @@ class _Reader:
             whole = sum(sizes) if base.startswith("struct") else max(sizes)
             known = tuple((name, width or 0) for name, width in fields)
             return Type(whole * count, "signed" in base.split("{")[0], known if count == 1 else ())
-        node, given = self._named.get(address), self._given.get(base, set())
+        node, given = self.named.get(address), self._given.get(base, set())
         if node:
             inner = self.type(node["baseType"] if node["kind"] == "EnumType" else node["target"])
         elif len(given) == 1:

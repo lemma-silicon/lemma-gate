@@ -21,7 +21,7 @@ from lemma_gate import compare, lvef
 from lemma_gate.cli import main
 from lemma_gate.report import DIGEST
 
-METHOD = (ROOT / "docs/LVEF_v1_0.md").read_text()
+METHOD = (ROOT / "docs/LVEF_v2_0.md").read_text()
 TIMER = "benchmarks/upstream_suite_alert_handler_esc_timer/attestation.json"
 
 

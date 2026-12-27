@@ -227,7 +227,7 @@ def test_a_declared_qualifier_excuses_a_fault_and_is_named(project, tmp_path):
 
     bare = design(project, "reader", READER, READER_SVA)
     row = graded(bare, tmp_path / "bare", pick)["mutants"][0]
-    assert row["class"] == verdicts.GAP and row["proof"] == "PASS"
+    assert row["class"] == verdicts.ESCAPE and row["proof"] == "PASS"
     ruled = design(project, "reader", READER, READER_SVA, output_qualifiers={"rdata": "rvalid"})
     score = graded(ruled, tmp_path / "ruled", pick)
     row = score["mutants"][0]
@@ -251,7 +251,7 @@ def test_a_qualifier_excuses_no_fault_that_shows_while_it_is_on(project, tmp_pat
     rtl = READER.replace("held <= key", "held <= key + 4'd0")
     path = design(project, "reader", rtl, weak, output_qualifiers={"rdata": "rvalid"})
     row = graded(path, tmp_path / "out", lambda m: m.line == 13 and m.original == "4'd0")
-    assert row["mutants"][0]["class"] == verdicts.GAP
+    assert row["mutants"][0]["class"] == verdicts.ESCAPE
 
 
 @pytest.mark.parametrize(
@@ -325,11 +325,11 @@ def test_a_kill_that_no_witness_leads_to_is_found_by_the_proof(project, tmp_path
 
 
 @eda
-def test_a_certified_gap_has_a_proof(project, tmp_path):
+def test_a_certified_escape_has_a_proof(project, tmp_path):
     row = graded(
         project(), tmp_path / "out", lambda m: m.line == 17 and m.original == "in_valid"
     )["mutants"][0]  # fmt: skip
-    assert row["class"] == verdicts.GAP and row["proof"] == "PASS"
+    assert row["class"] == verdicts.ESCAPE and row["proof"] == "PASS"
     assert row["outcome"] == "survived" and row["kill_depth"] is None
     won = [p for p in (tmp_path / "out/mutants").glob(f"{row['id']}_prove_*/status")
            if p.read_text().startswith("PASS")]  # fmt: skip
@@ -363,7 +363,7 @@ def test_a_budget_that_is_used_up_is_neither_a_gap_nor_a_kill(project, tmp_path)
     row = score["mutants"][0]
     assert row["class"] == verdicts.EFFORT and row["outcome"] == "unresolved"
     assert row["engine_status"] == "UNKNOWN" and "stopped_by" not in row
-    assert score["undecided_effort"] == 1 and score["killed"] == score["certified_gap"] == 0
+    assert score["undecided_effort"] == 1 and score["killed"] == score["certified_escapes"] == 0
 
 
 def test_the_budget_ends_pdr_and_sby_cannot_make_it_go_on():
@@ -411,13 +411,14 @@ def test_the_first_answer_stops_the_other_engines(monkeypatch, tmp_path):
 def test_ric3_is_a_plugin(monkeypatch):
     monkeypatch.setattr(engines.shutil, "which", lambda name: None)
     assert list(engines.engines(Effort())) == ["pdr", "kind"]
-    assert engines.describe(Effort())["without_budget"] == []
+    assert engines.describe(Effort())["second_opinion"] == {}
     with pytest.raises(engines.ToolError, match="rIC3"):
-        engines.engines(Effort(ric3="on"))
+        engines.describe(Effort(ric3="on"))
     monkeypatch.setattr(engines.shutil, "which", lambda name: f"/bin/{name}")
-    assert list(engines.engines(Effort())) == ["pdr", "kind", "ric3"]
-    assert list(engines.engines(Effort(ric3="off"))) == ["pdr", "kind"]
-    assert engines.describe(Effort())["without_budget"] == ["ric3"]
+    # It is asked too, but it is never one of the engines that decide.
+    assert list(engines.engines(Effort(ric3="on"))) == ["pdr", "kind"]
+    assert engines.describe(Effort(ric3="off"))["second_opinion"] == {}
+    assert list(engines.describe(Effort())["second_opinion"]) == ["ric3"]
 
 
 @eda
@@ -459,5 +460,5 @@ def test_the_wall_clock_gives_no_verdict_on_a_fault(project, tmp_path, monkeypat
     mutation = record["stages"]["mutation"]
     rows = mutation["tuning"]["mutants"] + mutation["held_out"]["mutants"]
     stopped = [r for r in rows if "stopped_by" in r]
-    assert stopped and all(r["class"] not in verdicts.KILLS | {verdicts.GAP} for r in stopped)
+    assert stopped and all(r["class"] not in verdicts.KILLS | {verdicts.ESCAPE} for r in stopped)
     json.dumps(record)

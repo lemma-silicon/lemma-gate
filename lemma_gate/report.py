@@ -52,7 +52,7 @@ LIMITS = [
 
 CERTIFIED_LIMITS = [
     "The first search on a mutant is bounded by formal.depth. A mutant that it does not kill gets "
-    "an unbounded proof of the suite within the effort budget. CERTIFIED_GAP says that the "
+    "an unbounded proof of the suite within the effort budget. CERTIFIED_ESCAPE says that the "
     "assertions cannot fail on it at any depth, and UNDECIDED_EFFORT that the budget was used up.",
     "The certified kill rate leaves out only what is proven equal to the design with no assume "
     "property of a user. Mutants that an assume property hides count as not killed. The effective "
@@ -79,18 +79,50 @@ def cross_host_digest(attestation: dict) -> str:
     the same value.
 
     Three things are left out: the compiler in the Yosys version line, the record of the
-    container image, and ``killed_by``. If a mutant breaks several assertions in the same
+    container image, and the trace of each kill. If a mutant breaks several assertions in the same
     cycle, the solver shows a counterexample to one of them, and the same solver release
     can choose another one on another platform. That the mutant is killed stays in, with
     the outcome of every property, the tool releases, the inputs and the settings.
+
+    With the method ``certified``, the traces of the solvers are also stimulus of the simulation.
+    So another trace can move a kill from one stage or cycle to another one, and the counts of the
+    stages with it. The class of every mutant that is not killed stays in.
     """
     body = {k: v for k, v in attestation.items() if k != "container"}
     body["stages"] = copy.deepcopy(attestation["stages"])
+    mutation = body["stages"]["mutation"]
+    certified = mutation.get("method") == "certified"
     for split in ("tuning", "held_out"):
-        for mutant in body["stages"]["mutation"].get(split, {}).get("mutants", []):
+        for mutant in mutation.get(split, {}).get("mutants", []):
             del mutant["killed_by"]
+            if certified:
+                _without_trace(mutant)
+    if certified:
+        mutation.pop("simulation", None)
+        for score in (mutation.get(s, {}) for s in ("tuning", "held_out")):
+            halves = [score[k] for k in ("sampled", "exhaustive") if k in score]
+            for part in (score, *halves, *score.get("by_fault_class", {}).values()):
+                for stage in ("killed_sim", "killed_late"):
+                    part.pop(stage, None)
+        for kind in mutation.get("state_and_output_coverage", {}).values():
+            for one in kind.values():
+                one.pop("by", None)
     body["tools"] = {k: without_build_host(v) for k, v in attestation["tools"].items()}
     return digest(body)
+
+
+# What a row says about the trace that showed something, and not about the mutant.
+_TRACE = ("stage", "kill_depth", "kill_depth_is_least", "simulation", "engine_status")
+
+
+def _without_trace(mutant: dict) -> None:
+    killed = mutant["class"] in verdicts.KILLS
+    for key in (*_TRACE, *(("equivalence",) if killed else ())):
+        mutant.pop(key, None)
+    if killed:
+        mutant["class"] = verdicts.KILLED
+    for key in ("by", "witness_length"):
+        mutant.get("equivalence", {}).pop(key, None)
 
 
 def text(attestation: dict) -> str:
@@ -463,12 +495,19 @@ def render(attestation: dict) -> str:
 
 
 def _disposition(attestation: dict) -> list[str]:
-    """The first lines of a record with LVEF 1.0. The verdict of the gate stands below them."""
+    """The first lines of a record with LVEF. The verdict of the gate stands below them."""
     if not lvef.is_record(attestation):
         return []
-    return [f"**Disposition: {attestation['disposition']}** ({lvef.SCHEMA_VERSION})", "",
+    return [f"**Disposition: {lvef.label(attestation)}** "
+            f"({attestation['schema_version']})", "",
             attestation["disposition_basis"]["meaning"], "",
             f"_{attestation['decision_support']}_", ""]  # fmt: skip
+
+
+def point(found: dict) -> str:
+    """An open point as one line. The severity came with LVEF 2.0."""
+    severity = f"[{found['severity']}] " if "severity" in found else ""
+    return f"{severity}{found['count']} {found['text']}"
 
 
 def dimension_rows(attestation: dict) -> list[tuple[str, str, str]]:
@@ -490,6 +529,10 @@ def dimension_rows(attestation: dict) -> list[tuple[str, str, str]]:
             "see the parts in attestation.json",
         }[score["basis"]]
         rows.append((name, "; ".join(shown), detail))
+        if minimal := score.get("minimal_set"):
+            rows.append(_minimal_row(split, minimal))
+    if "state_and_output_coverage" in d:
+        rows += _influence_rows(d)
     complete, certain = d["assessment_completeness"], d["classification_certainty"]
     left = ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in complete["not_finished"].items() if n)
     value = "not started"
@@ -516,15 +559,55 @@ def dimension_rows(attestation: dict) -> list[tuple[str, str, str]]:
     return rows
 
 
+def _minimal_row(split: str, minimal: dict) -> tuple[str, str, str]:
+    rate = minimal["certified_rate"]
+    value = "none" if rate is None else (
+        f"{minimal['killed']}/{minimal['elements']} = {rate:.2%}")  # fmt: skip
+    detail = (f"{minimal['elements']} elements stand for {minimal['mutants']} faults: whoever "
+              "notices these notices the others too")  # fmt: skip
+    return f"Minimal set, {split.replace('_', '-')}", value, detail
+
+
+def _influence_rows(dimensions: dict) -> list[tuple[str, str, str]]:
+    """Beside the kill rate: what can the suite see, and what was it asked to check?"""
+    seen, asked, rows = dimensions["state_and_output_coverage"], None, []
+    for kind in ("registers", "outputs"):
+        name = f"{kind.capitalize()} that influence an assertion"
+        if not seen["measured"]:
+            rows.append((name, "not measured", seen["reason"]))
+            continue
+        one = seen[kind]
+        value = f"{one['observed']} of {one['total']}"
+        if one["percent"] is not None:
+            value += f", {one['percent']:g} %"
+        rows.append((name, value, f"inverted one at a time; {one['in_cone']} more are read by an "
+                     f"assertion, {one['not_reached']} by none"))  # fmt: skip
+    if asked := dimensions["requirement_traceability"]:
+        others = ", ".join(f"{asked[k]} {k}" for k in ("BOUNDED", "UNKNOWN", "MISSING"))
+        rows.append(("Requirement traceability", f"{asked['PROVEN']} of {asked['of']} PROVEN",
+                     others))  # fmt: skip
+    return rows
+
+
 def with_interval(rate: dict) -> str:
     if rate["rate"] is None:
         return "none"
     text = f"{rate['killed']}/{rate['counted']} = {rate['rate']:.2%}"
-    if ci := rate["wilson_95"]:
+    if ci := rate.get("wilson_95") or rate.get("exact_95"):
         text += f" [{ci['low']:.2%}, {ci['high']:.2%}]"
-        if exact := rate.get("lower_bound_95"):
-            text += f", exact lower bound {exact['low']:.2%}"
+        if exact := rate.get("lower_bound"):
+            text += f", lower bound {exact['low']:.2%}"
+        if places := rate.get("cluster_bootstrap_95"):
+            text += f", by source line [{places['low']:.2%}, {places['high']:.2%}]"
     return text
+
+
+BRACKETS = {
+    lvef.VERSION_1: "Brackets: 95 % Wilson interval. There is no total score.",
+    lvef.SCHEMA_VERSION: "Brackets: exact 95 % interval of a sample. A census has none, because "
+    "nothing is estimated. The lower bounds of both splits hold together with 95 %. There is no "
+    "total score.",
+}
 
 
 def criterion_rows(attestation: dict) -> list[tuple[str, str, str, str]]:
@@ -536,6 +619,11 @@ def criterion_rows(attestation: dict) -> list[tuple[str, str, str, str]]:
 
 def policy_line(attestation: dict) -> str:
     policy = attestation["acceptance_policy"]
+    if profile := policy.get("profile"):
+        changed = ", ".join(profile["changed"])
+        said = f"with changes to {changed}" if changed else "unchanged"
+        return (f"Policy profile {profile['name']}, version {profile['version']}, {said}. "
+                f"Its name here: {policy['name']}, version {policy['version']}.")  # fmt: skip
     whose = "declared in lemma.yaml" if policy["declared_by_customer"] else (
         "the thresholds of the gate, because lemma.yaml has no section policy")  # fmt: skip
     return f"Policy {policy['name']}, version {policy['version']}: {whose}."
@@ -546,13 +634,13 @@ def _dimensions(attestation: dict) -> list[str]:
         return []
     lines = ["", "## Assessment dimensions", ""]
     lines += table(("Dimension", "Value", "Detail"), dimension_rows(attestation))
-    lines += ["", "Brackets: 95 % Wilson interval. There is no total score.", ""]
+    lines += ["", BRACKETS[attestation["schema_version"]], ""]
     lines += [attestation["dimensions"]["catalogue_scope"]["statement"]]
     lines += ["", "## Acceptance criteria", "", policy_line(attestation), ""]
     lines += table(("Criterion", "Set by", "Result", "Measured"), criterion_rows(attestation))
     if points := attestation["disposition_basis"]["open_points"]:
         lines += ["", "Open points, which a person has to accept or close:", ""]
-        lines += [f"- {p['count']} {p['text']}" for p in points]
+        lines += [f"- {point(p)}" for p in points]
     lines += ["", f"## {action_plan.TITLE}", ""]
     if steps := action_plan.steps(attestation):
         lines += table(action_plan.COLUMNS, [step.cells() for step in steps])
@@ -733,7 +821,7 @@ def _scale_and_cost(attestation: dict) -> list[str]:
         for split in ("tuning", "held_out"):
             score = sampled(mutation[split])
             what = "kill rate of the sample" if score is not mutation[split] else "kill rate"
-            for name, ci in mutation[split]["confidence_intervals"].items():
+            for name, ci in mutation[split].get("confidence_intervals", {}).items():
                 low, high = ci["wilson_ci_95_low"], ci["wilson_ci_95_high"]
                 rows.append(
                     (f"{split.replace('_', '-').capitalize()} {name} {what}, 95 % interval",
@@ -741,6 +829,8 @@ def _scale_and_cost(attestation: dict) -> list[str]:
                 )  # fmt: skip
         if mutation.get("strict_ci_gate"):
             rows.append(("Threshold", "also for the lower bound of the interval (strict_ci_gate)"))
+    if found := mutation.get("simulation"):
+        rows += simulation_rows(found, attestation.get(TELEMETRY, {}))
     if cost := attestation.get(TELEMETRY):
         median, high, most = cost["solver_p50_p95_max_s"]
         rows += [
@@ -750,6 +840,23 @@ def _scale_and_cost(attestation: dict) -> list[str]:
             ("Wall time", f"{cost['wall_s']} s with {cost['workers']} worker(s)"),
         ]
     return ["", "## Design scale and telemetry", "", *table(("What", "Value"), rows)]
+
+
+def simulation_rows(found: dict, cost: dict) -> list[tuple[str, object]]:
+    """What the simulation before the proofs did, and what it left for them."""
+    if not found["used"]:
+        return [("Simulation before the proofs", f"not used: {found['reason']}")]
+    one, graded = found["meta_mutant"], found["killed"] + found["left_for_formal"]
+    rows = [
+        ("Mutants in one netlist", f"{one['mutants_in_one_netlist']}, and "
+         f"{one['elaborated_alone']} elaborated alone"),
+        ("Killed in the simulation", f"{found['killed']} of {graded} graded "
+         f"({found['killed'] / graded:.1%}), {found['left_for_formal']} left for the proofs"),
+        ("Stimulus", f"{found['episodes']} episodes, {found['cycles']} cycles"),
+    ]  # fmt: skip
+    if cycles := cost.get("simulated_cycles"):
+        rows.append(("Simulated cycles in all", cycles))
+    return rows
 
 
 def sampled(score: dict) -> dict:

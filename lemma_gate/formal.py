@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from . import engines, history, lowering, multiclock, ports, suite, switch
 from .classes import OPERATOR
@@ -18,7 +19,11 @@ from .tools import SbyResult, ToolError, leaf, proven_outputs, read_slang, run, 
 
 Edit = Callable[[str, str], str]
 MARKER = ".lemma-gate"
+if TYPE_CHECKING:
+    from .prepass import PrePass
+
 RESET_ENVIRONMENT = "lemma_reset_env"
+FIRST_MATCH = "lemma_first_match.v"  # see Workspace.prep_steps
 _NO_RESULT = ("TIMEOUT", "UNKNOWN")
 # What no assertion, cover or assumption reads is cut out. Without this, the outputs keep it.
 SLICE = ["flatten", "delete -output o:*", "opt_clean -purge"]
@@ -66,9 +71,12 @@ class Workspace:
         if config.suite.inline:
             self._read_inline(inside)
         self._check_set_aside()
+        self.prepass: PrePass | None = None  # set when the bank is drawn, see prepass.py
         self.environment = [f"{RESET_ENVIRONMENT}.sv"] if config.resets else []
         if config.resets:
             self._write(f"src/{RESET_ENVIRONMENT}.sv", _reset_environment(config))
+        if config.mutation.certified:
+            self._write(f"src/{FIRST_MATCH}", _FIRST_MATCH)
         self._rtl = [config.name(p) for p in config.rtl]
         if config.frontend == "verilog":
             # sv2v resolves packages away, and the checkers may still import them.
@@ -306,7 +314,22 @@ class Workspace:
         config = self.config
         words = [*self.reader(), *self.tops(), *ports.arguments(config)]
         words += self.job_sources()
-        return [*" ".join(words).split("; "), f"prep -top {config.top}"]
+        return [*" ".join(words).split("; "), *self.prep_steps()]
+
+    def prep_steps(self, flatten: bool = False) -> list[str]:
+        """The commands that follow on the reader. Every netlist of a design is made with them.
+
+        If two items of a ``unique case`` match at once, IEEE 1800 takes the first one. In Yosys it
+        is a ``$pmux`` with two selects, which has no defined value: the SMT writer takes the first
+        item, and the one for ABC the OR of both. The design never does this, but a mutant can, and
+        its verdict must not depend on the engine. So the first match is written out.
+        """
+        config = self.config
+        prep = f"prep {'-flatten ' if flatten else ''}-top {config.top}"
+        if not config.mutation.certified:
+            return [prep]
+        before = [f"hierarchy -top {config.top}", "proc"] if config.frontend == "verilog" else []
+        return [*before, f"techmap -map {FIRST_MATCH}", prep]
 
     def job_sources(self, sva: bool = True) -> list[str]:
         """The sources of a job, in the order in which they are read."""
@@ -321,6 +344,8 @@ class Workspace:
         """
         names = [*self._rtl, *(self.config.name(p) for p in self.config.headers), *self._sva]
         names += self.environment
+        if self.config.mutation.certified:
+            names.append(FIRST_MATCH)
         files = {name: f"src/{name}" for name in names}
         if inline:
             files |= {name: f"inline/{name}" for name in self.inline}
@@ -424,18 +449,24 @@ class Workspace:
         text = mutant.apply(original.read_text(encoding="utf-8"))
         self._write(f"mutants/{mutant.id}.sv", text)
         if mutant.file in self.inline:
-            source = f"../mutants/{mutant.id}.sv"
-            text = suite.expand(self.config, mutant.file, self.path / "src", source)
-            text = self._edit(mutant.file, self._with_names(mutant.file, text))
-            made = self._engine_form(mutant.file, text, rtl=True)
-            self._write(f"mutants/{mutant.id}_inline.sv", made.text)
+            made = self.inline_form(mutant.file, f"../mutants/{mutant.id}.sv")
+            self._write(f"mutants/{mutant.id}_inline.sv", made)
         if self.config.frontend == "verilog":
             error = self._convert(f"mutants/{mutant.id}.v", mutant, f"../mutants/{mutant.id}.sv")
             if error:
                 raise ToolError(f"sv2v cannot convert mutant {mutant.id}: {error}")
 
+    def inline_form(self, file: str, source: str) -> str:
+        """What the engine reads of an RTL file that holds assertions, if its text is another one.
+        ``source`` is the path of that text from the folder ``src``."""
+        text = suite.expand(self.config, file, self.path / "src", source)
+        text = self._edit(file, self._with_names(file, text))
+        return self._engine_form(file, text, rtl=True).text
+
     def netlist(self, file: str, text: str, tag: str) -> str | None:
-        """Hash of the elaborated RTL with ``file`` replaced by ``text``, or None.
+        """Hash of the elaborated RTL with ``file`` replaced by ``text``, or None if that is no
+        design. With ``mutation.method: certified``, logic that depends on itself without a
+        register in between is none either: no engine can give a verdict on it.
 
         The hash covers every cell and wire, without source locations. Two equal
         hashes mean the same circuit. The files are removed again, because they
@@ -456,18 +487,44 @@ class Workspace:
             words = [*self.reader(circuit=True), "--top", config.top]
             words += [*ports.arguments(config), *files]
             steps = [
-                " ".join(words), f"prep -top {config.top}", "setattr -unset src *",
+                " ".join(words), *self.prep_steps(),
+                *(["check"] if config.mutation.certified else []), "setattr -unset src *",
                 "setattr -mod -unset src *", f"write_rtlil ../{folder}/netlist.il",
             ]  # fmt: skip
             command = ["yosys", "-q", "-p", "; ".join(steps)]
-            code, _ = run(command, self.path / "src", timeout=config.mutation.timeout)
-            if code != 0:
+            code, said = run(command, self.path / "src", timeout=config.mutation.timeout)
+            if code != 0 or "found logic loop" in said:
                 return None
             netlist = (self.path / folder / "netlist.il").read_text(encoding="utf-8")
         finally:
             shutil.rmtree(self.path / folder)
         # Generated names hold the path of the file, and yosys counts its own objects.
         return hashlib.sha256(netlist.replace(f"../{folder}/", "").encode()).hexdigest()
+
+
+_FIRST_MATCH = """\
+// The first item of a case that matches. The last select of a $pmux belongs to the first item.
+module \\$pmux (A, B, S, Y);
+  parameter WIDTH = 0;
+  parameter S_WIDTH = 0;
+  input [WIDTH-1:0] A;
+  input [WIDTH*S_WIDTH-1:0] B;
+  input [S_WIDTH-1:0] S;
+  output [WIDTH-1:0] Y;
+  wire [WIDTH*(S_WIDTH+1)-1:0] chain;
+  assign chain[WIDTH-1:0] = A;
+  assign Y = chain[WIDTH*S_WIDTH +: WIDTH];
+  genvar k;
+  generate
+    for (k = 0; k < S_WIDTH; k = k + 1) begin : arm
+      \\$mux #(.WIDTH(WIDTH)) choose (
+        .A(chain[WIDTH*k +: WIDTH]), .B(B[WIDTH*k +: WIDTH]), .S(S[k]),
+        .Y(chain[WIDTH*(k+1) +: WIDTH])
+      );
+    end
+  endgenerate
+endmodule
+"""
 
 
 def _reset_environment(config: Config) -> str:
@@ -757,8 +814,28 @@ def judge_vacuity(
 # ----------------------------------------------------------------------- Mutants
 
 
+# What a mutant is to the triage: None if it does not elaborate, () if it is not in the design that
+# these parameters build, and else a value that is equal for two mutants with one circuit.
+Look = Callable[[list[Mutant]], dict[str, object]]
+
+
+def _look(workspace: Workspace, jobs: int) -> Look:
+    """``Look`` with one elaboration for each mutant. metamutant.py needs one for all of them."""
+    sources, golden = _golden_netlists(workspace, jobs)
+
+    def netlist(mutant: Mutant) -> object:
+        made = workspace.netlist(mutant.file, mutant.apply(sources[mutant.file]), mutant.id)
+        return () if made == golden[mutant.file] else made
+
+    def look(mutants: list[Mutant]) -> dict[str, object]:
+        with ThreadPoolExecutor(jobs) as pool:
+            return dict(zip([m.id for m in mutants], pool.map(netlist, mutants), strict=True))
+
+    return look
+
+
 def triage(
-    workspace: Workspace, mutants: Iterable[Mutant], jobs: int
+    workspace: Workspace, mutants: Iterable[Mutant], jobs: int, look: Look | None = None
 ) -> tuple[list[Mutant], list[Mutant], list[Mutant], list[Mutant]]:
     """Split mutants into (valid, stillborn, inactive, twins).
 
@@ -770,29 +847,22 @@ def triage(
     so that no fault counts twice or is in both sets. The others are the twins.
     """
     mutants = list(mutants)
-    sources, golden = _golden_netlists(workspace, jobs)
-    with ThreadPoolExecutor(jobs) as pool:
-        found = list(
-            pool.map(lambda m: workspace.netlist(m.file, m.apply(sources[m.file]), m.id), mutants)
-        )
+    found = (look or _look(workspace, jobs))(mutants)
     valid, stillborn, inactive, twins = [], [], [], []
-    first: dict[str, Mutant] = {}
+    first: dict[object, Mutant] = {}
     if workspace.config.mutation.classified:
         # An operator mutant is the twin of a mutant with a more exact class, not the reverse.
-        order = sorted(
-            range(len(mutants)),
-            key=lambda k: (mutants[k].fault_class == OPERATOR, mutants[k].file, mutants[k].start,
-                           mutants[k].id),
-        )  # fmt: skip
-        for k in order:
-            first.setdefault(found[k] or mutants[k].id, mutants[k])
-    for mutant, netlist in zip(mutants, found, strict=True):
-        if netlist is None:
+        order = sorted(mutants, key=lambda m: (m.fault_class == OPERATOR, m.file, m.start, m.id))
+        for mutant in order:
+            first.setdefault(found[mutant.id] or mutant.id, mutant)
+    for mutant in mutants:
+        mark = found[mutant.id]
+        if mark is None:
             stillborn.append(mutant)
-        elif netlist == golden[mutant.file]:
+        elif mark == ():
             inactive.append(mutant)
         else:
-            (valid if first.get(netlist, mutant) is mutant else twins).append(mutant)
+            (valid if first.get(mark, mutant) is mutant else twins).append(mutant)
     return valid, stillborn, inactive, twins
 
 
@@ -818,6 +888,7 @@ def draw(
     wanted: int,
     jobs: int,
     every: Iterable[Mutant] = (),
+    look: Look | None = None,
 ) -> tuple[list[Mutant], list[Mutant], list[Mutant], list[Mutant]]:
     """The first ``wanted`` valid mutants in this order, and what was passed over to get them.
 
@@ -826,7 +897,7 @@ def draw(
     The parts are those of ``triage``. A mutant is a twin if an earlier one has its netlist.
     Only as many are elaborated as it takes, which does not depend on ``jobs``.
     """
-    drawing = Drawing(workspace, jobs)
+    drawing = Drawing(workspace, jobs, look)
     passed: list[list[Mutant]] = [[], [], []]
     valid = drawing.examine(sorted(every, key=lambda m: (m.file, m.start, m.id)), passed)
     valid += drawing.take(ordered, wanted, passed)[0]
@@ -839,10 +910,9 @@ class Drawing:
     It remembers every netlist, so a mutant is a twin of any that was taken before.
     """
 
-    def __init__(self, workspace: Workspace, jobs: int):
-        self._workspace, self._jobs = workspace, jobs
-        self._sources, self._golden = _golden_netlists(workspace, jobs)
-        self._seen: set[str] = set()
+    def __init__(self, workspace: Workspace, jobs: int, look: Look | None = None):
+        self._look = look or _look(workspace, jobs)
+        self._seen: set[object] = set()
 
     def take(
         self, ordered: list[Mutant], wanted: int, passed: list[list[Mutant]]
@@ -858,18 +928,13 @@ class Drawing:
 
     def examine(self, batch: list[Mutant], passed: list[list[Mutant]]) -> list[Mutant]:
         """Those that can be graded. The others go to ``passed``: stillborn, inactive, twins."""
-
-        def netlist(mutant: Mutant) -> str | None:
-            text = mutant.apply(self._sources[mutant.file])
-            return self._workspace.netlist(mutant.file, text, mutant.id)
-
-        with ThreadPoolExecutor(self._jobs) as pool:
-            found = list(pool.map(netlist, batch))
+        found = self._look(batch)
         valid = []
-        for mutant, made in zip(batch, found, strict=True):
+        for mutant in batch:
+            made = found[mutant.id]
             if made is None:
                 passed[0].append(mutant)
-            elif made == self._golden[mutant.file]:
+            elif made == ():
                 passed[1].append(mutant)
             elif made in self._seen:
                 passed[2].append(mutant)
@@ -877,6 +942,26 @@ class Drawing:
                 self._seen.add(made)
                 valid.append(mutant)
         return valid
+
+
+def described(config: Config, mutant: Mutant) -> dict:
+    """What a row says of the mutant itself."""
+    row = {
+        "id": mutant.id,
+        "file": mutant.file,
+        "line": mutant.line,
+        "column": mutant.column,
+        "operator": mutant.category,
+        "original": mutant.original,
+        "replacement": mutant.note or mutant.replacement,
+    }
+    if config.mutation.certified:
+        row |= mutant.pointer
+        if mutant.weakness:
+            row["weakness"] = mutant.weakness
+    if config.mutation.classified:
+        row["fault_class"] = mutant.fault_class
+    return row
 
 
 def grade(workspace: Workspace, mutants: Iterable[Mutant], jobs: int) -> dict:
@@ -903,26 +988,14 @@ def grade(workspace: Workspace, mutants: Iterable[Mutant], jobs: int) -> dict:
         killed = result.status == "FAIL" and bool(killers)
         outcome = "killed" if killed else "survived" if result.status == "PASS" else "unresolved"
         row = {
-            "id": mutant.id,
-            "file": mutant.file,
-            "line": mutant.line,
-            "column": mutant.column,
-            "operator": mutant.category,
-            "original": mutant.original,
-            "replacement": mutant.note or mutant.replacement,
+            **described(workspace.config, mutant),
             "outcome": outcome,
             "engine_status": result.status,
             "killed_by": sorted(killers),
         }
         if workspace.config.mutation.certified:
             step = min((f.step for f in result.failures), default=0)
-            row |= {
-                **mutant.pointer,
-                "stage": 1 if killed else None,
-                "kill_depth": step + 1 if killed else None,
-            }
-        if workspace.config.mutation.classified:
-            row["fault_class"] = mutant.fault_class
+            row |= {"stage": 1 if killed else None, "kill_depth": step + 1 if killed else None}
         return row
 
     if workspace.unrated and not workspace.graded_assertions:

@@ -67,22 +67,27 @@ lemma-gate check --config examples/axi_lite_handshake/lemma.yaml
 ### New in 1.0
 
 - **Certified kill rate.** Only a fault that is proven to change nothing, with no `assume` of yours, leaves the denominator. A fault that your assumptions hide stays in it, and the report names the line that hides it.
-- **No fixed depth.** A survivor is followed along the trace that shows it, and then gets an unbounded proof. `CERTIFIED_GAP` means that no assertion can see it at any depth.
-- **A sample is judged by its lower bound**, which is exact for a finite set of faults.
+- **No fixed depth.** A survivor is followed along the trace that shows it, and then gets an unbounded proof. `CERTIFIED_ESCAPE` means that no assertion can see it at any depth.
+- **A simulation before the proofs.** All faults go into one netlist, and Verilator runs the assertions on it. Only the survivors need a proof. See [The kill engine](#the-kill-engine).
+- **Faults from the syntax tree.** slang elaborates the design, and seven new classes follow the bugs that designers make: a slice that is one bit off, a missing `case` item, a wrong next state, and more.
+- **Locks are found by what they do.** The security classes come from the elaborated netlist, so a lock with a neutral name that no port shows gets its faults too.
+- **A census is a count.** It has no interval. A sample is judged by an exact lower bound, and the chance of 5 % holds for both sets together.
+- **What the suite can see at all:** which registers and outputs influence an assertion, beside the kill rate.
+- **Open points are `blocking` or `advisory`**, and a policy can be one of three named profiles.
+- **Whole classes can be held out**, and `commit-hash` commits to the hidden faults in public before the run.
 - **Budgets are counted, not timed.** A slow machine gets the same classes as a fast one. If the wall clock ends a check, there is no verdict.
-- **Your parameters count.** slang elaborates the design first, so `init` and delays such as `##LATENCY` use real values.
 - **Requirements** with a matrix, **output qualifiers** for signals that mean something only while another is high, and a search for **assertions that repeat the RTL**.
 
 A suite that passed with 0.9.0 can fail with 1.0, because the defaults ask for more. `mutation.method: bounded` gives the method and the records of 0.9.0.
 
 ## What the result says
 
-Since 0.9.0 each `attestation.json` is a record of the Lemma Verification Effectiveness Framework, **LVEF 1.0**. [docs/LVEF_v1_0.md](docs/LVEF_v1_0.md) is the whole method, and [schemas/lvef_1_0.schema.json](schemas/lvef_1_0.schema.json) is its schema. There is no total score and no grade. There are measurements, and one word that says what your policy makes of them.
+Each `attestation.json` is a record of the Lemma Verification Effectiveness Framework, **LVEF 2.0**. [docs/LVEF_v2_0.md](docs/LVEF_v2_0.md) is the whole method, [schemas/lvef_2_0.schema.json](schemas/lvef_2_0.schema.json) is its schema, and [`conformance/`](conformance/README.md) has reference cases for anybody who wants to check it or write it again. Records of [LVEF 1.0](docs/LVEF_v1_0.md) keep their meaning. There is no total score and no grade. There are measurements, and one word that says what your policy makes of them.
 
 | Disposition | Meaning |
 | --- | --- |
 | `CRITERIA_MET` | every criterion of the policy is met, and no point is open |
-| `CONDITIONAL` | every criterion is met, and a person has to accept or close the listed points |
+| `CONDITIONAL` | every criterion is met, and a person has to accept or close the listed points. A report shows how many block: `Conditional (1 blocking, 3 advisory)` |
 | `REVIEW_REQUIRED` | a check ended, and its result does not meet a criterion |
 | `INCOMPLETE` | time, memory or a tool ended the run before it could decide. This is no failed check of the RTL |
 | `INCONCLUSIVE` | the checks ended, and too much is undecided to judge |
@@ -91,12 +96,14 @@ Since 0.9.0 each `attestation.json` is a record of the Lemma Verification Effect
 
 | Dimension | What it holds |
 | --- | --- |
-| `assertion_effectiveness` | the share of the faults that an assertion noticed: raw, certified and effective, each with its counts, its 95 % Wilson interval and its exact lower bound |
+| `assertion_effectiveness` | the share of the faults that an assertion noticed: raw, certified and effective, with their counts. A sample also has an exact lower bound, an exact interval, and a bootstrap over the source lines. Beside it stands the rate of the [minimal set](docs/LVEF_v2_0.md#the-minimal-set) |
 | `assessment_completeness` | how many of the declared fault checks ended without a timeout or an error |
 | `classification_certainty` | how many faults have a conclusive class |
 | `catalogue_scope` | the counts of what was completed, excluded, unsupported and inconclusive |
+| `state_and_output_coverage` | which registers and outputs an assertion notices when they are inverted |
+| `requirement_traceability` | how many of your requirements are `PROVEN`, `BOUNDED`, `UNKNOWN` or `MISSING` |
 | `reproducibility_status` | whether a second run gave the same result. `check --replay` makes one |
-| `assessment_mode` | `DEVELOPMENT`, or `PREDECLARED_HOLDOUT` if the hidden faults were declared before the run with `lemma-gate declare-holdout` |
+| `assessment_mode` | `DEVELOPMENT`, or `PREDECLARED_HOLDOUT` if the hidden faults were declared before the run with `lemma-gate commit-hash` |
 
 The measurements are the method of Lemma. The limits are yours, and stand in the section [`policy`](#configuration) of `lemma.yaml`. A record supports an engineering decision. It does not say that a design is correct or ready for release.
 
@@ -116,7 +123,7 @@ In every mode, 2 means that the gate did not run. [docs/CI_FORMATS.md](docs/CI_F
 lemma-gate compare baseline/attestation.json lemma-out/attestation.json
 ```
 
-A rate can move because the assertions changed, or because the RTL, the faults, a tool or the policy did. The answer is `DIRECTLY_COMPARABLE`, `CONDITIONALLY_COMPARABLE`, `BASELINE_RESET_REQUIRED` or `INSUFFICIENT_INFO`, with each change and why it matters.
+A rate can move because the assertions changed, or because the RTL, the faults, a tool or the policy did. The answer is `DIRECTLY_COMPARABLE`, `CONDITIONALLY_COMPARABLE`, `PROFILE_COMPARABLE`, `BASELINE_RESET_REQUIRED` or `INSUFFICIENT_INFO`, with each change and why it matters. `PROFILE_COMPARABLE` is for two designs whose faults come from the same standard catalogue. It comes with a warning about what that does not mean.
 
 ### All modules on one page
 
@@ -250,6 +257,11 @@ effort:                               # how hard the solvers try, counted and no
   search_conflicts: 200000
   witness_margin: 4
   ric3: auto                          # on: rIC3 must be there; off: never use it
+simulation:                           # before the proofs. It can only add kills and save time
+  mode: auto                          # on: there must be a C++ compiler; off: proofs only
+  episodes: 96
+  cycles: 64
+  confirm: 3                          # kills of each set that a proof repeats as a control
 assurance:                            # see "The assertions that pass"
   enabled: false
   max_clauses: 200
@@ -258,8 +270,10 @@ assurance:                            # see "The assertions that pass"
 mutation:
   method: certified                   # or bounded: the method of 0.9.0 and before
   seed: 1
-  max_mutants: 100
+  max_mutants: 100                    # 0: every fault, a full census
   held_out_fraction: 0.4
+  holdout_families: []                # fault classes that are held out as a whole
+  holdout_families_drawn: 0           # how many more of them the secret salt draws
   tuning_threshold: 0.9
   held_out_threshold: 0.9
   timeout: 120
@@ -276,9 +290,10 @@ mutation:
   strict_coverage_classes: []         # never sample these, see "Strict coverage"
   security_coi: false                 # find the coi_targets by name: alerts, errors, locks
   strict_ci_gate: true                # a sample must clear the threshold with its lower bound
-policy:                               # what you accept, see docs/LVEF_v1_0.md, chapter 13
+policy:                               # what you accept, see docs/LVEF_v2_0.md, chapter 13
   name: gate-thresholds               # any name and version; they stand in every report
   version: "1"
+  profile: ""                         # exploration, milestone or release_review: fills in the rest
   # These four are the thresholds from `mutation` under another name. Set each in one place only.
   # min_tuning_effectiveness: 0.9     # mutation.tuning_threshold
   # min_held_out_effectiveness: 0.9   # mutation.held_out_threshold
@@ -288,9 +303,12 @@ policy:                               # what you accept, see docs/LVEF_v1_0.md, 
   min_certainty: 0.95
   review_open_faults: [cwe_1262, cwe_1280, cwe_1271]   # an open fault of these needs a person
   require_predeclared_holdout: false
-  held_out_sha256: ""                 # from lemma-gate declare-holdout
+  held_out_sha256: ""                 # from lemma-gate commit-hash
   require_replay: false
   accept_conditional: false           # with --mode enforce: does CONDITIONAL pass?
+  accept_advisory: false              # ... or only if no open point is blocking?
+  blocking: [check_not_finished, open_fault_for_review, assumption_masked, rtl_copy_suspect,
+             requirement_not_proven, statement_set_aside]   # all other open points are advisory
   min_requirement_coverage: 0.0       # share of `requirements` that must be PROVEN
   accepted_rtl_copies: []             # suspected copies of the RTL that you sign for
 ```
@@ -383,8 +401,19 @@ Each mutant changes one operator: a relational, arithmetic or bitwise operator, 
 | `cwe_1262_lock_bypass` | a register lock or a write enable is ignored or weakened |
 | `cwe_1280_access_guard` | an error, privilege or address check is ignored, weakened, or one cycle late |
 | `cwe_1271_reset_leak` | a register is not reset, or gets a wrong value from reset |
+| `part_select` | a slice is one bit off or one bit short, or an index is one off |
+| `shift_op` | a shift goes in the other direction |
+| `ternary_mux` | the two arms of `c ? a : b` are swapped |
+| `case_drop` | an item of a `case` statement is missing, or its default |
+| `fsm_redirect` | a state machine goes to another legal state |
+| `const_boundary` | a constant is 0, 1, the largest value of its width, or the one below it |
+| `concat_reorder` | two neighbours in a concatenation are swapped |
 
-The numbers are those of the [Common Weakness Enumeration](https://cwe.mitre.org/). The faults are examples of these weaknesses, not a complete test for them. lemma-gate finds locks, enables and checks by the names of the ports and struct fields that they come from or lead to, such as `regwen`, `lock`, `we`, `err` or `parity`. Names inside the design, comments and layout play no part. If your ports use other names, it makes no such mutant, and the report shows the class as empty.
+`security` names the three classes with a CWE number, and `rtl_bugs` the last seven. The numbers are those of the [Common Weakness Enumeration](https://cwe.mitre.org/). The faults are examples of these weaknesses, not a complete test for them.
+
+The faults come from the syntax tree of slang after elaboration, so each one is about logic that these parameters build, with its real width. If slang cannot elaborate the design, the operator faults come from the text, and the report says so.
+
+A lock is not found by its name. lemma-gate looks in the elaborated netlist for registers that keep a value until reset and stop another register while they have it, and for comparisons of an input with a constant that decide whether a register can change. Names inside the design, comments and layout play no part. A port or struct field with a name such as `regwen`, `we` or `err` counts too.
 
 ### The two sets
 
@@ -400,12 +429,13 @@ Some mutants change the text of the design and not its behaviour. No assertion c
 
 | Class | Meaning | In the certified rate |
 | --- | --- | --- |
+| `KILLED_SIM` | An assertion fails on it in the simulation. The report has the cycle and the trace | killed |
 | `KILLED` | An assertion fails on it within `formal.depth` | killed |
 | `KILLED_LATE` | An assertion fails on it, and only later. The report says in which cycle | killed |
 | `PROVEN_EQUIVALENT_DESIGN` | No output ever differs, whatever the environment does | left out |
 | `ASSUMPTION_MASKED` | An output can differ, but not while your assumptions hold. The report names the line that hides it | a gap |
 | `EQUIVALENT_UNDER_PROTOCOL` | An output can differ, but only where one of your `output_qualifiers` excuses it | a gap, listed apart |
-| `CERTIFIED_GAP` | An output can differ, and no assertion fails on it at any depth | a gap |
+| `CERTIFIED_ESCAPE` | An output can differ, and no assertion fails on it at any depth | a gap |
 | `UNDECIDED_EFFORT`, `EQUIV_UNDECIDED` | The effort budget ended first | a gap, and the result is `INCOMPLETE` if it could matter |
 
 - `raw_kill_rate` = killed / all mutants
@@ -416,17 +446,21 @@ So an `assume` that is too strong cannot make a suite look better. It makes a li
 
 A proof of `PROVEN_EQUIVALENT_DESIGN` rests on two things: the reset in the first cycle, and the same arbitrary power-up state in both circuits. Each grade also runs controls. The design must equal itself, and a killed mutant must differ. If one fails, no mutant counts as equivalent.
 
-`CERTIFIED_GAP` is not always a missing check. The outputs may differ only where they have no meaning, such as data while `valid` is low. Say so with `output_qualifiers: {rdata: rvalid}`. The mutant stays in the rate, and the report lists it with your rule.
+`CERTIFIED_ESCAPE` is not always a missing check. The outputs may differ only where they have no meaning, such as data while `valid` is low. Say so with `output_qualifiers: {rdata: rvalid}`. The mutant stays in the rate, and the report lists it with your rule.
 
 ### The kill engine
 
-A fault that shows itself after 30 cycles survives a search of 20. So there are three stages:
+Most faults are easy to notice, and a proof for each of them is a waste. So all of them go into **one** netlist that is elaborated once, and an input `mutsel` chooses which fault is active. Verilator runs the lowered assertions beside it on random stimulus that keeps your assumptions, on the traces that reached the covers, and on the traces of earlier proofs. Whatever fails an assertion there is `KILLED_SIM`. This needs a C++ compiler. Without one, every fault goes to the proofs, which takes longer.
+
+The simulation can only add kills. Three controls guard it: with `mutsel` 0 the netlist is proven equal to the design, the design runs through all of the stimulus without a failure, and the formal engine repeats some of the kills.
+
+A fault that shows itself after 30 cycles survives a search of 20. So the survivors go through three stages:
 
 1. A bounded search to `formal.depth`. Most faults end here.
 2. The miter gives a trace that shows the fault at an output. This trace is replayed against the assertions, and the search goes on until just after it.
 3. An unbounded proof of the assertions on the faulty design. It ends with a kill, however late, or with the proof that there is none.
 
-PDR and k-induction work on a proof at the same time, and [rIC3](https://github.com/gipsyh/rIC3) helps if it is on `PATH`. OSS CAD Suite 2026-12-09 has it, so the image has it too. The first answer counts, whoever has it. Each budget is a number of frames, conflicts or cycles and stands in the attestation. rIC3 has no such budget, so its answers count and its silence does not.
+PDR and k-induction work on a proof at the same time, and the first answer counts. Each budget is a number of frames, conflicts or cycles and stands in the attestation. [rIC3](https://github.com/gipsyh/rIC3) gives a second opinion if it is on `PATH`, as in the image. It has no budget that can be counted, so it never decides: a verdict could then depend on how fast the machine is. If it contradicts the other two, the check ends as an error.
 
 ### Requirements
 

@@ -37,7 +37,7 @@ from .verdicts import (  # noqa: F401
     DESIGN,
     EFFORT,
     EQUIVALENT,
-    GAP,
+    ESCAPE,
     KILLED,
     KILLED_LATE,
     KILLS,
@@ -373,24 +373,26 @@ class Prover:
         return self._netlists(tag, mutant, sva)[0]
 
     def _netlists(
-        self, tag: str, mutant: Mutant | None, sva: bool | None = None, simple: bool = False
-    ) -> list[dict]:
+        self, tag: str, mutant: Mutant | None, sva: bool | None = None, simple: bool = False,
+        texts: dict[str, str] | None = None,
+    ) -> list[dict]:  # fmt: skip
         """With ``simple``, there is a second one that is simplified in full. ``a + 0`` is ``a``
-        in it, and that holds only if no bit of ``a`` is x."""
+        in it, and that holds only if no bit of ``a`` is x. ``texts`` are files that take the place
+        of others, as a mutant does: {name: path from the folder ``src``}."""
         workspace, config = self._workspace, self._workspace.config
         if mutant:
             workspace.write_mutant(mutant)
         # The design has the assumptions that stand in the RTL. A mutant is read as it is written.
-        inline = mutant is None
+        inline = mutant is None and texts is None
         plain = dict(workspace.job_files(None, inline=False))
         swapped = {
             name: f"../{path}"
             for name, path in workspace.job_files(mutant, inline)
             if path != plain[name]
-        }  # fmt: skip
+        } | (texts or {})  # fmt: skip
         sva = mutant is None if sva is None else sva
         sources = [swapped.get(name, name) for name in workspace.job_sources(sva)]
-        side = "gate" if mutant else "gold"
+        side = "gate" if mutant or texts else "gold"
         output = Path("..") / "equivalence" / f"{tag}_netlist.json"
         words = [*workspace.reader(circuit=not inline), *workspace.tops(sva)]
         words += [*ports.arguments(config), *sources]
@@ -414,7 +416,7 @@ class Prover:
         more = output.with_name(f"{tag}_simple.json")
         steps = [
             " ".join(words),
-            f"prep -flatten -top {config.top}",
+            *workspace.prep_steps(flatten=True),
             *flat,
             *tidy,
             "opt_clean",
@@ -470,7 +472,7 @@ class Certifier(Prover):
        there is a witness, and its inputs are replayed against the assertions (stage 2).
     3. Does an output differ while the assume properties hold? If not, they mask the fault, and
        taking them away one by one shows which of them do.
-    4. Do the assertions hold on the mutant at every depth (stage 3)? Then it is a certified gap.
+    4. Do the assertions hold on the mutant at every depth (stage 3)? Then it is a certified escape.
 
     What 1 to 3 find depends on the RTL and on the assume properties, and not on the assertions.
     So it is kept for the next proposal of an agent.
@@ -486,7 +488,7 @@ class Certifier(Prover):
 
         def settle(row: dict) -> dict:
             if row["outcome"] == "killed":
-                return {**row, "class": KILLED}
+                return {"class": KILLED, **row}
             if wrong:  # a check that fails its own controls proves nothing
                 limits = {"TIMEOUT": "time_limit", "UNKNOWN": None}
                 stopped = next(filter(None, (limits.get(w, "tool_error") for w in wrong)), None)
@@ -532,6 +534,28 @@ class Certifier(Prover):
             answer = "PASS" if by_step else "FAIL"
             found["killed_mutant_by_step"] = {"expected": "FAIL", "found": answer}
         return found
+
+    def learn(self, mutant: str, **facts: object) -> None:
+        """What another check found out about a mutant. What is known already stays."""
+        known = self._known.setdefault(mutant, {})
+        known |= {k: v for k, v in facts.items() if k not in known}
+
+    def witness(self, mutant: Mutant) -> Path | None:
+        """Settle whether an output differs from the design, and return the trace that shows it."""
+        facts = self._known.setdefault(mutant.id, {})
+        try:
+            if "design" not in facts:
+                facts |= self._design_facts(mutant)
+            if facts["design"] == "FAIL" and "assumed" not in facts:
+                facts |= self._assumed_facts(mutant)
+        finally:
+            self._gates.pop(mutant.id, None)
+        return self.trace(mutant) if facts.get("assumed") == "FAIL" else None
+
+    def is_hidden(self, mutant: Mutant) -> bool:
+        """Is it known that no output differs for this suite?"""
+        facts = self._known.get(mutant.id, {})
+        return "PASS" in (facts.get("design"), facts.get("assumed"))
 
     # ------------------------------------------------------------------- One mutant
 
@@ -586,9 +610,14 @@ class Certifier(Prover):
             if facts["protocol"] == "PASS":
                 row["excused_by"] = facts["excused_by"]
                 return self._close(row, PROTOCOL, shown, facts)
+        if facts.get("by") == "simulation":  # a trace that is as short as possible is worth more
+            answer, length = self._ask(f"assumed_{mutant.id}", mutant, frozenset())
+            if answer == "FAIL":
+                facts["witness_length"] = facts["assumed_length"] = length
+                shown["witness_length"] = length
         if proof != "PASS":
             return self._close(row, EFFORT, shown, facts)
-        return self._close(row, GAP if facts["design"] == "FAIL" else UNDECIDED, shown, facts)
+        return self._close(row, ESCAPE if facts["design"] == "FAIL" else UNDECIDED, shown, facts)
 
     def _close(self, row: dict, kind: str, shown: dict, facts: dict) -> dict:
         """A mutant that no assertion was seen to kill. A clock that stopped a check which the
@@ -658,6 +687,20 @@ class Certifier(Prover):
         return not merge.Step(gold, other, matched, targets).open_pairs()
 
     _simple: dict | None = None
+
+    def text_is_design(self, tag: str, texts: dict[str, str]) -> str:
+        """How the design with these files in it is shown to be the same circuit, or ""."""
+        both = self._netlists(tag, None, False, not self._workspace.config.multiclock, texts)
+        stand_in = Mutant(tag, "", 0, 0, "", "", "", 0, 0, "")
+        self._gates[tag] = [without_cells(n, _all_assumptions(n)) for n in both]
+        try:
+            if by := self._trivially_equal(stand_in):
+                return by
+            job = f"design_{tag}"
+            same = self._ask(job, stand_in, self._user_cells(), limited=False)[0] == "PASS"
+            return "miter" if same else ""
+        finally:
+            self._gates.pop(tag, None)
 
     def _assumed_facts(self, mutant: Mutant) -> dict:
         """Is it equal while the assume properties hold, and which of them make it so?"""

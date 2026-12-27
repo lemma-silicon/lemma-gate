@@ -234,7 +234,7 @@ def render(title: str, modules: list[Module], notes: list[str]) -> str:
 </head>
 <body>
 <header><span class="brand">Lemma Silicon</span><span>Verification Quality Portfolio</span>
-<span>lemma-gate {__version__}, {lvef.SCHEMA_VERSION}</span></header>
+<span>lemma-gate {__version__}, {_methodology(modules)}</span></header>
 <main>
 <h1>{escape(title)}</h1>
 {_counts(modules)}
@@ -301,6 +301,12 @@ def _bars(title: str, names: tuple[str, ...], values: list[str], tone: dict[str,
             f"planned</caption><tbody>{rows}</tbody></table></section>")  # fmt: skip
 
 
+def _methodology(modules: list[Module]) -> str:
+    """The versions of LVEF that the records on the page follow."""
+    found = {m.record["schema_version"] for m in modules if m.record and lvef.is_record(m.record)}
+    return " and ".join(sorted(found)) or lvef.SCHEMA_VERSION
+
+
 def _list(modules: list[Module]) -> str:
     head = ("Module", "Owner", "Disposition", "Held-out effectiveness", "Completeness",
             "Certainty", "Mode", "Review", "Comparison", "Report")  # fmt: skip
@@ -328,9 +334,20 @@ def _row(module: Module) -> str:
     cells = "".join(f"<td>{escape(text)}</td>" for text in shown)
     return (
         f'<tr><th scope="row"><a href="{anchor}">{escape(entry.name)}</a></th>'
-        f"<td>{escape(entry.owner or 'not named')}</td><td>{_tag(module.disposition)}</td>{cells}"
+        f"<td>{escape(entry.owner or 'not named')}</td>"
+        f"<td>{_tag(module.disposition)}{_severity(module)}</td>{cells}"
         f"<td>{_words(module.review)}</td><td>{_words(module.eligibility)}</td><td>{link}</td></tr>"
     )
+
+
+def _severity(module: Module) -> str:
+    """How many open points block, and how many are advice. Since LVEF 2.0."""
+    if not module.record or not lvef.is_record(module.record):
+        return ""
+    counts = module.record["disposition_basis"].get("open_point_counts")
+    if not counts or not any(counts.values()):
+        return ""
+    return f"<br><small>{', '.join(f'{n} {kind}' for kind, n in counts.items())}</small>"
 
 
 def _detail(module: Module) -> str:

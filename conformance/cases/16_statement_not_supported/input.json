@@ -1,0 +1,177 @@
+{
+  "evidence": {
+    "policy_source": {
+      "accept_advisory": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "accept_conditional": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "accepted_rtl_copies": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "basis": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "blocking": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "held_out_sha256": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "min_certainty": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "min_completeness": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "min_held_out_effectiveness": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "min_requirement_coverage": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "min_tuning_effectiveness": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "name": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "profile": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "require_lower_bound": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "require_predeclared_holdout": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "require_replay": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "review_open_faults": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "version": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      }
+    },
+    "settings": {
+      "mutated_files": [
+        "dut.sv"
+      ]
+    },
+    "source": {
+      "git_commit": "0000000000000000000000000000000000000000",
+      "git_dirty": false
+    },
+    "stages": {
+      "lint": {
+        "rtl_strict": {
+          "messages": []
+        },
+        "rtl_with_sva": {
+          "messages": []
+        },
+        "status": "PASS"
+      },
+      "mutation": {
+        "status": "NOT_RUN"
+      },
+      "non_vacuity": {
+        "status": "NOT_RUN"
+      },
+      "portability": {
+        "status": "PASS"
+      },
+      "soundness": {
+        "assertions": [
+          "a_one",
+          "a_two"
+        ],
+        "bmc": "PASS",
+        "failures": [],
+        "prove": "PASS",
+        "reasons": [],
+        "status": "NOT_RUN",
+        "unproven": []
+      }
+    },
+    "stopped": {
+      "detail": "first_match is not read",
+      "kind": "unsupported",
+      "stage": "lint"
+    },
+    "top": "dut"
+  },
+  "policy": {
+    "accept_advisory": false,
+    "accept_conditional": false,
+    "accepted_rtl_copies": [],
+    "basis": "certified",
+    "blocking": [
+      "check_not_finished",
+      "open_fault_for_review",
+      "assumption_masked",
+      "rtl_copy_suspect",
+      "requirement_not_proven",
+      "statement_set_aside"
+    ],
+    "declared_by_customer": true,
+    "held_out_sha256": "",
+    "min_certainty": 0.95,
+    "min_completeness": 0.95,
+    "min_held_out_effectiveness": 0.9,
+    "min_requirement_coverage": 0.0,
+    "min_tuning_effectiveness": 0.9,
+    "name": "reference",
+    "profile": null,
+    "require_lower_bound": true,
+    "require_predeclared_holdout": false,
+    "require_replay": false,
+    "review_open_faults": [
+      "cwe_1262_lock_bypass",
+      "cwe_1280_access_guard",
+      "cwe_1271_reset_leak"
+    ],
+    "version": "1"
+  },
+  "replay": "NOT_REPLAYED",
+  "title": "The engine cannot read a statement of the suite"
+}

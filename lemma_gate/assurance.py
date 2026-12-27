@@ -31,7 +31,7 @@ from .clauses import Variant
 from .config import DEAD_CLAUSE, OVER_CONSTRAINT, ZERO_KILL, Config, Reset
 from .mutate import Mutant
 from .tools import SbyResult, ToolError, proven_outputs, run_sby
-from .verdicts import EFFORT, GAP, KILLS, REAL
+from .verdicts import EFFORT, ESCAPE, KILLS, REAL
 
 SCHEMA = "lemma-gate/assertion-assurance/v1"
 RECORD = "assertion_assurance_record"
@@ -71,7 +71,7 @@ def audit(workspace: formal.Workspace, split_of: dict[str, Graded], jobs: int) -
     reach = _Reach(workspace, folder, base, chosen, jobs)
     verdicts |= reach.cases()
     killed = {i: (m, deep) for i, (_, m, kind, deep) in split_of.items() if kind in KILLS}
-    survived = {i: m for i, (_, m, kind, _) in split_of.items() if kind in (REAL, GAP, EFFORT)}
+    survived = {i: m for i, (_, m, kind, _) in split_of.items() if kind in (REAL, ESCAPE, EFFORT)}
     kills, complete = _kill_matrix(workspace, killed, jobs)
     dead = [v for v in asked if verdicts.get(v.name) == DEAD]
     catches = _would_catch(copy, dead, survived, jobs)

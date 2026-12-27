@@ -117,7 +117,7 @@ def graded(rows: list[tuple[str, int, int]], away: int = 0) -> dict:
     mutants = []
     for kind, killed, survived in rows:
         for number in range(killed + survived):
-            result = verdicts.KILLED if number < killed else verdicts.GAP
+            result = verdicts.KILLED if number < killed else verdicts.ESCAPE
             mutants.append({"class": result, "fault_class": kind, "outcome": "x"})
     mutants += [{"class": verdicts.DESIGN, "fault_class": OPERATOR, "outcome": "x"}] * away
     return {**verdicts.count(mutants, certified=True), "mutants": mutants}
@@ -136,16 +136,16 @@ def reasons(score: dict, bank: dict, threshold: float = 0.85, **settings) -> lis
 
 def test_a_sample_whose_lower_bound_is_84_6_percent_is_refused():
     """The rate is 95 %, and no flag asks for the bound. 84.6 % is not 85 %."""
-    score, bank = graded([(OPERATOR, 19, 1)]), population(operator=26)
+    score, bank = graded([(OPERATOR, 38, 2)]), population(operator=104)
     found = reasons(score, bank)
     low = score["lower_bounds"]["certified"]
     assert score["certified_kill_rate"] == 0.95 and low["method"] == scaling.HYPERGEOMETRIC
-    assert low["low"] == pytest.approx(22 / 26, abs=1e-6)  # 84.6 %
-    assert len(found) == 1 and "95 % lower bound for all 26 faults, 84.62%" in found[0]
+    assert low["low"] == pytest.approx(88 / 104, abs=1e-6)  # 84.6 %
+    assert len(found) == 1 and "95 % lower bound for all 104 faults, 84.62%" in found[0]
     assert "is below 85.00%" in found[0]
     # The advice is the least size that would do, at the same rate.
     enough = int(found[0].split("about ")[1].split(" ")[0])
-    assert 20 < enough <= 26
+    assert 40 < enough <= 104
     # The same rate over every fault passes, and so does the sample if the user opts out.
     assert not reasons(graded([(OPERATOR, 19, 1)]), population(census=True, operator=20))
     assert not reasons(score, bank, strict_ci_gate=False)
@@ -178,8 +178,43 @@ def test_equal_sampling_gets_a_bound_for_each_class():
     bank = population("equal", operator=1000, lock=20)
     low = scaling.bounds(bank, score)["raw"]
     assert score["raw_kill_rate"] == 0.75
-    each = scaling.hypergeometric_low(10, 20, 1000, ALPHA / 2) - 1 + 20
+    each = scaling.hypergeometric_low(10, 20, 1000, scaling.EACH / 2) - 1 + 20
     assert low["low"] == pytest.approx(each / 1020, abs=1e-6) and low["low"] < 0.35
+
+
+def test_the_bounds_of_both_splits_hold_together():
+    """Two criteria rest on a sample. By Bonferroni each gets half of the risk."""
+    assert scaling.CRITERIA * scaling.EACH == ALPHA
+    found = scaling.bounds(population(operator=1000), graded([(OPERATOR, 90, 10)]))["raw"]
+    assert found["confidence"] == 0.975
+    alone = scaling.hypergeometric_low(90, 100, 1000, ALPHA)
+    assert found["low"] < (alone - 1) / 1000
+
+
+def test_the_exact_interval_has_two_sides_and_a_census_has_none():
+    score = graded([(OPERATOR, 90, 10)])
+    found = scaling.bounds(population(operator=1000), score)["raw"]["interval_95"]
+    assert 0.8 < found["low"] < 0.9 < found["high"] < 0.96
+    whole = scaling.bounds(population(census=True, operator=100), score)["raw"]
+    assert "interval_95" not in whole and whole["low"] == 0.9
+
+
+def placed(rows: list[tuple[int, str]]) -> list[dict]:
+    return [{"file": "a.sv", "line": line, "class": kind} for line, kind in rows]
+
+
+def test_faults_of_one_line_are_drawn_together():
+    """Twenty faults on two lines say less than twenty on twenty."""
+    few = placed([(k % 2, verdicts.KILLED if k % 2 else verdicts.ESCAPE) for k in range(20)])
+    many = placed([(k, verdicts.KILLED if k % 2 else verdicts.ESCAPE) for k in range(20)])
+    wide, narrow = (scaling.cluster_bootstrap(rows, "certified", 1) for rows in (few, many))
+    assert (wide["low"], wide["high"], wide["clusters"]) == (0.0, 1.0, 2)
+    assert 0.2 < narrow["low"] < 0.5 < narrow["high"] < 0.8 and narrow["clusters"] == 20
+    assert scaling.cluster_bootstrap(many, "certified", 1) == narrow
+    assert scaling.cluster_bootstrap(placed([(1, verdicts.KILLED)]), "certified", 1) is None
+    # What is equal to the design is in no denominator, so its line is no cluster.
+    more = [*many, *placed([(99, verdicts.DESIGN)])]
+    assert scaling.cluster_bootstrap(more, "certified", 1) == narrow
 
 
 def test_a_class_that_was_never_drawn_counts_as_missed():

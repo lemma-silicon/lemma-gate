@@ -88,8 +88,8 @@ _SCORE = _object(
 # With mutation.method "certified" only. ``lower_bound`` is that of the basis, for all faults.
 _SCORE["properties"] |= {
     "killed_late": _COUNT, "proven_equivalent_design": _COUNT, "assumption_masked": _COUNT,
-    "protocol_equivalent": _COUNT, "certified_gap": _COUNT, "undecided_effort": _COUNT,
-    "certified_kill_rate": _RATE, "lower_bound": _RATE,
+    "protocol_equivalent": _COUNT, "certified_escapes": _COUNT, "killed_sim": _COUNT,
+    "undecided_effort": _COUNT, "certified_kill_rate": _RATE, "lower_bound": _RATE,
 }  # fmt: skip
 
 SCHEMAS: dict[str, dict[str, dict]] = {
@@ -215,7 +215,8 @@ class AgentSession:
     def commitments(self) -> dict:
         """The number of mutants in each split, and a hash of each split."""
         sizes = {"tuning": len(self._bank.tuning), "held_out": len(self._bank.held_out)}
-        if self._config.mutation.classified:
+        # What the salt has drawn stays hidden, so there is no number for each class then.
+        if self._config.mutation.classified and not self._config.mutation.holdout_families_drawn:
             sizes["by_fault_class"] = self._bank.sizes()
         if self._scale:
             sizes["design_scale"] = self._scale

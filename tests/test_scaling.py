@@ -253,7 +253,7 @@ def test_every_verdict_is_the_same_with_and_without_slicing(project, tmp_path, m
         assert all(c["found"] == c["expected"] for c in controls.values())
         assert len(controls) == (3 if sliced or method == "certified" else 2)
     assert classes[False] == classes[True]
-    gap = {"bounded": equivalence.REAL, "certified": equivalence.GAP}[method]
+    gap = {"bounded": equivalence.REAL, "certified": equivalence.ESCAPE}[method]
     assert set(classes[True].values()) >= {equivalence.KILLED, gap}
 
 

@@ -19,7 +19,7 @@ from fractions import Fraction
 from . import ports
 from .classes import AST_KIND, OPERATOR, TEMPORAL, rule_id
 from .config import ConfigError
-from .faults import Edit, Faults
+from .faults import Edit, Faults, Traced
 from .lexer import CLOSERS, OPENERS, Token, match_forward, tokenize
 
 CATEGORIES = ("relational", "arithmetic", "bitwise", "guard", "constant")
@@ -85,6 +85,8 @@ class Mutant:
     fault_class: str = OPERATOR
     note: str = ""  # what the edit does, if its text is too long for a report
     canonical: str = ""  # the hash of what the edit is, see Canonical; "" in a bounded grade
+    # The security class of the logic that it changes, if that is not its own class already.
+    weakness: str = ""
 
     @property
     def pointer(self) -> dict[str, str]:
@@ -100,53 +102,28 @@ class Mutant:
 
 def generate(
     source: str, file: str, classes: Iterable[str] = (OPERATOR,), multiclock: bool = False,
-    certified: bool = False,
+    certified: bool = False, tree: Iterable[Edit] | None = None, traced: Traced | None = None,
 ) -> list[Mutant]:  # fmt: skip
     """Return every mutant of ``source`` that is in one of the fault classes, in source order.
 
     ``multiclock`` says that the clocks of the design are apart, see ``faults.Faults``. With
     ``certified`` neither the faults nor their identifiers depend on comments, on the layout or
     on the names of internal signals, see ``Canonical``.
+
+    ``tree`` are the faults that ast_mutate.py found in this file. They take the place of those that
+    are found in the tokens. ``traced`` says which signals of the file are a lock or an access
+    check, as dataflow.py finds them in the netlist.
     """
     tokens = tokenize(source)
     fixed = _fixed_tokens(tokens, source)
-    nonblocking = _nonblocking(tokens)
-    edits: dict[tuple[int, int, str], Edit] = {}
-
-    def add(category: str, start: int, end: int, replacement: str, *scope: int) -> None:
-        if source[start:end] != replacement:
-            edit = Edit(start, end, replacement, category, (scope[0], scope[-1]))
-            edits.setdefault((start, end, replacement), edit)
-
-    for i, token in enumerate(tokens):
-        if i in fixed or i in nonblocking:
-            continue
-        if token.kind == "number":
-            after = tokens[i + 1].text if i + 1 < len(tokens) else ""
-            replacement = None if after in ("'", "{", "'{") else _flip(token.text)
-            if replacement:
-                add("constant", token.start, token.end, replacement, i)
-            continue
-        if token.text in ("!", "~"):
-            kind = "guard" if token.text == "!" else "bitwise"
-            add(kind, token.start, token.end, "", i, i + 1)
-        elif token.text in _SWAPS and i and _is_operand_end(tokens[i - 1]):
-            category, replacement = _SWAPS[token.text]
-            left, right = _conjuncts(tokens, i, nonblocking)
-            add(category, token.start, token.end, replacement, left[0], right[1])
-            if token.text == "&&":
-                for first, last in (left, right):
-                    add("guard", tokens[first].start, tokens[last].end, "1'b1", first, last)
-        elif token.text == "if" and tokens[i + 1].text == "(":
-            close = match_forward(tokens, i + 1)
-            if not any(t.text == "&&" for t in _top_level(tokens[i + 2 : close])):
-                first, last = i + 2, close - 1
-                add("guard", tokens[first].start, tokens[last].end, "1'b1", first, last)
-
-    wanted, found = set(classes), list(edits.values())
+    nonblocking = nonblocking_tokens(tokens)
+    wanted = set(classes)
+    found = _operators(tokens, source, fixed, nonblocking) if tree is None else list(tree)
     if wanted != {OPERATOR}:
-        found = Faults(tokens, source, fixed, nonblocking, multiclock, certified).refine(found)
+        faults = Faults(tokens, source, fixed, nonblocking, multiclock, certified, traced)
+        found = faults.refine(found)
     canonical = Canonical(tokens, source) if certified else None
+
     mutants = []
     for edit in sorted(found, key=lambda e: (e.start, e.end, e.replacement)):
         if edit.fault_class not in wanted:
@@ -174,9 +151,48 @@ def generate(
                 fault_class=edit.fault_class,
                 note=edit.note,
                 canonical=whole if canonical else "",
+                weakness=edit.weakness,
             )
         )
     return mutants
+
+
+def _operators(
+    tokens: list[Token], source: str, fixed: set[int], nonblocking: set[int]
+) -> list[Edit]:
+    """The operator faults, found in the tokens."""
+    edits: dict[tuple[int, int, str], Edit] = {}
+
+    def add(category: str, start: int, end: int, replacement: str, *scope: int) -> None:
+        if source[start:end] != replacement:
+            edit = Edit(start, end, replacement, category, (scope[0], scope[-1]))
+            edits.setdefault((start, end, replacement), edit)
+
+    for i, token in enumerate(tokens):
+        if i in fixed or i in nonblocking:
+            continue
+        if token.kind == "number":
+            after = tokens[i + 1].text if i + 1 < len(tokens) else ""
+            replacement = None if after in ("'", "{", "'{") else flip(token.text)
+            if replacement:
+                add("constant", token.start, token.end, replacement, i)
+            continue
+        if token.text in ("!", "~"):
+            kind = "guard" if token.text == "!" else "bitwise"
+            add(kind, token.start, token.end, "", i, i + 1)
+        elif token.text in _SWAPS and i and _is_operand_end(tokens[i - 1]):
+            category, replacement = _SWAPS[token.text]
+            left, right = _conjuncts(tokens, i, nonblocking)
+            add(category, token.start, token.end, replacement, left[0], right[1])
+            if token.text == "&&":
+                for first, last in (left, right):
+                    add("guard", tokens[first].start, tokens[last].end, "1'b1", first, last)
+        elif token.text == "if" and tokens[i + 1].text == "(":
+            close = match_forward(tokens, i + 1)
+            if not any(t.text == "&&" for t in _top_level(tokens[i + 2 : close])):
+                first, last = i + 2, close - 1
+                add("guard", tokens[first].start, tokens[last].end, "1'b1", first, last)
+    return list(edits.values())
 
 
 class Canonical:
@@ -214,7 +230,8 @@ class Canonical:
 
 
 def internal_signals(tokens: list[Token], source: str) -> set[str]:
-    """The names that a declaration in the body of a module gives to a net or a variable."""
+    """The names that a declaration in the body of a module gives to a net, a variable, a type or a
+    value of an enum. The fields of a struct are left out: they say what a part of a word is."""
     found: set[str] = set()
     named: set[str] = set()
     for name in {
@@ -229,6 +246,10 @@ def internal_signals(tokens: list[Token], source: str) -> set[str]:
     for i, token in enumerate(tokens):
         if fresh and depth == 0:
             found |= set(_declared(tokens, i))
+            if token.text == "typedef":
+                found |= set(_type(tokens, i))
+            elif token.text == "enum":
+                found |= set(_values(tokens, i))
         depth += (token.text in OPENERS) - (token.text in CLOSERS)
         fresh = token.text in (";", "begin", "end", "endfunction", "endtask", "generate") or (
             token.text == ")" and depth == 0
@@ -277,6 +298,30 @@ def _declared(tokens: list[Token], i: int) -> Iterator[str]:
         k += 1
 
 
+def _type(tokens: list[Token], i: int) -> Iterator[str]:
+    """``typedef enum logic {Idle, Busy} state_e;`` declares three names."""
+    end = next((k for k in range(i, len(tokens)) if tokens[k].text == ";"), i)
+    while end > i and tokens[i].text not in ("enum", "struct", "union", ";"):
+        i += 1
+    if tokens[i].text in ("struct", "union"):
+        end = match_forward(tokens, next(k for k in range(i, end) if tokens[k].text == "{")) + 2
+    if tokens[i].text == "enum":
+        yield from _values(tokens, i)
+    if end < len(tokens) and tokens[end].text == ";" and tokens[end - 1].kind == "ident":
+        yield tokens[end - 1].text
+
+
+def _values(tokens: list[Token], i: int) -> Iterator[str]:
+    start = next((k for k in range(i, len(tokens)) if tokens[k].text in ("{", ";")), i)
+    if tokens[start].text != "{":
+        return
+    k, end = start, match_forward(tokens, start)
+    while k < end:
+        if tokens[k].text in ("{", ",") and tokens[k + 1].kind == "ident":
+            yield tokens[k + 1].text
+        k = match_forward(tokens, k) + 1 if k > start and tokens[k].text in OPENERS else k + 1
+
+
 def _is_field(tokens: list[Token], k: int) -> bool:
     """A name after a dot, or a key in ``'{lock: 1'b0}``. It belongs to a type or to a port."""
     if k and tokens[k - 1].text in (".", "::"):
@@ -301,21 +346,34 @@ def select(mutants: Iterable[Mutant], seed: int, limit: int) -> list[Mutant]:
 
 
 def partition(
-    mutants: Iterable[Mutant], seed: int, fraction: float, salt: str = ""
-) -> tuple[list[Mutant], list[Mutant]]:
+    mutants: Iterable[Mutant], seed: int, fraction: float, salt: str = "",
+    families: Iterable[str] = (),
+) -> tuple[list[Mutant], list[Mutant]]:  # fmt: skip
     """Split mutants into (tuning, held_out).
 
     The mutants are ordered by fault class, by category and then by keyed hash, and every
     n-th one is held out. So the split is reproducible, does not depend on the input
-    order, and gives both sides a proportional share of each class and category.
+    order, and gives both sides a proportional share of each class and category. The classes in
+    ``families`` are held out as a whole.
     """
-    share = Fraction(str(fraction))
+    share, families, mutants = Fraction(str(fraction)), set(families), list(mutants)
+    whole = [m for m in mutants if m.fault_class in families]
+    mutants = [m for m in mutants if m.fault_class not in families]
     ordered = sorted(mutants, key=lambda m: (m.fault_class, m.category, rank(m, seed, salt)))
     tuning, held_out = [], []
     for k, mutant in enumerate(ordered):
         chosen = math.floor((k + 1) * share) > math.floor(k * share)
         (held_out if chosen else tuning).append(mutant)
-    return by_position(tuning), by_position(held_out)
+    return by_position(tuning), by_position([*held_out, *whole])
+
+
+def draw_families(
+    mutants: Iterable[Mutant], seed: int, salt: str, count: int, named: Iterable[str]
+) -> list[str]:
+    """So many fault classes that have a mutant and are not named yet, drawn by the salt."""
+    left = {m.fault_class for m in mutants} - set(named)
+    ordered = sorted(left, key=lambda c: _sha(f"{salt}:{seed}:family:{c}"))
+    return ordered[: min(count, len(left) - 1)]
 
 
 def bank_sha256(mutants: Iterable[Mutant]) -> str:
@@ -333,7 +391,7 @@ def bank_sha256(mutants: Iterable[Mutant]) -> str:
         return _sha(json.dumps(records, separators=(",", ":")))
     records = [asdict(m) for m in mutants]
     for record in records:
-        del record["canonical"]
+        del record["canonical"], record["weakness"]
         if record["fault_class"] == OPERATOR:
             del record["fault_class"], record["note"]
     return _sha(json.dumps(records, sort_keys=True, separators=(",", ":")))
@@ -367,7 +425,7 @@ def _top_level(tokens: list[Token]) -> Iterable[Token]:
         depth += token.text in OPENERS
 
 
-def _nonblocking(tokens: list[Token]) -> set[int]:
+def nonblocking_tokens(tokens: list[Token]) -> set[int]:
     """Indices of the "<=" tokens that assign and do not compare.
 
     Outside brackets, the first "<=" of a statement is an assignment, unless an
@@ -449,7 +507,7 @@ def _conjuncts(tokens: list[Token], index: int, nonblocking: set[int]) -> list[t
     return [(left, index - 1), (index + 1, right)]
 
 
-def _flip(literal: str) -> str | None:
+def flip(literal: str) -> str | None:
     """Change a constant: invert its lowest bit, or add one to a plain integer."""
     if literal in ("'0", "'1"):
         return "'1" if literal == "'0" else "'0"

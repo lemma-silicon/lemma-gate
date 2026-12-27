@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
-from .. import lvef, verdicts
+from .. import lvef, scaling, verdicts
 from ..lowering import TRIGGER_PREFIX
 from .evidence import Evidence, clean, triggers_of, written_covers
 from .failure import LIMIT, NOT_MET, class_of, criteria
@@ -216,9 +216,8 @@ def _numbers(score: dict, basis: str) -> str:
         )
     if "threshold" in score:
         text += f", threshold {score['threshold']:.2%} on {basis}"
-    if ci := score.get("confidence_intervals"):
+    if ci := scaling.shown_intervals(score):
         of = " of the sampled classes" if "sampled" in score else ""
-        for name, v in sorted(ci.items()):
-            low, high = v["wilson_ci_95_low"], v["wilson_ci_95_high"]
+        for name, (low, high) in sorted(ci.items()):
             text += f", 95 % interval {name}{of} [{low:.2%}, {high:.2%}]"
     return text

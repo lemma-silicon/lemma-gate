@@ -52,11 +52,20 @@ class Meter:
             self._peak = 0.0
             self._graded, self._grading = 0, 0.0
             self._won: dict[str, int] = {}
+            self._cycles = 0
+            self._early: dict[str, float] = {}
+            self._opinions: dict[str, int] = {}
 
     def won(self, engine: str) -> None:
         """An engine of the portfolio had the answer first. On another host it may be another."""
         with self._lock:
             self._won[engine] = self._won.get(engine, 0) + 1
+
+    def opinion(self, found: str, verdict: str) -> None:
+        """rIC3 had an answer before the engines that decide were done, see engines.py."""
+        kind = {"": "only_ric3", found: "agreed"}.get(verdict, "disagreed")
+        with self._lock:
+            self._opinions[kind] = self._opinions.get(kind, 0) + 1
 
     def job(self, seconds: float) -> None:
         with self._lock:
@@ -65,6 +74,16 @@ class Meter:
     def memory(self, usage: object | None) -> None:
         with self._lock:
             self._peak = max(self._peak, rss_mb(usage))
+
+    def simulated(self, mutants: int, cycles: int) -> None:
+        """``cycles`` is what each of these mutants ran."""
+        with self._lock:
+            self._cycles += mutants * cycles
+
+    def early(self, seconds: dict[str, float]) -> None:
+        """What the steps before the proofs took, see prepass.py."""
+        with self._lock:
+            self._early = dict(seconds)
 
     def graded(self, mutants: int, seconds: float) -> None:
         with self._lock:
@@ -83,6 +102,13 @@ class Meter:
                 else 0.0,
                 "wall_s": round(time.monotonic() - self._began, 1),
                 "workers": workers,
+                **({"simulated_cycles": self._cycles} if self._cycles else {}),
+                **({"before_the_proofs_s": self._early} if self._early else {}),
+                **(
+                    {"second_opinion": dict(sorted(self._opinions.items()))}
+                    if self._opinions
+                    else {}
+                ),
                 **({"settled_by_engine": dict(sorted(self._won.items()))} if self._won else {}),
             }
 

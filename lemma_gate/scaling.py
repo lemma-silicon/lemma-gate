@@ -16,8 +16,10 @@ quoted as gates.
 
 from __future__ import annotations
 
+import functools
 import json
 import math
+import random
 import re
 from bisect import bisect_right
 from collections import Counter, defaultdict
@@ -121,23 +123,38 @@ def intervals(score: dict) -> dict[str, dict[str, float]]:
     return found
 
 
+def shown_intervals(graded: dict) -> dict[str, tuple[float, float]]:
+    """{basis: (low, high)} of the sample of a split, for a report. A census has none. The method
+    ``certified`` has exact ones, and the one before it those of Wilson."""
+    if found := graded.get("confidence_intervals"):
+        return {b: (v["wilson_ci_95_low"], v["wilson_ci_95_high"]) for b, v in found.items()}
+    return {
+        basis: (bound["interval_95"]["low"], bound["interval_95"]["high"])
+        for basis, bound in graded.get("lower_bounds", {}).items() if "interval_95" in bound
+    }  # fmt: skip
+
+
 # --------------------------------------------------------- Bounds for a finite bank of faults
 #
 # The faults of a catalogue are a finite set, and no fault is graded twice. So the number of kills
 # in a sample has a hypergeometric distribution. The bounds below are exact: they are computed with
 # whole numbers, and no normal approximation is used.
 
-ALPHA = Fraction(1, 20)  # a bound of 95 % on one side
+ALPHA = Fraction(1, 20)  # the risk that any lower bound of a record is above the truth
+CRITERIA = 2  # rates that rest on a sample: that of the tuning and that of the held-out split
+EACH = ALPHA / CRITERIA  # the risk of one bound. By Bonferroni, both hold together with 95 %
 HYPERGEOMETRIC, SEQUENCE, NO_ERROR = "hypergeometric", "confidence_sequence", "census"
 BOUND_METHODS = {
-    HYPERGEOMETRIC: "exact 95 % lower confidence bound, one-sided, of the hypergeometric "
-    "distribution (sampling without replacement)",
-    SEQUENCE: "95 % confidence sequence for sampling without replacement (prior-posterior ratio "
-    "with a uniform prior), valid at every time at which the run may stop",
+    HYPERGEOMETRIC: "exact lower confidence bound, one-sided, of the hypergeometric distribution "
+    "(sampling without replacement). The bounds of both splits hold together with 95 %",
+    SEQUENCE: "confidence sequence for sampling without replacement (prior-posterior ratio with a "
+    "uniform prior), valid at every time at which the run may stop. Those of both splits hold "
+    "together with 95 %",
     NO_ERROR: "every fault that can be graded was graded, so the rate has no sampling error",
 }
 
 
+@functools.lru_cache(maxsize=100_000)
 def hypergeometric_low(killed: int, sampled: int, population: int, alpha: Fraction = ALPHA) -> int:
     """The least number of faults in the ``population`` that the suite kills, as far as a random
     sample can say: the smallest K for which ``killed`` kills or more have a chance above alpha."""
@@ -146,10 +163,14 @@ def hypergeometric_low(killed: int, sampled: int, population: int, alpha: Fracti
 
     def possible(some: int) -> bool:
         """P(at least ``killed`` of the sample | ``some`` of the population) > alpha"""
-        ways = sum(
-            math.comb(some, k) * math.comb(population - some, sampled - k)
-            for k in range(killed, min(sampled, some) + 1)
-        )
+        others = population - some
+        k = max(killed, sampled - others)
+        term, ways = math.comb(some, k) * math.comb(others, sampled - k), 0
+        while k <= min(sampled, some):
+            ways += term
+            # The next term from this one. The division leaves no remainder.
+            term = term * (some - k) * (sampled - k) // ((k + 1) * (others - sampled + k + 1))
+            k += 1
         return ways * alpha.denominator > every * alpha.numerator
 
     # No fewer than were seen, and no more than all but the survivors that were seen.
@@ -160,6 +181,7 @@ def hypergeometric_low(killed: int, sampled: int, population: int, alpha: Fracti
     return low
 
 
+@functools.lru_cache(maxsize=100_000)
 def sequence_bounds(
     killed: int, sampled: int, population: int, alpha: Fraction = ALPHA
 ) -> tuple[int, int]:
@@ -225,13 +247,16 @@ def describe_population(
     }
 
 
-def bounds(population: dict, graded: dict, others: Iterable[dict] = ()) -> dict:
+def bounds(
+    population: dict, graded: dict, others: Iterable[dict] = (), alpha: Fraction = EACH
+) -> dict:
     """{basis: the lower bound of its kill rate} of one split. ``others`` are the other splits.
+    Beside it stands the exact interval of 95 % with two sides, which no gate uses.
 
     A mutant that is known not to count, for example because it equals the design, is taken out of
     the population too. With ``sampling: equal`` a small class is drawn more often than its share.
-    Then each class gets a bound of its own, all of them hold together with 95 %, and the bound of
-    the whole is their mean, weighted by the number of mutants of each class.
+    Then each class gets a bound of its own, all of them hold together, and the bound of the whole
+    is their mean, weighted by the number of mutants of each class.
     """
     strict = set(population["strict_coverage_classes"])
     found = {}
@@ -250,11 +275,20 @@ def bounds(population: dict, graded: dict, others: Iterable[dict] = ()) -> dict:
         if not population["census"] and population["sampling"] != "equal":
             groups = [tuple(map(sum, zip(*groups, strict=True)))] if groups else []
             method = SEQUENCE if population["sampling"] == "sequential" else HYPERGEOMETRIC
-        found[basis] = {"method": method, **_bound_of(groups, method)}
+        bound = _bound_of(groups, method, alpha)
+        found[basis] = {"method": method, **bound}
+        if method != NO_ERROR:
+            missed = [(n - k, n, size) for k, n, size in groups]
+            high = 1 - _bound_of(missed, method, ALPHA / 2)["low"]
+            found[basis] |= {
+                "confidence": float(1 - alpha),
+                "interval_95": {"low": _bound_of(groups, method, ALPHA / 2)["low"],
+                                "high": round(high, 6)},
+            }  # fmt: skip
     return found
 
 
-def _bound_of(groups: list[tuple[int, int, int]], method: str) -> dict:
+def _bound_of(groups: list[tuple[int, int, int]], method: str, alpha: Fraction = EACH) -> dict:
     """The bound for (killed, counted, population) of each group. It is rounded down."""
     groups = [g for g in groups if g[2] > 0]
     killed, counted, population = (sum(g[k] for g in groups) for k in range(3))
@@ -262,7 +296,7 @@ def _bound_of(groups: list[tuple[int, int, int]], method: str) -> dict:
     if method == NO_ERROR:
         low = Fraction(killed, counted) if counted else low
     elif population:
-        share = ALPHA / len(groups)
+        share = alpha / len(groups)
         low = Fraction(sum(_least(*group, share, method) for group in groups), population)
     return {"killed": killed, "counted": counted, "population": population,
             "low": math.floor(low * 10**6) / 10**6}  # fmt: skip
@@ -289,7 +323,7 @@ def graded_to_clear(threshold: float, rate: float, population: int) -> int | Non
 
     def enough(sampled: int) -> bool:
         killed = math.floor(rate * sampled + 1e-9)
-        found = _least(killed, sampled, population, ALPHA, HYPERGEOMETRIC)
+        found = _least(killed, sampled, population, EACH, HYPERGEOMETRIC)
         return Fraction(found, population) >= least
 
     if population < 1 or not enough(population):
@@ -299,6 +333,42 @@ def graded_to_clear(threshold: float, rate: float, population: int) -> int | Non
         middle = (low + high) // 2
         low, high = (low, middle) if enough(middle) else (middle + 1, high)
     return high
+
+
+RESAMPLES = 2000
+BOOTSTRAP_METHOD = (
+    f"percentile bootstrap, 95 %, two-sided, {RESAMPLES} resamples of whole clusters. A cluster "
+    "holds all faults of one source line, because these are often noticed or missed together"
+)
+
+
+def cluster_bootstrap(rows: list[dict], basis: str, seed: int) -> dict | None:
+    """How far does a rate hang on a few places in the source? No gate uses this interval.
+
+    The faults of one line are not independent of each other. The exact bound does not need that
+    they are, because it is about the draw from the catalogue. This asks another question: what if
+    the design had other lines like these?
+    """
+    groups: dict[tuple[str, int], list[int]] = defaultdict(lambda: [0, 0])
+    for row in rows:
+        if row["class"] not in _LEFT_OUT[basis]:
+            group = groups[row["file"], row["line"]]
+            group[0] += row["class"] in verdicts.KILLS
+            group[1] += 1
+    if len(groups) < 2:
+        return None
+    draw, clusters = random.Random(f"lemma-gate bootstrap {seed}"), sorted(groups.items())
+    killed, counted = ([g[k] for _, g in clusters] for k in range(2))
+    places, rates = range(len(clusters)), []
+    for _ in range(RESAMPLES):
+        some = draw.choices(places, k=len(clusters))
+        rates.append(Fraction(sum(killed[c] for c in some), sum(counted[c] for c in some)))
+    rates.sort()
+    cut = RESAMPLES // 40  # 2.5 % on each side
+    return {
+        "low": round(float(rates[cut]), 6), "high": round(float(rates[-cut - 1]), 6),
+        "clusters": len(clusters),
+    }  # fmt: skip
 
 
 def _class_of(row: dict) -> str:
