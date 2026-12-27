@@ -1,0 +1,22 @@
+version: 1
+top: cc_stream_throttle
+clock: clk_i
+reset: {signal: rst_ni, active: low}
+rtl: [pkg/cc_pkg.sv, fixed/cc_stream_throttle.sv]
+sva: [sva/cc_stream_throttle_sva.sv]
+parameters: {MaxNumPending: 3}
+defines: {COMMON_CELLS_ASSERTS_OFF: 1}   # the switch of upstream for its own assertions
+headers:
+  - include/common_cells/registers.svh
+  - include/common_cells/assertions.svh
+  - include/common_cells/deprecated/registers.svh
+lint:                      # the style of upstream, which stays as it is
+  waive: [UNUSEDPARAM]
+formal:
+  depth: 14
+policy:
+  profile: milestone
+mutation:
+  seed: 20261227
+  held_out_fraction: 0.4
+  targets: [fixed/cc_stream_throttle.sv]

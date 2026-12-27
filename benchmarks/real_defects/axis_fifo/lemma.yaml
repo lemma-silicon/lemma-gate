@@ -1,0 +1,16 @@
+version: 1
+top: axis_fifo
+clock: clk
+reset: {signal: rst, active: high}
+rtl: [fixed/axis_fifo.v]
+sva: [sva/axis_fifo_sva.sv]
+parameters: {DEPTH: 2, DATA_WIDTH: 2, KEEP_WIDTH: 1, ID_WIDTH: 1, DEST_WIDTH: 1, FRAME_FIFO: 1, DROP_BAD_FRAME: 1, DROP_WHEN_FULL: 1}
+lint:                      # the style of upstream, which stays as it is
+  waive: [GENUNNAMED, PROCASSINIT, SELRANGE, UNUSEDSIGNAL]
+formal:
+  depth: 14
+policy:
+  profile: milestone
+mutation:
+  seed: 20261227
+  held_out_fraction: 0.4
