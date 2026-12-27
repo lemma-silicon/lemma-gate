@@ -1,0 +1,4 @@
+A model wrote the assertions for an earlier record of this benchmark, from documents and ports. OpenTitan is public, so the model may have seen this RTL in training.
+lemma-gate was developed with its public benchmarks as test cases. The assertions, the settings and the hash of the hidden half were fixed before this run, and no assertion was changed after it.
+The run models one clock. The six outputs behind an asynchronous FIFO are not in the grade, and it says nothing about the clock crossings of the crossbar.
+Cells are word-level Yosys cells, not gates. Nothing was run on commercial tools, every fault is planted, and no defect in OpenTitan is claimed.

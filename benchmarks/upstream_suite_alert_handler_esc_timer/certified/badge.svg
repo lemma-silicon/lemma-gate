@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="330" height="20" role="img" aria-label="alert_handler_esc_timer: LVEF 2.0, Review required · 66.6 % certified, held-out">
+<title>alert_handler_esc_timer: LVEF 2.0, Review required · 66.6 % certified, held-out</title>
+<desc>lemma-gate 1.0.0, record sha256:40bf0297415ce83610cfd7ca72d7ac84a62f7e3df03eaf4e72f3c31c7f4f99d3</desc>
+<clipPath id="r"><rect width="330" height="20" rx="4"/></clipPath>
+<g clip-path="url(#r)"><rect width="63" height="20" fill="#1F2937"/><rect x="63" width="267" height="20" fill="#B42318"/></g>
+<g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="11" text-anchor="middle"><text x="31.5" y="14" textLength="49">LVEF 2.0</text><text x="196.5" y="14" textLength="253">Review required · 66.6 % certified, held-out</text></g>
+</svg>

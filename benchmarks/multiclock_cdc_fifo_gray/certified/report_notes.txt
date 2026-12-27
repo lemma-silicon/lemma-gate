@@ -1,0 +1,4 @@
+The checker was written for this benchmark, with the RTL in sight. It is not from pulp-platform, and no endorsement is implied.
+lemma-gate was developed with its public benchmarks as test cases. The assertions, the settings and the hash of the hidden half were fixed before this run, and no assertion was changed after it.
+Metastability is not modelled, and nothing here checks the structure of a crossing. That stays the work of a CDC tool.
+The proofs hold for a FIFO of two items, 2 bits wide, with two synchronizer stages.
