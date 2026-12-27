@@ -717,6 +717,7 @@ What it cost, as measured by the tool. "Faults per minute" is the check of the f
 | `alert_handler_esc_timer` | 119 / 75 | laptop, 3 workers | 95 of 109 kills, 87.2 % | 79 | 41.8 | not measured | 694 MB | 9 min |
 | `alert_handler_esc_timer` | 119 / 75 | x64 CI, 4 workers | 95 of 109 kills, 87.2 % | 79 | 25.3 | not measured | 938 MB | 17 min |
 | `rv_timer` | 405 / 240 | laptop, 3 workers | 239 of 246 kills, 97.2 % | 58 | 38 | not measured | 263 MB | 10 min |
+| `rv_timer` | 405 / 240 | x64 CI, 4 workers | 229 of 246 kills, 93.1 % | 68 | 25.9 | not measured | 312 MB | 15 min |
 | `cc_cdc_fifo_gray` | 48 / 22 | laptop, 3 workers | 44 of 44 kills, 100 % | 8 | 64.9 | not measured | 246 MB | 2 min |
 | `cc_cdc_fifo_gray` | 48 / 22 | x64 CI, 4 workers | 44 of 44 kills, 100 % | 8 | 50 | not measured | 312 MB | 3 min |
 <!-- /certified cost -->
