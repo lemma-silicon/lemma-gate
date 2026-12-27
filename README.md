@@ -34,12 +34,12 @@ These are two questions, and they have two answers.
 | What you run | the reference project in this repository | your own RTL and assertions |
 | Command | `lemma-gate check --config examples/axi_lite_handshake/lemma.yaml` | `lemma-gate init rtl/ --sva sva/ --top my_block` |
 | It ends with | the first full report | a decision: exit code 0 = ready to grade, 1 = the gate will stop at what is listed, 2 = it cannot be read, with the reason |
-| Measured | 129 s with 2 workers, in the container without a network ([record](appliance/OFFLINE_VALIDATION_RECORD.md)). 87 s on a GitHub runner | OpenTitan `rv_timer`, 38 files: 2 s. OpenTitan `xbar_main`, 29 files: 7 s. A FIFO with two clocks, 6 files: 1 s |
+| Measured | 70 s with 2 workers on a GitHub runner, in the container without a network ([record](appliance/OFFLINE_VALIDATION_RECORD.md)) | OpenTitan `rv_timer`, 38 files: 2 s. OpenTitan `xbar_main`, 29 files: 7 s. A FIFO with two clocks, 6 files: 1 s |
 | It does not say | anything about your design | whether each proof ends in time. Only the grade shows that |
 
 The other times are from a laptop with 8 GB of memory that also did other work.
 
-The grade of your block is a third question, and its answer depends on the block. OpenTitan's escalation timer with its complete upstream suite, 38 assertions and every one of its 265 faults, took 4 minutes with 5 workers on the same laptop. The first grade draws 60 faults, unless you set `--max-mutants`.
+The grade of your block is a third question, and its answer depends on the block. OpenTitan's escalation timer with its complete upstream suite, 38 assertions and all 174 faults that can be graded, took 9 minutes with 3 workers on the same laptop, with a proof for each fault but one. The first grade draws 60 faults, unless you set `--max-mutants`.
 
 It reads suites that were written for other tools: macros such as `` `ASSERT``, wrapper modules that hold only a `bind`, and assertions inside the RTL. A statement that the open-source engine cannot check, for example a liveness property, is taken out by name, and every report lists it with the reason. Nothing is left out without a word.
 

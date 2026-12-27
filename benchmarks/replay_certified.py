@@ -82,6 +82,9 @@ def main() -> int:
     show(found)
     if args.record:
         return 0
+    if not (sealed / "attestation.json").exists():
+        print("There is no sealed record yet. This run may become it: see holdout_commitment.json.")
+        return 1
     recorded = json.loads((sealed / "attestation.json").read_text(encoding="utf-8"))
     ours, theirs = (r["tools"]["lemma-gate"] for r in (found, recorded))
     if ours != theirs:

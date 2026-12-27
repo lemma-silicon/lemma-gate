@@ -435,6 +435,13 @@ class Workspace:
         text = "\n".join(f"[{k}]\n" + "\n".join(v) + "\n" for k, v in sections.items())
         self._write(f"{job}.sby", text)
 
+    def drop_answered(self, job: str) -> None:
+        """With cone_slicing: the same for a question that several engines were asked. Its traces
+        stay. Without this, the faults of a large design need more than 10 GB of disk."""
+        if self.config.mutation.cone_slicing:
+            for name in (job, *(f"{job}_{engine}" for engine in engines.NAMES)):
+                self.drop_models(name)
+
     def drop_models(self, job: str) -> None:
         """Remove what a finished job can make again. On a large design it is 100 MB for each."""
         for part in ("model", "src"):
@@ -499,7 +506,9 @@ class Workspace:
             ]  # fmt: skip
             command = ["yosys", "-q", "-p", "; ".join(steps)]
             code, said = run(command, self.path / "src", timeout=config.mutation.timeout)
-            if code != 0 or "found logic loop" in said:
+            # prep warns of a loop with either method. "bounded" grades such a fault as before.
+            looped = config.mutation.certified and "found logic loop" in said
+            if code != 0 or looped:
                 return None
             netlist = (self.path / folder / "netlist.il").read_text(encoding="utf-8")
         finally:
@@ -1076,9 +1085,12 @@ def prove_mutant(workspace: Workspace, mutant: Mutant) -> engines.Answer:
         workspace.write_job(job, "prove", engine, mutant, extra, depth=depth)
 
     job = f"mutants/{mutant.id}_prove"
-    return engines.prove(
-        job, workspace.path, settings.effort, write, settings.formal.prove_engine
-    )  # fmt: skip
+    try:
+        return engines.prove(
+            job, workspace.path, settings.effort, write, settings.formal.prove_engine
+        )
+    finally:
+        workspace.drop_answered(job)
 
 
 def _run_and_drop(workspace: Workspace, job: str) -> SbyResult:

@@ -43,6 +43,7 @@ from .meter import METER
 from .tools import OutOfMemory, SbyResult, ToolError, run_sby
 
 PDR, KIND, RIC3 = "pdr", "kind", "ric3"
+NAMES = (PDR, KIND, RIC3)
 HEAD_START = 3.0  # seconds before the next engine starts. It changes the cost, never the answer.
 OPINION_START = 10.0  # seconds before rIC3 starts, which never changes the answer either
 SETTLED = ("PASS", "FAIL")

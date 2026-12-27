@@ -790,7 +790,14 @@ class Certifier(Prover):
     def _user_cells(self) -> frozenset[str]:
         return frozenset().union(*(cells for _, cells in self._assumptions()))
 
-    def _ask(
+    def _ask(self, job: str, *question, **more) -> tuple[str, int | None]:
+        """``_answer``, without the netlists that it leaves behind on a large design."""
+        try:
+            return self._answer(job, *question, **more)
+        finally:
+            self._workspace.drop_answered(f"equivalence/{job}")
+
+    def _answer(
         self, job: str, mutant: Mutant | None, without: frozenset[str],
         rules: tuple[Qualifier, ...] = (), limited: bool = True,
     ) -> tuple[str, int | None]:  # fmt: skip

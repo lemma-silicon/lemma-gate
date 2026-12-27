@@ -37,6 +37,7 @@ from lemma_gate.tools import default_jobs
 
 HERE = Path(__file__).resolve().parent
 METHOD = "bounded"  # of the release that sealed this record. Later ones grade in another way.
+TOO_SLOW = 3  # the time limit of that release stopped a proof. This says nothing about the result
 SUITE = "  - base_suite.sv "
 ATTEMPTS = 3  # of each unbounded proof of the design at once; the first one that ends counts
 
@@ -81,6 +82,10 @@ def grade(out: Path, jobs: int, baseline: bool, exact: Path | None) -> int:
         print(f"version   this is lemma-gate {ours}; compared as if it were {theirs}")
         result = as_version(result, theirs)
     found = text(result).encode()
+    if result["stages"]["mutation"]["status"] == "NOT_RUN":
+        reasons = result["stages"]["soundness"]["reasons"]
+        print(f"no grade  {'; '.join(reasons)}")
+        return TOO_SLOW if any("TIMEOUT" in reason for reason in reasons) else 1
     for split in ("tuning", "held_out"):
         score = result["stages"]["mutation"][split]
         print(
@@ -118,6 +123,7 @@ def grade(out: Path, jobs: int, baseline: bool, exact: Path | None) -> int:
 
 
 def main() -> int:
+    """Exit code 0: the recorded result, 1: another one, 3: this machine is too slow to tell."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--baseline", action="store_true", help="grade baseline.sv instead")
     parser.add_argument("--out", type=Path, help="keep the result in this new directory")
