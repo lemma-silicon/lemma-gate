@@ -286,7 +286,7 @@ jobs:
   # are those of the run on main for the same commit.
   package:
     name: package (wheel, appliance, signatures)
-    needs: [unit, conformance]
+    needs: conformance # and not unit: that job reads the SBOM that is made here
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
