@@ -78,27 +78,32 @@ def trace(
     not read by slang, has no answer, and the names are all that is left.
     """
     try:
-        module = _netlist(config, folder)
+        module, written = _netlists(config, folder)
     except ToolError as error:
         return {}, {"engine": "names only", "reason": str(error)[:200]}
-    return _Search(config, module, instances).answer()
+    return _Search(config, module, written, instances).answer()
 
 
-def _netlist(config: Config, folder: Path) -> dict:
+def _netlists(config: Config, folder: Path) -> tuple[dict, dict]:
+    """The flat netlist, and the one before any optimization. Yosys moves an inverted reset into
+    the registers, and then the signal that carried it is only in the second one."""
     if config.frontend != "slang":
         raise ToolError("the front end is sv2v")
     names = [config.name(p) for p in config.rtl]
     words = [*read_slang(), "--top", config.top, *ports.arguments(config), *names]
-    target = folder.parent / "dataflow.json"
-    steps = [" ".join(words), f"prep -flatten -top {config.top}",
+    targets = [folder.parent / name for name in ("dataflow.json", "dataflow_as_written.json")]
+    steps = [" ".join(words), "design -save read", f"hierarchy -top {config.top}", "proc",
+             "flatten", f"write_json ../{targets[1].name}", "design -load read",
+             f"prep -flatten -top {config.top}",
              *(multiclock.netlist_steps() if config.multiclock else ["async2sync"]),
-             "opt_clean", f"write_json ../{target.name}"]  # fmt: skip
+             "opt_clean", f"write_json ../{targets[0].name}"]  # fmt: skip
     code, said = run(["yosys", "-q", "-p", "; ".join(steps)], folder, config.formal.timeout)
     if code != 0:
         raise ToolError(f"no netlist for the data flow: {said.strip()[-200:]}")
-    found = json.loads(target.read_text(encoding="utf-8"))["modules"][config.top]
-    target.unlink()
-    return found
+    found = [json.loads(t.read_text(encoding="utf-8"))["modules"][config.top] for t in targets]
+    for target in targets:
+        target.unlink()
+    return found[0], found[1]
 
 
 @dataclass(frozen=True)
@@ -111,8 +116,9 @@ class _Register:
 
 
 class _Search:
-    def __init__(self, config: Config, module: dict, instances: dict[str, str]):
+    def __init__(self, config: Config, module: dict, written: dict, instances: dict[str, str]):
         self._config, self._module, self._instances = config, module, instances
+        self._written = written
         self._inactive: dict[int, str] = {}
         for reset in config.resets:
             bit = module["ports"][reset.signal]["bits"][0]
@@ -331,9 +337,9 @@ class _Search:
         found = {name: Traced() for name in texts}
         files = {m: name for name, text in texts.items() for m in ports.declared_modules(text.text)}
         get, tags = self._numbers.get, self._spread()
-        plain = Numbering(self._module)  # here a reset is a signal like any other
-        resets = {plain.get(b) for b in self._inactive}
-        resets |= {plain._not(b) for b in resets}
+        for key in self._resets():
+            if key[0] in files:
+                found[files[key[0]]].resets.add(key)
         for name, net in self._module["netnames"].items():
             if net["hide_name"] or (key := self._declared(name)) is None:
                 continue
@@ -342,8 +348,6 @@ class _Search:
             some = {tags.get(get(b)) for b in net["bits"] if isinstance(b, int)}
             if len(some) == 1 and (tag := some.pop()):
                 found[file].signals.setdefault(key, tag)
-            if len(net["bits"]) == 1 and plain.get(net["bits"][0]) in resets:
-                found[file].resets.add(key)
         for cell in self._module["cells"].values():
             out = cell["connections"].get("Y")
             for part in str(cell["attributes"].get("src", "")).split("|") if out else []:
@@ -354,6 +358,21 @@ class _Search:
                     places = found[at[0]].places
                     places[span] = places.get(span) or kind
         return found
+
+    def _resets(self) -> set[tuple[str, str]]:
+        """(module, name in it) of each signal that is a reset input or its inverse."""
+        plain = Numbering(self._written)  # here a reset is a signal like any other
+        inputs = [self._written["ports"][r.signal]["bits"][0] for r in self._config.resets]
+        same = {plain.get(b) for b in inputs}
+        same |= {plain._not(b) for b in same}
+        return {
+            key
+            for name, net in self._written["netnames"].items()
+            if not net["hide_name"]
+            and len(net["bits"]) == 1
+            and plain.get(net["bits"][0]) in same
+            and (key := self._declared(name))
+        }
 
     def _declared(self, name: str) -> tuple[str, str] | None:
         """(module, name in it) of a signal of the flat netlist."""
