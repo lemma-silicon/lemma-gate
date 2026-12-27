@@ -21,9 +21,10 @@ RUN set -eu; \
       "$BASE_IMAGE" "$arch" "$SUITE_RELEASE" "$sha" > /etc/lemma-gate/image.json
 
 # Ubuntu 24.04 ships Python 3.12. Verilator's launcher is a Perl script and its
-# generated Makefile invokes python3 (for verilator_includer).
+# generated Makefile invokes python3 (for verilator_includer). The compiler builds the simulation
+# that runs before the proofs.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl git perl python3 python3.12 python3.12-venv \
+ && apt-get install -y --no-install-recommends ca-certificates curl g++ git make perl python3 python3.12 python3.12-venv \
  && rm -rf /var/lib/apt/lists/*
 
 # Place-and-route, VHDL and waveform tools are not used here, so they are not unpacked.

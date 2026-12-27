@@ -300,7 +300,8 @@ def run_check(
             progress(f"requirements {seen['proven']} of {seen['of']} proven")
     scale, telemetry = None, None
     certified = config.mutation.certified and config.frontend == "slang"
-    if (config.mutation.scaled or certified) and not stopped:
+    read = linted["rtl_with_sva"]["exit_code"] == 0  # a design with a syntax error has no size
+    if (config.mutation.scaled or (certified and read)) and not stopped:
         scale = scaling.describe(config, workspace.path / "src")
         telemetry = METER.summary(jobs)
     attestation = report.build(
@@ -354,6 +355,8 @@ def _fuse(mutation: dict) -> dict | None:
     ):
         if count := sum(r.get("stopped_by") == kind for r in rows):
             detail = f"{count} of {len(rows)} fault checks {words}"
+            said = next((r["error"] for r in rows if r.get("error")), "")
+            detail += f". The first one says: {said}" if said and kind == "tool_error" else ""
             return {"kind": kind, "stage": "mutation", "detail": detail}
     return None
 

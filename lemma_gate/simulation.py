@@ -377,13 +377,14 @@ class Model:
     def comparisons(self) -> tuple[list[dict[int, str]], list[tuple[int, int]]]:
         """(values of input bits that some comparison asks for, the constants with their widths).
 
-        A random address hits no register. The logic says which addresses it knows.
+        A random address hits no register. The logic says which addresses it knows. Both lists are
+        in the order of their values and not of the cells: a cell is named after a signal, and
+        another name for it must not give other inputs.
         """
         place = {b: k for k, b in enumerate(self._module["ports"]["lemma_in"]["bits"])}
         patterns: dict[tuple, dict[int, str]] = {}
         constants: dict[tuple[int, int], None] = {}
-        for name in sorted(self._module["cells"]):
-            cell = self._module["cells"][name]
+        for cell in self._module["cells"].values():
             if cell["type"] not in ("$eq", "$ne", "$eqx", "$nex", "$lt", "$le", "$gt", "$ge"):
                 continue
             a, b = cell["connections"]["A"], cell["connections"]["B"]
@@ -400,20 +401,62 @@ class Model:
                          if y in place and x}  # fmt: skip
                 if len(asked) > 1:
                     patterns.setdefault(tuple(sorted(asked.items())), asked)
-        return (list(patterns.values())[:MOST_PATTERNS], list(constants)[:MOST_CONSTANTS])
+        found = [patterns[key] for key in sorted(patterns)]
+        return found[:MOST_PATTERNS], sorted(constants)[:MOST_CONSTANTS]
 
     def write(self, folder: Path) -> None:
         """The Verilog text of the model."""
         name = "lemma"
         (folder / "model.json").write_text(
-            json.dumps({"modules": {name: {**self._module, "attributes": {"top": "1"}}}}),
-            encoding="utf-8",
+            json.dumps({"modules": {name: numbered(self._module)}}), encoding="utf-8"
         )
         steps = "read_json model.json; opt_clean; write_verilog -noattr -simple-lhs model.v"
         code, said = run(["yosys", "-q", "-p", steps], folder, self._config.formal.timeout)
         (folder / "model.json").unlink()
         if code != 0:
             raise ToolError(f"no Verilog for the simulation: {said.strip()[-300:]}")
+
+
+def numbered(module: dict) -> dict:
+    """The same circuit with a number for each cell and each net, and without any name.
+
+    Verilator gives a register without a reset a random first value, and takes it from the name of
+    the register. So a new name, or a new line above it, would start the design in another state.
+    The numbers come from a walk that begins at the outputs and goes backwards through the pins.
+    """
+    cells, driver, first = module["cells"], {}, {}
+    for name, cell in cells.items():
+        for pin, bits in cell["connections"].items():
+            if cell["port_directions"][pin] == "output":
+                driver.update((b, name) for b in bits if isinstance(b, int))
+    for net in module["netnames"].values():
+        for bit, value in zip(net["bits"], reversed(net["attributes"].get("init", "")),
+                              strict=False):  # fmt: skip
+            if value in "01":
+                first[bit] = value
+    ports = module["ports"]
+    waiting = [b for p in ports.values() if p["direction"] == "output" for b in p["bits"]][::-1]
+    order: dict[str, None] = {}
+    while waiting:
+        name = driver.get(waiting.pop())
+        if name is None or name in order:
+            continue
+        order[name] = None
+        pins = cells[name]["connections"]
+        sides = cells[name]["port_directions"]
+        waiting += [b for p in sorted(pins) if sides[p] == "input" for b in pins[p]][::-1]
+    nets = {n: {"hide_name": 0, "bits": p["bits"], "attributes": {}} for n, p in ports.items()}
+    kept = {}
+    for number, name in enumerate(order):
+        cell = cells[name]
+        kept[f"$c{number}"] = {**cell, "hide_name": 1, "attributes": {}}
+        for pin in sorted(cell["connections"]):
+            bits = cell["connections"][pin]
+            if cell["port_directions"][pin] == "output":
+                start = "".join(first.get(b, "x") for b in reversed(bits))
+                told = {"init": start} if start.strip("x") else {}
+                nets[f"$n{number}{pin}"] = {"hide_name": 1, "bits": bits, "attributes": told}
+    return {"attributes": {"top": "1"}, "ports": ports, "cells": kept, "netnames": nets}
 
 
 class Simulation:

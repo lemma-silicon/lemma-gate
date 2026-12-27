@@ -338,21 +338,22 @@ def graded_to_clear(threshold: float, rate: float, population: int) -> int | Non
 RESAMPLES = 2000
 BOOTSTRAP_METHOD = (
     f"percentile bootstrap, 95 %, two-sided, {RESAMPLES} resamples of whole clusters. A cluster "
-    "holds all faults of one source line, because these are often noticed or missed together"
+    "holds all faults of one statement, because these are often noticed or missed together"
 )
 
 
 def cluster_bootstrap(rows: list[dict], basis: str, seed: int) -> dict | None:
     """How far does a rate hang on a few places in the source? No gate uses this interval.
 
-    The faults of one line are not independent of each other. The exact bound does not need that
-    they are, because it is about the draw from the catalogue. This asks another question: what if
-    the design had other lines like these?
+    The faults of one statement are not independent of each other. The exact bound does not need
+    that they are, because it is about the draw from the catalogue. This asks another question: what
+    if the design had other statements like these? A line would be no good cluster, because the
+    interval would then change with the layout of the text.
     """
     groups: dict[tuple[str, int], list[int]] = defaultdict(lambda: [0, 0])
     for row in rows:
         if row["class"] not in _LEFT_OUT[basis]:
-            group = groups[row["file"], row["line"]]
+            group = groups[row["file"], row["statement"]]
             group[0] += row["class"] in verdicts.KILLS
             group[1] += 1
     if len(groups) < 2:

@@ -162,7 +162,8 @@
               "file": "dut.sv",
               "id": "h000",
               "line": 10,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 1
             },
             {
               "class": "KILLED_SIM",
@@ -170,15 +171,17 @@
               "file": "dut.sv",
               "id": "h001",
               "line": 11,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 2
             },
             {
               "class": "KILLED_SIM",
               "fault_class": "operator",
               "file": "dut.sv",
               "id": "h002",
-              "line": 11,
-              "outcome": "killed"
+              "line": 12,
+              "outcome": "killed",
+              "statement": 2
             },
             {
               "class": "KILLED_SIM",
@@ -186,7 +189,8 @@
               "file": "dut.sv",
               "id": "h003",
               "line": 13,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 4
             },
             {
               "class": "KILLED_SIM",
@@ -194,15 +198,17 @@
               "file": "dut.sv",
               "id": "h004",
               "line": 14,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 5
             },
             {
               "class": "KILLED_SIM",
               "fault_class": "operator",
               "file": "dut.sv",
               "id": "h005",
-              "line": 14,
-              "outcome": "killed"
+              "line": 15,
+              "outcome": "killed",
+              "statement": 5
             },
             {
               "class": "KILLED_SIM",
@@ -210,7 +216,8 @@
               "file": "dut.sv",
               "id": "h006",
               "line": 16,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 7
             },
             {
               "class": "KILLED_SIM",
@@ -218,15 +225,17 @@
               "file": "dut.sv",
               "id": "h007",
               "line": 17,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 8
             },
             {
               "class": "KILLED_SIM",
               "fault_class": "operator",
               "file": "dut.sv",
               "id": "h008",
-              "line": 17,
-              "outcome": "killed"
+              "line": 18,
+              "outcome": "killed",
+              "statement": 8
             },
             {
               "class": "KILLED_LATE",
@@ -234,7 +243,8 @@
               "file": "dut.sv",
               "id": "h009",
               "line": 19,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 10
             }
           ]
         },
@@ -278,7 +288,8 @@
               "file": "dut.sv",
               "id": "t000",
               "line": 10,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 1
             },
             {
               "class": "KILLED_SIM",
@@ -286,15 +297,17 @@
               "file": "dut.sv",
               "id": "t001",
               "line": 11,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 2
             },
             {
               "class": "KILLED_SIM",
               "fault_class": "operator",
               "file": "dut.sv",
               "id": "t002",
-              "line": 11,
-              "outcome": "killed"
+              "line": 12,
+              "outcome": "killed",
+              "statement": 2
             },
             {
               "class": "KILLED_SIM",
@@ -302,7 +315,8 @@
               "file": "dut.sv",
               "id": "t003",
               "line": 13,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 4
             },
             {
               "class": "KILLED_SIM",
@@ -310,15 +324,17 @@
               "file": "dut.sv",
               "id": "t004",
               "line": 14,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 5
             },
             {
               "class": "KILLED_SIM",
               "fault_class": "operator",
               "file": "dut.sv",
               "id": "t005",
-              "line": 14,
-              "outcome": "killed"
+              "line": 15,
+              "outcome": "killed",
+              "statement": 5
             },
             {
               "class": "KILLED_SIM",
@@ -326,7 +342,8 @@
               "file": "dut.sv",
               "id": "t006",
               "line": 16,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 7
             },
             {
               "class": "KILLED_SIM",
@@ -334,15 +351,17 @@
               "file": "dut.sv",
               "id": "t007",
               "line": 17,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 8
             },
             {
               "class": "KILLED_SIM",
               "fault_class": "operator",
               "file": "dut.sv",
               "id": "t008",
-              "line": 17,
-              "outcome": "killed"
+              "line": 18,
+              "outcome": "killed",
+              "statement": 8
             },
             {
               "class": "KILLED_SIM",
@@ -350,7 +369,8 @@
               "file": "dut.sv",
               "id": "t009",
               "line": 19,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 10
             },
             {
               "class": "KILLED_SIM",
@@ -358,15 +378,17 @@
               "file": "dut.sv",
               "id": "t010",
               "line": 20,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 11
             },
             {
               "class": "KILLED_SIM",
               "fault_class": "operator",
               "file": "dut.sv",
               "id": "t011",
-              "line": 20,
-              "outcome": "killed"
+              "line": 21,
+              "outcome": "killed",
+              "statement": 11
             },
             {
               "class": "KILLED_SIM",
@@ -374,7 +396,8 @@
               "file": "dut.sv",
               "id": "t012",
               "line": 22,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 13
             },
             {
               "class": "KILLED_SIM",
@@ -382,15 +405,17 @@
               "file": "dut.sv",
               "id": "t013",
               "line": 23,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 14
             },
             {
               "class": "KILLED_SIM",
               "fault_class": "operator",
               "file": "dut.sv",
               "id": "t014",
-              "line": 23,
-              "outcome": "killed"
+              "line": 24,
+              "outcome": "killed",
+              "statement": 14
             },
             {
               "class": "KILLED_SIM",
@@ -398,7 +423,8 @@
               "file": "dut.sv",
               "id": "t015",
               "line": 25,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 16
             },
             {
               "class": "KILLED_SIM",
@@ -406,15 +432,17 @@
               "file": "dut.sv",
               "id": "t016",
               "line": 26,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 17
             },
             {
               "class": "KILLED_SIM",
               "fault_class": "operator",
               "file": "dut.sv",
               "id": "t017",
-              "line": 26,
-              "outcome": "killed"
+              "line": 27,
+              "outcome": "killed",
+              "statement": 17
             },
             {
               "class": "KILLED",
@@ -422,7 +450,8 @@
               "file": "dut.sv",
               "id": "t018",
               "line": 28,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 19
             },
             {
               "class": "KILLED",
@@ -430,7 +459,8 @@
               "file": "dut.sv",
               "id": "t019",
               "line": 29,
-              "outcome": "killed"
+              "outcome": "killed",
+              "statement": 20
             }
           ]
         }

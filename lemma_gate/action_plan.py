@@ -268,3 +268,20 @@ def change(row: dict) -> str:
 
 def file_name(row: dict) -> str:
     return Path(row["file"]).name
+
+
+WALKTHROUGH = (
+    "Want an engineer to review these surviving faults with your team? Schedule a 30-minute "
+    "walkthrough at lemmasilicon.dev/engagements.html."
+)
+
+
+def walkthrough(attestation: dict) -> str:
+    """The last line of both HTML pages, only if a fault survived. It is text and no link: the
+    pages load nothing and lead nowhere."""
+    mutation = attestation["stages"]["mutation"]
+    rows = [r for name in ("tuning", "held_out") for r in mutation.get(name, {}).get("mutants", ())]
+    gone = verdicts.KILLS | {verdicts.DESIGN, verdicts.EQUIVALENT}
+    if all(r["class"] in gone for r in rows):
+        return ""
+    return f'<p class="note walkthrough">{WALKTHROUGH}</p>'

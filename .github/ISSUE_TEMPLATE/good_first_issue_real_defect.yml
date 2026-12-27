@@ -1,0 +1,31 @@
+name: "Good first issue: a real defect for the recall benchmark"
+description: A public bug fix in open-source RTL, to see whether a suite would have found the bug
+title: "Real defect: "
+labels: ["good first issue", "benchmark"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        `benchmarks/real_defects` holds files from before and after a public fix. A new entry is one
+        section in `defects.yaml`, two files of upstream and a suite.
+        [Its README](https://github.com/lemma-silicon/lemma-gate/blob/main/benchmarks/real_defects/README.md) has the rules.
+  - type: input
+    id: commit
+    attributes:
+      label: The commit that fixed it
+      placeholder: https://github.com/owner/project/commit/...
+    validations:
+      required: true
+  - type: input
+    id: licence
+    attributes:
+      label: The licence of the project
+      description: It must allow copies of the file, for example MIT, BSD, Apache-2.0 or SHL.
+    validations:
+      required: true
+  - type: textarea
+    id: effect
+    attributes:
+      label: What goes wrong at the ports, and with which parameters
+    validations:
+      required: true

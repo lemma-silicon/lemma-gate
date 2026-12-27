@@ -200,11 +200,11 @@ def test_the_exact_interval_has_two_sides_and_a_census_has_none():
 
 
 def placed(rows: list[tuple[int, str]]) -> list[dict]:
-    return [{"file": "a.sv", "line": line, "class": kind} for line, kind in rows]
+    return [{"file": "a.sv", "statement": place, "class": kind} for place, kind in rows]
 
 
-def test_faults_of_one_line_are_drawn_together():
-    """Twenty faults on two lines say less than twenty on twenty."""
+def test_faults_of_one_statement_are_drawn_together():
+    """Twenty faults in two statements say less than twenty in twenty."""
     few = placed([(k % 2, verdicts.KILLED if k % 2 else verdicts.ESCAPE) for k in range(20)])
     many = placed([(k, verdicts.KILLED if k % 2 else verdicts.ESCAPE) for k in range(20)])
     wide, narrow = (scaling.cluster_bootstrap(rows, "certified", 1) for rows in (few, many))
@@ -212,7 +212,7 @@ def test_faults_of_one_line_are_drawn_together():
     assert 0.2 < narrow["low"] < 0.5 < narrow["high"] < 0.8 and narrow["clusters"] == 20
     assert scaling.cluster_bootstrap(many, "certified", 1) == narrow
     assert scaling.cluster_bootstrap(placed([(1, verdicts.KILLED)]), "certified", 1) is None
-    # What is equal to the design is in no denominator, so its line is no cluster.
+    # What is equal to the design is in no denominator, so its statement is no cluster.
     more = [*many, *placed([(99, verdicts.DESIGN)])]
     assert scaling.cluster_bootstrap(more, "certified", 1) == narrow
 
@@ -260,8 +260,10 @@ def test_a_sample_is_judged_by_its_lower_bound(project, tmp_path):
         low = mutation[split]["lower_bounds"]["certified"]
         assert low["method"] == scaling.HYPERGEOMETRIC and low["counted"] < low["population"]
         rates = record["dimensions"]["assertion_effectiveness"][split]
-        assert rates["certified"]["lower_bound_95"] == low and rates["basis"] == lvef.SAMPLE
-        assert rates["certified"]["wilson_95"]["low"] <= rates["certified"]["rate"]
+        bound = {k: v for k, v in low.items() if k != "interval_95"}
+        assert rates["certified"]["lower_bound"] == bound and rates["basis"] == lvef.SAMPLE
+        assert rates["certified"]["exact_95"] == low["interval_95"]
+        assert rates["certified"]["exact_95"]["low"] <= rates["certified"]["rate"]
         said = any(split in r and "lower bound" in r for r in mutation["reasons"])
         assert said == (low["low"] < 0.5)
     assert record["verdict"] == "FAIL"

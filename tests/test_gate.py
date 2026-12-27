@@ -4,7 +4,7 @@ import hashlib
 import json
 
 import pytest
-from conftest import AT, GOOD, RTL
+from conftest import AT, GOOD, RTL, lasting
 
 from lemma_gate import report
 from lemma_gate.cli import main
@@ -27,15 +27,15 @@ def test_good_design_passes_and_the_attestation_is_reproducible(project, tmp_pat
     assert mutation["tuning"]["total"] + mutation["held_out"]["total"] > 10
 
     # The digest and the file hashes can be checked without lemma-gate.
-    body = {k: v for k, v in first.items() if k != "attestation_sha256"}
+    body = {k: v for k, v in first.items() if k not in ("attestation_sha256", "telemetry")}
     canonical = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     assert hashlib.sha256(canonical.encode()).hexdigest() == first["attestation_sha256"]
     for name, digest in first["source"]["files_sha256"].items():
         assert hashlib.sha256((config.parent / name).read_bytes()).hexdigest() == digest
 
     gate(config, tmp_path / "two")
-    for name in ("attestation.json", "REPORT.md"):
-        assert (tmp_path / "one" / name).read_bytes() == (tmp_path / "two" / name).read_bytes()
+    one, two = (lasting(tmp_path / name / "attestation.json") for name in ("one", "two"))
+    assert one == two
     assert str(tmp_path) not in (tmp_path / "one" / "attestation.json").read_text()
     assert report.render(first) == (tmp_path / "one" / "REPORT.md").read_text()
 

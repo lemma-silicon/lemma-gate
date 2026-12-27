@@ -31,7 +31,7 @@
     ],
     "version": "1"
   },
-  "attestation_sha256": "213b3bf594f04a1afae5c4ca3e9f3a693791cd0bbe8c29ed38dc27f364efff62",
+  "attestation_sha256": "86e5d8c97b8fcaa30546a5045adfc48d613f6dc6848877bd680a997be9f41201",
   "catalogue_settings": {
     "coi_targets": [],
     "cone_slicing": false,
@@ -278,12 +278,12 @@
   },
   "dimensions": {
     "assertion_effectiveness": {
-      "cluster_method": "percentile bootstrap, 95 %, two-sided, 2000 resamples of whole clusters. A cluster holds all faults of one source line, because these are often noticed or missed together",
+      "cluster_method": "percentile bootstrap, 95 %, two-sided, 2000 resamples of whole clusters. A cluster holds all faults of one statement, because these are often noticed or missed together",
       "family_wise": {
         "correction": "Bonferroni",
         "criteria": [],
         "false_acceptance": 0.0,
-        "statement": "The lower bounds of the tuning and the held-out rate are both above the truth with a chance of at most 5 % together (Bonferroni: 2.5 % for each). So a policy accepts a suite whose true rate is below a threshold in at most 5 % of all runs. A census adds nothing to this risk"
+        "statement": "The chance that the lower bound of the tuning or of the held-out rate is above the truth is at most 5 % together (Bonferroni: 2.5 % for each). So a policy accepts a suite with a true rate below a threshold in at most 5 % of all runs. A census adds nothing to this risk"
       },
       "held_out": {
         "basis": "CENSUS",
@@ -299,11 +299,11 @@
         },
         "minimal_set": {
           "certified_rate": 1.0,
-          "elements": 14,
-          "killed": 14,
+          "elements": 12,
+          "killed": 12,
           "method": "dynamic mutant subsumption (Ammann, Delamaro and Offutt, ICST 2014) over pairs of a random episode and an output of the design",
           "mutants": 21,
-          "tests": 556,
+          "tests": 552,
           "without_a_test": 1
         },
         "raw": {
@@ -326,12 +326,12 @@
           "rate": 0.96875
         },
         "minimal_set": {
-          "certified_rate": 0.941176,
-          "elements": 17,
-          "killed": 16,
+          "certified_rate": 0.9375,
+          "elements": 16,
+          "killed": 15,
           "method": "dynamic mutant subsumption (Ammann, Delamaro and Offutt, ICST 2014) over pairs of a random episode and an output of the design",
           "mutants": 32,
-          "tests": 573,
+          "tests": 572,
           "without_a_test": 2
         },
         "raw": {
@@ -405,7 +405,7 @@
       "undecided_check_not_finished": 0,
       "undecided_equivalence": 0
     },
-    "reproducibility_basis": "The run was not repeated. Every input is named with its SHA-256 and every tool with its version. The inputs are those of the git commit.",
+    "reproducibility_basis": "The run was not repeated. Every input is named with its SHA-256 and every tool with its version. The inputs are in no git commit.",
     "reproducibility_status": "NOT_REPLAYED",
     "requirement_traceability": null,
     "state_and_output_coverage": {
@@ -476,7 +476,7 @@
       {
         "id": "held_out_effectiveness",
         "measured": "21 of 21, all that can be graded",
-        "requirement": "held-out certified kill rate of at least 85 %, also of the lower end of the 95 % interval of a sample",
+        "requirement": "held-out certified kill rate of at least 85 %, and for a sample its lower bound too (95 % for both splits together)",
         "result": "MET",
         "set_by": "policy",
         "source": {
@@ -490,7 +490,7 @@
       {
         "id": "tuning_effectiveness",
         "measured": "31 of 32, all that can be graded",
-        "requirement": "tuning certified kill rate of at least 85 %, also of the lower end of the 95 % interval of a sample",
+        "requirement": "tuning certified kill rate of at least 85 %, and for a sample its lower bound too (95 % for both splits together)",
         "result": "MET",
         "set_by": "policy",
         "source": {
@@ -784,8 +784,8 @@
       "rtl/axil_regs.sv": "3a8ff8ebd22cf187dac39c6932a20c487683d1aa9d4c44d65fb51ad891e7a118",
       "sva/axil_regs_sva.sv": "5ff0acfdb2e5c185f840c1c20bad91ce092711cee689070059e762e0de896b6e"
     },
-    "git_commit": "e7759f846a6176869a7803316826f2210e47c4ce",
-    "git_dirty": false
+    "git_commit": null,
+    "git_dirty": null
   },
   "stage0": {
     "checkers": [
@@ -1132,8 +1132,8 @@
     },
     "mutation": {
       "commitments": {
-        "held_out_sha256": "d5f8e6eb97fb30fd4a619f82673841d2b67a4c88f48a2427aadc17f1f478be59",
-        "tuning_sha256": "cea5eefd73e7f8eb6fbf1903ae9f1d9731c0b653388fd74dc2895b7f44e94a81"
+        "held_out_sha256": "9c73a993c57133ef8b26f31ce34d2a920ba76fb6a218d646f300359a52e8003b",
+        "tuning_sha256": "3c6a3bb7ba4e626525e06ead90d65757e8579f1d6aecdbf3169595219e7a5f4e"
       },
       "drawn": 63,
       "effort": {
@@ -1213,12 +1213,12 @@
         },
         "minimal_set": {
           "certified_rate": 1.0,
-          "elements": 14,
-          "killed": 14,
+          "elements": 12,
+          "killed": 12,
           "method": "dynamic mutant subsumption (Ammann, Delamaro and Offutt, ICST 2014) over pairs of a random episode and an output of the design",
           "mutants": 21,
           "open": [],
-          "tests": 556,
+          "tests": 552,
           "without_a_test": 1
         },
         "mutants": [
@@ -1247,7 +1247,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 16
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -1274,7 +1275,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 16
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -1301,7 +1303,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 16
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -1328,7 +1331,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 17
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -1355,7 +1359,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 19
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -1382,7 +1387,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 21
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -1409,7 +1415,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 22
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -1421,7 +1428,8 @@
             "kill_depth": 4,
             "kill_depth_is_least": false,
             "killed_by": [
-              "a_b_has_cause"
+              "a_b_has_cause",
+              "a_b_resp"
             ],
             "line": 69,
             "operator": "guard",
@@ -1436,7 +1444,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 24
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -1463,7 +1472,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 24
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -1492,7 +1502,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 26
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -1519,7 +1530,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 27
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -1542,7 +1554,8 @@
             "outcome": "survived",
             "replacement": "1'b1",
             "rule_id": "mutate.operator.guard",
-            "stage": null
+            "stage": null,
+            "statement": 29
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -1569,7 +1582,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 29
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -1588,7 +1602,8 @@
             "outcome": "killed",
             "replacement": "32'h1",
             "rule_id": "mutate.operator.constant",
-            "stage": 1
+            "stage": 1,
+            "statement": 34
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -1597,7 +1612,7 @@
             "engine_status": "SIM",
             "file": "rtl/axil_regs.sv",
             "id": "a220cdbe5423",
-            "kill_depth": 6,
+            "kill_depth": 12,
             "kill_depth_is_least": false,
             "killed_by": [
               "a_r_data"
@@ -1609,13 +1624,14 @@
             "replacement": "1'b1",
             "rule_id": "mutate.operator.guard",
             "simulation": {
-              "cycle": 5,
-              "episode": 30,
+              "cycle": 11,
+              "episode": 23,
               "mutsel": 34,
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 35
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -1624,7 +1640,7 @@
             "engine_status": "SIM",
             "file": "rtl/axil_regs.sv",
             "id": "43eb7675c049",
-            "kill_depth": 6,
+            "kill_depth": 10,
             "kill_depth_is_least": false,
             "killed_by": [
               "a_r_data"
@@ -1636,13 +1652,14 @@
             "replacement": "||",
             "rule_id": "mutate.operator.guard",
             "simulation": {
-              "cycle": 5,
-              "episode": 30,
+              "cycle": 9,
+              "episode": 29,
               "mutsel": 35,
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 35
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -1669,7 +1686,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 35
           },
           {
             "ast_kind": "BinaryOp",
@@ -1696,7 +1714,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 35
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -1723,7 +1742,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 36
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -1750,7 +1770,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 39
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -1777,7 +1798,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 39
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -1804,7 +1826,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 40
           }
         ],
         "protocol_equivalent": 0,
@@ -2041,15 +2064,15 @@
           }
         },
         "minimal_set": {
-          "certified_rate": 0.941176,
-          "elements": 17,
-          "killed": 16,
+          "certified_rate": 0.9375,
+          "elements": 16,
+          "killed": 15,
           "method": "dynamic mutant subsumption (Ammann, Delamaro and Offutt, ICST 2014) over pairs of a random episode and an output of the design",
           "mutants": 32,
           "open": [
             "e0319f84358b"
           ],
-          "tests": 573,
+          "tests": 572,
           "without_a_test": 2
         },
         "mutants": [
@@ -2078,7 +2101,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 14
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2105,7 +2129,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 15
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2132,7 +2157,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 16
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2160,7 +2186,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 16
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2188,7 +2215,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 16
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2216,7 +2244,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 16
           },
           {
             "ast_kind": "BinaryOp",
@@ -2243,7 +2272,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 17
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -2270,7 +2300,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 20
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2297,7 +2328,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 22
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2320,7 +2352,8 @@
             "outcome": "survived",
             "replacement": "1'b1",
             "rule_id": "mutate.operator.guard",
-            "stage": null
+            "stage": null,
+            "statement": 22
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -2339,7 +2372,8 @@
             "outcome": "killed",
             "replacement": "1'b0",
             "rule_id": "mutate.operator.constant",
-            "stage": 1
+            "stage": 1,
+            "statement": 22
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2366,7 +2400,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 23
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2393,7 +2428,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 23
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2416,7 +2452,8 @@
             "outcome": "survived",
             "replacement": "1'b1",
             "rule_id": "mutate.operator.guard",
-            "stage": null
+            "stage": null,
+            "statement": 23
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -2435,7 +2472,8 @@
             "outcome": "killed",
             "replacement": "1'b0",
             "rule_id": "mutate.operator.constant",
-            "stage": 1
+            "stage": 1,
+            "statement": 23
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -2462,7 +2500,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 25
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -2490,7 +2529,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 27
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2513,7 +2553,8 @@
             "outcome": "survived",
             "replacement": "1'b1",
             "rule_id": "mutate.operator.guard",
-            "stage": null
+            "stage": null,
+            "statement": 28
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2540,7 +2581,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 28
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2567,7 +2609,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 28
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2594,7 +2637,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 29
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2621,7 +2665,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 31
           },
           {
             "ast_kind": "BinaryOp",
@@ -2648,7 +2693,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 35
           },
           {
             "ast_kind": "BinaryOp",
@@ -2675,7 +2721,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 35
           },
           {
             "ast_kind": "BinaryOp",
@@ -2702,7 +2749,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 35
           },
           {
             "ast_kind": "BinaryOp",
@@ -2729,7 +2777,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 37
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -2756,7 +2805,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 37
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -2783,7 +2833,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 38
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2810,7 +2861,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 39
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -2837,7 +2889,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 39
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2864,7 +2917,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 40
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2888,7 +2942,8 @@
             "proof": "PASS",
             "replacement": "1'b1",
             "rule_id": "mutate.operator.guard",
-            "stage": null
+            "stage": null,
+            "statement": 41
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2915,7 +2970,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 41
           },
           {
             "ast_kind": "ConditionalStatement",
@@ -2942,7 +2998,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 41
           },
           {
             "ast_kind": "IntegerLiteral",
@@ -2969,7 +3026,8 @@
               "stimulus": "random",
               "sweep": 1
             },
-            "stage": 0
+            "stage": 0,
+            "statement": 41
           }
         ],
         "protocol_equivalent": 0,
@@ -3055,29 +3113,29 @@
   "telemetry": {
     "before_the_proofs_s": {
       "elaborate": 0.2,
-      "model": 4.1,
-      "sweeps": 0.12,
-      "triage": 0.3
+      "model": 4.7,
+      "sweeps": 0.1,
+      "triage": 0.5
     },
-    "mutants_per_minute": 53.9,
+    "mutants_per_minute": 71.2,
     "note": "measured on the host of this run and in no digest; peak_rss_mb is the largest single tool process, and a solver time includes the preparation by Yosys and SBY",
-    "peak_rss_mb": 186.4,
+    "peak_rss_mb": 233.8,
     "settled_by_engine": {
       "pdr": 3
     },
     "simulated_cycles": 691456,
-    "solver_jobs": 28,
+    "solver_jobs": 27,
     "solver_p50_p95_max_s": [
-      1.28,
-      20.5,
-      22.51
+      0.59,
+      14.98,
+      18.11
     ],
-    "wall_s": 82.7,
-    "workers": 3
+    "wall_s": 60.3,
+    "workers": 2
   },
   "tools": {
     "bitwuzla": "0.9.1",
-    "lemma-gate": "1.0.0rc1",
+    "lemma-gate": "1.0.0",
     "rIC3": "rIC3 1.5.2",
     "sby": "SBY v0.71-7-gb21f778",
     "slang": "slang version 12.1.0+42710c788",

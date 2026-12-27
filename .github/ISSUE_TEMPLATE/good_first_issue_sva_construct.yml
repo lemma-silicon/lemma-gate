@@ -1,0 +1,29 @@
+name: "Good first issue: an SVA construct that is refused"
+description: An assertion that a commercial tool reads and lemma-gate does not
+title: "SVA: "
+labels: ["good first issue", "sva"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        `lemma_gate/lowering.py` turns what the open-source engine cannot read into a form with the
+        same meaning. [docs/MULTI_CYCLE_SVA.md](https://github.com/lemma-silicon/lemma-gate/blob/main/docs/MULTI_CYCLE_SVA.md) lists what it knows today.
+  - type: textarea
+    id: property
+    attributes:
+      label: The smallest property that is refused
+      render: systemverilog
+    validations:
+      required: true
+  - type: textarea
+    id: message
+    attributes:
+      label: What lemma-gate says
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: clause
+    attributes:
+      label: The clause of IEEE 1800-2023 that defines it, if you know it
+      placeholder: "16.9.2"

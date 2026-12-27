@@ -22,7 +22,7 @@ The words **must** and **must not** state a requirement on a record or on the to
 | Survivor | survives up to a depth | `CERTIFIED_ESCAPE`: proven that no assertion fails at any depth |
 | Fault that an `assume` hides | left out of the rate as equivalent | stays in the denominator, and the `assume` is named |
 | A census | had a Wilson interval | is a count and has no interval |
-| A sample | Wilson interval | exact one-sided bound that the policy checks, an exact interval, and a bootstrap over source lines |
+| A sample | Wilson interval | exact one-sided bound that the policy checks, an exact interval, and a bootstrap over statements |
 | Several criteria | each at 5 % | 5 % for the whole record |
 | What the suite can see at all | not measured | `state_and_output_coverage` |
 | Open points | a list | each is `blocking` or `advisory` |
@@ -241,7 +241,7 @@ A census says nothing about a larger set of faults, because there is none from w
 | --- | --- | --- |
 | `lower_bound` | How low can the rate over *all* gradable faults be? One side | yes, with `require_lower_bound: true`, which is the default |
 | `exact_95` | Between which two values is it? Two sides, 95 % | no |
-| `cluster_bootstrap_95` | How much does the rate hang on a few source lines? | no |
+| `cluster_bootstrap_95` | How much does the rate hang on a few statements? | no |
 
 **The lower bound decides.** The catalogue is a finite set, and no fault is graded twice, so the bound is exact:
 
@@ -254,7 +254,7 @@ The bounds are computed with whole numbers and rounded down. How many of the fau
 
 **The level holds for the whole record.** Two criteria use a lower bound, one for each split. If each had a level of 5 %, the chance that at least one is wrong could be almost 10 %. So `family_wise` states one level for both: α = 2.5 % for each (Bonferroni), and at most 5 % together. This is the chance that a policy accepts a suite whose true rate, over its own catalogue, is below a threshold. A census adds nothing to it. The level covers the draw of the faults, and no other error: not the choice of the operators, not an assumption that is too strong, not a mistake in the specification.
 
-**Clusters.** The faults of one source line are often noticed or missed together. The exact bound does not need them to be independent, because it is about the draw from a fixed catalogue. The bootstrap [8] draws whole source lines again, 2,000 times with a fixed seed, and shows how far the rate moves. A wide interval says that a few lines carry the result. It is `null` if all faults stand at one line.
+**Clusters.** The faults of one statement are often noticed or missed together. The exact bound does not need them to be independent, because it is about the draw from a fixed catalogue. A statement ends at a semicolon, and `statement` in each row is its number in the file. It is counted in tokens, so comments, line breaks and names do not move it. The bootstrap [8] draws whole statements again, 2,000 times with a fixed seed, and shows how far the rate moves. A wide interval says that a few statements carry the result. It is `null` if all faults stand in one statement.
 
 Example: a rate of 84.6 % does not pass a threshold of 85 %, in a census or in a sample. A sample of 40 faults with 38 kills, 95 %, out of 104 has the lower bound 84.6 % and does not pass either.
 

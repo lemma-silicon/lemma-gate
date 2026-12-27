@@ -1,7 +1,7 @@
 {
   "dimensions": {
     "assertion_effectiveness": {
-      "cluster_method": "percentile bootstrap, 95 %, two-sided, 2000 resamples of whole clusters. A cluster holds all faults of one source line, because these are often noticed or missed together",
+      "cluster_method": "percentile bootstrap, 95 %, two-sided, 2000 resamples of whole clusters. A cluster holds all faults of one statement, because these are often noticed or missed together",
       "family_wise": {
         "correction": "Bonferroni",
         "criteria": [],

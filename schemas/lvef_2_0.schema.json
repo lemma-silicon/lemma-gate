@@ -1798,7 +1798,7 @@
       "additionalProperties": false
     },
     "cluster_bootstrap": {
-      "description": "How far the rate hangs on a few source lines. null: all faults stand at one line. No gate uses it.",
+      "description": "How far the rate hangs on a few statements. null: all faults stand in one statement. No gate uses it.",
       "anyOf": [
         {
           "type": "object",

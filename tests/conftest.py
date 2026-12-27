@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 import yaml
 
+from lemma_gate import report
+
 RTL = """\
 module slot (
     input  logic       clk,
@@ -48,6 +50,11 @@ def checker(body: str, name: str = "slot_sva", bind: bool = True) -> str:
     text = f"module {name} ({ports});\n{body}\nendmodule\n"
     links = ", ".join(f".{p}({p})" for p in PORTS)
     return text + (f"bind slot {name} u_{name} ({links});\n" if bind else "")
+
+
+def lasting(record: Path) -> str:
+    """The text of an attestation that has to be the same each time: all of it but the telemetry."""
+    return report.text(report.without_telemetry(json.loads(record.read_text(encoding="utf-8"))))
 
 
 @pytest.fixture

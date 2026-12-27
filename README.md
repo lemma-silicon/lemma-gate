@@ -2,16 +2,16 @@
 
 **Your assertions pass. Would they catch a bug?** lemma-gate grades the SystemVerilog assertions that you already have, written by a person or by any AI tool. It proves them on your RTL, plants faults in the design, and lists the faults that nothing notices. It is a command line tool and a GitHub Action, from [Lemma Silicon](https://lemmasilicon.dev).
 
-Grading needs no language model, no API key and no network. Every verdict comes from open-source tools, and the same inputs and tools give the same attestation, byte for byte.
+Grading needs no language model, no API key and no network. Every verdict comes from open-source tools, and the same inputs and tools give the same record, byte for byte. Only the times and the memory that a run took stand beside it, under `telemetry`, and no digest covers them.
 
 ## Grade your own assertions
 
 ```sh
-pip install git+https://github.com/lemma-silicon/lemma-gate@v0.9.0
+pip install git+https://github.com/lemma-silicon/lemma-gate@v1.0.0
 lemma-gate mirror rtl/ --sva sva/ --top my_block --out-dir grade/
 ```
 
-`v0.9.0` is the latest release. This branch is 1.0.0rc1, which is not tagged yet, and this page describes it. [What is new in 1.0](#new-in-10) lists the differences.
+`v1.0.0` is the latest release, and this page describes it. [What is new in 1.0](#new-in-10) lists the differences to 0.9.
 
 You need Python 3.12 or later, and [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-12-09) on your `PATH`.
 
@@ -75,6 +75,8 @@ lemma-gate check --config examples/axi_lite_handshake/lemma.yaml
 - **What the suite can see at all:** which registers and outputs influence an assertion, beside the kill rate.
 - **Open points are `blocking` or `advisory`**, and a policy can be one of three named profiles.
 - **Whole classes can be held out**, and `commit-hash` commits to the hidden faults in public before the run.
+- **Signed records.** The records of our CI carry a signature that `gh attestation verify` checks. See [Signed records](#signed-records).
+- **Bugs that really happened.** [`benchmarks/real_defects`](benchmarks/real_defects/README.md) puts five suites in front of historical bugs of open-source projects.
 - **Budgets are counted, not timed.** A slow machine gets the same classes as a fast one. If the wall clock ends a check, there is no verdict.
 - **Requirements** with a matrix, **output qualifiers** for signals that mean something only while another is high, and a search for **assertions that repeat the RTL**.
 
@@ -96,7 +98,7 @@ Each `attestation.json` is a record of the Lemma Verification Effectiveness Fram
 
 | Dimension | What it holds |
 | --- | --- |
-| `assertion_effectiveness` | the share of the faults that an assertion noticed: raw, certified and effective, with their counts. A sample also has an exact lower bound, an exact interval, and a bootstrap over the source lines. Beside it stands the rate of the [minimal set](docs/LVEF_v2_0.md#the-minimal-set) |
+| `assertion_effectiveness` | the share of the faults that an assertion noticed: raw, certified and effective, with their counts. A sample also has an exact lower bound, an exact interval, and a bootstrap over the statements. Beside it stands the rate of the [minimal set](docs/LVEF_v2_0.md#the-minimal-set) |
 | `assessment_completeness` | how many of the declared fault checks ended without a timeout or an error |
 | `classification_certainty` | how many faults have a conclusive class |
 | `catalogue_scope` | the counts of what was completed, excluded, unsupported and inconclusive |
@@ -143,13 +145,48 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: lemma-silicon/lemma-gate@v0.9.0
+      - uses: lemma-silicon/lemma-gate@v1.0.0
         with:
           config: lemma.yaml
           mode: advisory      # or observe, enforce; without it, the verdict decides
 ```
 
 The report is added to the job summary. The image holds pinned versions of all tools. GitHub builds it at the start of each job, which includes a download of about 700 MB.
+
+### Signed records
+
+A file that says "97 %" proves nothing by itself. GitHub can sign it with the identity of the workflow that made it. Give the job the right to do so, and add two steps:
+
+```yaml
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      # ... checkout and lemma-gate as above
+      - uses: actions/attest-build-provenance@v2   # where, when and from which commit
+        with:
+          subject-path: lemma-out/attestation.json
+      - uses: actions/attest@v4                    # and what LVEF 2.0 says about it
+        with:
+          subject-path: lemma-out/attestation.json
+          predicate-type: https://github.com/lemma-silicon/lemma-gate/blob/main/docs/LVEF_v2_0.md
+          predicate-path: lemma-out/lvef_predicate.json
+```
+
+The action writes `lvef_predicate.json`, a short summary for an [in-toto](https://in-toto.io) statement. Anybody can then check a copy of the record:
+
+```sh
+gh attestation verify attestation.json --repo OWNER/REPO
+```
+
+The signature says who ran the grade and where. It does not make a weak suite better, and it is no certificate for the design.
+
+For the README of your block there is a badge. It shows the disposition with its open points and the certified kill rate, both as they stand in the record:
+
+```sh
+lemma-gate badge --attestation attestation.json --out badge.svg --link https://github.com/OWNER/REPO/attestations/ID
+```
 
 ## GitLab, Jenkins, and machines without a network
 
@@ -473,7 +510,7 @@ With `requirements` in `lemma.yaml`, every report has a matrix: each requirement
 
 ### Assertions that repeat the RTL
 
-An assertion that computes the same expression as the design is always proven and kills everything. It says nothing about the specification. lemma-gate marks an assertion as `RTL_COPY_SUSPECT` if it holds an expression of at least 8 operators that stands in the design too, whatever the names are. A suspect does not take part in the grading, unless you sign for it in `policy.accepted_rtl_copies`. A copy that was rewritten into another form is not found this way. `copy_check.rule: meaning` finds more, and also suspects many independent assertions; [chapter 7](docs/LVEF_v1_0.md#7-assertion-effectiveness) has the numbers.
+An assertion that computes the same expression as the design is always proven and kills everything. It says nothing about the specification. lemma-gate marks an assertion as `RTL_COPY_SUSPECT` if it holds an expression of at least 8 operators that stands in the design too, whatever the names are. A suspect does not take part in the grading, unless you sign for it in `policy.accepted_rtl_copies`. A copy that was rewritten into another form is not found this way. `copy_check.rule: meaning` finds more, and also suspects many independent assertions; [chapter 7](docs/LVEF_v2_0.md#7-assertion-effectiveness) has the numbers.
 
 ### The assertions that pass
 
@@ -855,6 +892,8 @@ The agent never grades itself. A proposal can add assertions and covers. It cann
 - The attestation is a hash, not a signature. To show who made it, sign the file, for example with `cosign` or GitHub artifact attestations.
 
 ## Development
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) shows how the parts fit together, and [docs/PLUGIN_GUIDE.md](docs/PLUGIN_GUIDE.md) how to add a fault rule, an engine or an export. Three issue templates are for a first contribution.
 
 ```sh
 pip install -e '.[dev]'

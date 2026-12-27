@@ -392,7 +392,7 @@ class Workspace:
             script += ["techmap t:$shiftx", "setundef -anyseq"]
         files = [f"{name} {path}" for name, path in self.job_files(mutant)]
         if mode == "prove" and config.formal.history_registers:
-            files = [f"history.json {self._with_history(job, script)}"]
+            files = [f"history.json {self._with_history(job, script, mutant)}"]
             script = ["read_json history.json", f"prep -top {config.top}"]
         files += extra_files
         sections = {"options": options, "engines": [engine], "script": script, "files": files}
@@ -411,16 +411,22 @@ class Workspace:
         extra = only(graded) if graded and (self.unrated or not self.inline) else []
         return [*extra, *(SLICE if self.config.mutation.cone_slicing else [])]
 
-    def _with_history(self, job: str, script: list[str]) -> str:
-        """Write the design with history registers as JSON. Return its path."""
+    def _with_history(self, job: str, script: list[str], mutant: Mutant | None) -> str:
+        """Write the design with history registers as JSON. Return its path.
+
+        It is read from the files that the job itself would read, so a mutant is a mutant here."""
         name, top = f"history/{job}.json", self.config.top
-        (self.path / "history").mkdir(exist_ok=True)
-        steps = [*script, "flatten", "opt_clean", f"write_json ../{name}"]
+        folder = self.path / "history" / job
+        for inside, path in self.job_files(mutant):
+            (folder / inside).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(self.path / path, folder / inside)
+        steps = [*script, "flatten", "opt_clean", "write_json history.json"]
         command = ["yosys", "-q", "-p", "; ".join(steps)]
-        code, output = run(command, self.path / "src", timeout=self.config.formal.timeout)
+        code, output = run(command, folder, timeout=self.config.formal.timeout)
         if code != 0:
             raise ToolError(f"no netlist for {job}: {output.strip()[-300:]}")
-        netlist = json.loads((self.path / name).read_text(encoding="utf-8"))
+        netlist = json.loads((folder / "history.json").read_text(encoding="utf-8"))
+        shutil.rmtree(folder)
         module = history.add(netlist["modules"][top], self.config)
         self._write(name, json.dumps({"modules": {top: module}}))
         return name
@@ -956,7 +962,7 @@ def described(config: Config, mutant: Mutant) -> dict:
         "replacement": mutant.note or mutant.replacement,
     }
     if config.mutation.certified:
-        row |= mutant.pointer
+        row |= {**mutant.pointer, "statement": mutant.statement}
         if mutant.weakness:
             row["weakness"] = mutant.weakness
     if config.mutation.classified:

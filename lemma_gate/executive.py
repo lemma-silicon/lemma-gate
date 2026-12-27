@@ -1,6 +1,6 @@
 """``lemma-gate report --executive``: two printed pages about one attestation.
 
-Page 1 is for the person who decides: the disposition and the dimensions of LVEF 1.0, both kill
+Page 1 is for the person who decides: the disposition and the dimensions of LVEF, both kill
 rates with their intervals, the security and timing classes, the size of the design, what the run
 took, and the digest. An attestation from before LVEF 1.0 has a verdict and no disposition.
 Page 2 is the Engineering Action Plan: what to do, who does it, and what shows that it is done.
@@ -607,6 +607,7 @@ before any decision, P2 before the next milestone, P3 as time allows.</p>
 <tbody>{items}</tbody></table></div>
 <p class="note end">{" ".join(notes)}</p>
 <p class="note">{lvef.DECISION_SUPPORT}</p>
+{action_plan.walkthrough(a)}
 </section>"""
 
 

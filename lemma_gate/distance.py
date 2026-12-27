@@ -22,7 +22,7 @@ between the ports and the assertion. There are two rules, ``copy_check.rule``:
 a correct design compute the same functions. Four suites in ``benchmarks`` were written blind, from
 the specification and the ports, and ``meaning`` suspects most of their assertions. ``structure``
 suspects none of them: the largest piece that they share with the design has six operators. The
-numbers are in docs/LVEF_v1_0.md. The size and the share of each monitor are always recorded.
+numbers are in docs/LVEF_v2_0.md. The size and the share of each monitor are always recorded.
 
 A suspect stays in the suite and has to hold. It does not take part in the grading, so no kill in
 any rate rests on it, unless ``policy.accepted_rtl_copies`` names it.

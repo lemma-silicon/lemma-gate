@@ -6,7 +6,7 @@ import time
 
 import pytest
 import yaml
-from conftest import RTL, checker
+from conftest import RTL, checker, lasting
 from test_suite import BINDER, CHECKER, INLINE, MACROS
 
 from lemma_gate import assurance, onboard
@@ -107,7 +107,7 @@ def test_one_command_grades_an_unmodified_suite(block, capsys, monkeypatch):
     again = block / "again"
     assert main(["check", "--config", str(out / "lemma.yaml"), "--out", str(again), "--jobs",
                  "2"]) == code  # fmt: skip
-    assert (again / "attestation.json").read_bytes() == (out / "attestation.json").read_bytes()
+    assert lasting(again / "attestation.json") == lasting(out / "attestation.json")
     # The other formats can be made from it later, also the kit for a commercial tool.
     kit = block / "kit"
     words = ["export", "--attestation", str(out / "attestation.json"), "--out-dir", str(kit)]

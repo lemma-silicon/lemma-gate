@@ -1226,6 +1226,7 @@ def render(found: Material) -> str:
 {_convergence(found)}
 {_matrix(found.attestation)}
 {_limits(found)}
+{action_plan.walkthrough(found.attestation)}
 </main>
 <div id="tip" role="status" hidden></div>
 <script>

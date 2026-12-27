@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Grade a certified benchmark again, and compare the result with the recorded one.
+
+    python3 benchmarks/replay_certified.py opentitan_rv_timer [--out NEW_DIRECTORY]
+
+The folder ``certified`` of each benchmark has the config, the record, and the salt that was secret
+until the record was sealed. The design and the assertions are those of the older record beside it.
+Nothing here needs a model, and only the first step, which gets the pinned files of upstream,
+needs a network.
+
+What is compared is the cross-host digest: every input, setting and tool version, every property,
+every fault with its outcome and its class. Times and memory are measured, so they are printed and
+not compared. Exit code 0 means that the result is the recorded one, whatever its verdict is.
+"""
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from lemma_gate import lvef, pipeline
+from lemma_gate.config import load
+from lemma_gate.report import TELEMETRY, as_version, cross_host_digest
+from lemma_gate.salt import SALT_VARIABLE
+from lemma_gate.tools import default_jobs
+
+HERE = Path(__file__).resolve().parent
+NAMES = sorted(p.parent.parent.name for p in HERE.glob("*/certified/lemma.yaml"))
+
+
+def fetch(folder: Path) -> None:
+    """The pinned files of upstream, if the benchmark has any."""
+    script = folder / "fetch.py"
+    if script.exists():
+        subprocess.run([sys.executable, str(script)], check=True)
+
+
+def show(record: dict) -> None:
+    mutation = record["stages"]["mutation"]
+    for split in ("tuning", "held_out"):
+        score = mutation.get(split)
+        if score:
+            of = score["total"] - score["proven_equivalent_design"]
+            print(
+                f"{split:<9} {score['killed']} of {of} certified ({score['killed_sim']} in the "
+                f"simulation), {score['certified_escapes']} certified escapes, "
+                f"{score['assumption_masked']} masked, "
+                f"{score['proven_equivalent_design']} equivalent"
+            )
+    if cost := record.get(TELEMETRY):
+        print(
+            f"measured  {cost['mutants_per_minute']} faults/min, peak {cost['peak_rss_mb']} MB, "
+            f"{cost['wall_s']} s in total"
+        )
+    print(f"result    {record['verdict']}, {lvef.label(record)}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("name", choices=NAMES)
+    parser.add_argument("--out", type=Path, help="keep the result in this new directory")
+    parser.add_argument("--jobs", "--max-workers", type=int, default=default_jobs())
+    parser.add_argument("--record", action="store_true", help="there is no record to compare yet")
+    args = parser.parse_args()
+    if args.out and args.out.exists() and any(args.out.iterdir()):
+        parser.error(f"{args.out} is not empty")
+    folder = HERE / args.name
+    fetch(folder)
+    sealed = folder / "certified"
+    if (salt := sealed / "revealed_salt.txt").exists():
+        os.environ[SALT_VARIABLE] = salt.read_text(encoding="utf-8").strip()
+    os.chdir(sealed)
+    config = load("lemma.yaml")
+    with tempfile.TemporaryDirectory() as scratch:
+        out = args.out or Path(scratch) / "out"
+        found = pipeline.run_check(
+            config, out, args.jobs, progress=lambda line: print(line, flush=True), keep_stopped=True
+        )
+    show(found)
+    if args.record:
+        return 0
+    recorded = json.loads((sealed / "attestation.json").read_text(encoding="utf-8"))
+    ours, theirs = (r["tools"]["lemma-gate"] for r in (found, recorded))
+    if ours != theirs:
+        print(f"version   this is lemma-gate {ours}; compared as if it were {theirs}")
+        found = as_version(found, theirs)
+    digests = [cross_host_digest(r) for r in (recorded, found)]
+    print(f"recorded  cross-host {digests[0]}\nfound     cross-host {digests[1]}")
+    same = digests[0] == digests[1]
+    print("identical" if same else "DIFFERENT")
+    return 0 if same else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

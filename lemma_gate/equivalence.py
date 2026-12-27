@@ -597,6 +597,8 @@ class Certifier(Prover):
         if workspace.graded_assertions:
             answer = formal.prove_mutant(workspace, mutant)
             proof = answer.status
+            if proof == "ERROR" and answer.result and answer.result.message:
+                row = {**row, "error": answer.result.message[:300]}
             if proof == "FAIL":
                 search.confirm(answer)
                 if search.killed_by:

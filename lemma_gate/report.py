@@ -537,7 +537,9 @@ def dimension_rows(attestation: dict) -> list[tuple[str, str, str]]:
     left = ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in complete["not_finished"].items() if n)
     value = "not started"
     detail = (complete["stopped_by"] or {}).get("detail", "an earlier check did not pass")
-    if complete["declared"] is not None:
+    if complete["declared"] == 0:
+        value, detail = "no fault", "the catalogue has none that can be graded"
+    elif complete["declared"] is not None:
         value = f"{complete['percent']:g} %"
         detail = f"{complete['finished']} of {complete['declared']} fault checks ended"
         detail += f"; not ended: {left}" * bool(left)
@@ -598,7 +600,7 @@ def with_interval(rate: dict) -> str:
         if exact := rate.get("lower_bound"):
             text += f", lower bound {exact['low']:.2%}"
         if places := rate.get("cluster_bootstrap_95"):
-            text += f", by source line [{places['low']:.2%}, {places['high']:.2%}]"
+            text += f", by statement [{places['low']:.2%}, {places['high']:.2%}]"
     return text
 
 
@@ -851,7 +853,8 @@ def simulation_rows(found: dict, cost: dict) -> list[tuple[str, object]]:
         ("Mutants in one netlist", f"{one['mutants_in_one_netlist']}, and "
          f"{one['elaborated_alone']} elaborated alone"),
         ("Killed in the simulation", f"{found['killed']} of {graded} graded "
-         f"({found['killed'] / graded:.1%}), {found['left_for_formal']} left for the proofs"),
+         f"({found['killed'] / max(graded, 1):.1%}), {found['left_for_formal']} left for the "
+             "proofs"),
         ("Stimulus", f"{found['episodes']} episodes, {found['cycles']} cycles"),
     ]  # fmt: skip
     if cycles := cost.get("simulated_cycles"):

@@ -1,5 +1,6 @@
-"""Command line: ``mirror``, ``init``, ``check``, ``report``, ``export``, ``compare``,
-``portfolio``, ``conformance``, ``declare-holdout``, ``commit-hash`` and ``sample-size``."""
+"""Command line: ``mirror``, ``init``, ``check``, ``report``, ``badge``, ``export``, ``compare``,
+``portfolio``, ``conformance``, ``defects``, ``declare-holdout``, ``commit-hash`` and
+``sample-size``."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from pathlib import Path
 
 from . import (
     __version__,
+    badge,
     commitment,
     compare,
     conformance,
@@ -24,6 +26,7 @@ from . import (
     onboard,
     pipeline,
     portfolio,
+    real_defects,
     scaling,
 )
 from .config import METHODS, Config, ConfigError, load, named_classes, with_strict_coverage
@@ -96,17 +99,21 @@ def main(argv: list[str] | None = None) -> int:
                       help="default: report.html, or executive_triage.html")  # fmt: skip
     bridge = commands.add_parser("export", help="write an attestation in the format of other tools")
     bridge.add_argument("--attestation", type=Path, default=Path("attestation.json"))
-    formats = ",".join(interop.FORMATS)
-    bridge.add_argument("--format", default=formats, help="a list; default: %(default)s")
+    formats = ",".join(interop.USUAL)
+    bridge.add_argument(
+        "--format", default=formats, help="a list; default: %(default)s. There is also in-toto"
+    )
     bridge.add_argument("--out-dir", type=Path, default=Path("dist"))
     bridge.add_argument("--config", type=Path, help="lemma.yaml, if it is not near the attestation")
     bridge.add_argument(
         "--source-root",
         help="path from the root of the repository to the inputs; default: found from here",
     )
+    _add_badge(commands)
     _add_compare(commands)
     _add_portfolio(commands)
     _add_conformance(commands)
+    _add_defects(commands)
     _add_declare_holdout(commands)
     _add_commit_hash(commands)
     _add_sample_size(commands)
@@ -121,6 +128,8 @@ def main(argv: list[str] | None = None) -> int:
         return _report(args)
     if args.command == "export":
         return _export(args)
+    if args.command == "badge":
+        return _badge(args)
     if args.command == "sample-size":
         return _sample_size(args)
     if args.command == "compare":
@@ -131,6 +140,8 @@ def main(argv: list[str] | None = None) -> int:
         return _conformance(args)
     if args.jobs < 1:
         parser.error("--jobs must be at least 1")
+    if args.command == "defects":
+        return _defects(args)
     if args.command == "declare-holdout":
         return _declare_holdout(args)
     if args.command == "commit-hash":
@@ -410,7 +421,7 @@ def _sample_size(args: argparse.Namespace) -> int:
 def _add_compare(commands: argparse._SubParsersAction) -> None:
     command = commands.add_parser(
         "compare", help="may two results be compared, and what changed between them?",
-        description="Compare the conditions of two LVEF 1.0 records: method, tools, RTL, "
+        description="Compare the conditions of two LVEF records: method, tools, RTL, "
                     "assertions, faults, sampling and policy. The answer is one of "
                     f"{', '.join(compare.STATES)}.",
         epilog="Exit codes: 0 = there is an answer, whichever it is, 2 = a file cannot be read.",
@@ -459,6 +470,30 @@ def _portfolio(args: argparse.Namespace) -> int:
     return EXIT_PASS
 
 
+def _add_badge(commands: argparse._SubParsersAction) -> None:
+    command = commands.add_parser(
+        "badge", help="write a small SVG picture of an attestation, for a README",
+        description="The picture shows the disposition with its open points and the certified "
+                    "kill rate of the hidden faults, as they stand in the attestation.",
+    )  # fmt: skip
+    command.add_argument("--attestation", type=Path, default=Path("lemma-out/attestation.json"))
+    command.add_argument("--out", type=Path, default=Path("badge.svg"))
+    command.add_argument("--link", default="", metavar="URL",
+                         help="where the signed record is, https:// only")  # fmt: skip
+
+
+def _badge(args: argparse.Namespace) -> int:
+    try:
+        picture = badge.svg(args.attestation.read_bytes(), args.link)
+        args.out.write_text(guard(picture, "the badge"), encoding="utf-8")
+    except (badge.BadgeError, SaltError, OSError) as error:
+        print(f"lemma-gate: error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    print(args.out)
+    print(f"for a README: {badge.markdown(args.out.as_posix(), args.link)}")
+    return EXIT_PASS
+
+
 def _add_conformance(commands: argparse._SubParsersAction) -> None:
     command = commands.add_parser(
         "conformance", help="check the rules of LVEF 2.0 against the reference cases",
@@ -481,6 +516,42 @@ def _conformance(args: argparse.Namespace) -> int:
     wrong = sum(not conforms for _, conforms, _ in rows)
     print(f"\n{len(rows) - wrong} of {len(rows)} cases conform to {lvef.SCHEMA_VERSION}")
     return EXIT_FAIL if wrong else EXIT_PASS
+
+
+def _add_defects(commands: argparse._SubParsersAction) -> None:
+    command = commands.add_parser(
+        "defects", help="would the suites have found bugs that really happened?",
+        description="For each entry of the manifest: grade the suite on the corrected design with "
+                    "planted faults, then put the historical file from before the correction in "
+                    "its place and see whether an assertion fails.",
+        epilog="Exit codes: 0 = every check ended, whatever was found, 2 = an error.",
+    )  # fmt: skip
+    command.add_argument("manifest", type=Path, nargs="?",
+                         default=Path("benchmarks/real_defects/defects.yaml"))  # fmt: skip
+    command.add_argument("--out", type=Path, default=Path("defects-out"))
+    command.add_argument("--jobs", "--max-workers", type=int, default=default_jobs())
+    command.add_argument("--only", default="", help="the id of one defect")
+    command.add_argument("--no-planted", action="store_true",
+                         help="only the historical defects, no certified kill rates")  # fmt: skip
+
+
+def _defects(args: argparse.Namespace) -> int:
+    try:
+        record = real_defects.run(
+            args.manifest, args.out, args.jobs, args.only, not args.no_planted,
+            lambda line: print(line, flush=True),
+        )  # fmt: skip
+    except (ConfigError, ToolError, OSError) as error:
+        print(f"lemma-gate: error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    shown = real_defects.text(record)
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "real_defects.json").write_text(
+        json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    (args.out / "REAL_DEFECTS.md").write_text(shown, encoding="utf-8")
+    print("\n" + shown.split("\n", 1)[0])
+    return EXIT_PASS
 
 
 def _add_declare_holdout(commands: argparse._SubParsersAction) -> None:

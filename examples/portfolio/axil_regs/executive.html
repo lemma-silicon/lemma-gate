@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="generator" content="lemma-gate 0.9.0">
+<meta name="generator" content="lemma-gate 1.0.0">
 <title>axil_regs: CRITERIA_MET, executive triage report</title>
 <style>
 /* Two sheets of paper. On a screen they follow the theme of the reader, in print they are light.
@@ -182,6 +182,7 @@ dl, dd { margin: 0; }
 <tbody><tr class="operator"><th scope="row" rowspan="2">P3</th><td rowspan="2"><h2><span class="tag operator">Operator</span> <code>axil_regs.sv:112</code> <code>s_arvalid</code> → <code>1&#x27;b1</code></h2><p>A wrong operator, guard or constant here would pass your regression. First seen in cycle 1 of aclk: <code>s_rdata</code> is <code>00000000</code> and should be <code>08000000</code>.</p></td><td>Assert the value of <code>s_rdata</code>, not only that it is stable or known: <code>08000000</code> is right in this trace.</td><td>Verification engineer</td><td>Fault b3ab7b4dd487 is KILLED in a new record, or its acceptance is signed.</td></tr><tr class="drawn"><td colspan="3"><svg class="wave" role="img" viewBox="0 0 360 63" width="360" height="63" aria-label="s_rdata in the design and in the faulty version"><rect class="s-hit" x="170" y="0" width="38" height="63"/><text class="s-cycle" x="151" y="9">0</text><text class="s-cycle" x="189" y="9">1</text><text class="s-name" x="0" y="24">aclk</text><path class="s-line s-clock" d="M132 25V16H151V25H170M170 25V16H189V25H208"/><text class="s-name" x="0" y="40">s_rdata, design</text><rect class="s-line s-bus s-good" x="133" y="32" width="74" height="9" rx="2"/><text class="s-value" x="170" y="39.5">08000000</text><text class="s-name" x="0" y="56">s_rdata, faulty</text><rect class="s-line s-bus s-bad" x="133" y="48" width="36" height="9" rx="2"/><text class="s-value" x="151" y="55.5">08000…</text><rect class="s-line s-bus s-bad" x="171" y="48" width="36" height="9" rx="2"/><text class="s-value" x="189" y="55.5">00000…</text></svg></td></tr></tbody></table></div>
 <p class="note end">A proposed property comes from one trace. Prove it on the design before you keep it.</p>
 <p class="note">This record supports an engineering decision. It does not say that the design, the block or the silicon is correct, complete or ready for release, and it replaces no sign-off.</p>
+<p class="note walkthrough">Want an engineer to review these surviving faults with your team? Schedule a 30-minute walkthrough at lemmasilicon.dev/engagements.html.</p>
 </section>
 </main>
 </body>

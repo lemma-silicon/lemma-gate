@@ -13,7 +13,7 @@ No RTL, no EDA tool and no network is needed.
 
 | File | Content |
 | --- | --- |
-| `input.json` | `evidence` of a run (its faults are rows with a class, a line and a fault class), `policy`, and `replay`, the result of a second run |
+| `input.json` | `evidence` of a run (its faults are rows with a class, a statement and a fault class), `policy`, and `replay`, the result of a second run |
 | `expected.json` | `scores` of both splits with their bounds and the minimal set, `dimensions`, `disposition_basis`, `disposition`, and `label` as a report shows it |
 
 The runs are made up. No design stands behind them, and no rate in them is a result of lemma-gate.

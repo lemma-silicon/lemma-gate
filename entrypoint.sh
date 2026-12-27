@@ -9,6 +9,10 @@ lemma-gate check --config "$config" --out "$out" ${mode:+--mode "$mode"}
 code=$?
 
 if [ -f "$out/attestation.json" ]; then
+  # For the README, and for a later step that signs the record. Neither changes the result.
+  lemma-gate badge --attestation "$out/attestation.json" --out "$out/badge.svg" >/dev/null || true
+  lemma-gate export --attestation "$out/attestation.json" --config "$config" --format in-toto \
+    --out-dir "$out" >/dev/null || true
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     if [ -f "$out/PR_REVIEW_SUMMARY.md" ]; then
       cat "$out/PR_REVIEW_SUMMARY.md" >> "$GITHUB_STEP_SUMMARY"

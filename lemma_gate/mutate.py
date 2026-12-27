@@ -87,6 +87,8 @@ class Mutant:
     canonical: str = ""  # the hash of what the edit is, see Canonical; "" in a bounded grade
     # The security class of the logic that it changes, if that is not its own class already.
     weakness: str = ""
+    # The number of the statement in its file, counted in tokens, so that no line break moves it.
+    statement: int = 0
 
     @property
     def pointer(self) -> dict[str, str]:
@@ -123,6 +125,7 @@ def generate(
         faults = Faults(tokens, source, fixed, nonblocking, multiclock, certified, traced)
         found = faults.refine(found)
     canonical = Canonical(tokens, source) if certified else None
+    ends = [t.start for t in tokens if t.text == ";"]
 
     mutants = []
     for edit in sorted(found, key=lambda e: (e.start, e.end, e.replacement)):
@@ -152,6 +155,7 @@ def generate(
                 note=edit.note,
                 canonical=whole if canonical else "",
                 weakness=edit.weakness,
+                statement=bisect_left(ends, shown) + 1,
             )
         )
     return mutants
@@ -387,11 +391,11 @@ def bank_sha256(mutants: Iterable[Mutant]) -> str:
     """
     mutants = by_position(mutants)
     if any(m.canonical for m in mutants):
-        records = [[m.canonical, m.fault_class, m.category] for m in mutants]
+        records = sorted([m.canonical, m.fault_class, m.category] for m in mutants)
         return _sha(json.dumps(records, separators=(",", ":")))
     records = [asdict(m) for m in mutants]
     for record in records:
-        del record["canonical"], record["weakness"]
+        del record["canonical"], record["weakness"], record["statement"]
         if record["fault_class"] == OPERATOR:
             del record["fault_class"], record["note"]
     return _sha(json.dumps(records, sort_keys=True, separators=(",", ":")))

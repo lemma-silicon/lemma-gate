@@ -238,7 +238,8 @@ def one_by_one(workspace: formal.Workspace, mutants: list[Mutant], jobs: int) ->
     """The same for mutants that are not in the text: None, () or a hash of the netlist.
 
     slang says in a fraction of a second whether a mutant elaborates and whether its tree differs
-    from that of the design. Only what differs is given to Yosys.
+    from that of the design. Only what differs is given to Yosys. If slang cannot read the design,
+    Yosys gets all of them.
     """
     if not mutants:
         return {}
@@ -249,11 +250,12 @@ def one_by_one(workspace: formal.Workspace, mutants: list[Mutant], jobs: int) ->
 
     def look(mutant: Mutant) -> object:
         text = mutant.apply(sources[mutant.file])
-        tree = _tree(workspace, mutant.file, text, mutant.id)
-        if tree is None:
-            return None
-        if tree == golden_tree:
-            return ()
+        if golden_tree:
+            tree = _tree(workspace, mutant.file, text, mutant.id)
+            if tree is None:
+                return None
+            if tree == golden_tree:
+                return ()
         found = workspace.netlist(mutant.file, text, mutant.id)
         return () if found == golden[mutant.file] else found
 
@@ -270,7 +272,9 @@ def _tree(workspace: formal.Workspace, file: str, text: str, tag: str) -> str | 
     folder.mkdir(parents=True, exist_ok=True)
     changed, target = folder / "changed.sv", folder / "ast.json"
     changed.write_text(text, encoding="utf-8")
-    files = [str(changed) if n == file else n for n in workspace.job_sources(sva=False)]
+    # The sources as they were written. With sv2v the engines read another file.
+    names = [config.name(p) for p in config.rtl]
+    files = [str(changed) if n == file else n for n in names]
     command = ["slang", "-q", "--top", config.top, *ports.arguments(config), *files,
                "--ast-json", str(target)]  # fmt: skip
     code, _ = run(command, workspace.path / "src", timeout=config.formal.timeout)

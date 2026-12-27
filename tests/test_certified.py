@@ -8,7 +8,16 @@ from pathlib import Path
 import pytest
 from conftest import AT, GOOD, RTL
 
-from lemma_gate import engines, equivalence, formal, mutate, report, verdicts
+from lemma_gate import (
+    engines,
+    equivalence,
+    executive,
+    formal,
+    html_report,
+    mutate,
+    report,
+    verdicts,
+)
 from lemma_gate.config import ConfigError, Effort, load
 from lemma_gate.pipeline import run_check
 
@@ -421,9 +430,48 @@ def test_ric3_is_a_plugin(monkeypatch):
     assert list(engines.describe(Effort())["second_opinion"]) == ["ric3"]
 
 
+@pytest.mark.parametrize(
+    ("opinion", "status"), [("PASS", "PASS"), ("UNKNOWN", "PASS"), ("FAIL", "ERROR")]
+)
+def test_a_second_opinion_never_decides_but_can_object(monkeypatch, tmp_path, opinion, status):
+    """rIC3 is first here. Its answer alone settles nothing, and a contradiction is an error."""
+    asked = []
+
+    def run_sby(job, cwd, stop):
+        asked.append(job)
+        if job.endswith("_ric3"):
+            return engines.SbyResult(opinion, (), (), {}, "")
+        while "job_ric3" not in asked:  # PDR has its answer only after rIC3
+            engines.time.sleep(0.01)
+        engines.time.sleep(0.2)
+        return engines.SbyResult("PASS", (), (), {}, "")
+
+    monkeypatch.setattr(engines.shutil, "which", lambda name: f"/bin/{name}")
+    monkeypatch.setattr(engines, "run_sby", run_sby)
+    monkeypatch.setattr(engines, "HEAD_START", 0.01)
+    monkeypatch.setattr(engines, "OPINION_START", 0.02)
+    found = engines.prove("job", tmp_path, Effort(), lambda *_: None)
+    assert found.status == status
+    assert found.engine in ("pdr", "kind", "")
+
+
+def test_only_the_opinion_of_ric3_is_no_answer(monkeypatch, tmp_path):
+    """A slow machine and a fast one: rIC3 has an answer or not, and the class is the same."""
+
+    def run_sby(job, cwd, stop):
+        return engines.SbyResult("FAIL" if job.endswith("_ric3") else "UNKNOWN", (), (), {}, "")
+
+    monkeypatch.setattr(engines.shutil, "which", lambda name: f"/bin/{name}")
+    monkeypatch.setattr(engines, "run_sby", run_sby)
+    monkeypatch.setattr(engines, "HEAD_START", 0.01)
+    monkeypatch.setattr(engines, "OPINION_START", 0.0)
+    assert engines.prove("job", tmp_path, Effort(), lambda *_: None).status == "UNKNOWN"
+
+
 @eda
 def test_a_run_that_uses_up_its_budget_is_incomplete(project, tmp_path):
-    path = design(project, "timer", TIMER, INDUCTIVE_SVA, effort=TINY,
+    """Without the simulation, which kills these faults before any budget counts."""
+    path = design(project, "timer", TIMER, INDUCTIVE_SVA, effort=TINY, simulation={"mode": "off"},
                   mutation={"tuning_threshold": 0.95, "held_out_threshold": 0.95})  # fmt: skip
     record = run_check(load(path), tmp_path / "out", 4)
     assert record["disposition"] == "INCOMPLETE" and "stopped" not in record
@@ -462,3 +510,47 @@ def test_the_wall_clock_gives_no_verdict_on_a_fault(project, tmp_path, monkeypat
     stopped = [r for r in rows if "stopped_by" in r]
     assert stopped and all(r["class"] not in verdicts.KILLS | {verdicts.ESCAPE} for r in stopped)
     json.dumps(record)
+
+
+# ----------------------------------------------------- Stage 3 with history registers
+
+
+@eda
+@pytest.mark.parametrize("history_registers", [False, True])
+def test_stage_3_proves_the_mutant_and_not_the_design(project, tmp_path, history_registers):
+    """The job of a mutant has a folder in its name, and its netlist is the one of the mutant. If
+    it were the one of the design, every survivor would be a certified escape."""
+    config = load(project(
+        design=TIMER, top="timer", sva=["timer.sva.sv"], files={"timer.sva.sv": TIMER_SVA},
+        formal={"depth": 6, "timeout": 60, "history_registers": history_registers},
+    ))  # fmt: skip
+    workspace = formal.Workspace(config, tmp_path / "work")
+    wrong = "count == 6'd29"
+    start = TIMER.index(wrong)
+
+    def fault(name: str, text: str) -> mutate.Mutant:
+        made = mutate.Mutant(
+            name, config.name(config.rtl[0]), 1, 1, "constant", wrong, text, start,
+            start + len(wrong), "",
+        )  # fmt: skip
+        workspace.stage_mutant(made)
+        return made
+
+    seen = formal.prove_mutant(workspace, fault("early", "count == 6'd28"))
+    assert seen.status == "FAIL"
+    same = formal.prove_mutant(workspace, fault("same", "6'd29 == count"))
+    assert same.status == "PASS"
+    assert not list((workspace.path / "history").rglob("*.sv"))
+
+
+@eda
+def test_a_catalogue_without_a_fault_is_no_pass(project, tmp_path):
+    """The design has no shift. A rate over nothing says nothing, and the reports can say so."""
+    path = project(mutation={"fault_classes": ["shift_op"]})
+    record = run_check(load(path), tmp_path / "out", 2)
+    assert record["verdict"] == "FAIL" and record["failed_stages"] == ["mutation"]
+    assert record["disposition"] not in ("CRITERIA_MET", "CONDITIONAL")
+    assert record["dimensions"]["assessment_completeness"]["declared"] == 0
+    assert "the catalogue has none that can be graded" in (tmp_path / "out/REPORT.md").read_text()
+    for kind in (html_report, executive):
+        kind.write(tmp_path / "out/attestation.json", tmp_path / "page.html")

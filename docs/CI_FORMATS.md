@@ -1,6 +1,6 @@
 # What a CI job sees: exit codes, JUnit XML, SARIF
 
-A CI server has two words for a bad result: failed and not failed. An assessment has more. This page says exactly how the seven dispositions of [LVEF 1.0](LVEF_v1_0.md) become an exit code, a JUnit test case and a SARIF result. One rule stands above the tables:
+A CI server has two words for a bad result: failed and not failed. An assessment has more. This page says exactly how the seven dispositions of [LVEF 2.0](LVEF_v2_0.md) become an exit code, a JUnit test case and a SARIF result. One rule stands above the tables:
 
 > **A check that ran out of time or memory is never shown as a failed check of the RTL.**
 

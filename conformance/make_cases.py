@@ -1,8 +1,8 @@
 """Writes the reference cases of LVEF 2.0. Run it from the root: python conformance/make_cases.py
 
-Each case is a small run that nobody has to believe: its faults are rows with a class, a line and a
-fault class, and nothing else. ``MUST`` beside each case was worked out by hand from the text of
-docs/LVEF_v2_0.md. If the code does not agree with it, nothing is written.
+Each case is a small run that nobody has to believe: its faults are rows with a class, a statement
+and a fault class, and nothing else. ``MUST`` beside each case was worked out by hand from the text
+of docs/LVEF_v2_0.md. If the code does not agree with it, nothing is written.
 """
 
 from __future__ import annotations
@@ -26,14 +26,14 @@ HASH = "5f0c" * 16
 
 
 def faults(split: str, *groups: tuple) -> list[dict]:
-    """Rows from (how many, class, fault class). Every third one shares its line with another."""
+    """Rows from (how many, class, fault class). Every third one shares a statement."""
     rows = []
     for count, kind, fault_class in groups:
         for _ in range(count):
             number = len(rows)
             row = {
                 "id": f"{split[0]}{number:03d}", "class": kind, "fault_class": fault_class,
-                "file": "dut.sv", "line": 10 + number - (number % 3 == 2),
+                "file": "dut.sv", "line": 10 + number, "statement": 1 + number - (number % 3 == 2),
                 "outcome": OUTCOME.get(kind, "survived"),
             }  # fmt: skip
             if kind == EFFORT:

@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from conftest import AT, GOOD, RTL, checker
 
-from lemma_gate import export, formal, mutate, pipeline, ports, salt, tools
+from lemma_gate import export, formal, pipeline, ports, salt, tools
 from lemma_gate.agent_api import SCHEMAS, AgentSession
 from lemma_gate.cli import main
 from lemma_gate.config import ConfigError, load
@@ -128,11 +128,11 @@ def test_package_struct_and_parameter_with_both_front_ends(packaged, tmp_path, f
     assert result["settings"]["frontend"] == frontend
     assert ("sv2v" in result["tools"]) == (frontend == "verilog")
     mutation = result["stages"]["mutation"]
-    # What is in the branch that is switched off cannot be graded.
+    # What is in the branch that is switched off gets no fault: the syntax tree does not hold it.
     off = STRUCT_RTL.splitlines().index("    assign odd = in_data[0] ^ in_data[1];") + 1
-    everything = mutate.generate(STRUCT_RTL, "slot.sv", certified=True)
-    assert set(mutation["inactive"]) == {m.id for m in everything if m.line == off}
     graded = mutation["tuning"]["mutants"] + mutation["held_out"]["mutants"]
+    assert not mutation["inactive"] and off not in {m["line"] for m in graded}
+    assert len(graded) > 10
     assert {m["file"] for m in graded} == {"slot.sv"}
     assert {m["outcome"] for m in graded} <= {"killed", "survived"}
     assert mutation["held_out"]["killed"] > 0

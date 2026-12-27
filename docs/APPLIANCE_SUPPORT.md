@@ -1,9 +1,5 @@
 # The offline appliance: what is pinned, how to check it, who maintains it
 
-> **1.0.0rc1 is a release candidate without an image of its own.** The manifest is that of the
-> candidate. The SBOM, the licence list and the validation record are still those of the image of
-> 0.9.0, because they are made from a built image and nobody edits them by hand. They come with 1.0.0.
-
 The appliance is one container image. It holds lemma-gate and every tool that it calls, at one
 tested release. It runs inside your network, on Linux x64 or arm64, without an account, a license
 server or a connection to anything.

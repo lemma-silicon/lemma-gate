@@ -21,6 +21,21 @@ jobs:
       - run: ruff check . && ruff format --check .
       - run: pytest -m "not eda" -rs
 
+  # The rules of LVEF 2.0 against the published reference cases, byte for byte. This job installs
+  # no EDA tool, as anybody can who writes the rules again.
+  conformance:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install '.[dev]'
+      - run: lemma-gate conformance | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: The cases are what their generator writes
+        run: python conformance/make_cases.py && git diff --exit-code -- conformance
+
   # The published action, on the reference example.
   action:
     runs-on: ubuntu-24.04
@@ -57,8 +72,6 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/repo:ro" --entrypoint sh lemma-gate -c '
             set -e
-            echo "Acquire::Retries \"5\";" > /etc/apt/apt.conf.d/80-retries
-            apt-get update -qq && apt-get install -y -qq g++ make >/dev/null
             cp -r /repo /work && cd /work
             for fetch in benchmarks/*/fetch.py; do python3.12 "$fetch"; done
             python3.12 -m venv /tmp/venv && /tmp/venv/bin/pip install -q ".[dev]"
@@ -156,6 +169,160 @@ jobs:
             log.txt
             out/attestation.json
             out/REPORT.md
+
+  # Files of open-source projects from before and after a public bug fix. The suites are graded with
+  # planted faults on the corrected files, and then they meet the historical ones.
+  real-defects:
+    name: real-defect recall
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write # the identity of this workflow, for the signature
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the image, again if a server refuses
+        run: .github/build-image.sh
+      - name: Grade the suites, meet the defects, compare with the record
+        run: |
+          mkdir out
+          docker run --rm -v "$PWD:/repo:ro" -v "$PWD/out:/out" --entrypoint sh lemma-gate -c '
+            set -e
+            cp -r /repo/benchmarks /work && cd /work/real_defects
+            /opt/lemma-gate/bin/python replay.py --out /out' 2>&1 | tee log.txt
+          cat out/REAL_DEFECTS.md >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Sign the result
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: out/real_defects.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: real-defects-x64-linux
+          path: |
+            log.txt
+            out/real_defects.json
+            out/REAL_DEFECTS.md
+
+  # The benchmarks of 1.0: every fault of the design, one netlist, a simulation before the proofs.
+  # Each has to give the recorded result. What this job writes is then signed with the identity of
+  # this workflow: where the file was made, and what LVEF 2.0 says about it.
+  certified:
+    name: certified (${{ matrix.check }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    permissions:
+      contents: read
+      id-token: write # the identity of this workflow, for the signature
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: rv_timer
+            folder: opentitan_rv_timer
+          - check: xbar_main
+            folder: opentitan_xbar_main
+          - check: upstream_suite
+            folder: upstream_suite_alert_handler_esc_timer
+          - check: multiclock
+            folder: multiclock_cdc_fifo_gray
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the image, again if a server refuses
+        run: .github/build-image.sh
+      - name: Grade ${{ matrix.folder }}
+        run: |
+          mkdir out
+          docker run --rm -v "$PWD:/repo:ro" -v "$PWD/out:/out" --entrypoint sh lemma-gate -c '
+            set -e
+            cp -r /repo/benchmarks /work && cd /work
+            /opt/lemma-gate/bin/python replay_certified.py ${{ matrix.folder }} --out /out/run' \
+            2>&1 | tee log.txt
+          { echo '```'; cat log.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Write the pages, the badge and the predicate
+        if: always()
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -v "$PWD/out:/out" --entrypoint sh lemma-gate -c '
+            set -e
+            cd /out/run && record=attestation.json
+            lemma-gate report --attestation $record --out report.html
+            lemma-gate report --executive --attestation $record --out executive_triage.html
+            lemma-gate badge --attestation $record --out badge.svg
+            lemma-gate export --attestation $record --format in-toto --out-dir . \
+              --config /repo/benchmarks/${{ matrix.folder }}/certified/lemma.yaml
+            chmod -R a+rwX /out'
+      - name: Sign where the record was made
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: out/run/attestation.json
+      - name: Sign what LVEF 2.0 says about it, as an in-toto statement
+        if: github.event_name == 'push'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: out/run/attestation.json
+          predicate-type: https://github.com/lemma-silicon/lemma-gate/blob/main/docs/LVEF_v2_0.md
+          predicate-path: out/run/lvef_predicate.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: certified-${{ matrix.check }}-x64-linux
+          path: |
+            log.txt
+            out/run/attestation.json
+            out/run/REPORT.md
+            out/run/witnesses.json
+            out/run/report.html
+            out/run/executive_triage.html
+            out/run/badge.svg
+            out/run/lvef_predicate.json
+
+  # What a release offers for download, signed. A tag does not start a run: the files of a release
+  # are those of the run on main for the same commit.
+  package:
+    name: package (wheel, appliance, signatures)
+    needs: [unit, conformance]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write # the identity of this workflow, for the signature
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install build && python -m build --outdir dist
+      - name: The wheel holds the simulator and the schemas of the reports
+        run: |
+          pip install dist/*.whl
+          cd /tmp && lemma-gate --version
+          test -s "$(python -c 'import lemma_gate; print(lemma_gate.__path__[0])')/simulation.cpp"
+      - name: Build the image, again if a server refuses
+        run: .github/build-image.sh
+      - name: List what is in the image, with the licences
+        run: |
+          chmod a+rwx dist
+          docker run --rm --network none -v "$PWD/dist:/dist" \
+            --entrypoint /opt/lemma-gate/bin/python lemma-gate \
+            /opt/lemma-gate/appliance/sbom.py --out-dir /dist
+      - name: Copy the documents of the method
+        run: cp docs/LVEF_v2_0.md schemas/lvef_2_0.schema.json dist/
+      - name: Sign them
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: dist/
 
   # What a team without GitHub uses. The image is packed, removed, loaded again and run without
   # a network, and compares itself with its manifest. The exports of that run are checked against
