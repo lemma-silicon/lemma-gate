@@ -88,7 +88,7 @@ def test_short_names_and_the_command_line_give_the_same_settings(project):
     [
         ({"strict_coverage_classes": ["cwe_9999"]}, "strict_coverage_classes"),
         ({"strict_coverage_classes": ["cwe_1262", LOCK_BYPASS]}, "twice"),
-        ({"strict_ci_gate": True}, "stratified"),
+        ({"strict_ci_gate": True, "method": "bounded"}, "stratified"),
         ({"security_coi": True, "coi_targets": ["in_ready"]}, "only one"),
         ({"security_coi": True}, "no output of slot"),
     ],
@@ -119,9 +119,10 @@ def graded(sampled: tuple[int, int], strict: tuple[int, int]) -> dict:
     return {**equivalence.count(rows), "mutants": rows}
 
 
+# How the releases before 1.0 judged a sample. That of 1.0 is in test_statistics.py.
 GATE = Mutation(
-    sampling="stratified", max_mutants_per_split=9, strict_ci_gate=True,
-    strict_coverage_classes=(LOCK_BYPASS,),
+    method="bounded", threshold_basis="effective", sampling="stratified", max_mutants_per_split=9,
+    strict_ci_gate=True, strict_coverage_classes=(LOCK_BYPASS,),
 )  # fmt: skip
 
 

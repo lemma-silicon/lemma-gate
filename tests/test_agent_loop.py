@@ -235,6 +235,8 @@ def test_mailbox_waits_for_the_answer(tmp_path):
 
 
 def agent(config, spec, transcript, out, *more) -> int:
+    """Without the scratchpad, which has a file of its own: test_scratchpad.py."""
+    more = more if "--candidates" in more else (*more, "--candidates", "0")
     return cli.main([
         "run", "--config", str(config), "--spec", str(spec), "--provider", "replay",
         "--transcript", str(transcript), "--out", str(out), "--jobs", "2", *more,

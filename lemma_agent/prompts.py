@@ -34,6 +34,12 @@ PLAN_ENVIRONMENT = """\
   its assertion, or follow it with registers in the checker.
 """
 
+PLAN_WANTED = """\
+- These requirements have an id already. Each of them needs an obligation with exactly this id, and
+  you may add more:
+{rows}
+"""
+
 PLAN_AGAIN = """\
 The plan does not have the agreed form: {problem}. Answer again with the whole plan in one
 ```json block.
@@ -43,6 +49,9 @@ WRITE = """\
 Write the checker that implements the plan. Answer with one ```systemverilog block
 that holds a checker module and one bind statement for {top}.
 
+"""
+
+RULES = """\
 - Observe only the ports of {top}. A bind connection, a hierarchical name or a
   module of the design that is not a port is rejected.
 - Each property is labelled and written as
@@ -71,6 +80,50 @@ LARGE = """\
 This design has many ports, so the traces are shortened: a signal
 that is 0 in every cycle is left out, and "=v" means the value v in every cycle.
 unsound_without_trace names more violated assertions, whose traces would have been too long.
+"""
+
+DRAFT = """\
+Write drafts for the plan, before there is a checker. This answer is for one side of it only:
+{track}
+Answer with one ```systemverilog block that holds one checker module named {module} and one bind
+statement for {top}.
+
+- Write {count} different assertions for each of these requirements: {requirements}.
+  They must be {count} ways to get it wrong or right, and not {count} spellings of one property.
+- Put the tag of the requirement above each assertion, in a line of its own: // @req:{example}
+- Labels start with {prefix}. No label may be used twice, also not from an earlier answer.
+- Registers and signals that several assertions share stand in the checker once.
+- A draft is dropped without a word if a tool cannot read it, if it needs more than the ports, if
+  the design violates it, if its left side is never true, if one of its clauses changes nothing, or
+  if other drafts for the same requirement imply it. So write each one to stand alone, and let each
+  part of it matter.
+
+The rules for the text are those of the checker:
+{rules}"""
+
+TRACK = {
+    "protocol": """\
+**Protocol and safety.** What always holds on the interface, in every state: handshakes, stability
+while the other side waits, order and number of answers, the state after reset, the data that comes
+back.""",
+    "corner": """\
+**Corner cases and security.** You are the attacker, and the designer was in a hurry. What breaks
+first: two events in one cycle, the last and the first value of a counter, a full or an empty
+buffer, an error next to a good access, a write while a lock is set, a lock that comes back open, a
+reset in the middle of an access, an address that is just out of range.""",
+}
+
+SURVIVORS = """\
+
+The checker of round 1 is made of your drafts. Those that are missing did not pass. It is:
+
+```systemverilog
+{checker}
+```
+{open}"""
+
+OPEN = """\
+No draft is left for these requirements, so write new assertions for them: {names}.
 """
 
 REVISE = """\

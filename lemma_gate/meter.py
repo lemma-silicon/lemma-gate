@@ -51,6 +51,12 @@ class Meter:
             self._jobs: list[float] = []
             self._peak = 0.0
             self._graded, self._grading = 0, 0.0
+            self._won: dict[str, int] = {}
+
+    def won(self, engine: str) -> None:
+        """An engine of the portfolio had the answer first. On another host it may be another."""
+        with self._lock:
+            self._won[engine] = self._won.get(engine, 0) + 1
 
     def job(self, seconds: float) -> None:
         with self._lock:
@@ -77,6 +83,7 @@ class Meter:
                 else 0.0,
                 "wall_s": round(time.monotonic() - self._began, 1),
                 "workers": workers,
+                **({"settled_by_engine": dict(sorted(self._won.items()))} if self._won else {}),
             }
 
 

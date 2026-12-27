@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 
-from .. import lvef
+from .. import lvef, verdicts
 from ..lowering import TRIGGER_PREFIX
 from .evidence import Evidence, clean, triggers_of, written_covers
 from .failure import LIMIT, NOT_MET, class_of, criteria
@@ -169,8 +169,7 @@ def _mutation(evidence: Evidence) -> ET.Element:
                 f"{m['class']} {m['id']} {m['file']}:{m['line']}:{m['column']} "
                 f"{m['original']} -> {m['replacement'] or '(removed)'}"
                 for m in score["mutants"]
-                if m["class"] in ("SURVIVED_REAL", "EQUIV_UNDECIDED")
-                and m.get("fault_class", "operator") == fault
+                if m["class"] in verdicts.OPEN and m.get("fault_class", "operator") == fault
             ]
             _case(suite, f"{split} {fault}", out="\n".join([_numbers(part, basis), *open_]))
     return suite
@@ -207,6 +206,14 @@ def _numbers(score: dict, basis: str) -> str:
         f"{score['proven_equivalent']}, raw {score['raw_kill_rate']:.2%}, effective "
         f"{score['effective_kill_rate']:.2%}"
     )
+    if verdicts.is_certified(score):
+        text = (
+            f"killed {score['killed']} of {score['total']} ({score['killed_late']} after the "
+            f"depth), raw {score['raw_kill_rate']:.2%}, certified "
+            f"{score['certified_kill_rate']:.2%}, equivalent to the design "
+            f"{score['proven_equivalent_design']}, masked by assumptions "
+            f"{score['assumption_masked']}, excused by the protocol {score['protocol_equivalent']}"
+        )
     if "threshold" in score:
         text += f", threshold {score['threshold']:.2%} on {basis}"
     if ci := score.get("confidence_intervals"):

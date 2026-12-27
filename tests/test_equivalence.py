@@ -54,7 +54,8 @@ def test_nothing_left_to_grade_is_not_a_pass():
 @pytest.mark.parametrize(
     ("settings", "message"),
     [
-        ({"threshold_basis": "adjusted"}, "must be one of: effective, raw"),
+        ({"threshold_basis": "adjusted"}, "must be one of: certified, effective, raw"),
+        ({"threshold_basis": "certified", "method": "bounded"}, "certified"),
         ({"equivalence": False}, "needs 'mutation.threshold_basis: raw'"),
         ({"equivalence": 1}, "invalid value"),
         ({"equivalence_timeout": 0}, "at least 1"),
@@ -81,7 +82,7 @@ def test_failed_controls_prove_nothing(project, tmp_path, monkeypatch):
 @pytest.mark.eda
 def test_gate_reports_both_rates_and_judges_the_chosen_one(project, tmp_path):
     # Without a_done one real gap is open. The redundant guard gives an equivalent mutant.
-    limits = {"tuning_threshold": 0.0, "held_out_threshold": 0.0}
+    limits = {"tuning_threshold": 0.0, "held_out_threshold": 0.0, "method": "bounded"}
     _, result = gate(project(ONE_GAP, REDUNDANT, mutation=limits), tmp_path / "one")
     mutation = result["stages"]["mutation"]
     rows = mutation["tuning"]["mutants"] + mutation["held_out"]["mutants"]

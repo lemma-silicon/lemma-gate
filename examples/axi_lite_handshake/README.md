@@ -9,11 +9,11 @@ lemma-gate check --config lemma.yaml
 - `rtl/axil_regs.sv`: the design. AW and W arrive in either order, and no output depends combinationally on an input. `AWPROT` and `ARPROT` are left out.
 - `sva/axil_regs_sva.sv`: 17 assertions and 5 covers. The checker sees only the ports and keeps its own model of the registers. It has no assumptions.
 
-With the seed in `lemma.yaml`, the gate kills 31 of 36 tuning mutants (raw 86.1 %, effective 96.9 %) and 23 of 23 held-out mutants.
+With the seed in `lemma.yaml`, the gate kills 33 of 36 tuning mutants (raw 91.7 %, certified 97.1 %) and 21 of 23 held-out mutants (raw 91.3 %, certified 100 %).
 
 ## The five survivors
 
-All five are in the tuning set. The gate proves that four of them are equivalent to the design, so no assertion can kill them. The fifth, at line 112, can be seen at the ports and counts as a gap. It is harmless: a separate proof, which is not part of the gate, showed that the outputs differ only while `RVALID` is low.
+The gate proves that four of them are equal to the design, with no assumption, so no assertion can kill them. The fifth, at line 112, can be seen at the ports and is a `CERTIFIED_GAP`: no assertion of this suite notices it at any depth. It is harmless, because the outputs differ only while `RVALID` is low. `output_qualifiers` in `lemma.yaml` can say so.
 
 | Location | Mutant | Why nothing changes |
 | --- | --- | --- |

@@ -31,6 +31,7 @@ from lemma_gate.report import as_version, cross_host_digest, text
 from lemma_gate.tools import default_jobs
 
 HERE = Path(__file__).resolve().parent
+METHOD = "bounded"  # of the release that sealed this record. Later ones grade in another way.
 KEPT = ("attestation.json", "REPORT.md", "report.html", "executive_triage.html", "witnesses.json")
 FPV = "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv"
 # The command of the benchmark. It wrote every file here that is not documentation.
@@ -47,7 +48,7 @@ def grade(work: Path, out: Path | None, jobs: int, exact: Path | None) -> int:
     (work / ".lemma-mirror").touch()  # mirror writes only to an empty folder or to its own
     os.chdir(work)
     print("lemma-gate", *COMMAND, flush=True)
-    lemma_gate([*COMMAND, "--max-workers", str(jobs)])
+    lemma_gate([*COMMAND, "--method", METHOD, "--max-workers", str(jobs)])
     if out:
         out.mkdir(parents=True, exist_ok=True)
         for name in (*KEPT, "lemma.yaml"):

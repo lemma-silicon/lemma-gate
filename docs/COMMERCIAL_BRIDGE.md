@@ -48,7 +48,7 @@ The hierarchy:
 | `coverpointBin` | one mutant. The bin is hit if an assertion killed it |
 | `coverpointBin` with `type="ignore"` | a mutant that is proven equivalent to the design |
 
-So the coverage of `mutation_held_out` is the effective kill rate. Keep it apart from functional coverage: a covergroup says that a situation occurred, and a mutation bin says that a checker would notice a fault. One number for both has no meaning.
+So the coverage of `mutation_held_out` is the certified kill rate. In a record of the method `bounded`, which every release before 1.0 used, it is the effective one. Keep it apart from functional coverage: a covergroup says that a situation occurred, and a mutation bin says that a checker would notice a fault. One number for both has no meaning.
 
 UCIS asks for a time, and an attestation has none, so that the same inputs give the same bytes. The file holds `SOURCE_DATE_EPOCH`, or 1970-01-01 without it.
 

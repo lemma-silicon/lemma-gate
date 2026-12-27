@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from pathlib import Path
 
-from . import equivalence, ports, suite
+from . import ports, suite, verdicts
 from .classes import OPERATOR
 from .config import Config, ConfigError
 from .merge import union
@@ -87,7 +87,7 @@ def mutants_for_margin(margin: float, rate: float = 0.5) -> int:
         low, high = bound(rate, total)
         return (high - low) / 2 <= margin
 
-    return _least(enough)
+    return _smallest(enough)
 
 
 def mutants_to_clear(threshold: float, rate: float) -> int | None:
@@ -97,10 +97,10 @@ def mutants_to_clear(threshold: float, rate: float) -> int | None:
         raise ValueError("the threshold and the rate must be from 0 to 1")
     if rate <= threshold or threshold == 1:
         return None
-    return _least(lambda total: bound(rate, total)[0] >= threshold)
+    return _smallest(lambda total: bound(rate, total)[0] >= threshold)
 
 
-def _least(enough: Callable[[int], bool]) -> int:
+def _smallest(enough: Callable[[int], bool]) -> int:
     """The least whole number that is enough. More of it is always enough too."""
     high = 1
     while not enough(high):
@@ -113,13 +113,203 @@ def _least(enough: Callable[[int], bool]) -> int:
 
 
 def intervals(score: dict) -> dict[str, dict[str, float]]:
-    """The intervals of both kill rates of one split."""
-    left = score["total"] - score["proven_equivalent"]
+    """The intervals of the kill rates of one split."""
     found = {}
-    for name, total in (("raw", score["total"]), ("effective", left)):
-        low, high = wilson(score["killed"], total)
+    for name in reversed(verdicts.bases(score)):
+        low, high = wilson(score["killed"], verdicts.denominator(score, name))
         found[name] = {"wilson_ci_95_low": round(low, 6), "wilson_ci_95_high": round(high, 6)}
     return found
+
+
+# --------------------------------------------------------- Bounds for a finite bank of faults
+#
+# The faults of a catalogue are a finite set, and no fault is graded twice. So the number of kills
+# in a sample has a hypergeometric distribution. The bounds below are exact: they are computed with
+# whole numbers, and no normal approximation is used.
+
+ALPHA = Fraction(1, 20)  # a bound of 95 % on one side
+HYPERGEOMETRIC, SEQUENCE, NO_ERROR = "hypergeometric", "confidence_sequence", "census"
+BOUND_METHODS = {
+    HYPERGEOMETRIC: "exact 95 % lower confidence bound, one-sided, of the hypergeometric "
+    "distribution (sampling without replacement)",
+    SEQUENCE: "95 % confidence sequence for sampling without replacement (prior-posterior ratio "
+    "with a uniform prior), valid at every time at which the run may stop",
+    NO_ERROR: "every fault that can be graded was graded, so the rate has no sampling error",
+}
+
+
+def hypergeometric_low(killed: int, sampled: int, population: int, alpha: Fraction = ALPHA) -> int:
+    """The least number of faults in the ``population`` that the suite kills, as far as a random
+    sample can say: the smallest K for which ``killed`` kills or more have a chance above alpha."""
+    _check_sample(killed, sampled, population)
+    every = math.comb(population, sampled)
+
+    def possible(some: int) -> bool:
+        """P(at least ``killed`` of the sample | ``some`` of the population) > alpha"""
+        ways = sum(
+            math.comb(some, k) * math.comb(population - some, sampled - k)
+            for k in range(killed, min(sampled, some) + 1)
+        )
+        return ways * alpha.denominator > every * alpha.numerator
+
+    # No fewer than were seen, and no more than all but the survivors that were seen.
+    low, high = killed, population - (sampled - killed)
+    while low < high:
+        middle = (low + high) // 2
+        low, high = (low, middle) if possible(middle) else (middle + 1, high)
+    return low
+
+
+def sequence_bounds(
+    killed: int, sampled: int, population: int, alpha: Fraction = ALPHA
+) -> tuple[int, int]:
+    """The least and the largest number of killed faults that a confidence sequence allows.
+
+    With a uniform prior on the number K of faults that the suite kills, the ratio of prior to
+    posterior at the true K is a martingale. By the inequality of Ville it stays below 1/alpha at
+    all times together, with a chance of 1 - alpha. So a run may look at its result after every
+    mutant and stop when it likes. This is the beta-binomial mixture of Howard, Ramdas, McAuliffe
+    and Sekhon (Annals of Statistics, 2021), for sampling without replacement as in Waudby-Smith
+    and Ramdas (NeurIPS, 2020).
+    """
+    _check_sample(killed, sampled, population)
+    bar = Fraction(math.comb(population, sampled)) * alpha / (sampled + 1)
+
+    def inside(some: int) -> bool:
+        ways = math.comb(some, killed) * math.comb(population - some, sampled - killed)
+        return ways > bar
+
+    least, most = killed, population - (sampled - killed)
+    # The ways have one peak. The value there is always inside, so each side is one search.
+    peak = min(most, max(least, (population + 1) * killed // sampled)) if sampled else least
+    low, high = least, peak
+    while low < high:
+        middle = (low + high) // 2
+        low, high = (low, middle) if inside(middle) else (middle + 1, high)
+    first = low
+    low, high = peak, most
+    while low < high:
+        middle = (low + high + 1) // 2
+        low, high = (middle, high) if inside(middle) else (low, middle - 1)
+    return first, low
+
+
+def _check_sample(killed: int, sampled: int, population: int) -> None:
+    if not 0 <= killed <= sampled <= population:
+        raise ValueError(f"{killed} of {sampled} out of {population} is no sample")
+
+
+def describe_population(
+    everything: int, population: list[Mutant], parts: tuple[list[Mutant], ...],
+    strict: tuple[str, ...], sampling: str,
+) -> dict:  # fmt: skip
+    """What the graded mutants are a sample of. ``parts`` are those of ``formal.triage``.
+
+    Which of the mutants that were not drawn could be graded is not known. That all of them could
+    is the case with the lowest bound, so the bound holds whatever the truth is.
+    """
+    valid, *passed = parts
+    idle = Counter(m.fault_class for part in passed for m in part)
+    examined = sum(map(len, parts))
+    return {
+        "sampling": sampling,
+        "generated": everything,
+        "in_scope": len(population),
+        "examined": examined,
+        "graded": len(valid),
+        "census": examined == len(population),
+        "gradable_at_most": {
+            name: count - idle[name] for name, count in _by_class(population).items()
+        },
+        "strict_coverage_classes": list(strict),
+    }
+
+
+def bounds(population: dict, graded: dict, others: Iterable[dict] = ()) -> dict:
+    """{basis: the lower bound of its kill rate} of one split. ``others`` are the other splits.
+
+    A mutant that is known not to count, for example because it equals the design, is taken out of
+    the population too. With ``sampling: equal`` a small class is drawn more often than its share.
+    Then each class gets a bound of its own, all of them hold together with 95 %, and the bound of
+    the whole is their mean, weighted by the number of mutants of each class.
+    """
+    strict = set(population["strict_coverage_classes"])
+    found = {}
+    for basis, left_out in _LEFT_OUT.items():
+        killed, counted, away = Counter(), Counter(), Counter()
+        for row in graded["mutants"]:
+            if row["class"] not in left_out:
+                counted[_class_of(row)] += 1
+                killed[_class_of(row)] += row["class"] in verdicts.KILLS
+        for score in (graded, *others):
+            away.update(_class_of(r) for r in score["mutants"] if r["class"] in left_out)
+        sizes = {n: size - away[n] for n, size in population["gradable_at_most"].items()
+                 if n not in strict}  # fmt: skip
+        groups = [(killed[n], counted[n], size) for n, size in sorted(sizes.items())]
+        method = NO_ERROR if population["census"] else HYPERGEOMETRIC
+        if not population["census"] and population["sampling"] != "equal":
+            groups = [tuple(map(sum, zip(*groups, strict=True)))] if groups else []
+            method = SEQUENCE if population["sampling"] == "sequential" else HYPERGEOMETRIC
+        found[basis] = {"method": method, **_bound_of(groups, method)}
+    return found
+
+
+def _bound_of(groups: list[tuple[int, int, int]], method: str) -> dict:
+    """The bound for (killed, counted, population) of each group. It is rounded down."""
+    groups = [g for g in groups if g[2] > 0]
+    killed, counted, population = (sum(g[k] for g in groups) for k in range(3))
+    low = Fraction(0)
+    if method == NO_ERROR:
+        low = Fraction(killed, counted) if counted else low
+    elif population:
+        share = ALPHA / len(groups)
+        low = Fraction(sum(_least(*group, share, method) for group in groups), population)
+    return {"killed": killed, "counted": counted, "population": population,
+            "low": math.floor(low * 10**6) / 10**6}  # fmt: skip
+
+
+def _least(killed: int, sampled: int, population: int, alpha: Fraction, method: str) -> int:
+    """The least number of killed faults, if there are at most ``population`` faults.
+
+    With fewer faults the share can come out a little lower, because the number of faults is
+    whole. That is always less than one fault, so one is taken off, and the bound holds for every
+    size up to this one. If all of them were graded, nothing is left open.
+    """
+    if sampled == population:
+        return killed
+    least = (sequence_bounds(killed, sampled, population, alpha)[0] if method == SEQUENCE
+             else hypergeometric_low(killed, sampled, population, alpha))  # fmt: skip
+    return max(0, least - 1)
+
+
+def graded_to_clear(threshold: float, rate: float, population: int) -> int | None:
+    """How many mutants of a split it takes until the bound of a measured ``rate`` meets the
+    threshold, or None if grading all of them would not do it."""
+    least = Fraction(str(threshold))
+
+    def enough(sampled: int) -> bool:
+        killed = math.floor(rate * sampled + 1e-9)
+        found = _least(killed, sampled, population, ALPHA, HYPERGEOMETRIC)
+        return Fraction(found, population) >= least
+
+    if population < 1 or not enough(population):
+        return None
+    low, high = 1, population
+    while low < high:
+        middle = (low + high) // 2
+        low, high = (low, middle) if enough(middle) else (middle + 1, high)
+    return high
+
+
+def _class_of(row: dict) -> str:
+    return row.get("fault_class", OPERATOR)
+
+
+_LEFT_OUT = {
+    "raw": frozenset(),
+    "effective": verdicts.UNSEEN,
+    "certified": frozenset({verdicts.DESIGN}),
+}
 
 
 # ------------------------------------------------------------------------- Sampling
@@ -160,7 +350,8 @@ def split_by_coverage(graded: dict, strict: tuple[str, ...]) -> dict[str, dict]:
     for row in graded["mutants"]:  # a row names no class if there are operator mutants only
         full = row.get("fault_class", OPERATOR) in strict
         parts["exhaustive" if full else "sampled"].append(row)
-    return {name: equivalence.count(rows) for name, rows in parts.items()}
+    certified = verdicts.is_certified(graded)
+    return {name: verdicts.count(rows, certified) for name, rows in parts.items()}
 
 
 def describe_strict(

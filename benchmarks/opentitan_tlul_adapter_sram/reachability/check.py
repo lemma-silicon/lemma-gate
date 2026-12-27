@@ -29,6 +29,7 @@ from lemma_gate import formal  # noqa: E402
 from lemma_gate.config import load  # noqa: E402
 from lemma_gate.tools import read_slang, run_sby  # noqa: E402
 
+METHOD = "bounded"  # of the release that sealed this benchmark
 CONSTRAINT = re.compile(r"  m_not_replaced: assume property.*?;\n")
 CROSSBAR = (
     "prim/rtl/prim_util_pkg.sv", "prim/rtl/prim_mubi_pkg.sv", "prim/rtl/prim_secded_pkg.sv",
@@ -40,7 +41,7 @@ CROSSBAR = (
 
 
 def adapter(out: Path, constrained: bool) -> str:
-    base = load(HERE.parent / "lemma.yaml")
+    base = load(HERE.parent / "lemma.yaml", METHOD)
     # sram_ctrl.sv also sets EnableReadback. Four cycles are enough: the proof is by
     # induction, and the counterexample is shorter.
     config = replace(

@@ -441,7 +441,9 @@ def test_the_policy_in_the_readme_is_the_default():
     block = re.search(r"^policy: .*?\n(.*?)^```", (ROOT / "README.md").read_text(), re.M | re.S)[1]
     shown = yaml.safe_load(block)
     assert {k: v for k, v in shown.items() if k != "review_open_faults"} == {
-        k: v for k, v in vars(Policy()).items() if v is not None and k != "review_open_faults"
+        k: list(v) if isinstance(v, tuple) else v
+        for k, v in vars(Policy()).items()
+        if v is not None and k != "review_open_faults"
     }
     assert {f"cwe_{re.search('[0-9]+', name)[0]}" for name in SECURITY} == set(
         shown["review_open_faults"]

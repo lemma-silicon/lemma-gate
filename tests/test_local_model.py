@@ -177,7 +177,9 @@ def test_the_config_can_name_the_server_and_no_file_repeats_it(project):
     with pytest.raises(ConfigError, match="for the provider openai_compat only"):
         load(project(BASE, agent={**agent, "provider": "openai"}))
     # What was published for the older providers stays as it is.
-    old = load(project(BASE, agent={"provider": "openai", "model": "m"})).agent.record()
+    agent = load(project(BASE, agent={"provider": "openai", "model": "m"})).agent
+    old = agent.record(certified=False)
+    assert set(agent.record()) - set(old) == {"candidates"}
     assert set(old) == {"provider", "model", "effort", "max_rounds", "allow_model_fallback"}
 
 
@@ -206,7 +208,8 @@ def test_a_whole_run_reaches_this_machine_only(project, tmp_path, monkeypatch, s
     config = project(BASE, port_only_sva=True)
     assert cli.main(["run", "--config", str(config), "--spec", str(spec), "--provider",
                      "openai_compat", "--base-url", server.url, "--model", MODEL, "--out",
-                     str(out), "--jobs", "2", "--rounds", "2"]) == 0  # fmt: skip
+                     str(out), "--jobs", "2", "--rounds", "2",
+                     "--candidates", "0"]) == 0  # fmt: skip
     evidence = json.loads((out / "evidence.json").read_text())
     assert evidence["grade"]["verdict"] == "PASS" and evidence["replay"]["identical"]
     assert evidence["provider"]["name"] == "openai_compat"

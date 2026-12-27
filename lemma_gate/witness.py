@@ -67,6 +67,15 @@ class Layout:
         """{field: bits}."""
         return {f.name: f.width for fields in self._fields.values() for f in fields}
 
+    def places(self) -> dict[str, tuple[str, int, int]]:
+        """{port or field: (port, its lowest bit in the port, bits)}."""
+        found = {}
+        for port, fields in self._fields.items():
+            whole = sum(f.width for f in fields)
+            found[port] = (port, 0, whole)
+            found |= {f.name: (port, whole - f.offset - f.width, f.width) for f in fields}
+        return found
+
     def split(self, port: str, value: str) -> dict[str, str]:
         """{field: hexadecimal value} of one binary value of a port."""
         fields = self._fields.get(port, [])

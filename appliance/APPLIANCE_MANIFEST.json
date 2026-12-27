@@ -1,6 +1,6 @@
 {
   "schema": "lemma-gate/appliance/v1",
-  "release": "0.9.0",
+  "release": "1.0.0rc1",
   "base_image": "ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09",
   "oss_cad_suite": {
     "release": "2026-12-09",
@@ -10,12 +10,14 @@
     }
   },
   "tools": {
-    "lemma-gate": "0.9.0",
+    "lemma-gate": "1.0.0rc1",
     "verilator": "Verilator 5.055 devel rev v5.054-582-g3b026d650 (mod)",
     "yosys": "Yosys 0.71+220 (git sha1 0717fcbab)",
     "sby": "SBY v0.71-7-gb21f778",
     "bitwuzla": "0.9.1",
-    "z3": "Z3 version 4.15.5 - 64 bit"
+    "z3": "Z3 version 4.15.5 - 64 bit",
+    "slang": "slang version 12.1.0+42710c788",
+    "rIC3": "rIC3 1.5.2"
   },
   "python": {
     "version": "3.12",
@@ -30,7 +32,9 @@
       "libexec/yosys-abc": "1802e9444169f57b494392be7d91947077e6f48944e80abca1fa87568c741aeb",
       "libexec/sby": "98c37c682aa393249801e0f9a06f0333286d5377d706c2ae13b6bd46e3277b72",
       "bin/bitwuzla": "c431fcbda03829b2e06955be1b52186de2fcbd40415e86abad4704fb994bf40a",
-      "libexec/z3": "a298580f837d3b7046a64d8b08bb3ce53f9cd504b83c35bba67c1eb1595ce1bc"
+      "libexec/z3": "a298580f837d3b7046a64d8b08bb3ce53f9cd504b83c35bba67c1eb1595ce1bc",
+      "libexec/slang": "86833887536be09c139b692449a85310ebc99bff6636e4cfee4a2a9514257981",
+      "libexec/rIC3": "96f6d00752a4c7df0957ba76e123682bee97f71182a5bb59305bd87d2a2b5dec"
     },
     "linux-arm64": {
       "bin/verilator": "e9a9f5a3fd39346726da4a274554c1078cbb2d46002f072d8c358c3950b9e5c2",
@@ -40,13 +44,15 @@
       "libexec/yosys-abc": "f27cead0c520796cb78d4a834b7c4ccdc7e498e895dcf3b3de75b2e295a3e598",
       "libexec/sby": "98c37c682aa393249801e0f9a06f0333286d5377d706c2ae13b6bd46e3277b72",
       "bin/bitwuzla": "26d0939301ed79ddc996cfc59714ed5e8e54a5fdcd5d108ca38121d5a499271c",
-      "libexec/z3": "f5be24be979a9d1f566e8ad43f855b74df85b83137d3f96dc292b618bf78ebbf"
+      "libexec/z3": "f5be24be979a9d1f566e8ad43f855b74df85b83137d3f96dc292b618bf78ebbf",
+      "libexec/slang": "74839884351d436581614ed3e8e4e714c190ff39ee5cc17172e26e7ed9a80c80",
+      "libexec/rIC3": "5e762f6d86c4735f955b8f2027fed3cdbb5876a90b08b18145f745d7dca1d065"
     }
   },
   "self_check": {
     "config": "examples/axi_lite_handshake/lemma.yaml",
     "verdict": "PASS",
-    "cross_host_sha256": "aa2118dbbad7cb6454e51012ac2e2de4c5ec1b59f836bc034cfeb41f65717c5d"
+    "cross_host_sha256": "1785541ab1cb7f0805cca7e274c8015e60ca45ca2f880509a4f1016f515a760c"
   },
   "differs_on": {
     "linux-arm64": {
@@ -54,7 +60,7 @@
       "tools": {
         "verilator": "Verilator 5.055 devel rev v5.054-583-g482cec57a (mod)"
       },
-      "cross_host_sha256": "4dcc71d80086f12c52486a8824aa9c3f94ba20941ae93e83447b38dbfb8186e6"
+      "cross_host_sha256": "d520e302b2ab187cb89b7819d40617c81aa49ec8610e6fd740691eb0a20dfcd5"
     }
   }
 }

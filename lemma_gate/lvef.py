@@ -16,11 +16,12 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import asdict
 
-from . import equivalence, scaling
+from . import equivalence, scaling, verdicts
 from .classes import CLASSES, OPERATOR
-from .config import Config, Mutation, Policy
+from .config import POLICY_NAMES, Config, Mutation, Policy
 from .thresholds import is_census, meets, shortfalls
 
 SCHEMA_VERSION = "lvef-1.0"
@@ -28,6 +29,8 @@ SINCE = (0, 9, 0)  # the first release that writes these fields
 # What an attestation has in addition to those of earlier releases.
 KEYS = ("schema_version", "disposition", "disposition_basis", "dimensions", "acceptance_policy",
         "input_roles", "catalogue_settings", "decision_support", "stopped")  # fmt: skip
+# Settings of the policy that belong to the method "certified". A record of "bounded" has none.
+_CERTIFIED_ONLY = ("min_requirement_coverage", "accepted_rtl_copies")
 
 CRITERIA_MET, CONDITIONAL, REVIEW_REQUIRED = "CRITERIA_MET", "CONDITIONAL", "REVIEW_REQUIRED"
 INCOMPLETE, INCONCLUSIVE = "INCOMPLETE", "INCONCLUSIVE"
@@ -74,6 +77,7 @@ INTERVAL = (
 NO_ASSERTION = "the SVA files contain no concurrent assertion"
 _NO_END = re.compile(r"(?:cover|prove|bmc): (TIMEOUT|UNKNOWN|ERROR)\b")
 _LIMITS = {"TIMEOUT": "time_limit", "ERROR": "tool_error"}
+EFFORT_LIMIT = "effort_limit"  # every engine used up its budget. A faster machine changes nothing.
 
 
 # --------------------------------------------------------------------- Words for one row
@@ -81,11 +85,15 @@ _LIMITS = {"TIMEOUT": "time_limit", "ERROR": "tool_error"}
 
 def unfinished(row: dict) -> bool:
     """True for a real difference on which the solver did not get through all assertions."""
-    return row["outcome"] == "unresolved" and row.get("class") == equivalence.REAL
+    return row["outcome"] == "unresolved" and verdicts.real(row)
 
 
 def conclusive(row: dict) -> bool:
-    return row["class"] != equivalence.UNDECIDED and not unfinished(row)
+    return row["class"] in verdicts.SETTLED and row["outcome"] != "unresolved"
+
+
+def _certified(mutation: dict) -> bool:
+    return mutation.get("method") == "certified"
 
 
 def _rows(mutation: dict) -> list[dict]:
@@ -118,6 +126,9 @@ def _effectiveness(mutation: dict) -> dict:
         if not score:
             found[split] = None
             continue
+        strict = tuple(mutation.get("strict_coverage", {}).get("classes", ()))
+        if _certified(mutation) and strict:
+            score = {**score, **scaling.split_by_coverage(score, strict)}
         mixed = "sampled" in score and score["exhaustive"]["total"] > 0 and _is_sample(mutation)
         basis = MIXED if mixed else SAMPLE if _is_sample(mutation) else CENSUS
         # A rate over a sample and over classes that were graded in full estimates nothing.
@@ -131,6 +142,8 @@ def _effectiveness(mutation: dict) -> dict:
 
 def _is_sample(mutation: dict) -> bool:
     """Were faults left out that this catalogue could have graded?"""
+    if _certified(mutation):
+        return not mutation["population"]["census"]
     if sampling := mutation.get("sampling"):
         return not is_census(sampling)
     coi = mutation.get("coi")
@@ -139,10 +152,9 @@ def _is_sample(mutation: dict) -> bool:
 
 def _rates(score: dict, interval: bool = True) -> dict:
     found = {}
-    for name, counted in (
-        ("raw", score["total"]),
-        ("effective", score["total"] - score["proven_equivalent"]),
-    ):
+    names = ("raw", "effective", *(["certified"] if verdicts.is_certified(score) else []))
+    for name in names:
+        counted = verdicts.denominator(score, name)
         low, high = scaling.wilson(score["killed"], counted)
         shown = interval and counted > 0
         found[name] = {
@@ -151,6 +163,8 @@ def _rates(score: dict, interval: bool = True) -> dict:
             "rate": round(score["killed"] / counted, 6) if counted else None,
             "wilson_95": {"low": round(low, 6), "high": round(high, 6)} if shown else None,
         }
+        if exact := score.get("lower_bounds"):
+            found[name]["lower_bound_95"] = exact[name]
     return found
 
 
@@ -169,6 +183,12 @@ def _completeness(attestation: dict) -> dict:
     left = Counter(_LIMITS.get(r["engine_status"], "no_result")
                    for r in rows if r["outcome"] == "unresolved")  # fmt: skip
     finished = len(rows) - left.total()
+    if _certified(mutation):
+        # The clock and a tool error are in ``stopped_by``. Everything else that did not end used
+        # up its budget.
+        left = Counter(r.get("stopped_by", EFFORT_LIMIT) for r in rows
+                       if r["outcome"] == "unresolved")  # fmt: skip
+        found["not_finished"] = {"time_limit": 0, "tool_error": 0, EFFORT_LIMIT: 0}
     return found | {
         "percent": _percent(finished, len(rows)), "declared": len(rows), "finished": finished,
         "not_finished": {k: left[k] for k in found["not_finished"]},
@@ -200,8 +220,10 @@ def _stopped(attestation: dict) -> dict | None:
                 kind = _LIMITS.get(match[1], "no_result")
                 return {"kind": kind, "stage": name, "detail": reason}
     if attestation["stages"]["soundness"].get("unproven"):
-        detail = "no unbounded proof in the time limit"
-        return {"kind": "time_limit", "stage": "soundness", "detail": detail}
+        detail, kind = "no unbounded proof in the time limit", "time_limit"
+        if _certified(attestation.get("catalogue_settings", {})) or "policy_source" in attestation:
+            detail, kind = "no unbounded proof within the effort budget", EFFORT_LIMIT
+        return {"kind": kind, "stage": "soundness", "detail": detail}
     return None
 
 
@@ -304,9 +326,25 @@ def _percent(part: int, whole: int) -> float | None:
 # ------------------------------------------------------------------------------- Decide
 
 
-def policy_record(policy: Policy, declared: bool) -> dict:
+def policy_record(policy: Policy, declared: bool, certified: bool = True) -> dict:
     values = {k: list(v) if isinstance(v, tuple) else v for k, v in asdict(policy).items()}
+    if not certified:
+        values = {k: v for k, v in values.items() if k not in _CERTIFIED_ONLY}
     return {**values, "declared_by_customer": declared}
+
+
+def policy_source(config: Config) -> dict[str, dict]:
+    """{setting: where in lemma.yaml it stands}. The line is that of ``top`` if the default holds,
+    because nothing in the file says it."""
+    file, found = config.name(config.path), {}
+    for name in asdict(config.policy):
+        places = [f"policy.{name}"]
+        if name in POLICY_NAMES:
+            places.append(f"mutation.{POLICY_NAMES[name]}")
+        line = next((config.lines[p] for p in places if p in config.lines), 0)
+        found[name] = {"file": file, "line": line or config.lines.get("top", 1),
+                       "is_default": not line}  # fmt: skip
+    return found
 
 
 def decide(attestation: dict, dimensions: dict, policy: dict) -> tuple[str, dict]:
@@ -329,7 +367,34 @@ def decide(attestation: dict, dimensions: dict, policy: dict) -> tuple[str, dict
         found = NOT_ASSESSED
     else:
         found = CONDITIONAL if points else CRITERIA_MET
-    return found, {"meaning": MEANING[found], "criteria": criteria, "open_points": points}
+    basis = {"meaning": MEANING[found], "criteria": criteria, "open_points": points}
+    if source := attestation.get("policy_source"):
+        for criterion in criteria:
+            criterion["source"] = _pointer(criterion, source)
+        decides = {REVIEW_REQUIRED: NOT_MET, NOT_ASSESSED: NOT_EVALUATED}.get(found, found)
+        basis["decided_by"] = [
+            {"criterion": c["id"], **c["source"]} for c in criteria if c["result"] == decides
+        ] or [{"criterion": c["id"], **c["source"]} for c in criteria]
+    return found, basis
+
+
+# {criterion: the setting of the policy that it applies}
+_SETTING = {
+    "held_out_effectiveness": "min_held_out_effectiveness",
+    "tuning_effectiveness": "min_tuning_effectiveness",
+    "completeness": "min_completeness", "certainty": "min_certainty",
+    "predeclared_holdout": "require_predeclared_holdout", "replay": "require_replay",
+    "requirement_coverage": "min_requirement_coverage",
+}  # fmt: skip
+
+
+def _pointer(criterion: dict, source: dict[str, dict]) -> dict:
+    """The rule of a criterion, and the line of lemma.yaml that it rests on. A rule of the method
+    rests on the design that the config names, so it points to ``top``."""
+    setting = _SETTING.get(criterion["id"])
+    kind = "policy" if criterion["set_by"] == "policy" else "method"
+    place = source[setting] if setting else {**source["name"], "is_default": kind == "method"}
+    return {**place, "ast_kind": "YamlMapping", "rule_id": f"lvef.{kind}.{criterion['id']}"}
 
 
 def _criterion(name: str, set_by: str, requirement: str, result: str, measured: str) -> dict:
@@ -391,7 +456,9 @@ def _rules(attestation: dict, dimensions: dict, policy: dict) -> list[dict]:
     for name, key, part, whole, short, what in (
         ("completeness", "assessment_completeness", "finished", "declared", INCOMPLETE,
          "of the declared fault checks ended"),
-        ("certainty", "classification_certainty", "conclusive", "classified", INCONCLUSIVE,
+        ("certainty", "classification_certainty", "conclusive", "classified",
+         # With "certified", only a budget that was used up leaves a class open.
+         INCOMPLETE if _certified(mutation) else INCONCLUSIVE,
          "of the graded faults have a conclusive class"),
     ):  # fmt: skip
         counts, least = dimensions[key], policy[f"min_{name}"]
@@ -401,6 +468,8 @@ def _rules(attestation: dict, dimensions: dict, policy: dict) -> list[dict]:
             measured = f"{counts[part]} of {counts[whole]}, {counts['percent']:g} %"
         found.append(_criterion(name, "policy", f"at least {100 * least:g} % {what}", result,
                                 measured))  # fmt: skip
+    if least := policy.get("min_requirement_coverage"):
+        found.append(_requirements_covered(attestation, least))
     audit = attestation["settings"].get("assurance", {}).get("fail_on", [])
     if audit:
         record = attestation["assertion_assurance_record"]
@@ -426,6 +495,27 @@ def _rules(attestation: dict, dimensions: dict, policy: dict) -> list[dict]:
     return found
 
 
+def _requirements_covered(attestation: dict, least: float) -> dict:
+    """Is enough of the declared requirements proven? A bounded one could still be, with a larger
+    effort budget. For the others the suite has to change."""
+    wanted = f"at least {100 * least:g} % of the requirements are proven"
+    matrix = attestation.get("requirement_traceability")
+    ran = attestation["stages"]["soundness"]["status"] != "NOT_RUN"
+    if not matrix or not ran:
+        said = "no assertion was checked"
+        return _criterion("requirement_coverage", "policy", wanted, NOT_EVALUATED, said)
+    counts, whole = matrix["counts"], matrix["coverage"]["of"]
+    result = NOT_MET
+    if meets(counts["PROVEN"], whole, least):
+        result = MET
+    elif meets(counts["PROVEN"] + counts["BOUNDED"], whole, least):
+        result = INCOMPLETE
+    left = ", ".join(f"{r['id']} {r['status']}" for r in matrix["requirements"]
+                     if r["status"] != "PROVEN")  # fmt: skip
+    said = f"{counts['PROVEN']} of {whole}" + (f"; {left}" if left else "")
+    return _criterion("requirement_coverage", "policy", wanted, result, said)
+
+
 def _effective_enough(split: str, mutation: dict, policy: dict, stop: dict) -> dict:
     """Is the rate high enough? If not: could the faults without a result still change that?"""
     least = policy["min_held_out_effectiveness" if split == "held_out"
@@ -439,27 +529,40 @@ def _effective_enough(split: str, mutation: dict, policy: dict, stop: dict) -> d
     if split not in mutation:
         return _criterion(name, "policy", requirement, NOT_EVALUATED, "nothing was graded")
     score = mutation[split]
+    certified = _certified(mutation)
     settings = Mutation(
+        method="certified" if certified else "bounded",
         threshold_basis=basis, strict_ci_gate=policy["require_lower_bound"],
         strict_coverage_classes=tuple(mutation.get("strict_coverage", {}).get("classes", ())),
     )  # fmt: skip
     census = is_census(mutation.get("sampling", {}))
     why = shortfalls(split, score, settings, least, census)
-    counted = score["total"] - (score["proven_equivalent"] if basis == "effective" else 0)
+    counted = verdicts.denominator(score, basis)
     measured = f"{score['killed']} of {counted}"
+    if certified:
+        measured += _bound_shown(score["lower_bounds"][basis])
     if not why:
         return _criterion(name, "policy", requirement, MET, measured)
     result = NOT_MET
     if not counted:
         result = INCONCLUSIVE  # there was no fault that an assertion could notice
-    elif not shortfalls(split, _at_best(score), settings, least, census):
-        open_checks = any(r["outcome"] == "unresolved" and r["class"] != equivalence.EQUIVALENT
-                          for r in score["mutants"])  # fmt: skip
+    elif not shortfalls(split, _at_best(score, mutation, split), settings, least, census):
+        open_checks = certified or any(
+            r["outcome"] == "unresolved" and r["class"] != equivalence.EQUIVALENT
+            for r in score["mutants"]
+        )
         result = INCOMPLETE if open_checks else INCONCLUSIVE
     return _criterion(name, "policy", requirement, result, f"{measured}; {'; '.join(why)}")
 
 
-def _at_best(score: dict) -> dict:
+def _bound_shown(bound: dict) -> str:
+    if bound["method"] == scaling.NO_ERROR:
+        return ", all that can be graded"
+    low, size = 100 * bound["low"], bound["population"]
+    return f", at least {low:.4g} % of all {size} with 95 % confidence"
+
+
+def _at_best(score: dict, mutation: dict, split: str) -> dict:
     """The score if each open question had the best answer that it still can have.
 
     A check that did not end could have killed its fault. A fault that all assertions pass, and of
@@ -470,9 +573,14 @@ def _at_best(score: dict) -> dict:
         if row["outcome"] == "unresolved" and row["class"] != equivalence.EQUIVALENT:
             row = {**row, "class": equivalence.KILLED}
         elif row["class"] == equivalence.UNDECIDED:
-            row = {**row, "class": equivalence.EQUIVALENT}
+            same = equivalence.DESIGN if _certified(mutation) else equivalence.EQUIVALENT
+            row = {**row, "class": same}
         rows.append(row)
-    return {**equivalence.summarize(rows), "mutants": rows}
+    if not _certified(mutation):
+        return {**equivalence.summarize(rows), "mutants": rows}
+    best = {**equivalence.summarize(rows, True), "mutants": rows}
+    others = [mutation[name] for name in SPLITS if name != split]
+    return {**best, "lower_bounds": scaling.bounds(mutation["population"], best, others)}
 
 
 def open_points(attestation: dict, dimensions: dict, policy: dict) -> list[dict]:
@@ -488,6 +596,10 @@ def open_points(attestation: dict, dimensions: dict, policy: dict) -> list[dict]
     not_finished = sum(dimensions["assessment_completeness"]["not_finished"].values())
     add("check_not_finished", not_finished, "fault check ended without a result",
         "fault checks ended without a result")  # fmt: skip
+    mutation = attestation["stages"]["mutation"]
+    if _certified(mutation):
+        _add_certified_points(mutation, policy, add)
+    _add_suite_points(attestation, add)
     add(
         "undecided_equivalence",
         certainty["undecided_equivalence"] or 0,
@@ -495,9 +607,11 @@ def open_points(attestation: dict, dimensions: dict, policy: dict) -> list[dict]
         "faults may or may not change an output",
     )
     classes = policy["review_open_faults"]
-    rows = [r for r in _rows(attestation["stages"]["mutation"])
-            if r["class"] in (equivalence.REAL, equivalence.UNDECIDED)
-            and r.get("fault_class", OPERATOR) in classes]  # fmt: skip
+    rows = [
+        r
+        for r in _rows(mutation)
+        if r["class"] in verdicts.OPEN and r.get("fault_class", OPERATOR) in classes
+    ]
     add("open_fault_for_review", len(rows), "open fault of a class that the policy names",
         "open faults of the classes that the policy names")  # fmt: skip
     add("statement_set_aside", len(scope["statements_set_aside"]),
@@ -514,13 +628,55 @@ def open_points(attestation: dict, dimensions: dict, policy: dict) -> list[dict]
     return found
 
 
+def _add_certified_points(mutation: dict, policy: dict, add: Callable) -> None:
+    """What the method ``certified`` knows and an earlier one did not."""
+    classes = Counter(r["class"] for r in _rows(mutation))
+    left = "neither killed nor proven to survive, because the effort budget is used up"
+    add("effort_used_up", classes[equivalence.EFFORT], f"fault is {left}", f"faults are {left}")
+    add(
+        "assumption_masked",
+        classes[equivalence.MASKED],
+        "fault cannot be seen while an assume property hides it; check that assumption",
+        "faults cannot be seen while assume properties hide them; check those assumptions",
+    )
+    unasked = not policy["require_lower_bound"] and _is_sample(mutation)
+    text = "rate is that of a sample, and the policy does not ask for its lower bound"
+    add("rate_without_lower_bound", int(unasked), text, text)
+
+
+def _add_suite_points(attestation: dict, add: Callable) -> None:
+    """What distance.py and requirements.py found about the suite itself."""
+    copies = attestation.get("copy_check", {})
+    names = copies.get("not_graded", [])
+    add("rtl_copy_suspect", len(names),
+        "assertion may repeat the RTL, so its kills do not count: ",
+        "assertions may repeat the RTL, so their kills do not count: ",
+        ", ".join(names))  # fmt: skip
+    signed = [r["name"] for r in copies.get("assertions", []) if r["status"] == "ACCEPTED_COPY"]
+    add("rtl_copy_accepted", len(signed),
+        "assertion looks like a copy of the RTL and counts, because the policy accepts it: ",
+        "assertions look like copies of the RTL and count, because the policy accepts them: ",
+        ", ".join(signed))  # fmt: skip
+    matrix = attestation.get("requirement_traceability", {})
+    left = [r["id"] for r in matrix.get("requirements", []) if r["status"] != "PROVEN"]
+    add("requirement_not_proven", len(left), "requirement is not proven: ",
+        "requirements are not proven: ", ", ".join(left))  # fmt: skip
+    stray = matrix.get("tags_without_requirement", []) + matrix.get("tags_without_assertion", [])
+    where = ", ".join(dict.fromkeys(f"{t['id']} ({t['file']}:{t['line']})" for t in stray))
+    add("requirement_tag_astray", len(stray), "tag names no known requirement or no assertion: ",
+        "tags name no known requirement or no assertion: ", where)  # fmt: skip
+
+
 # -------------------------------------------------------------------------- The record
 
 
 def complete(attestation: dict, config: Config, extra_sva: tuple[str, ...] = (),
              replay: str = NOT_REPLAYED) -> dict:  # fmt: skip
     """The attestation with the fields of LVEF 1.0. The digest comes after this."""
-    policy = policy_record(config.policy, config.policy_declared)
+    certified = config.mutation.certified
+    policy = policy_record(config.policy, config.policy_declared, certified)
+    if certified:
+        attestation = {**attestation, "policy_source": policy_source(config)}
     dimensions = measure(attestation, config.policy.held_out_sha256, replay)
     disposition, basis = decide(attestation, dimensions, policy)
     return {
@@ -560,6 +716,7 @@ def _settings(config: Config, mutation: dict) -> dict:
         "cone_slicing": m.cone_slicing, "history_registers": f.history_registers,
         "timeouts": {"formal": f.timeout, "mutation": m.timeout,
                      "equivalence": m.equivalence_timeout},
+        **({"method": m.method} if m.certified else {}),
     }  # fmt: skip
 
 
@@ -584,7 +741,7 @@ def of(attestation: dict) -> dict:
         basis=mutation.get("threshold_basis", "effective"),
         require_lower_bound=mutation.get("strict_ci_gate", False),
     )
-    rules = policy_record(policy, False)
+    rules = policy_record(policy, False, False)
     dimensions = measure(attestation)
     disposition, basis = decide(attestation, dimensions, rules)
     return dict(zip(names, (disposition, basis, dimensions, rules), strict=True))

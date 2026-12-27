@@ -5,7 +5,7 @@ import json
 import pytest
 from conftest import AT, GOOD
 
-from lemma_gate import assurance, html_report, report
+from lemma_gate import assurance, html_report, report, verdicts
 from lemma_gate.cli import main
 from lemma_gate.executive import collect
 from lemma_gate.executive import render as executive
@@ -63,7 +63,7 @@ def test_the_stronger_property_is_tried_on_the_survivors(weak):
         m["id"]: m
         for split in ("tuning", "held_out")
         for m in mutation[split]["mutants"]
-        if m["class"] == "SURVIVED_REAL"
+        if verdicts.real(m)
     }
     dead = {(d["assertion"], d["clause"]): d["would_catch"] for d in record["clauses"]["dead"]}
     assert dead["a_pop", "!in_valid"] and set(dead["a_pop", "!in_valid"]) <= set(survivors)

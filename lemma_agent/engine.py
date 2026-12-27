@@ -23,7 +23,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from lemma_gate import pipeline, report
+from lemma_gate import pipeline, report, requirements, verdicts
 from lemma_gate.agent_api import PROPOSAL, AgentSession
 from lemma_gate.config import Config, load
 from lemma_gate.lowering import TRIGGER_PREFIX
@@ -31,7 +31,7 @@ from lemma_gate.report import WITNESSES
 from lemma_gate.salt import SALT_VARIABLE, guard
 from lemma_gate.witness import LeakGuard
 
-from . import checkpoint, context, plan, preregistration, prompts, sva
+from . import checkpoint, context, plan, preregistration, prompts, scratchpad, sva
 from .providers import Provider, ProviderError, ProviderUnavailable, sha
 
 MAX_ROUNDS = 4
@@ -113,8 +113,13 @@ def run(
     progress: Callable[[str], None] = lambda _: None,
     registered: Path | None = None,
     resume: bool = False,
+    candidates: int = 0,
 ) -> dict:
-    """``registered`` is a committed PREREGISTRATION.json that must describe this run."""
+    """``registered`` is a committed PREREGISTRATION.json that must describe this run.
+    ``candidates`` drafts for each requirement go through the scratchpad before round 1. 0: the
+    model writes the checker of round 1 itself, as in the releases before 1.0."""
+    if candidates and not config.mutation.certified:
+        raise AgentError("the scratchpad needs 'mutation.method: certified'")
     if not 1 <= rounds <= MAX_ROUNDS:
         raise AgentError(f"rounds must be from 1 to {MAX_ROUNDS}")
     if not os.environ.get(SALT_VARIABLE) and not allow_public_split:
@@ -133,6 +138,7 @@ def run(
         "config_sha256": sha(config.path.read_text(encoding="utf-8")),
         "context_sha256": sha(shown.text),
         "preregistration_sha256": sha(registered.read_text("utf-8")) if registered else None,
+        **({"candidates": candidates} if candidates else {}),
     }
     path = out / checkpoint.NAME
     if resume:
@@ -145,7 +151,7 @@ def run(
     try:
         return _run(
             config, specs, interfaces, provider, out, jobs, rounds, progress, registered,
-            saved, shown, started,
+            saved, shown, started, candidates,
         )  # fmt: skip
     except (ProviderUnavailable, MemoryError) as error:
         reason = f"{type(error).__name__}: {error}"
@@ -171,13 +177,16 @@ def _run(
     saved: checkpoint.Checkpoint,
     shown: context.Context,
     started: float,
+    candidates: int = 0,
 ) -> dict:
     state, leaks = saved.data, LeakGuard(config)
     provider.restore([(t["prompt"], t["answer"]) for t in state["turns"]])
     asked = 0
 
-    def ask(prompt: str) -> str:
-        """The answer to a prompt: from the checkpoint if it is there, else from the model."""
+    def ask(prompt: str, quoted: str = "") -> str:
+        """The answer to a prompt: from the checkpoint if it is there, else from the model.
+        ``quoted`` is a part of the prompt that the model wrote. Its lines can equal lines of the
+        RTL, and that is no leak. A line that is in none of its answers is checked all the same."""
         nonlocal asked
         turns, number = state["turns"], asked
         asked += 1
@@ -188,7 +197,10 @@ def _run(
         guard(prompt, "the model")
         if number:  # The first prompt holds the specification, see context.build.
             public = " ".join([shown.text, *(t["answer"] for t in turns)])
-            leaks.text(prompt, set(re.findall(r"[A-Za-z_]\w*", public)))
+            own = {line.strip() for t in turns for line in t["answer"].splitlines()}
+            rest = "\n".join(x for x in quoted.splitlines() if x.strip() not in own)
+            ours = prompt.replace(quoted, rest) if quoted else prompt
+            leaks.text(ours, set(re.findall(r"[A-Za-z_]\w*", public)))
         answer = provider.send(prompt)
         turns.append({"prompt": prompt, "answer": answer, "receipt": dict(provider.receipt)})
         saved.save()
@@ -200,7 +212,8 @@ def _run(
         return answer
 
     with tempfile.TemporaryDirectory(prefix="lemma-agent-") as scratch:
-        staged = load(stage_inputs(config, Path(scratch) / "bundle"))
+        method = config.mutation.method
+        staged = load(stage_inputs(config, Path(scratch) / "bundle"), method)
         session = AgentSession(staged, Path(scratch) / "session", jobs)
         if state["commitments"] not in (None, session.commitments):
             raise AgentError("the mutants are not those of the interrupted run; check the salt")
@@ -221,20 +234,20 @@ def _run(
             progress(f"round 0      tuning {_percent(state['baseline'])}, no assertions")
 
         # Stage 1. Only the specification and the ports.
-        agreed = _plan(ask, shown, config)
+        agreed = _plan(ask, shown, config, bool(candidates))
         _write(out / "verif_plan.json", agreed)
         progress(f"plan         {len(agreed['obligations'])} obligations")
 
         # Stages 2 and 3.
         best: tuple[int, str] | None = None
-        prompt = prompts.WRITE.format(
-            top=config.top, clock=config.clock, depth=config.formal.depth,
-            given=prompts.WRITE_GIVEN if config.sva else "",
-        )  # fmt: skip
+        prompt, quoted = prompts.WRITE.format(top=config.top) + _rules(config), ""
+        pad = _scratchpad(ask, session, agreed, config, candidates, jobs, saved, progress)
         for turn in range(1, rounds + 1):
             if state["final"] is not None and turn > len(state["rounds"]):
                 break
-            written = sva.extract(ask(prompt))
+            drafted = turn == 1 and pad["text"]
+            written = drafted or sva.extract(ask(prompt, quoted))
+            quoted = ""
             if turn > len(state["rounds"]):
                 before = len(record.rejections)
                 feedback, text = _round(session, written, turn, record)
@@ -258,7 +271,7 @@ def _run(
             if (
                 score
                 and score["met"]
-                and score["killed"] + score["proven_equivalent"] == (score["total"])
+                and score["killed"] + score["proven_equivalent"] == score["total"]
             ):
                 break
             limit = LARGE_FEEDBACK if config.mutation.cone_slicing else 0
@@ -266,6 +279,12 @@ def _run(
                 round=turn, rounds=rounds, large=prompts.LARGE if limit else "",
                 feedback=json.dumps(for_prompt(feedback, limit), indent=None if limit else 1),
             )  # fmt: skip
+            if drafted:
+                quoted = text.strip()
+                prompt += prompts.SURVIVORS.format(
+                    checker=quoted,
+                    open=prompts.OPEN.format(names=", ".join(pad["open"])) if pad["open"] else "",
+                )
         if best is None:
             raise AgentError("no round gave a sound and non-vacuous suite; nothing was sealed")
 
@@ -285,7 +304,7 @@ def _run(
         for name in RESULTS:
             shutil.copyfile(sealed / name, out / name)
         config_name = config.name(config.path)
-    replayed = _replay_elsewhere(bundle, config_name, out / "attestation.json", jobs)
+    replayed = _replay_elsewhere(bundle, config_name, out / "attestation.json", jobs, method)
     progress(f"replay       {'identical' if replayed['identical'] else 'DIFFERENT'}")
 
     evidence = {
@@ -306,7 +325,8 @@ def _run(
         "baseline": state["baseline"],
         "rounds": record.rounds,
         "rejected_by_lemma_gate": {"counts": record.counts(), "list": record.rejections},
-        "plan_trace": plan.trace(agreed, sva.labels(final)),
+        "plan_trace": plan.trace(agreed, sva.labels(final), _by_requirement(final)),
+        **({"scratchpad": pad["record"]} if candidates else {}),
         "suite_sha256": sha(final),
         "grade": grade,
         "replay": replayed,
@@ -316,19 +336,70 @@ def _run(
     return evidence
 
 
-def _plan(ask: Callable[[str], str], shown: context.Context, config: Config) -> dict:
+def _rules(config: Config) -> str:
+    """How an assertion has to be written."""
+    return prompts.RULES.format(
+        top=config.top, clock=config.clock, depth=config.formal.depth,
+        given=prompts.WRITE_GIVEN if config.sva else "",
+    )  # fmt: skip
+
+
+def _scratchpad(
+    ask: Callable[[str], str], session: AgentSession, agreed: dict, config: Config,
+    candidates: int, jobs: int, saved: checkpoint.Checkpoint, progress: Callable[[str], None],
+) -> dict:  # fmt: skip
+    """{"text", "record", "open"}: what is left of the drafts, see scratchpad.py. The text is empty
+    if there is no scratchpad or if nothing is left. Then the model writes round 1 itself."""
+    if not candidates:
+        return {"text": "", "record": {}, "open": []}
+    wanted, answers = [item["id"] for item in agreed["obligations"]], {}
+    for track in scratchpad.TRACKS:
+        answers[track] = sva.extract(ask(prompts.DRAFT.format(
+            track=prompts.TRACK[track], top=config.top, module=f"lg_{track}_checker",
+            count=candidates // len(scratchpad.TRACKS), requirements=", ".join(wanted),
+            example=wanted[0], prefix=f"a_{track}_", rules=_rules(config),
+        )))  # fmt: skip
+    if saved.data.get("scratchpad") is None:
+        found = scratchpad.Scratchpad(session, wanted, jobs).distil(answers)
+        record = {"candidates_per_requirement": candidates, **found.record}
+        saved.data["scratchpad"] = {"text": found.text, "record": record, "open": found.open}
+        saved.data["verdicts"] = session.verdicts
+        saved.save()
+    pad = saved.data["scratchpad"]
+    drafts = sum(pad["record"]["drafts"].values())
+    progress(f"scratchpad   {drafts} drafts, {pad['record']['survived']} left")
+    return pad
+
+
+def _by_requirement(text: str) -> dict[str, set[str]]:
+    """{requirement: the assertions of a proposal that name it in a tag}."""
+    found: dict[str, set[str]] = {}
+    for tag in requirements.tags(text, PROPOSAL, sorted(sva.labels(text)), {}):
+        if tag.assertion:
+            found.setdefault(tag.id, set()).add(tag.assertion)
+    return found
+
+
+def _plan(
+    ask: Callable[[str], str], shown: context.Context, config: Config, tagged: bool = False
+) -> dict:
     """The plan. If it does not have the agreed form, the model may correct it."""
+    wanted = [r.id for r in config.requirements]
+    given = _given(config)
+    if wanted:
+        rows = "\n".join(f"  - {r.id}: {r.text}".rstrip(": ") for r in config.requirements)
+        given += prompts.PLAN_WANTED.format(rows=rows)
     answer = ask(prompts.PLAN.format(
         context=shown.text, top=config.top, categories=", ".join(plan.CATEGORIES),
         required=", ".join(sorted(plan.REQUIRED)),
-        given=_given(config),
+        given=given,
     ))  # fmt: skip
     for _ in range(PLAN_CORRECTIONS):
         try:
-            return plan.parse(answer)
+            return plan.parse(answer, wanted, tagged)
         except plan.PlanError as error:
             answer = ask(prompts.PLAN_AGAIN.format(problem=error))
-    return plan.parse(answer)
+    return plan.parse(answer, wanted, tagged)
 
 
 def _given(config: Config) -> str:
@@ -403,8 +474,9 @@ def _fitting(items: list[dict], limit: int) -> list[dict]:
 def _percent(score: dict | None) -> str:
     if not score:
         return "not graded"
+    best = verdicts.bases(score)[0]
     return (f"{score['killed']}/{score['total']}, raw {score['raw_kill_rate']:.1%}, "
-            f"effective {score['effective_kill_rate']:.1%}")  # fmt: skip
+            f"{best} {score[f'{best}_kill_rate']:.1%}")  # fmt: skip
 
 
 def _round(session: AgentSession, text: str, turn: int, record: Record) -> tuple[dict, str]:
@@ -470,11 +542,14 @@ def classify(problem: str) -> str:
     return "does_not_compile"
 
 
-def _replay_elsewhere(bundle: Path, config_name: str, expected: Path, jobs: int) -> dict:
+def _replay_elsewhere(
+    bundle: Path, config_name: str, expected: Path, jobs: int, method: str
+) -> dict:  # fmt: skip
     """Run the bundle in another process and another directory, and compare the bytes."""
     with tempfile.TemporaryDirectory(prefix="lemma-replay-") as scratch:
         command = [sys.executable, "-m", "lemma_agent", "replay", "--bundle", str(bundle.resolve()),
-                   "--config", config_name, "--out", scratch, "--jobs", str(jobs)]  # fmt: skip
+                   "--config", config_name, "--out", scratch, "--jobs", str(jobs),
+                   "--method", method]  # fmt: skip
         done = subprocess.run(command, capture_output=True, text=True, check=False)
         found = Path(scratch) / "attestation.json"
         if not found.is_file():
@@ -491,13 +566,14 @@ def _replay_elsewhere(bundle: Path, config_name: str, expected: Path, jobs: int)
     }
 
 
-def replay(bundle: Path, config_name: str, out: Path, jobs: int) -> dict:
-    """Run the full gate on a sealed bundle, from a fresh copy in a new directory."""
+def replay(bundle: Path, config_name: str, out: Path, jobs: int, method: str | None = None) -> dict:
+    """Run the full gate on a sealed bundle, from a fresh copy in a new directory. A bundle that a
+    release before 1.0 sealed needs the ``method`` "bounded", which its config cannot name."""
     with tempfile.TemporaryDirectory(prefix="lemma-bundle-") as scratch:
         copy = Path(scratch) / "bundle"
         shutil.copytree(bundle, copy)
         proposal = (copy / PROPOSAL).read_text(encoding="utf-8")
-        config = load(copy / config_name)
+        config = load(copy / config_name, method)
         attestation = pipeline.run_check(config, Path(scratch) / "out", jobs, {PROPOSAL: proposal})
         out.mkdir(parents=True, exist_ok=True)
         for name in RESULTS:

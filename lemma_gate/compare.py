@@ -61,6 +61,11 @@ _WHY = {
                         "the same assertions."),
     "equivalence check": ("RESET", "Without this check the effective rate is the raw rate, so it "
                           "means something else."),
+    "grading method": ("RESET", "bounded stops at formal.depth and leaves out what an assumption "
+                       "hides. certified does neither, so the same suite gets other rates."),
+    "effort budget": ("CONDITIONAL", "A larger budget can kill or classify more faults with the "
+                      "same assertions."),
+    "output qualifiers": ("NOTED", "They change how a survivor is listed, and no rate."),
     "assessment mode": ("RESET", "A development number was visible while the assertions were "
                         "written. A predeclared holdout was not."),
     "acceptance policy": ("CONDITIONAL", "The rates can be compared. The dispositions cannot, "
@@ -149,6 +154,12 @@ def _conditions(old: dict, new: dict, found: _Differences) -> None:
     found.look("EDA tool versions", *_only_changed(*versions))
     found.look("solver settings", *_only_changed(*({k: s[k] for k in _EFFORT} for s in settings)))
     found.look("equivalence check", *(s["equivalence"] for s in settings))
+    if any("method" in s for s in settings):
+        found.look("grading method", *(s.get("method", "bounded") for s in settings))
+    graded = [one["stages"]["mutation"] for one in both]
+    for aspect, key in (("effort budget", "effort"), ("output qualifiers", "output_qualifiers")):
+        if any(key in one for one in graded) and all("method" in s for s in settings):
+            found.look(aspect, *_only_changed(*(one.get(key, {}) for one in graded)))
     found.look("assessment mode", *(one["dimensions"]["assessment_mode"] for one in both))
 
     policies = [one["acceptance_policy"] for one in both]
@@ -239,7 +250,8 @@ def _rates(old: dict, new: dict) -> list[dict]:
         both = [one["dimensions"]["assertion_effectiveness"][split] for one in (old, new)]
         rows += [
             {"split": split, "rate": kind, "baseline": both[0][kind], "current": both[1][kind]}
-            for kind in ("effective", "raw")
+            for kind in ("certified", "effective", "raw")
+            if all(kind in one for one in both)
         ]
     return rows
 

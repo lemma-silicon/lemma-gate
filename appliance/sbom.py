@@ -33,7 +33,7 @@ HERE = Path(__file__).resolve().parent
 SUITE = Path("/opt/oss-cad-suite")
 DOCS = Path("/usr/share/doc")
 # What the default configuration of lemma-gate starts, or what is part of such a program.
-CALLED = {"yosys", "yosys-slang-plugin", "sby", "verilator", "bitwuzla", "z3", "python3"}
+CALLED = {"yosys", "yosys-slang-plugin", "sby", "verilator", "bitwuzla", "z3", "ric3", "python3"}
 ROLE = "lemma-gate:role"
 OURS, STARTED, PRESENT, SYSTEM = (
     "product", "started by lemma-gate", "in the image, not started by lemma-gate",

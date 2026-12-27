@@ -36,6 +36,7 @@ from lemma_gate.report import as_version, cross_host_digest, text
 from lemma_gate.tools import default_jobs
 
 HERE = Path(__file__).resolve().parent
+METHOD = "bounded"  # of the release that sealed this record. Later ones grade in another way.
 SUITE = "  - base_suite.sv "
 ATTEMPTS = 3  # of each unbounded proof of the design at once; the first one that ends counts
 
@@ -57,7 +58,7 @@ def start_proofs_several_times() -> None:
 def grade(out: Path, jobs: int, baseline: bool, exact: Path | None) -> int:
     # The salt was secret until the grade was sealed. It is published for this replay.
     os.environ["LEMMA_GATE_HELD_OUT_SALT"] = (HERE / "revealed_salt.txt").read_text().strip()
-    config = load(HERE / "lemma.yaml")
+    config = load(HERE / "lemma.yaml", METHOD)
     with tempfile.TemporaryDirectory() as scratch:
         bundle = Path(scratch) / "bundle"
         staged = stage_inputs(config, bundle)
@@ -66,13 +67,13 @@ def grade(out: Path, jobs: int, baseline: bool, exact: Path | None) -> int:
             staged.write_text(staged.read_text().replace(SUITE, "  - baseline.sv "))
             shutil.copyfile(HERE / "baseline.sv", bundle / "baseline.sv")
             workspace = Path(scratch) / "out"
-            result = pipeline.run_check(load(staged), workspace, jobs)
+            result = pipeline.run_check(load(staged, METHOD), workspace, jobs)
             out.mkdir(parents=True, exist_ok=True)
             for name in ("attestation.json", "REPORT.md"):
                 shutil.copyfile(workspace / name, out / name)
         else:
             shutil.copyfile(HERE / PROPOSAL, bundle / PROPOSAL)
-            result = replay(bundle, staged.name, out, jobs)
+            result = replay(bundle, staged.name, out, jobs, METHOD)
     expected = (HERE / ("baseline_" * baseline + "attestation.json")).read_bytes()
     recorded = json.loads(expected)
     ours, theirs = (r["tools"]["lemma-gate"] for r in (result, recorded))

@@ -23,7 +23,7 @@ from . import (
     portfolio,
     scaling,
 )
-from .config import ConfigError, load, named_classes, with_strict_coverage
+from .config import METHODS, ConfigError, load, named_classes, with_strict_coverage
 from .html_report import ReportError
 from .lexer import LexError
 from .lowering import UnsupportedSVA
@@ -77,6 +77,7 @@ def main(argv: list[str] | None = None) -> int:
     )  # fmt: skip
     command.add_argument("--replay", action="store_true",
                          help="run everything twice, and record whether both agree")  # fmt: skip
+    _add_method(command)
     _add_mode(command)
     page = commands.add_parser("report", help="write one HTML file about an attestation")
     page.add_argument("--attestation", type=Path, default=Path("attestation.json"),
@@ -122,10 +123,12 @@ def main(argv: list[str] | None = None) -> int:
         return _declare_holdout(args)
 
     try:
-        config = load(args.config)
+        config = load(args.config, args.method)
         if args.strict_coverage:
             names = args.strict_coverage.replace(",", " ").split()
             config = with_strict_coverage(config, names)
+        if args.method:
+            config = replace(config, options=(*config.options, "--method", args.method))
         out = args.out or config.path.parent / "lemma-out"
 
         def progress(text: str) -> None:
@@ -146,6 +149,14 @@ def main(argv: list[str] | None = None) -> int:
     if attestation["failed_stages"]:
         print(f"failed: {', '.join(attestation['failed_stages'])}")
     return _finish(attestation, args.mode, out)
+
+
+def _add_method(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--method", choices=METHODS,
+        help="in place of mutation.method in the config. bounded is the method of the releases "
+             "before 1.0, and repeats their records. Default: that of the config, or certified",
+    )  # fmt: skip
 
 
 def _add_mode(command: argparse.ArgumentParser) -> None:
@@ -206,6 +217,7 @@ def _add_mirror(commands: argparse._SubParsersAction) -> None:
     command.add_argument("--max-mutants", type=int, default=0,
                          help=f"faults to draw; default: {onboard.FIRST_RUN}")  # fmt: skip
     command.add_argument("--depth", type=int, default=0, help="cycles of the bounded checks")
+    _add_method(command)
     command.add_argument("--max-workers", "--jobs", type=int, default=default_jobs(),
                          help="solvers that run at once; default: %(default)s here")  # fmt: skip
     _add_mode(command)
@@ -231,6 +243,7 @@ def _mirror(args: argparse.Namespace) -> int:
         targets=tuple(args.target),
         max_mutants=args.max_mutants,
         depth=args.depth,
+        method=args.method,
     )
     try:
         found = onboard.discover(args.rtl, args.top, args.sva, args.clock, args.reset, choices)

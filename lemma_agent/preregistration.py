@@ -75,7 +75,7 @@ def contract(
         "schema": SCHEMA,
         "design": design,
         "top": config.top,
-        "agent": config.agent.record(),
+        "agent": config.agent.record(mutation.certified),
         "witness_mode": config.witness_mode,
         "port_only_sva": config.port_only_sva,
         "base_suite": list(base) or "EMPTY (0 assertions)",

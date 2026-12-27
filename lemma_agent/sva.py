@@ -13,7 +13,7 @@ def extract(answer: str) -> str:
     return max(blocks, key=len) if blocks else ""
 
 
-def _statements(source: str) -> dict[str, tuple[int, int]]:
+def statements(source: str) -> dict[str, tuple[int, int]]:
     """{label: (start, end)} of every labelled concurrent assertion and cover."""
     tokens = tokenize(source)
     found = {}
@@ -30,20 +30,20 @@ def _statements(source: str) -> dict[str, tuple[int, int]]:
 
 
 def labels(source: str) -> set[str]:
-    return set(_statements(source))
+    return set(statements(source))
 
 
 def kinds(source: str) -> dict[str, str]:
     """{label: "assert" or "cover"}."""
     return {
         name: "assert" if re.match(r"\w+\s*:\s*assert\b", source[start:end]) else "cover"
-        for name, (start, end) in _statements(source).items()
+        for name, (start, end) in statements(source).items()
     }
 
 
 def remove(source: str, names: set[str]) -> str:
     """Delete the named properties. The other lines keep their numbers."""
-    for name, (start, end) in sorted(_statements(source).items(), key=lambda s: -s[1][0]):
+    for name, (start, end) in sorted(statements(source).items(), key=lambda s: -s[1][0]):
         if name in names:
             source = source[:start] + "\n" * source.count("\n", start, end) + source[end:]
     return source

@@ -26,18 +26,18 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
-from . import clauses, formal, lowering, ports, scaling
+from . import clauses, engines, formal, lowering, ports, scaling
 from .clauses import Variant
 from .config import DEAD_CLAUSE, OVER_CONSTRAINT, ZERO_KILL, Config, Reset
-from .equivalence import KILLED, REAL
 from .mutate import Mutant
 from .tools import SbyResult, ToolError, proven_outputs, run_sby
+from .verdicts import EFFORT, GAP, KILLS, REAL
 
 SCHEMA = "lemma-gate/assertion-assurance/v1"
 RECORD = "assertion_assurance_record"
 DEAD, NEEDED, UNDECIDED = "DEAD", "NEEDED", "UNDECIDED"
 LIVE, PROBE = "lemma_live_", "lemma_probe"
-Graded = tuple[str, Mutant, str]  # split, mutant, class
+Graded = tuple[str, Mutant, str, int]  # split, mutant, class, cycles that show the kill
 MOST_INPUT_BITS = 512  # of all inputs together, for which each bit is looked at
 LIMITS = [
     "A dead clause is one without which an unbounded proof still succeeds. A clause that is needed "
@@ -52,7 +52,7 @@ LIMITS = [
 
 
 def audit(workspace: formal.Workspace, split_of: dict[str, Graded], jobs: int) -> dict:
-    """The record. ``split_of`` is {mutant id: (split, mutant, class)}, empty if none was graded."""
+    """The record. ``split_of`` is {mutant id: Graded}, empty if none was graded."""
     folder = workspace.path / "assurance"
     base = {name: _bare(workspace, text) for name, text in _texts(workspace).items()}
     resets = frozenset(r.signal for r in workspace.config.resets)
@@ -70,8 +70,8 @@ def audit(workspace: formal.Workspace, split_of: dict[str, Graded], jobs: int) -
     verdicts, copy = _clauses(workspace, folder / "clauses", asked, jobs)
     reach = _Reach(workspace, folder, base, chosen, jobs)
     verdicts |= reach.cases()
-    killed = {i: m for i, (_, m, kind) in split_of.items() if kind == KILLED}
-    survived = {i: m for i, (_, m, kind) in split_of.items() if kind == REAL}
+    killed = {i: (m, deep) for i, (_, m, kind, deep) in split_of.items() if kind in KILLS}
+    survived = {i: m for i, (_, m, kind, _) in split_of.items() if kind in (REAL, GAP, EFFORT)}
     kills, complete = _kill_matrix(workspace, killed, jobs)
     dead = [v for v in asked if verdicts.get(v.name) == DEAD]
     catches = _would_catch(copy, dead, survived, jobs)
@@ -96,6 +96,19 @@ def audit(workspace: formal.Workspace, split_of: dict[str, Graded], jobs: int) -
     record["findings"] = _findings(record, bool(split_of))
     record["status"] = _status(record, workspace.config)
     return record
+
+
+def with_dead_clause(workspace: formal.Workspace, file: str, jobs: int) -> tuple[set[str], int]:
+    """(the assertions of one file that still hold if one of their clauses is taken away, the number
+    of clauses for which that is not known)."""
+    resets = frozenset(r.signal for r in workspace.config.resets)
+    found = clauses.variants(_bare(workspace, workspace.sva[file]), file, resets)
+    usable = [v for v in found if not v.cover and _lowers(v)]
+    chosen = clauses.choose(usable, workspace.config.assurance.max_clauses)
+    verdicts, _ = _clauses(workspace, workspace.path / "clauses", chosen, jobs)
+    known = [v for v in chosen if verdicts.get(v.name) in (DEAD, NEEDED)]
+    dead = {v.assertion for v in known if verdicts[v.name] == DEAD}
+    return dead, len(usable) - len(known)
 
 
 def library(workspace: formal.Workspace) -> set[str]:
@@ -163,7 +176,11 @@ def _copy(workspace: formal.Workspace, path: Path, edit: formal.Edit) -> formal.
     """A workspace of its own with the same design and other assertions."""
     config = workspace.config
     suite = replace(config.suite, set_aside=())  # they are gone from the text already
-    return formal.Workspace(replace(config, suite=suite), path, edit)
+    copy = formal.Workspace(replace(config, suite=suite), path, edit)
+    for name, text in workspace.sva.items():
+        if name not in copy.sva and name not in copy.inline:  # the proposal of an agent
+            copy.add_sva(name, edit(name, text))
+    return copy
 
 
 def _clauses(
@@ -179,13 +196,16 @@ def _clauses(
     if not open_:
         return {}, copy
     settings, limit = workspace.config.formal, workspace.config.assurance.timeout
+    engine, ask = settings.prove_engine, run_sby
+    if workspace.config.mutation.certified:
+        engine, ask = engines.budgeted(engine, workspace.config.effort), engines.run
     verdicts: dict[str, str] = {}
 
     def prove(job: str, some: Iterable[str], seconds: int) -> None:
         some = set(some)
-        copy.write_job(job, "prove", settings.prove_engine, extra=formal.only(some),
+        copy.write_job(job, "prove", engine, extra=formal.only(some),
                        timeout=seconds, traces=False)  # fmt: skip
-        result = run_sby(job, copy.path)
+        result = ask(job, copy.path)
         proven = some if result.status == "PASS" else proven_outputs(copy.path / job) & some
         verdicts.update(dict.fromkeys(proven, DEAD))
         # A run about one property that fails has seen it fail, also if there is no trace.
@@ -235,17 +255,20 @@ def _would_catch(
 
 
 def _kill_matrix(
-    workspace: formal.Workspace, killed: dict[str, Mutant], jobs: int
+    workspace: formal.Workspace, killed: dict[str, tuple[Mutant, int]], jobs: int
 ) -> tuple[dict[str, set[str]], bool]:
-    """({mutant: every assertion that it breaks}, whether all runs came to an end)."""
+    """({mutant: every assertion that it breaks}, whether all runs came to an end). A kill that
+    needs more than formal.depth cycles is searched as deep as it was found."""
     engine = formal.keep_going(workspace.config.formal.bmc_engine)
     every = "--keep-going" in engine
     extra = formal.SLICE if workspace.config.mutation.cone_slicing else []
 
-    def one(mutant: Mutant) -> tuple[set[str], bool]:
+    def one(graded: tuple[Mutant, int]) -> tuple[set[str], bool]:
+        mutant, deep = graded
         job = f"matrix/{mutant.id}"
         workspace.stage_mutant(mutant)
-        workspace.write_job(job, "bmc", engine, mutant, extra, traces=False)
+        depth = deep if deep > workspace.config.formal.depth else 0
+        workspace.write_job(job, "bmc", engine, mutant, extra, traces=False, depth=depth)
         result = run_sby(job, workspace.path)
         workspace.drop_models(job)
         broken = _failed(result) & workspace.expected_assertions

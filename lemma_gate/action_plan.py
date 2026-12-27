@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import equivalence, lvef, panel
+from . import lvef, panel, verdicts
 from .classes import ACCESS_GUARD, LOCK_BYPASS, OPERATOR, RESET_LEAK, SECURITY, TEMPORAL
 
 TITLE = "Engineering Action Plan"
@@ -44,6 +44,9 @@ class Step:
 
     def cells(self) -> tuple[str, str, str, str, str]:
         return f"P{self.priority}", self.observation, self.action, self.owner, self.evidence
+
+
+MORE_EFFORT = "Raise the budgets in the section effort of lemma.yaml"
 
 
 def priority_of(fault_class: str, real: bool) -> int:
@@ -173,6 +176,16 @@ def _points(attestation: dict) -> list[Step]:
         "not_triggered": (
             3, "", "Raise formal.depth, or show with another method that each one can happen.",
             VERIFIER, "known_unreached is empty in a new record."),
+        "effort_used_up": (
+            2, "", f"{MORE_EFFORT}, and run again.", RUNNER,
+            "UNDECIDED_EFFORT is the class of no fault in a new record."),
+        "assumption_masked": (
+            2, f" They are: {_masks(attestation)}." * bool(_masks(attestation)),
+            "Show that the surrounding design keeps each assumption, or relax it.", VERIFIER,
+            "Each named assumption has a proof on the driving side, or a signature."),
+        "rate_without_lower_bound": (
+            2, "", "Set mutation.strict_ci_gate, or grade every fault.", LEAD,
+            "The policy asks for the lower bound in a new record."),
         "audit_finding": (
             3, "", "Take the stronger property that the report proposes, or note why the "
             "assertion stays as it is.", VERIFIER, signed),
@@ -184,22 +197,34 @@ def _points(attestation: dict) -> list[Step]:
     return found
 
 
+def _masks(attestation: dict) -> str:
+    """The assume properties that hide faults, with their places."""
+    mutation, found = attestation["stages"]["mutation"], {}
+    for split in lvef.SPLITS:
+        for row in mutation.get(split, {}).get("mutants", []):
+            for mask in row.get("masked_by", []):
+                found[mask["file"], mask["line"], mask["name"]] = mask["name"]
+    return ", ".join(f"{name} at {file}:{line}" for file, line, name in sorted(found))
+
+
 def _faults(attestation: dict) -> list[Step]:
     places: dict[tuple, list[dict]] = {}
     mutation = attestation["stages"]["mutation"]
     for split in lvef.SPLITS:
         for row in mutation.get(split, {}).get("mutants", []):
-            if row["class"] in (equivalence.REAL, equivalence.UNDECIDED):
+            if row["class"] in verdicts.OPEN:
                 key = (row.get("fault_class", OPERATOR), row["file"], row["line"])
                 places.setdefault(key, []).append(row)
     found = []
     order = sorted(places.items(), key=lambda p: (RANK.index(p[0][0]), -len(p[1]), p[0][1:]))
     for (kind, file, line), rows in order:
-        rows = sorted(rows, key=lambda r: r["class"] != equivalence.REAL)
-        real = rows[0]["class"] == equivalence.REAL
+        rows = sorted(rows, key=lambda r: not verdicts.real(r))
+        real = verdicts.real(rows[0])
         what = "goes unnoticed" if real else "is undecided"
         action = "Write a property on the outputs that depend on this line, then grade again."
-        if not real:
+        if "method" in mutation and (not real or lvef.unfinished(rows[0])):
+            action = f"{MORE_EFFORT} before anybody works on it."
+        elif not real:
             action = "Raise mutation.equivalence_timeout before anybody works on it."
         elif lvef.unfinished(rows[0]):
             action = "Raise mutation.timeout first: the solver had not checked every assertion."

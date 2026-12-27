@@ -27,20 +27,24 @@ import tarfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import __version__, action_plan, equivalence, lvef, panel
+from . import __version__, action_plan, lvef, panel, scaling, verdicts
 from .classes import ACCESS_GUARD, CLASSES, LOCK_BYPASS, OPERATOR, RESET_LEAK, TEMPORAL
 from .report import (
     DIGEST,
     SCHEMA,
     TELEMETRY,
     WITNESSES,
+    copy_rows,
+    copy_summary,
     criterion_rows,
     cross_host_digest,
     digest,
     dimension_rows,
     policy_line,
+    requirement_rows,
     same_result,
     sampled,
+    stage0_rows,
     strict_rows,
     unfinished,
 )
@@ -249,7 +253,7 @@ def _survivors(shown: dict | None, attestation: dict) -> list[Trace]:
     splits = _splits(attestation["stages"]["mutation"])
     for witness in (shown or {"witnesses": []})["witnesses"]:
         split, row = rows.get(witness["id"], ("", {}))
-        if row.get("class") != equivalence.REAL:
+        if not row or not verdicts.real(row):
             raise ReportError(f"{WITNESSES} shows {witness['id']}, which is not a survivor here")
         name = splits[split]
         note = "No assertion of the final suite notices this mutant."
@@ -586,10 +590,13 @@ def _rounds_chart(points: list[tuple]) -> str:
                      f'<text class="c-note" x="{left + 6}" y="{y(limit) - 6:g}">'
                      f"Threshold {limit:.0%}</text>")  # fmt: skip
     ends = []
-    for name, rate_of in (("effective", _effective), ("raw", _raw)):
+    best = _best(graded[-1][1] if graded else {})
+    for name in (best, "raw"):
+        rate_of = _RATES[name]
         line = " ".join(f"{x(i):g},{y(rate_of(s)):g}" for i, s in graded)
-        parts.append(f'<polyline class="c-line c-{name}" points="{line}"/>')
-        parts += [f'<circle class="c-dot c-{name}" cx="{x(i):g}" cy="{y(rate_of(s)):g}" r="4.5"/>'
+        parts.append(f'<polyline class="c-line {_COLOUR[name]}" points="{line}"/>')
+        dot = f"c-dot {_COLOUR[name]}"
+        parts += [f'<circle class="{dot}" cx="{x(i):g}" cy="{y(rate_of(s)):g}" r="4.5"/>'
                   for i, s in graded]  # fmt: skip
         if graded:
             ends.append((name, x(graded[-1][0]), rate_of(graded[-1][1])))
@@ -613,7 +620,7 @@ def _rounds_chart(points: list[tuple]) -> str:
     for i, (number, score, kinds, proven, _) in enumerate(points):
         lines = [f"Round {number}"]
         if score:
-            lines += [f"{_effective(score):.1%} effective",
+            lines += [f"{_RATES[best](score):.1%} {best}",
                       f"{_raw(score):.1%} raw",
                       f"{score['killed']} of {score['total']} killed"]  # fmt: skip
         lines += [f"{proven} assertions proven"]
@@ -623,7 +630,8 @@ def _rounds_chart(points: list[tuple]) -> str:
                      f'height="{floor - top}" tabindex="0" data-tip="{tip}" '
                      f'aria-label="{escape("; ".join(lines))}"/>')  # fmt: skip
     return (
-        '<ul class="legend"><li><i class="key key-effective"></i>Effective kill rate</li>'
+        '<ul class="legend"><li><i class="key key-effective"></i>'
+        f"{best.capitalize()} kill rate</li>"
         '<li><i class="key key-raw"></i>Raw kill rate</li>'
         '<li><i class="key key-bar"></i>Drafts rejected by the gate</li></ul>'
         f'<div class="chart"><svg id="convergence" role="img" width="{wide}" height="{floor + 30}" '
@@ -646,10 +654,11 @@ def _rounds_table(points: list[tuple]) -> str:
         rates = ("not graded", "", "")
         if score:
             rates = (f"{score['killed']} / {score['total']}", percent(_raw(score)),
-                     percent(_effective(score)))  # fmt: skip
+                     percent(_RATES[_best(score)](score)))  # fmt: skip
         rows.append((f"Round {number}", written, proven, words, *rates))
     return _table(("Round", "Properties written", "Assertions proven", "Rejected by the gate",
-                   "Killed", "Raw", "Effective"), rows)  # fmt: skip
+                   "Killed", "Raw", _best(next((p[1] for p in points if p[1]), {})).capitalize()),
+                  rows)  # fmt: skip
 
 
 # --------------------------------------------------------------------- Fault classes
@@ -661,6 +670,8 @@ def _matrix(attestation: dict) -> str:
     if mutation["status"] == "NOT_RUN":
         return f'{head}<p class="empty">The mutants were not graded.</p></section>'
     made = mutation.get("fault_classes", [OPERATOR])
+    certified = verdicts.is_certified(mutation["held_out"])
+    names = tuple(n for n, _, _ in _cells_of(mutation["held_out"]))
     body = []
     for name in CLASSES:
         label, meaning = CLASS_NAMES[name]
@@ -670,38 +681,74 @@ def _matrix(attestation: dict) -> str:
                 mutation[split].get("by_fault_class", {}).get(name))  # fmt: skip
             if name not in made or not score:
                 why = "none in this split" if name in made else "not made in this run"
-                cells += f'<td colspan="5" class="none">{why}</td>'
+                cells += f'<td colspan="{len(names) + 1}" class="none">{why}</td>'
                 continue
             cells += _score_cells(score)
         body.append(f"<tr>{cells}</tr>")
     total = '<th scope="row"><strong>All</strong></th>'
     total += "".join(_score_cells(mutation[split]) for split, _ in SPLITS)
     spans = "".join(
-        f'<th colspan="5" scope="colgroup">{title}</th>' for title in _splits(mutation).values()
+        f'<th colspan="{len(names) + 1}" scope="colgroup">{title}</th>'
+        for title in _splits(mutation).values()
     )
-    columns = "".join(f"<th scope='col'>{c}</th>" for c in
-                      ("Killed", "Proven equivalent", "Real survivors", "Undecided", "Effective")
-                      * len(SPLITS))  # fmt: skip
+    columns = "".join(
+        f"<th scope='col'>{c}</th>"
+        for c in (*names, "Certified" if certified else "Effective") * len(SPLITS)
+    )
+    meaning = (
+        "A proven equivalent mutant cannot be noticed at any output, so the effective rate leaves "
+        "it out. Undecided ones count as gaps."
+    )
+    if certified:
+        meaning = (
+            "The certified rate leaves out only what is proven equal to the design without any "
+            "assume property. What an assumption hides, or a declared qualifier excuses, is "
+            "listed apart and counts as not killed."
+        )
     return (
-        f"{head}<p>Each mutant is one deliberate fault. A proven equivalent mutant cannot be "
-        "noticed at any output, so the effective rate leaves it out. Undecided ones count as "
-        "gaps.</p>"
+        f"{head}<p>Each mutant is one deliberate fault. {meaning}</p>"
         '<ul class="legend"><li><i class="key part-killed"></i>Killed</li>'
         '<li><i class="key part-equal"></i>Proven equivalent</li>'
-        '<li><i class="key part-real"></i>Real survivor or undecided</li></ul>'
+        f'<li><i class="key part-real"></i>{
+            "Not killed" if certified else "Real survivor or undecided"
+        }</li></ul>'
         f'<div class="table"><table id="matrix"><thead><tr><th rowspan="2" scope="col">Class</th>'
         f"{spans}</tr><tr>{columns}</tr></thead><tbody>{''.join(body)}</tbody>"
         f"<tfoot><tr>{total}</tr></tfoot></table></div>{_open(attestation)}</section>"
     )
 
 
+def _cells_of(score: dict) -> list[tuple[str, int, bool]]:
+    """(title, count, is it a gap?) for the classes of a score."""
+    if not verdicts.is_certified(score):
+        return [
+            ("Killed", score["killed"], False),
+            ("Proven equivalent", score["proven_equivalent"], False),
+            ("Real survivors", score["survived_real"], True),
+            ("Undecided", score["equiv_undecided"], True),
+        ]
+    shown = verdicts.columns(score)
+    return [
+        ("Killed", score["killed"], False),
+        ("Equal to the design", score["proven_equivalent_design"], False),
+        ("Masked by assumptions", score["assumption_masked"], True),
+        ("Excused by the protocol", score["protocol_equivalent"], False),
+        ("Certified gaps", score["certified_gap"], True),
+        ("Undecided", int(shown["Undecided"]), True),
+    ]
+
+
 def _score_cells(score: dict) -> str:
-    counts = [score[k] for k in ("killed", "proven_equivalent", "survived_real", "equiv_undecided")]
-    parts = [("killed", counts[0]), ("equal", counts[1]), ("real", counts[2] + counts[3])]
+    basis = _best(score)
+    left = verdicts.denominator(score, basis)
+    parts = [("killed", score["killed"]), ("equal", score["total"] - left),
+             ("real", left - score["killed"])]  # fmt: skip
     bar = "".join(f'<i class="part-{n}" style="flex:{c}"></i>' for n, c in parts if c)
-    rate = percent(_effective(score)) if score["total"] > counts[1] else "no mutant left"
-    marks = ["", "", " class='gap'" if counts[2] else "", " class='gap'" if counts[3] else ""]
-    cells = "".join(f"<td{m}>{c}</td>" for m, c in zip(marks, counts, strict=True))
+    rate = percent(_RATES[basis](score)) if left else "no mutant left"
+    cells = "".join(
+        f"""<td{" class='gap'" if gap and count else ""}>{count}</td>"""
+        for _, count, gap in _cells_of(score)
+    )
     return f'{cells}<td class="rate">{rate}<span class="parts" aria-hidden="true">{bar}</span></td>'
 
 
@@ -711,15 +758,28 @@ def _open(attestation: dict) -> str:
     rows = [
         (splits[split], row["id"], CLASS_NAMES[row.get("fault_class", OPERATOR)][0],
          _change(row),
-         "real difference, assertions not all checked" if unfinished(row)
-         else "real survivor" if row["class"] == equivalence.REAL else "undecided")
+         verdicts.because(row)
+         or ("real difference, assertions not all checked" if unfinished(row)
+             else "real survivor" if verdicts.real(row) else "undecided"))
         for split, row in _rows(attestation).values()
-        if row["class"] in (equivalence.REAL, equivalence.UNDECIDED)
+        if row["class"] in verdicts.OPEN
     ]  # fmt: skip
-    if not rows:
-        return "<p>No mutant is left that an assertion could still kill.</p>"
-    return (f"<details><summary>{len(rows)} mutants count as gaps</summary>"
-            f"{_table(('Split', 'Id', 'Class', 'Change', 'Result'), rows)}</details>")  # fmt: skip
+    hidden = [
+        (splits[split], row["id"], CLASS_NAMES[row.get("fault_class", OPERATOR)][0],
+         _change(row), verdicts.because(row))
+        for split, row in _rows(attestation).values()
+        if row["class"] in (verdicts.MASKED, verdicts.PROTOCOL, verdicts.KILLED_LATE)
+    ]  # fmt: skip
+    header = ("Split", "Id", "Class", "Change", "Result")
+    found = "<p>No mutant is left that an assertion could still kill.</p>"
+    if rows:
+        found = (f"<details><summary>{len(rows)} mutants count as gaps</summary>"
+                 f"{_table(header, rows)}</details>")  # fmt: skip
+    if hidden:
+        what = "mutants that an assumption hides, a qualifier excuses or a deeper search killed"
+        found += (f"<details><summary>{len(hidden)} {what}</summary>"
+                  f"{_table(header, hidden)}</details>")  # fmt: skip
+    return found
 
 
 # --------------------------------------------------------------------------- Verdict
@@ -761,12 +821,14 @@ def _banner(found: Material) -> str:
     if "held_out" in mutation:
         held, tuned = mutation["held_out"], mutation["tuning"]
         title = _splits(mutation)["held_out"]
+        best = _best(held)
         tiles += [
-            (f"{title}, effective", percent(_effective(held)),
-             f"{held['killed']} of {held['total'] - held['proven_equivalent']}"),
+            (f"{title}, {best}", percent(_RATES[best](held)),
+             f"{held['killed']} of {verdicts.denominator(held, best)}"
+             + _low(held.get("lower_bounds", {}).get(best))),
             (f"{title}, raw", percent(_raw(held)),
              f"{held['killed']} of {held['total']}"),
-            ("Tuning, effective", percent(_effective(tuned)),
+            (f"Tuning, {best}", percent(_RATES[best](tuned)),
              f"raw {percent(_raw(tuned))}"),
         ]  # fmt: skip
     proven = len(a["stages"].get("soundness", {}).get("assertions", {}))
@@ -932,12 +994,12 @@ def _strict(mutation: dict) -> str:
 def _intervals(mutation: dict) -> str:
     """The kill rates with their confidence intervals, one line for each."""
     rows = [
-        (f"{title}, {name}", name, _effective(part) if name == "effective" else _raw(part),
+        (f"{title}, {name}", name, _RATES[name](part),
          score["confidence_intervals"][name], score["threshold"])
         for split, title in reversed(_splits(mutation).items())
         for score in [mutation.get(split, {})] if score.get("confidence_intervals")
         for part in [sampled(score)]
-        for name in ("effective", "raw")
+        for name in verdicts.bases(score)
     ]  # fmt: skip
     if not rows:
         return ""
@@ -955,12 +1017,13 @@ def _intervals(mutation: dict) -> str:
     basis = mutation["threshold_basis"]
     for number, (label, name, rate, ci, threshold) in enumerate(rows):
         y, low, top = number * high + 22, ci["wilson_ci_95_low"], ci["wilson_ci_95_high"]
+        colour = _COLOUR[name]
         if name == basis:
             parts.append(f'<path class="c-limit" d="M{x(threshold):g} {y - 13}V{y + 13}"/>')
         parts.append(
             f'<text x="0" y="{y + 4}">{escape(label)}</text>'
-            f'<path class="c-line c-{name}" d="M{x(low):g} {y}H{x(top):g}M{x(low):g} {y - 6}v12'
-            f'M{x(top):g} {y - 6}v12"/><circle class="c-dot c-{name}" cx="{x(rate):g}" cy="{y}" '
+            f'<path class="c-line {colour}" d="M{x(low):g} {y}H{x(top):g}M{x(low):g} {y - 6}v12'
+            f'M{x(top):g} {y - 6}v12"/><circle class="c-dot {colour}" cx="{x(rate):g}" cy="{y}" '
             f'r="6"/><text class="c-end" x="{left + plot + 24}" y="{y + 4}">{percent(rate)} '
             f"[{percent(low)}, {percent(top)}]</text>"
         )
@@ -969,6 +1032,11 @@ def _intervals(mutation: dict) -> str:
     rule = "the measured rate"
     if mutation.get("strict_ci_gate"):
         rule += " and with the lower end of the interval"
+        if "population" in mutation:
+            rule = "the measured rate and with the exact lower bound for all faults, which is " + (
+                " and ".join(f"{percent(mutation[s]['lower_bounds'][basis]['low'])} "
+                             f"({title.lower()})" for s, title in _splits(mutation).items())
+            )  # fmt: skip
     return (
         f"<h3>Kill rates with 95% Wilson intervals</h3><p>{what} The line shows "
         "where the rate of all gradable mutants plausibly lies. The dashed mark is the threshold, "
@@ -986,6 +1054,9 @@ def _assurance(attestation: dict) -> str:
     """The audit of the passing assertions, and how the suite was read."""
     record = panel.record_of(attestation)
     parts = [_assurance_record(record)] if record else []
+    parts += _traceability(attestation)
+    if stage0 := attestation.get("stage0"):
+        parts.append(_stage0(attestation, stage0))
     if read := attestation.get("suite"):
         parts.append(_suite(read))
     return "\n".join(parts)
@@ -1059,6 +1130,43 @@ def _suite(read: dict) -> str:
         )
     head = '<section id="suite"><h2>The suite as it was read</h2>'
     return f"{head}<p>{escape(text)}</p>{aside}</section>"
+
+
+def _traceability(attestation: dict) -> list[str]:
+    """The matrix of the requirements, and the assertions that may repeat the RTL."""
+    parts = []
+    if found := attestation.get("requirement_traceability"):
+        seen = found["coverage"]
+        said = f"{seen['proven']} of {seen['of']} requirements are proven."
+        if not found["declared"]:
+            said += " lemma.yaml lists none, so one without an assertion cannot be seen here."
+        head = ("Requirement", "Status", "Text", "Assertions", "Because")
+        parts.append(
+            f'<section id="requirements"><h2>Requirements</h2><p>{escape(said)}</p>'
+            f"{_table(head, requirement_rows(attestation))}</section>"
+        )
+    if found := attestation.get("copy_check"):
+        rows = copy_rows(attestation)
+        shown = _table(("Assertion", "At", "Status", "In the design too"), rows) if rows else ""
+        parts.append(
+            '<section id="copies"><h2>Assertions that may repeat the RTL</h2>'
+            f"<p>{escape(copy_summary(found))}</p>{shown}</section>"
+        )
+    return parts
+
+
+def _stage0(attestation: dict, found: dict) -> str:
+    """What the design is after elaboration, and what follows from it."""
+    head = '<section id="stage0"><h2>Stage 0: the design after elaboration</h2>'
+    if "ports" not in found:
+        return (
+            f"{head}<p>slang did not elaborate the design: {escape(found['reason'])}</p></section>"
+        )
+    text = (
+        f"{len(found['ports'])} ports and {len(found['parameters'])} parameters, read from slang."
+    )
+    rows = _table(("Rule", "Subject", "Decision", "From"), stage0_rows(attestation))
+    return f"{head}<p>{escape(text)}</p>{rows}</section>"
 
 
 def _limits(found: Material) -> str:
@@ -1146,6 +1254,27 @@ def _raw(score: dict) -> float:
 def _effective(score: dict) -> float:
     left = score["total"] - score["proven_equivalent"]
     return score["killed"] / left if left else 0.0
+
+
+def _certified(score: dict) -> float:
+    left = verdicts.denominator(score, "certified")
+    return score["killed"] / left if left else 0.0
+
+
+_RATES = {"certified": _certified, "effective": _effective, "raw": _raw}
+# The style sheet is in every page, also in those of earlier records, so it stays as it was.
+_COLOUR = {"certified": "c-effective", "effective": "c-effective", "raw": "c-raw"}
+
+
+def _best(score: dict) -> str:
+    """The kill rate that says the most in this record."""
+    return verdicts.bases(score)[0]
+
+
+def _low(bound: dict | None) -> str:
+    if not bound or bound["method"] == scaling.NO_ERROR:
+        return ""
+    return f", at least {percent(bound['low'])} of all"
 
 
 def percent(value: float) -> str:

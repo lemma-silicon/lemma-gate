@@ -1,5 +1,9 @@
 # The offline appliance: what is pinned, how to check it, who maintains it
 
+> **1.0.0rc1 is a release candidate without an image of its own.** The manifest is that of the
+> candidate. The SBOM, the licence list and the validation record are still those of the image of
+> 0.9.0, because they are made from a built image and nobody edits them by hand. They come with 1.0.0.
+
 The appliance is one container image. It holds lemma-gate and every tool that it calls, at one
 tested release. It runs inside your network, on Linux x64 or arm64, without an account, a license
 server or a connection to anything.
@@ -10,7 +14,7 @@ server or a connection to anything.
 
 | Part | Pinned by |
 | --- | --- |
-| Verilator, Yosys with yosys-slang and ABC, SymbiYosys, Bitwuzla, Z3 | the SHA-256 of the OSS CAD Suite archive for each platform, and the SHA-256 of each binary |
+| Verilator, Yosys with yosys-slang and ABC, SymbiYosys, Bitwuzla, Z3, slang, rIC3 | the SHA-256 of the OSS CAD Suite archive for each platform, and the SHA-256 of each binary |
 | Ubuntu 24.04 | the digest of the base image |
 | lemma-gate | the release tag |
 | Python 3.12 and the other Ubuntu packages | the minor version, and the SHA-256 of the packed image. The Dockerfile takes the current patch release of Ubuntu, so two builds on two days can differ there. The image that you were given does not change |
@@ -20,14 +24,14 @@ server or a connection to anything.
 On a machine with a network, in a checkout of the release:
 
 ```sh
-templates/ci/run_airgapped.sh pack lemma-gate-0.9.0.tar.gz
+templates/ci/run_airgapped.sh pack lemma-gate.tar.gz
 ```
 
 Carry the archive, its `.sha256` and the folder `appliance/` over. Then, on the machine without a
 network:
 
 ```sh
-appliance/verify_appliance.sh lemma-gate-0.9.0.tar.gz
+appliance/verify_appliance.sh lemma-gate.tar.gz
 ```
 
 It loads the image and starts it with `--network none`, a read-only file system, no capabilities
@@ -44,7 +48,7 @@ its check fails on an arm64 image.
 ### The whole offline life, tested
 
 ```sh
-appliance/test_offline_lifecycle.sh lemma-gate-0.9.0.tar.gz lifecycle/
+appliance/test_offline_lifecycle.sh lemma-gate.tar.gz lifecycle/
 ```
 
 This goes further than the check above. In a container without a network it
@@ -54,12 +58,16 @@ This goes further than the check above. In a container without a network it
    image, no address. If Chrome is on the host, it opens the pages too, behind a proxy that does
    not exist,
 3. lets the previous release grade the project, reads its record with this one, and checks that
-   both give the same result for every property and every fault (upgrade),
-4. lets the previous release read the new record and grade the project again (rollback). It also
-   shows the known limit: a release before 0.9.0 refuses a config with the section `policy`.
+   both give the same result for every property and every fault if this one uses the method of the
+   previous release, `--method bounded` (upgrade),
+4. lets the previous release read a new record of its own method and grade the project again
+   (rollback). It also shows two known limits of a release before 1.0. It refuses a config with
+   `mutation.method`. And it does not know the fault classes of the method `certified`: it refuses
+   to draw such a record if `witnesses.json` is beside it, and if not, it draws a page that leaves
+   out the open faults. Read a certified record with 1.0 or later.
 
-It writes a dated `OFFLINE_VALIDATION_RECORD.md` with each check and what was seen. The record of
-this release is [here](../appliance/OFFLINE_VALIDATION_RECORD.md). The CI of lemma-gate runs the
+It writes a dated `OFFLINE_VALIDATION_RECORD.md` with each check and what was seen. The latest
+record is [here](../appliance/OFFLINE_VALIDATION_RECORD.md). The CI of lemma-gate runs the
 same test on x64 for each commit and keeps its record with the run.
 
 `verify_appliance.sh --local` checks the tools of a machine without a container. On macOS it runs

@@ -48,7 +48,11 @@ _TOKEN = re.compile(
   | (?P<sys>\$\w+)
   | (?P<ident>[A-Za-z_][\w$]*|\\\S+)
   | (?P<op>"""
-    + "|".join(re.escape(op) for op in sorted(_OPERATORS, key=len, reverse=True))
+    # A comment can follow a colon at once: ``a ? b :/* c */ d`` has no ":/" in it.
+    + "|".join(
+        re.escape(op) + (r"(?![/*])" if op.endswith("/") else "")
+        for op in sorted(_OPERATORS, key=len, reverse=True)
+    )
     + r"""|[-+*/%&|^~!<>=?:;,.()\[\]{}@\#'$])
     """,
     re.VERBOSE | re.DOTALL,

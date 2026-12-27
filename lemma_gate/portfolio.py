@@ -316,8 +316,9 @@ def _row(module: Module) -> str:
     if record and lvef.is_record(record):
         d = record["dimensions"]
         score = d["assertion_effectiveness"]["held_out"]
+        best = score and score.get("certified", score["effective"])
         shown = [
-            report.with_interval(score["effective"]) if score else "not graded",
+            report.with_interval(best) if best else "not graded",
             _percent(d["assessment_completeness"]["percent"]),
             _percent(d["classification_certainty"]["percent"]),
             _words(d["assessment_mode"]),

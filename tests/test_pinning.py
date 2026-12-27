@@ -343,12 +343,15 @@ def test_a_run_must_be_the_one_that_was_registered(project, tmp_path, monkeypatc
     monkeypatch.setenv(SALT_VARIABLE, SECRET)
     spec = tmp_path / "spec.md"
     spec.write_text(SPEC)
-    path = project(BASE, port_only_sva=True, sva=[], agent={**AGENT, "max_rounds": 2})
+    # The recorded answers begin with round 1, so there are no drafts before it.
+    pinned = {**AGENT, "max_rounds": 2, "candidates": 0}
+    path = project(BASE, port_only_sva=True, sva=[], agent=pinned)
     folder, file = path.parent, path.parent / "PREREGISTRATION.json"
     command = ["--config", str(path), "--spec", str(spec), "--max-workers", "2"]
     assert cli.main(["preregister", *command, "--design", "slot@1", "--out", str(file)]) == 0
     data = json.loads(file.read_text())
     assert data["agent"]["model"] == PINNED and data["agent"]["allow_model_fallback"] is False
+    assert data["agent"]["candidates"] == 0
     assert data["base_suite"] == "EMPTY (0 assertions)" and data["design"] == "slot@1"
     assert data["witness_mode"] == "port_miter_only" and data["mutants"]["held_out"] > 0
     assert SECRET not in file.read_text()
@@ -374,7 +377,8 @@ def test_a_run_must_be_the_one_that_was_registered(project, tmp_path, monkeypatc
     file.write_text(json.dumps({**data, "held_out_threshold": 0.1}))
     assert run("b") == 2 and "held_out_threshold" in capsys.readouterr().err
     file.write_text(json.dumps(data, indent=2) + "\n")
-    assert run("c") == 0
+    code = run("c")
+    assert code == 0, capsys.readouterr().err
     evidence = json.loads((tmp_path / "c/evidence.json").read_text())
     assert evidence["preregistration"]["sha256"] == hashlib.sha256(file.read_bytes()).hexdigest()
     assert evidence["blind_context_sha256"] == data["shown_to_the_model_sha256"]

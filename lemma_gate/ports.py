@@ -21,6 +21,9 @@ _DIRECTIVES = {
     "`define", "`undef", "`ifdef", "`ifndef", "`elsif", "`else", "`endif",
     "`timescale", "`default_nettype", "`resetall",
 }  # fmt: skip
+# Where ``canonical`` puts no space.
+_TIGHT_AFTER = ("(", "[", "{", ":", "::", "#", "'")
+_TIGHT_BEFORE = (")", "]", "}", ":", "::", ",", ";", "'")
 
 
 def declared_modules(source: str) -> set[str]:
@@ -110,6 +113,23 @@ def interface(source: str, top: str) -> str:
     source = ansi(source, top)
     tokens, first, _, close = find_header(source, top)
     return source[tokens[first].start : tokens[close].end] + ";\nendmodule\n"
+
+
+def canonical(source: str, top: str) -> str:
+    """The same without the comments and the layout of the file: one port to a line."""
+    tokens, _, opening, _ = find_header(interface(source, top), top)
+    out, depth = [], 0
+    for i, token in enumerate(tokens):
+        depth += (token.text in OPENERS) - (token.text in CLOSERS)
+        following = tokens[i + 1].text if i + 1 < len(tokens) else ""
+        if token.text == ";" or (i >= opening and depth == 1 and token.text in ("(", ",")):
+            gap = "\n  " if depth else "\n"
+        elif token.text in _TIGHT_AFTER or following in _TIGHT_BEFORE:
+            gap = ""
+        else:
+            gap = " "
+        out += [token.text, gap]
+    return "".join(out).rstrip() + "\n"
 
 
 def port_names(source: str, top: str) -> set[str]:

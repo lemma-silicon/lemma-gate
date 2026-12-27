@@ -1,6 +1,6 @@
 # LVEF 1.0: the Lemma Verification Effectiveness Framework
 
-Methodology specification, version 1.0. Record identifier: `lvef-1.0`. Reference implementation: lemma-gate 0.9.0.
+Methodology specification, version 1.0, revision 2. Record identifier: `lvef-1.0`. Reference implementation: lemma-gate 1.0.0rc1. Revision 2 adds the grading method `certified`; chapter 16 says what that changes for older records.
 
 | Document | |
 | --- | --- |
@@ -39,10 +39,14 @@ LVEF 1.0 specifies five things:
 | **Suite** | The assertions, assumptions and covers that are assessed, whoever wrote them |
 | **Fault** | One small change of the RTL that is made on purpose. Also called a mutant |
 | **Catalogue** | All faults that the declared operators make in the declared files under the declared settings |
+| **Grading method** | `certified`, the default since lemma-gate 1.0, or `bounded`, the method of the releases before. It stands in `catalogue_settings.method`; a record without this field was graded with `bounded` |
+| **Effort budget** | How hard the solvers try, counted in frames, conflicts and cycles, and never in seconds |
+| **Output qualifier** | A rule of the customer such as `rdata: rvalid`: the first signal has a meaning only while the second is 1 |
+| **Certified gap** | An observable fault of which it is proven that no assertion fails, at any depth |
 | **Fault class** | A kind of fault: `operator`, `temporal`, `cwe_1262_lock_bypass`, `cwe_1280_access_guard`, `cwe_1271_reset_leak` |
 | **Graded fault** | A fault of the catalogue that was drawn, elaborates, changes the netlist, is no copy of another one, and ran against the suite |
 | **Split** | One of two disjoint sets of graded faults: **tuning**, which may be seen while the suite is written, and **held-out**, which is for the grade |
-| **Killed** | At least one assertion has a counterexample on the design with the fault |
+| **Killed** | At least one assertion that takes part in the grading has a counterexample on the design with the fault |
 | **Observable** | At least one output of the design differs in at least one cycle, for some input |
 | **Record** | One file `attestation.json` |
 | **Method** | The rules of this document. No customer setting changes them |
@@ -73,7 +77,11 @@ A record is a JSON object with sorted, deterministic content. It has two layers.
 | `input_roles` | which input file is RTL, header, SVA or configuration | 12 |
 | `decision_support` | the statement of chapter 1 about what a record is not | 1 |
 | `stopped` | only if a limit ended the run: `kind`, `stage`, `detail` | 8 |
+| `policy_source` | for each rule of the policy, the line of `lemma.yaml` | 13 |
 
+The evidence layer has three new blocks since lemma-gate 1.0: `stage0` (the design as slang elaborates it: ports, widths, parameter values, clock and reset), `copy_check` and `requirement_traceability` (both in chapter 7).
+
+**Pointers.** With the method `certified`, a decision must name its source: a `file`, a `line`, an `ast_kind` (what stands there) and a `rule_id` (which rule looked at it). This holds for every graded fault, every assumption in `masked_by`, every rule in `excused_by`, every requirement and its links, and every criterion of the disposition.
 `verdict` is the answer of the gate of earlier releases, `PASS` or `FAIL`. It uses the same thresholds as the policy. A run that a limit ended has the verdict `NOT_ISSUED`.
 
 **Integrity.** `attestation_sha256` is the SHA-256 of the whole record without itself and without `telemetry`. Every command that reads a record must check it and must refuse a record that does not match. A digest shows that the content is unchanged. It is not a signature and does not say who made the record.
@@ -86,7 +94,11 @@ A record is a JSON object with sorted, deterministic content. It has two layers.
 
 **Settings that define the catalogue.** The mutated files, `fault_classes`, `coi_targets`, `targets`, macro definitions and parameters decide which faults exist. `seed`, the salt, `sampling`, `max_mutants`, `max_mutants_per_split`, `strict_coverage_classes` and `held_out_fraction` decide which of them are drawn, and into which split. All of them must stand in the record.
 
+**Names and layout have no part in it.** With `certified`, the identifier of a fault is a hash of the tokens of the file with the internal signals numbered. So other comments, another layout or other names of internal signals give the same faults, the same split and the same disposition. The class of a security fault follows from the ports and struct fields that a signal drives, and not from its own name. A lock that never comes near a port is therefore not in the class `cwe_1262_lock_bypass`; its faults are still made as `operator` faults.
+
 **Drawing.** If the catalogue is larger than the limit, a keyed hash of the seed and the identifier of each fault orders the faults, and the first ones are drawn. With `sampling: equal`, each fault class gets the same number of places, and what a small class leaves goes to the others. With `sampling: stratified`, each class gets a share in proportion to its size. A class in `strict_coverage_classes` is never sampled: each of its faults is examined.
+
+With `sampling: sequential`, the faults of each split are graded in batches, in an order that the seed fixes. The run ends as soon as the confidence sequence of chapter 7 is above the threshold or below it.
 
 **Splitting.** A keyed hash of the seed and, if there is one, of the secret salt puts each fault into the tuning or the held-out split, with the same mix of classes and operators in both. Before the first assertion runs, the record commits to both splits: `tuning_sha256` and `held_out_sha256` are hashes of every field of every fault in the split.
 
@@ -110,7 +122,40 @@ A prerequisite can also have no result. If the proof of an assertion reaches its
 
 ## 6. Classification of a fault
 
-Each graded fault runs against all assertions: first a bounded search, then, for those that survive, a comparison with the original design in a miter. In the miter both circuits get the same inputs, and all outputs must be equal in every cycle. Each fault gets exactly one class.
+Each graded fault gets exactly one class. In a **miter**, the design and the design with the fault get the same inputs, and all outputs must be equal in every cycle.
+
+### The method `certified`
+
+Three stages look for a kill, and two miters ask whether there is anything to see. The order is fixed:
+
+1. **Stage 1.** A bounded search to `formal.depth`, over all assertions.
+2. **Equal netlists.** Is the netlist of the fault the one of the design after `opt` and `opt_clean`, or does one induction step prove both equal? Then no miter is needed.
+3. **The design-only miter.** Only the reset in the first cycle and the same arbitrary power-up state are assumed, and no `assume property` of the suite. An unbounded proof here is the only way out of the certified denominator.
+4. **Stage 2.** A counterexample of that miter is a witness of length *L* that shows the fault at an output. Its inputs are replayed on the faulty design with the assertions. If none fails, a bounded search goes on to *L* plus a margin.
+5. **The assumption-scoped miter.** The same comparison with the `assume` properties of the suite, on the side of the original design. If only this one is proven, the assumptions hide the fault. The tool then takes them away one at a time and names those without which the fault can be seen.
+6. **Stage 3.** An unbounded proof of the assertions on the faulty design. A proof means that no assertion sees this fault at any depth. A counterexample is a kill, however late.
+7. **Output qualifiers.** A fault that is left is compared once more, and a difference at an output counts only while its qualifier is 1.
+
+| Class | Condition | Conclusive |
+| --- | --- | --- |
+| `KILLED` | An assertion fails within `formal.depth` cycles | yes |
+| `KILLED_LATE` | An assertion fails, and only later. `kill_depth` says when | yes |
+| `PROVEN_EQUIVALENT_DESIGN` | No output ever differs, with no assumption of the suite | yes |
+| `ASSUMPTION_MASKED` | An output can differ, but not while the assumptions of the suite hold. `masked_by` names them | yes |
+| `EQUIVALENT_UNDER_PROTOCOL` | An output can differ, but only where a declared qualifier excuses it. `excused_by` names the rule | yes |
+| `CERTIFIED_GAP` | An output can differ, and no assertion fails at any depth | yes |
+| `EQUIV_UNDECIDED` | No assertion fails at any depth, and it is not known whether an output differs | no |
+| `UNDECIDED_EFFORT` | The effort budget ended before a kill or a proof | no |
+
+A kill always wins: a fault that any stage kills is `KILLED` or `KILLED_LATE`, whatever a miter says.
+
+**The effort budget.** Every engine gets a limit that is counted: time frames and conflicts for PDR, cycles for k-induction, conflicts for the search. So a slow machine comes to the same class as a fast one. The budget and the list of the engines stand in `stages.mutation.effort`. Several engines can work on one proof at the same time. The record does not say which one was first, because that depends on the machine. rIC3 takes part if it is installed. It has no such limit, so its answers count, and its silence does not.
+
+**The wall clock is only a fuse.** If it stops a check, the fault gets no class from that, the run gets no verdict (`NOT_ISSUED`), and the disposition is `INCOMPLETE`.
+
+### The method `bounded`
+
+The method of lemma-gate 0.3.0 to 0.9.0, still there with `mutation.method: bounded` for the replay of older records. Each fault runs against all assertions in one bounded search, then, if it survives, in one miter with the assumptions of the suite.
 
 | Class | Condition | Conclusive |
 | --- | --- | --- |
@@ -119,27 +164,28 @@ Each graded fault runs against all assertions: first a bounded search, then, for
 | `SURVIVED_REAL` | A counterexample shows an output that differs, and no assertion failed | yes, if every assertion check of this fault finished; otherwise no |
 | `EQUIV_UNDECIDED` | Neither the proof nor a counterexample was found in time | no |
 
-Rules:
+### Rules for both
 
 1. Only a counterexample counts as a kill. A timeout, an unknown answer and a tool error must not count as a kill.
 2. Only an unbounded proof counts as equivalence. A bounded search without a difference must not.
 3. The equivalence check has two controls in each split: the design must equal itself, and a killed fault must differ. If a control fails, no fault of that split counts as equivalent.
 4. A fault that survives because the solver stopped is marked as such, and it counts as not noticed until a later run says otherwise.
 
-The proof of equivalence rests on the assumptions of the suite as the original design sees them, on the reset in the first cycle, and on the same arbitrary power-up state of both circuits. An assumption that is too strong can make a fault look equivalent. This is a reason to review the assumptions (chapter 15).
+With `bounded`, the proof of equivalence rests on the assumptions of the suite as the original design sees them, on the reset in the first cycle, and on the same arbitrary power-up state of both circuits. An assumption that is too strong can then make a fault look equivalent and raise the effective rate. With `certified` it cannot: such a fault is `ASSUMPTION_MASKED` and stays in the denominator.
 
 ## 7. Assertion effectiveness
 
 `dimensions.assertion_effectiveness` answers: which share of the graded faults do the assertions notice? It is given for each split on its own. The two splits must not be added up, because the suite may have been written with the tuning split in view.
 
-For a split with *n* graded faults, *k* of them `KILLED` and *e* of them `PROVEN_EQUIVALENT`:
+For a split with *n* graded faults, *k* of them killed (`KILLED` or `KILLED_LATE`), *d* of them `PROVEN_EQUIVALENT_DESIGN` and *m* of them `ASSUMPTION_MASKED`:
 
 ```
 raw rate        R = k / n
-effective rate  E = k / (n − e)
+certified rate  C = k / (n − d)
+effective rate  E = k / (n − d − m)
 ```
 
-`raw` counts an equivalent fault as a gap. `effective` leaves it out, because no assertion can notice a change that changes nothing. Undecided faults stay in both denominators. So a question without an answer can only lower a rate and never raise it. If the denominator is 0, the rate is `null`.
+The **certified kill rate** is the default of the gate. Only a fault that is proven to change nothing, for every environment, leaves its denominator. `effective` also leaves out what the assumptions hide, as the releases before 1.0 did; there, *d* + *m* is the number of faults of the class `PROVEN_EQUIVALENT`. Faults that a qualifier excuses stay in every denominator and are listed apart. A report must show `raw`, `certified` and the numbers of masked and excused faults next to each other. Undecided faults stay in all denominators. So a question without an answer can only lower a rate and never raise it. If the denominator is 0, the rate is `null`.
 
 **Interval.** Each rate has the two-sided 95 % Wilson score interval without continuity correction [1, 2]. With *p* = *k*/*m* for the denominator *m*, and *z* = 1.959964:
 
@@ -159,6 +205,53 @@ It stays inside 0 and 1 and has a width also at 0 % and 100 %. Example: 23 of 23
 
 The interval covers no other error: not the choice of the operators, not an assumption that is too strong, not a mistake in the specification.
 
+**The lower bound, and why it decides.** The catalogue is a finite set, and no fault is graded twice. So for a sample there is an exact bound, and with `certified` the gate asks for it by default (`require_lower_bound: true`). `lower_bound_95.low` is the least rate over *all* faults that can be graded which the sample still allows with 95 % confidence, on one side:
+
+| `method` | When | Bound |
+| --- | --- | --- |
+| `census` | every fault was graded | the rate itself, because there is no sampling error |
+| `hypergeometric` | a sample of fixed size | the smallest number *K* of kills in the population *N* for which *k* or more kills among *n* draws have a probability above 5 % |
+| `confidence_sequence` | `sampling: sequential` | the prior-posterior ratio with a uniform prior on *K* [9, 10]. It holds at every time at which the run can stop, so looking after each batch costs nothing |
+
+The bounds are computed with whole numbers. How many of the faults that were not drawn could be graded is not known. The bound takes all of them, which is the worst case. With `sampling: equal`, a small class is drawn more often than its share. Each class then has a bound of its own, at 5 % divided by the number of classes, and the bound of the whole is their mean, weighted by size. This is careful, and for small samples it is low: 6 kills of 6 faults from three classes do not support a rate of 90 %.
+
+Example: 84.6 % does not pass a threshold of 85 %, in a census or in a sample. A sample with 100 % passes only if it is large enough.
+
+### Assertions that repeat the RTL
+
+An assertion that is a copy of the logic is proven by construction and notices every fault. It says nothing about the specification. `copy_check` looks for such assertions. A suspect (`RTL_COPY_SUSPECT`) must hold like every other assertion, and it takes no part in the grading, so no rate rests on it. `policy.accepted_rtl_copies` signs for one by name; it then counts, and stays an open point.
+
+| `copy_check.rule` | A suspect is an assertion whose monitor |
+| --- | --- |
+| `structure` (default) | holds an expression of at least 8 operators and registers that stands in the design too, as the same tree on the same signals, whatever the names are, and that is proven equal to it |
+| `meaning` | holds an expression of that size that is proven equal to a signal inside the design, however it is written; or has at least 12 operators and 60 % of the size of the logic behind the outputs that it reads |
+
+`meaning` is the wider rule. It is not the default, because a precise specification and a correct design compute the same functions. We measured both rules on 367 assertions of six suites in this repository. In four of them (`cleanroom_secure_ctrl` and the three `opentitan` suites), a model wrote the assertions from the specification and the ports, without a view of the RTL:
+
+| Suite | Assertions | `structure` | `meaning` | Largest piece with the structure of the design |
+| --- | ---: | ---: | ---: | ---: |
+| `axi_lite_handshake` (example) | 17 | 0 | 7 | 2 operators |
+| `cleanroom_secure_ctrl` | 91 | 0 | 60 | 5 |
+| `opentitan_rv_timer` | 88 | 0 | 59 | 6 |
+| `opentitan_tlul_adapter_sram` | 65 | 0 | 0 | 5 |
+| `opentitan_xbar_main` | 68 | 0 | 33 | 3 |
+| `alert_handler_esc_timer` (upstream) | 38 | 0 | 0 | 1 |
+
+So `meaning` suspects 159 of 367 assertions, and 152 of these stand in the four suites whose author never saw the RTL. It is a good question for a review and a bad rule for a gate. The limit of `structure` is the other side of this: a copy that was rewritten into another form is not found by it. `cells` and `cone_share` of every monitor stand in the record under both rules. The check does not run on designs with several clocks; `copy_check.checked` is then `false`.
+
+### Requirements
+
+`requirements` in `lemma.yaml` lists what has to be checked, and a comment `// @req:<id>` at an assertion says what it checks. `requirement_traceability` joins the two. The weakest assertion decides the status of a requirement:
+
+| Status | Meaning |
+| --- | --- |
+| `PROVEN` | every assertion with this tag has an unbounded proof and is exercised |
+| `BOUNDED` | no counterexample within the depth, and no proof |
+| `UNKNOWN` | an assertion fails or is never exercised, or only suspected copies have this tag |
+| `MISSING` | no assertion has this tag |
+
+With `min_requirement_coverage`, the share of the requirements that are `PROVEN` is a criterion of the policy. The matrix shows which assertion somebody has linked to a requirement. Whether that assertion says what the requirement means is a question for the review.
+
 ## 8. Assessment completeness
 
 `dimensions.assessment_completeness` answers: did the declared checks end? It says nothing about what they found.
@@ -174,8 +267,9 @@ completeness = 100 · finished / declared
 | `time_limit` | the solver reached `mutation.timeout` |
 | `tool_error` | the solver ended with an error |
 | `no_result` | the solver gave up without an answer |
+| `effort_limit` | only with `certified`, in place of `no_result`: every engine used up its budget |
 
-`proof_obligations` counts in the same way how many assertions have an unbounded proof or a counterexample. `stopped_by` names the limit that ended the whole run before the faults were graded: `time_limit`, `memory_limit`, `tool_error`, `no_result` or `unsupported`, with the stage in which it happened.
+`proof_obligations` counts in the same way how many assertions have an unbounded proof or a counterexample. `stopped_by` names the limit that ended the whole run before the faults were graded: `time_limit`, `memory_limit`, `tool_error`, `no_result`, `effort_limit` or `unsupported`, with the stage in which it happened.
 
 **A limit of the runner is no finding about the design.** A report, an export or an exit code must not show a timeout, a lack of memory or a tool error as a failed check of the RTL or as a false assertion. The percentage must be 100 only if every check finished. 99.996 % is shown as 99.99.
 
@@ -188,15 +282,15 @@ certainty = 100 · conclusive / classified
 undecided = undecided_equivalence + undecided_check_not_finished
 ```
 
-`undecided_equivalence` counts the faults of the class `EQUIV_UNDECIDED`. `undecided_check_not_finished` counts the faults of the class `SURVIVED_REAL` whose assertion check did not finish.
+`undecided_equivalence` counts the faults of the class `EQUIV_UNDECIDED`. `undecided_check_not_finished` counts the faults whose assertion check did not finish: `UNDECIDED_EFFORT`, or `SURVIVED_REAL` with the method `bounded`.
 
 Completeness and certainty are different. A fault can have a finished check, which all assertions pass, and still be undecided, because nobody knows whether it changes an output. And a fault whose check timed out can be conclusive, if it is then proven equivalent.
 
 **Inconclusive items.** They follow four rules:
 
 1. They stay visible, with their number, in every report.
-2. They count as not noticed in both rates (chapter 7).
-3. Before a rate is called too low, the tool recounts it with the best answer that each open question can still have: an unfinished check becomes `KILLED`, an undecided equivalence becomes `PROVEN_EQUIVALENT`. If the rate would then meet the policy, the criterion is `INCOMPLETE` or `INCONCLUSIVE`, and not `NOT_MET`.
+2. They count as not noticed in every rate (chapter 7).
+3. Before a rate is called too low, the tool recounts it with the best answer that each open question can still have: an unfinished check becomes `KILLED`, an undecided equivalence becomes a proven one. If the rate would then meet the policy, the criterion is `INCOMPLETE` or `INCONCLUSIVE`, and not `NOT_MET`. With `certified` it is `INCOMPLETE`, because only a larger budget is missing.
 4. A policy may accept a share of them (`min_completeness`, `min_certainty`). They then remain open points.
 
 ## 10. Catalogue scope and exclusions
@@ -284,6 +378,9 @@ A kill rate is a fraction of one set of faults, found with one set of tools. If 
 | catalogue settings: files, classes, cone, sampling, limits, seed, salt, held-out share | `RESET` | they choose other faults. If the two splits have the same hashes all the same, the change is only `NOTED` |
 | fault catalogue on the same RTL | `RESET` | other faults were graded |
 | equivalence check: switched on or off | `RESET` | without it, the effective rate is the raw rate |
+| grading method: `bounded` or `certified` | `RESET` | the same suite gets other rates: one stops at a depth and leaves out what an assumption hides, the other does neither |
+| effort budget: frames, conflicts, cycles, engines | `CONDITIONAL` | a larger budget can kill or classify more faults |
+| output qualifiers | `NOTED` | they change how a survivor is listed, and no rate |
 | assessment mode | `RESET` | a development number was visible, a holdout was not |
 | RTL, headers, parameters or macro definitions | `CONDITIONAL` | another design has other faults |
 | lemma-gate version, EDA tool versions | `CONDITIONAL` | they can make or judge faults in another way |
@@ -307,8 +404,8 @@ policy:
   version: "3"
   min_tuning_effectiveness: 0.90
   min_held_out_effectiveness: 0.90
-  basis: effective                       # or raw
-  require_lower_bound: false             # true: the lower end of the interval must meet it too
+  basis: certified                       # or effective, or raw
+  require_lower_bound: true              # a sample must meet it with its 95 % lower bound
   min_completeness: 0.95
   min_certainty: 0.95
   review_open_faults: [cwe_1262, cwe_1280, cwe_1271]
@@ -316,6 +413,8 @@ policy:
   held_out_sha256: ""
   require_replay: false
   accept_conditional: false              # with --mode enforce: does CONDITIONAL pass?
+  min_requirement_coverage: 0            # share of `requirements` that must be PROVEN
+  accepted_rtl_copies: []                # suspected copies of the RTL that you sign for
 ```
 
 Without this section, the thresholds of the gate apply, and the record says that the customer declared none (`declared_by_customer: false`). The values above are the defaults of the tool, except the name. They are a place to start and **no recommendation for a product**. Each criterion in a record says who set it, `method` or `policy`.
@@ -348,7 +447,7 @@ The first line that applies decides.
 
 `REVIEW_REQUIRED` comes before `INCOMPLETE`, because a requirement that is certainly not met stays so when the rest of the run ends. `UNSUPPORTED`, `INCOMPLETE` and `INCONCLUSIVE` say nothing against the design or its assertions.
 
-**Open points** turn `CRITERIA_MET` into `CONDITIONAL`: fault checks that did not finish, undecided equivalences, open faults of the classes in `review_open_faults`, statements that were set aside, covers that are known not to be reached, and findings of the audit. A person accepts or closes each one (chapter 15).
+**Open points** turn `CRITERIA_MET` into `CONDITIONAL`: fault checks that did not finish, undecided equivalences, open faults of the classes in `review_open_faults`, statements that were set aside, covers that are known not to be reached, and findings of the audit. With `certified` also: faults that used up the budget, faults that an assumption hides, a sample whose lower bound the policy does not ask for, suspected and accepted copies of the RTL, requirements that are not proven, and tags that lead nowhere. A person accepts or closes each one (chapter 15).
 
 `CRITERIA_MET` means exactly this: the criteria of the named policy are met for the named catalogue, and no point is open. It must not be shortened to "verified", "signed off", "clean" or "ready".
 
@@ -373,8 +472,8 @@ In every mode the exit code 2 says that the gate did not run and that there is n
 The tool cannot do the following. Whoever accepts a record has to.
 
 1. **Read the scope before the rate.** Which files, which fault classes, which exclusions, which statements set aside? Is the part of the design that carries the risk in the catalogue?
-2. **Read the assumptions.** Each `assume property` can hide a case and can make a fault look equivalent. Is each one guaranteed by the neighbour block?
-3. **Judge the open faults.** `SURVIVED_REAL` is not always a missing check. The outputs may differ only where they have no meaning, for example data while `valid` is low. Whoever accepts such a fault writes down why, with the identifier of the fault.
+2. **Read the assumptions.** Each `assume property` can hide a case. `ASSUMPTION_MASKED` counts the faults that it hides, and `masked_by` names the line. Is each one guaranteed by the neighbour block?
+3. **Judge the open faults.** `CERTIFIED_GAP` or `SURVIVED_REAL` is not always a missing check. The outputs may differ only where they have no meaning, for example data while `valid` is low. Whoever accepts such a fault writes down why, with the identifier of the fault, or declares the rule as an output qualifier. A qualifier is a claim about the protocol, and somebody has to check it.
 4. **Check the declaration of a holdout.** Is the commit with `held_out_sha256` older than the suite and the run? Who knew the salt?
 5. **Check the origin of the record.** The digest shows integrity, not authorship. Get the record or its digest on a way that you trust.
 6. **Look at the policy.** Who set the thresholds, and when? A threshold that was lowered in the change that needed it is a finding.
@@ -387,14 +486,20 @@ The person who accepts a record should not be the one who wrote the suite. The m
 
 - The faults are small and stand at one place each. A misunderstanding of the specification that runs through the whole design is no such fault.
 - The engines are open source and read a subset of SVA. What they cannot read is named, and not graded.
+- `CERTIFIED_GAP` is a statement about this suite, this environment and this one fault. It does not say that the fault matters.
+- The search for copies of the RTL finds what is written like the RTL. It does not find who wrote an assertion, or from which text.
 - One time model for each clock setup. Metastability, glitches and timing constraints are not modelled.
 - A high rate on operator faults does not carry over to security weaknesses. This is why the classes are reported on their own.
 
 ## 16. Versioning, conformance and references
 
-**Versions.** `schema_version` names the method, and the version of lemma-gate names the implementation. Within `lvef-1.0` the meaning, the formulas and the values of every field in this document stay as they are. A new field in the assessment layer, a new value of a disposition or a changed formula needs a new version, and `compare` then asks for a new baseline. The evidence layer may get new fields.
+**Versions.** `schema_version` names the method, and the version of lemma-gate names the implementation. Within `lvef-1.0` the meaning and the formula of every field stay as they are, and so do the dispositions. A changed formula or a new disposition needs a new version, and `compare` then asks for a new baseline. The evidence layer may get new fields.
+
+**Revision 2, with lemma-gate 1.0.** The first text of this chapter also asked for a new version if a field is added to the assessment layer. Revision 2 adds some and keeps `lvef-1.0`, so this rule is changed here, openly. What makes that safe: every new field and value belongs to the grading method `certified`, and a record that has it says so in `catalogue_settings.method`. A record without this field has none of them and means what it always meant. `compare` asks for a new baseline between the two methods. Two consequences: a tool that checks records with the schema of lemma-gate 0.9.0 refuses a `certified` one, so it needs the new schema; and the defaults of the policy are stricter than before (`basis: certified`, `require_lower_bound: true`), so a suite that passed with 0.9.0 can fail with 1.0 although nobody touched it.
 
 **Older records.** An attestation of lemma-gate 0.3.0 to 0.8.0 holds no LVEF disposition. A report must say so and show the recorded verdict. It must not work out a disposition later and present it as if the record held it. To get one, grade the module again.
+
+**Older readers.** A program that knows only the classes of the method `bounded` must not show a record of the method `certified`. lemma-gate 0.9.0 is such a program: without the file `witnesses.json` it draws a page that leaves out the open faults. The schema of 0.9.0 refuses such a record.
 
 **Conformance.** A record conforms to LVEF 1.0 if it is valid for the schema, if its digest is right, and if its assessment layer follows from its evidence and its policy by the rules of chapters 7 to 13. Lemma Silicon is the author of this method and of its reference implementation. LVEF is no standard of IEEE, Accellera or ISO, and no such body has reviewed or endorsed it. Nobody is certified by it.
 
@@ -408,5 +513,7 @@ The person who accepts a record should not be the one who wrote the suite. The m
 6. MITRE, Common Weakness Enumeration: CWE-1262, CWE-1271, CWE-1280.
 7. OASIS, *Static Analysis Results Interchange Format (SARIF) Version 2.1.0*, 2020.
 8. OWASP Foundation, *CycloneDX Bill of Materials Specification*, version 1.6, 2024 (ECMA-424).
+9. S. R. Howard, A. Ramdas, J. McAuliffe, J. Sekhon, "Time-uniform, nonparametric, nonasymptotic confidence sequences", *Annals of Statistics* 49 (2), 2021, pp. 1055–1080.
+10. I. Waudby-Smith, A. Ramdas, "Confidence sequences for sampling without replacement", *Advances in Neural Information Processing Systems* 33, 2020.
 
 Other documents here: [CI_FORMATS.md](CI_FORMATS.md) (exit codes, JUnit, SARIF), [ASSURANCE.md](ASSURANCE.md) (the audit of the assertions that pass), [MULTI_CYCLE_SVA.md](MULTI_CYCLE_SVA.md) (how sequences are rewritten), [APPLIANCE_SUPPORT.md](APPLIANCE_SUPPORT.md) (the offline appliance).

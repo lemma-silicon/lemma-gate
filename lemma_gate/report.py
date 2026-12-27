@@ -12,7 +12,7 @@ import json
 import re
 from pathlib import Path
 
-from . import __version__, action_plan, assurance, equivalence, lvef, multiclock, panel
+from . import __version__, action_plan, assurance, lvef, multiclock, panel, scaling, verdicts
 from .config import Config
 from .formal import RESET_ENVIRONMENT
 from .lvef import unfinished
@@ -49,6 +49,16 @@ LIMITS = [
     "show who made it.",
 ]
 
+
+CERTIFIED_LIMITS = [
+    "The first search on a mutant is bounded by formal.depth. A mutant that it does not kill gets "
+    "an unbounded proof of the suite within the effort budget. CERTIFIED_GAP says that the "
+    "assertions cannot fail on it at any depth, and UNDECIDED_EFFORT that the budget was used up.",
+    "The certified kill rate leaves out only what is proven equal to the design with no assume "
+    "property of a user. Mutants that an assume property hides count as not killed. The effective "
+    "kill rate leaves those out too, and the raw kill rate counts every mutant.",
+    *LIMITS[2:],
+]
 
 STRICT_LIMIT = (
     "Strict coverage means that every mutant which lemma-gate makes for these classes was graded "
@@ -152,8 +162,13 @@ def build(
     read_suite: dict | None = None,
     extra_sva: tuple[str, ...] = (),
     stopped: dict | None = None,
+    stage0: dict | None = None,
+    copies: dict | None = None,
+    traced: dict | None = None,
 ) -> dict:
-    """``stopped`` names the limit that ended the run early. Then the gate gives no verdict."""
+    """``stopped`` names the limit that ended the run early. Then the gate gives no verdict.
+    ``stage0`` is the design as slang elaborates it, ``copies`` is the record of distance.py and
+    ``traced`` that of requirements.py."""
     failed = [name for name, stage in stages.items() if stage["status"] != "PASS"]
     if assured and assured["status"] == "FAIL":
         failed.append("assurance")
@@ -166,6 +181,7 @@ def build(
             f"{config.reset.signal} is active ({config.reset.active}) in the first cycle "
             f"(generated: src/{RESET_ENVIRONMENT}.sv)"
         )
+    limits = CERTIFIED_LIMITS if config.mutation.certified else LIMITS
     attestation = {
         "schema": SCHEMA,
         "verdict": NOT_ISSUED if stopped else "FAIL" if failed else "PASS",
@@ -188,7 +204,7 @@ def build(
         },
         "stages": stages,
         "exports_sha256": exports,
-        "limits": _with_clocks(LIMITS) if config.multiclock else LIMITS,
+        "limits": _with_clocks(limits) if config.multiclock else limits,
         "replay": _replay(config, stages),
     }
     if config.multiclock:
@@ -196,6 +212,12 @@ def build(
             "clocks": list(config.clocks),
             "resets": [{"signal": r.signal, "active": r.active} for r in config.resets],
         }
+    if stage0:
+        attestation["stage0"] = stage0
+    if copies:
+        attestation["copy_check"] = copies
+    if traced:
+        attestation["requirement_traceability"] = traced
     if read_suite:
         attestation["suite"] = read_suite
     if assured:
@@ -213,7 +235,8 @@ def build(
     if config.options:
         attestation["settings"]["command_line"] = list(config.options)
     if config.agent:
-        attestation["agent"] = {**config.agent.record(), "witness_mode": config.witness_mode}
+        author = config.agent.record(config.mutation.certified)
+        attestation["agent"] = {**author, "witness_mode": config.witness_mode}
     if IMAGE_RECORD.is_file():
         attestation["container"] = json.loads(IMAGE_RECORD.read_text(encoding="utf-8"))
     if scale:
@@ -356,30 +379,25 @@ def render(attestation: dict) -> str:
     mutation = stages["mutation"]
     if mutation["status"] != "NOT_RUN":
         lines += ["", "## Mutants that were not killed", ""]
-        lines += [
-            *table(
-                ("Split", "Mutants", *equivalence.CLASSES, "Raw kill rate", "Effective kill rate"),
-                [
-                    (name.replace("_", "-"), s["total"], s["killed"], s["proven_equivalent"],
-                     s["survived_real"], s["equiv_undecided"], f"{s['raw_kill_rate']:.2%}",
-                     f"{s['effective_kill_rate']:.2%}")
-                    for name in ("tuning", "held_out")
-                    for s in [mutation[name]]
-                ],
-            ),
-            "",
-        ]  # fmt: skip
+        certified = verdicts.is_certified(mutation["held_out"])
+        shown = [(name.replace("_", "-"), verdicts.columns(mutation[name]))
+                 for name in ("tuning", "held_out")]  # fmt: skip
+        lines += table(("Split", *shown[0][1]), [(name, *s.values()) for name, s in shown])
+        lines.append("")
+        if certified:
+            lines += _bounds(mutation)
         lines += _strict_coverage(mutation)
         lines += _by_fault_class(mutation)
         rows = [
             (name.replace("_", "-"), f"`{m['id']}`", f"{m['file']}:{m['line']}:{m['column']}",
              m["operator"], _code(m["original"]), _code(m["replacement"] or "(removed)"),
-             m["class"])
+             m["class"], *([_code(verdicts.because(m))] if certified else []))
             for name in ("tuning", "held_out")
             for m in mutation[name]["mutants"]
-            if m["outcome"] != "killed"
+            if m["outcome"] != "killed" or m["class"] == verdicts.KILLED_LATE
         ]  # fmt: skip
-        header = ("Split", "Id", "Location", "Operator", "Original", "Mutant", "Class")
+        header = ("Split", "Id", "Location", "Operator", "Original", "Mutant", "Class",
+                  *(["Because"] if certified else []))  # fmt: skip
         lines += table(header, rows) if rows else ["None."]
         if open_ends := [m["id"] for name in ("tuning", "held_out")
                          for m in mutation[name]["mutants"] if unfinished(m)]:  # fmt: skip
@@ -405,12 +423,13 @@ def render(attestation: dict) -> str:
             f"- Tuning bank: `{mutation['commitments']['tuning_sha256']}`",
             f"- Held-out bank: `{mutation['commitments']['held_out_sha256']}`",
             "",
+            *([_effort(mutation["effort"])] if "effort" in mutation else []),
             f"Equivalence check: {mutation['equivalence']['method']}.",
             *(f"- Assumes: {a}." for a in mutation["equivalence"]["assumptions"]),
         ]
 
     lines += _assurance(attestation)
-    lines += _suite(attestation)
+    lines += _traceability(attestation) + _stage0(attestation) + _suite(attestation)
     if agent := attestation.get("agent"):
         lines += ["", "## Author of the assertions, as named in the config", ""]
         lines += table(("Setting", "Value"), sorted(agent.items()))
@@ -462,7 +481,8 @@ def dimension_rows(attestation: dict) -> list[tuple[str, str, str]]:
         if score is None:
             rows.append((name, "not graded", ""))
             continue
-        shown = [f"{kind} {with_interval(score[kind])}" for kind in ("effective", "raw")]
+        kinds = [k for k in ("certified", "effective", "raw") if k in score]
+        shown = [f"{kind} {with_interval(score[kind])}" for kind in kinds]
         detail = {
             lvef.SAMPLE: "a sample of the catalogue",
             lvef.CENSUS: "every fault that can be graded",
@@ -502,6 +522,8 @@ def with_interval(rate: dict) -> str:
     text = f"{rate['killed']}/{rate['counted']} = {rate['rate']:.2%}"
     if ci := rate["wilson_95"]:
         text += f" [{ci['low']:.2%}, {ci['high']:.2%}]"
+        if exact := rate.get("lower_bound_95"):
+            text += f", exact lower bound {exact['low']:.2%}"
     return text
 
 
@@ -572,6 +594,94 @@ def _assurance(attestation: dict) -> list[str]:
              for a in record["assumptions"]],
         )]  # fmt: skip
     return [*lines, "", *(f"- {limit}" for limit in record["limits"])]
+
+
+def stage0_rows(attestation: dict) -> list[tuple[str, str, str, str]]:
+    """(rule, subject, decision, where that stands) of each decision of Stage 0."""
+    found = attestation.get("stage0", {})
+    return [
+        (d["rule_id"], d["subject"] or "unnamed", d["decision"],
+         ", ".join(f"{p['file']}:{p['line']}" for p in d["because"]))
+        for d in found.get("dispatch", [])
+    ]  # fmt: skip
+
+
+def requirement_rows(attestation: dict) -> list[tuple[str, ...]]:
+    """(requirement, status, what it says, assertions with their place, why) of the matrix."""
+    found = attestation.get("requirement_traceability", {})
+    return [
+        (r["id"], r["status"], r["text"],
+         ", ".join(f"{a['name']} ({a['file']}:{a['line']})" for a in r["assertions"]) or "none",
+         r["because"])
+        for r in found.get("requirements", [])
+    ]  # fmt: skip
+
+
+def copy_rows(attestation: dict) -> list[tuple[str, ...]]:
+    """(assertion, its place, status, what stands in the RTL too) of each suspected copy."""
+    rows = []
+    for row in attestation.get("copy_check", {}).get("assertions", []):
+        for found in row["copied"][:1]:
+            what = f"{found['cells']} operators, as in "
+            if rtl := found["rtl"]:
+                what += f"{rtl['file']}:{rtl['line']}"
+            else:
+                what = f"{found['cells']} operators, {row['cone_share']:.0%} of the logic it checks"
+            rows.append((row["name"], f"{row['file']}:{row['line']}", row["status"], what))
+    return rows
+
+
+def copy_summary(found: dict) -> str:
+    """One sentence about the search for copies of the RTL."""
+    if not found["checked"]:
+        return f"Nobody looked for assertions that repeat the RTL: {found['reason']}."
+    size = found["min_copied_cells"]
+    rule = {
+        "structure": f"an expression of {size} or more operators that is written like one in the "
+        "design and proven equal to it",
+        "meaning": f"an expression of {size} or more operators that is proven equal to a signal "
+        "inside the design, or a monitor as large as the logic that it checks",
+    }[found["rule"]]
+    known = [r for r in found["assertions"] if r["status"] != "NOT_CHECKED"]
+    said = f"{len(known)} assertions were searched for {rule}."
+    if names := found["not_graded"]:
+        return f"{said} The kills of {len(names)} do not count in any rate."
+    return f"{said} No assertion is left out of the grading."
+
+
+def _traceability(attestation: dict) -> list[str]:
+    lines = []
+    if found := attestation.get("requirement_traceability"):
+        seen = found["coverage"]
+        lines += ["", "## Requirements", "", f"{seen['proven']} of {seen['of']} are proven.", ""]
+        if not found["declared"]:
+            lines += ["lemma.yaml lists no `requirements`, so one without an assertion cannot be "
+                      "seen here.", ""]  # fmt: skip
+        head = ("Requirement", "Status", "Text", "Assertions", "Because")
+        lines += table(head, requirement_rows(attestation))
+    if found := attestation.get("copy_check"):
+        lines += ["", "## Assertions that may repeat the RTL", "", copy_summary(found)]
+        if rows := copy_rows(attestation):
+            lines += ["", *table(("Assertion", "At", "Status", "In the design too"), rows)]
+    return lines
+
+
+def _stage0(attestation: dict) -> list[str]:
+    found = attestation.get("stage0")
+    if not found:
+        return []
+    lines = ["", "## Stage 0: the design after elaboration", ""]
+    if "ports" not in found:
+        return [*lines, f"slang did not elaborate the design, so nothing here rests on it: "
+                        f"{found['reason']}"]  # fmt: skip
+    lines.append(
+        f"{len(found['ports'])} ports and {len(found['parameters'])} parameters, read from slang. "
+        "attestation.json has each one with its width and its line."
+    )
+    if rows := stage0_rows(attestation):
+        lines += ["", *table(("Rule", "Subject", "Decision", "From"),
+                              [(r, f"`{s}`", d, w) for r, s, d, w in rows])]  # fmt: skip
+    return lines
 
 
 def _suite(attestation: dict) -> list[str]:
@@ -669,6 +779,27 @@ def strict_rows(mutation: dict) -> list[tuple]:
     return rows
 
 
+def _bounds(mutation: dict) -> list[str]:
+    """What the certified kill rate of a sample says about all faults, and how it was found."""
+    rows, methods = [], []
+    for split in ("tuning", "held_out"):
+        low = mutation[split]["lower_bounds"]["certified"]
+        methods.append(scaling.BOUND_METHODS[low["method"]])
+        rows.append((split.replace("_", "-"), f"{low['killed']}/{low['counted']}",
+                     low["population"], f"{low['low']:.2%}"))  # fmt: skip
+    lines = []
+    if set(methods) != {scaling.BOUND_METHODS[scaling.NO_ERROR]}:
+        header = ("Split", "Killed of counted", "Faults in all, at most", "95 % lower bound")
+        lines += ["What the sample says about the certified kill rate of all faults:", ""]
+        lines += [*table(header, rows), ""]
+    lines += [f"- {m[0].upper()}{m[1:]}." for m in dict.fromkeys(methods)]
+    for split, end in mutation["population"].get("sequential", {}).items():
+        if split != "batch":
+            lines.append(f"- The {split.replace('_', '-')} split stopped after {end['graded']} "
+                         f"mutants: {end['stopped_because']}.")  # fmt: skip
+    return [*lines, ""]
+
+
 def _strict_coverage(mutation: dict) -> list[str]:
     rows = strict_rows(mutation)
     if not rows:
@@ -688,16 +819,13 @@ def _by_fault_class(mutation: dict) -> list[str]:
     if "fault_classes" not in mutation:
         return []
     rows = [
-        (name, split.replace("_", "-"), s["total"], s["killed"], s["proven_equivalent"],
-         s["survived_real"], s["equiv_undecided"], f"{s['raw_kill_rate']:.2%}",
-         f"{s['effective_kill_rate']:.2%}")
+        (name, split.replace("_", "-"), *verdicts.columns(s).values())
         for name in mutation["fault_classes"]
         for split in ("tuning", "held_out")
-        for s in [mutation[split]["by_fault_class"].get(name)]
+        for s in [mutation[split].get("by_fault_class", {}).get(name)]
         if s
-    ]  # fmt: skip
-    header = ("Fault class", "Split", "Mutants", *equivalence.CLASSES, "Raw kill rate",
-              "Effective kill rate")  # fmt: skip
+    ]
+    header = ("Fault class", "Split", *verdicts.columns(mutation["held_out"]))
     return ["### By fault class", "", *table(header, rows), "", "### Survivors", ""]
 
 
@@ -732,13 +860,13 @@ def _stage_rows(stages: dict) -> list[tuple[str, str, str]]:
             continue
         split = mutation[name]
         ok = not any(name in reason for reason in mutation["reasons"])
-        rows.append(
-            (title, "PASS" if ok else "FAIL",
-             f"raw {split['killed']}/{split['total']} = {split['raw_kill_rate']:.2%}; "
-             f"effective {split['killed']}/{split['total'] - split['proven_equivalent']} = "
-             f"{split['effective_kill_rate']:.2%} "
-             f"(threshold {split['threshold']:.2%} on {mutation['threshold_basis']})")
-        )  # fmt: skip
+        shown = "; ".join(
+            f"{basis} {split['killed']}/{verdicts.denominator(split, basis)} = "
+            f"{split[f'{basis}_kill_rate']:.2%}"
+            for basis in reversed(verdicts.bases(split))
+        )
+        limit = f"(threshold {split['threshold']:.2%} on {mutation['threshold_basis']})"
+        rows.append((title, "PASS" if ok else "FAIL", f"{shown} {limit}"))
     return rows
 
 
@@ -754,6 +882,12 @@ def _problems(stages: dict) -> list[str]:
     for name in ("soundness", "non_vacuity", "mutation"):
         problems += [f"{name}: {reason}" for reason in stages[name].get("reasons", [])]
     return problems
+
+
+def _effort(effort: dict) -> str:
+    engines = "; ".join(f"`{line}`" for _, line in sorted(effort["engines"].items()))
+    return (f"Effort budget of each proof: {engines}, with k-induction up to "
+            f"{effort['induction_depth']} cycles. The wall clock decides no class.")  # fmt: skip
 
 
 def table(header: tuple, rows: list[tuple]) -> list[str]:

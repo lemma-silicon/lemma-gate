@@ -5,13 +5,13 @@ They run no tool and need no download. CI repeats the grades themselves on x64 L
 
 import hashlib
 import json
-import re
 from pathlib import Path
 
 import pytest
 import yaml
+from records import without_version
 
-from lemma_gate import executive, html_report, report
+from lemma_gate import config, executive, html_report, onboard, report
 
 BENCHMARKS = Path(__file__).resolve().parent.parent / "benchmarks"
 UPSTREAM = BENCHMARKS / "upstream_suite_alert_handler_esc_timer"
@@ -105,13 +105,6 @@ def test_the_zero_kill_flags_follow_from_the_grade(record):
         assert assertion.get("zero_kill", not noticed) == (not noticed)
 
 
-def without_generator(page: str) -> str:
-    """The page without the tag that names the release of lemma-gate that drew it."""
-    text, found = re.subn(r'<meta name="generator" content="lemma-gate [0-9.]+">', "", page)
-    assert found == 1
-    return text
-
-
 def test_the_pages_are_made_from_this_attestation(record, tmp_path):
     folder, attestation = record
     assert (folder / "REPORT.md").read_text() == report.render(attestation)
@@ -122,7 +115,7 @@ def test_the_pages_are_made_from_this_attestation(record, tmp_path):
         write(folder / "attestation.json", tmp_path / name)
         page = (folder / name).read_text()
         drawn = (tmp_path / name).read_text()
-        assert without_generator(drawn) == without_generator(page)
+        assert without_version(drawn) == without_version(page)
         assert attestation[report.DIGEST] in page
         assert "://" not in page.replace("https://lemmasilicon.dev", "")
 
@@ -133,6 +126,19 @@ def test_the_two_that_are_set_aside_are_named_everywhere():
     for name in ("REPORT.md", "METHODOLOGY.md", "report.html", "executive_triage.html"):
         text = (UPSTREAM / name).read_text()
         assert all(label in text for label in aside), name
+
+
+def test_the_older_method_writes_the_config_as_it_did():
+    """The record holds the hash of lemma.yaml, which mirror writes. So not even a comment in it
+    can change, or the replay gives another file."""
+    recorded = (UPSTREAM / "lemma.yaml").read_text()
+    example = BENCHMARKS.parent / "examples/axi_lite_handshake/lemma.yaml"
+    older, now = (onboard.render(config.load(example, m)) for m in ("bounded", "certified"))
+    assert onboard.FIRST_ANSWER_BOUNDED in recorded and onboard.FIRST_ANSWER_BOUNDED in older
+    assert onboard.FIRST_ANSWER in now and onboard.FIRST_ANSWER_BOUNDED not in now
+    comments = {"#" + x.partition("#")[2] for x in older.splitlines() if "#" in x}
+    settings = {x for x in comments if "_classes: [" in x}  # one that the example does not make
+    assert len(comments) > 4 and [x for x in comments - settings if x not in recorded] == []
 
 
 def test_the_methodology_gives_the_numbers_of_the_record():

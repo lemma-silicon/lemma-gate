@@ -97,7 +97,12 @@ def run(request, project, tmp_path):
         (model / f"answer.{number}").write_text(json.dumps(reply))
     busy = {"is_error": True, "api_error_status": 529, "result": "overloaded"}
     (model / "busy").write_text(json.dumps(busy))
-    agent = {"provider": request.param, "model": PINNED, "max_rounds": 2}
+    agent = {
+        "provider": request.param,
+        "model": PINNED,
+        "max_rounds": 2,
+        "candidates": 0,
+    }  # the scratchpad has its own test, see test_scratchpad.py
     if request.param == "cli_exec":
         agent |= {"command": ["claude", "-m", "{model}"], "answer": "json", "model_field": "model"}
     spec = tmp_path / "spec.md"

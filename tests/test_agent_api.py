@@ -127,7 +127,9 @@ def test_a_proposal_cannot_use_a_label_of_the_suite_again(project, tmp_path):
 
 
 def test_given_assertions_are_proven_once_and_again_for_the_seal(project, tmp_path):
-    session = AgentSession(project(GOOD), tmp_path / "session", jobs=2)
+    # Only without a budget does ABC name the assertions that it proved one by one.
+    path = project(GOOD, mutation={"method": "bounded"})
+    session = AgentSession(path, tmp_path / "session", jobs=2)
     proposal = checker(f"a_new: assert property ({AT} in_ready |-> !out_valid);", name="proposal")
     tuning, sealed = tmp_path / "session" / "tuning", tmp_path / "session" / "sealed"
     for first in (True, False):

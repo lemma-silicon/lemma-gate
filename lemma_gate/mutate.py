@@ -10,12 +10,15 @@ import hashlib
 import json
 import math
 import re
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import asdict, dataclass
 from fractions import Fraction
 
-from .classes import OPERATOR
+from . import ports
+from .classes import AST_KIND, OPERATOR, TEMPORAL, rule_id
+from .config import ConfigError
 from .faults import Edit, Faults
 from .lexer import CLOSERS, OPENERS, Token, match_forward, tokenize
 
@@ -50,9 +53,20 @@ _FIXED = {
     "module", "import", "package", "parameter", "localparam", "typedef",
     "assert", "assume", "cover", "restrict", "bind",
 }  # fmt: skip
+# A statement that starts with one of these is no declaration with a type of the user.
+_NO_TYPE = _FIXED | {
+    "alias", "always", "always_comb", "always_ff", "always_latch", "assign", "begin", "break",
+    "case", "casex", "casez", "class", "clocking", "continue", "deassign", "default", "defparam",
+    "disable", "do", "else", "end", "endcase", "endfunction", "endgenerate", "endinterface",
+    "endmodule", "endpackage", "endtask", "export", "extern", "final", "for", "force", "foreach",
+    "forever", "fork", "function", "generate", "if", "initial", "interface", "join", "let",
+    "modport", "priority", "property", "release", "repeat", "return", "sequence", "specify",
+    "task", "timeprecision", "timeunit", "unique", "unique0", "virtual", "void", "wait", "while",
+}  # fmt: skip
 _NOT_OPERANDS = {"return", "if", "else", "begin", "case", "casez", "casex", "assign", "inside"}
 # A directive runs to the end of its line, and further if the line ends in a backslash.
 _DIRECTIVE_LINE = re.compile(r"(?:\\\r?\n|[^\n])*")
+_ADDED = re.compile(r"lemma_(now|late)_")  # see faults._register
 _NUMBER = re.compile(r"(?P<head>\d*\s*'(?P<s>[sS]?)(?P<base>[bBoOdDhH])\s*)(?P<digits>\w+)")
 
 
@@ -70,17 +84,29 @@ class Mutant:
     source_sha256: str  # of the mutated file
     fault_class: str = OPERATOR
     note: str = ""  # what the edit does, if its text is too long for a report
+    canonical: str = ""  # the hash of what the edit is, see Canonical; "" in a bounded grade
+
+    @property
+    def pointer(self) -> dict[str, str]:
+        """The rule that made it and the syntax node that it edits. File and line are apart."""
+        kind = AST_KIND.get(self.category, "Expression")
+        if self.category == "late" and self.fault_class != TEMPORAL:
+            kind = "ContinuousAssign"  # the result of a check, and no output
+        return {"ast_kind": kind, "rule_id": rule_id(self.fault_class, self.category)}
 
     def apply(self, source: str) -> str:
         return source[: self.start] + self.replacement + source[self.end :]
 
 
 def generate(
-    source: str, file: str, classes: Iterable[str] = (OPERATOR,), multiclock: bool = False
-) -> list[Mutant]:
+    source: str, file: str, classes: Iterable[str] = (OPERATOR,), multiclock: bool = False,
+    certified: bool = False,
+) -> list[Mutant]:  # fmt: skip
     """Return every mutant of ``source`` that is in one of the fault classes, in source order.
 
-    ``multiclock`` says that the clocks of the design are apart, see ``faults.Faults``.
+    ``multiclock`` says that the clocks of the design are apart, see ``faults.Faults``. With
+    ``certified`` neither the faults nor their identifiers depend on comments, on the layout or
+    on the names of internal signals, see ``Canonical``.
     """
     tokens = tokenize(source)
     fixed = _fixed_tokens(tokens, source)
@@ -119,18 +145,23 @@ def generate(
 
     wanted, found = set(classes), list(edits.values())
     if wanted != {OPERATOR}:
-        found = Faults(tokens, source, fixed, nonblocking, multiclock).refine(found)
+        found = Faults(tokens, source, fixed, nonblocking, multiclock, certified).refine(found)
+    canonical = Canonical(tokens, source) if certified else None
     mutants = []
     for edit in sorted(found, key=lambda e: (e.start, e.end, e.replacement)):
         if edit.fault_class not in wanted:
             continue
         start, end = edit.start, edit.end
         mutated = source[:start] + edit.replacement + source[end:]
-        identity = json.dumps([file, start, end, edit.replacement, _sha(source)])
+        if canonical:
+            identity = json.dumps([file, *canonical.place(start, end, edit.replacement)])
+        else:
+            identity = json.dumps([file, start, end, edit.replacement, _sha(source)])
+        whole = _sha(identity)
         shown = start if edit.at < 0 else edit.at
         mutants.append(
             Mutant(
-                id=_sha(identity)[:12],
+                id=whole[:12],
                 file=file,
                 line=source.count("\n", 0, shown) + 1,
                 column=shown - (source.rfind("\n", 0, shown) + 1) + 1,
@@ -142,9 +173,117 @@ def generate(
                 source_sha256=_sha(mutated),
                 fault_class=edit.fault_class,
                 note=edit.note,
+                canonical=whole if canonical else "",
             )
         )
     return mutants
+
+
+class Canonical:
+    """A source as its compiler sees it: its tokens, with a number for each internal signal.
+
+    The identifier of a mutant decides whether it is drawn, and into which split. If it came from
+    the text, a new comment would change the grade.
+    """
+
+    def __init__(self, tokens: list[Token], source: str):
+        self._starts = [t.start for t in tokens]
+        self._ends = [t.end for t in tokens]
+        internal = internal_signals(tokens, source)
+        self._numbers: dict[str, str] = {}
+        for k, token in enumerate(tokens):
+            if token.text in internal and not _is_field(tokens, k):
+                self._numbers.setdefault(token.text, f"signal {len(self._numbers)}")
+        self._sha = _sha(json.dumps(self._words(tokens)))
+
+    def _words(self, tokens: list[Token]) -> list[str]:
+        """The registers that a fault adds have names made of the one that they stand behind."""
+        words = []
+        for k, token in enumerate(tokens):
+            added = _ADDED.match(token.text)
+            head, name = (added[0], token.text[added.end() :]) if added else ("", token.text)
+            words.append(
+                token.text if _is_field(tokens, k) else head + self._numbers.get(name, name)
+            )
+        return words
+
+    def place(self, start: int, end: int, replacement: str) -> list:
+        """What an edit is: where it stands among the tokens, and what it writes there."""
+        first, last = bisect_left(self._starts, start), bisect_right(self._ends, end)
+        return [self._sha, first, last, self._words(tokenize(replacement))]
+
+
+def internal_signals(tokens: list[Token], source: str) -> set[str]:
+    """The names that a declaration in the body of a module gives to a net or a variable."""
+    found: set[str] = set()
+    named: set[str] = set()
+    for name in {
+        tokens[k + 1 + (tokens[k + 1].text in ("automatic", "static"))].text
+        for k in range(len(tokens) - 2) if tokens[k].text == "module"
+    }:  # fmt: skip
+        try:
+            named |= ports.port_names(source, name)
+        except ConfigError:
+            continue
+    depth, fresh = 0, False
+    for i, token in enumerate(tokens):
+        if fresh and depth == 0:
+            found |= set(_declared(tokens, i))
+        depth += (token.text in OPENERS) - (token.text in CLOSERS)
+        fresh = token.text in (";", "begin", "end", "endfunction", "endtask", "generate") or (
+            token.text == ")" and depth == 0
+        )
+        if token.text == ":" and i and tokens[i - 1].text == "begin":
+            fresh = False
+        elif i > 1 and tokens[i - 1].text == ":" and tokens[i - 2].text in ("begin", "end"):
+            fresh = True
+    return found - named
+
+
+def _declared(tokens: list[Token], i: int) -> Iterator[str]:
+    """The names that the statement at token ``i`` declares, or none if it is no declaration."""
+    k, typed = i, False
+    if i + 3 >= len(tokens):  # the end of a file declares nothing
+        return
+    while tokens[k].text in ("var", "static", "automatic", "const"):
+        k += 1
+    if tokens[k].text in _DECLARATIONS - {"input", "output", "inout"}:
+        k, typed = k + 1, True
+        while tokens[k].text in ("signed", "unsigned", "logic", "reg", "bit"):
+            k += 1
+    elif tokens[k].text in ("enum", "struct", "union"):
+        while tokens[k].text != "{" and k + 1 < len(tokens):
+            k += 1
+        k, typed = match_forward(tokens, k) + 1, True
+    elif tokens[k].kind == "ident" and tokens[k].text not in _NO_TYPE:
+        k += 3 if tokens[k + 1].text == "::" else 1
+        typed = False
+    else:
+        return
+    while k < len(tokens) and tokens[k].text == "[":
+        k = match_forward(tokens, k) + 1
+    if k + 1 < len(tokens) and typed and tokens[k + 1].kind == "ident":
+        k += 1  # ``wire state_t next;``
+    depth, name = 0, k
+    while k + 1 < len(tokens) and tokens[k].text != ";":
+        text = tokens[k].text
+        if depth == 0 and k == name:
+            if tokens[k].kind != "ident" or tokens[k + 1].text not in (";", ",", "=", "["):
+                return
+            yield text
+        depth += (text in OPENERS) - (text in CLOSERS)
+        if depth == 0 and text == ",":
+            name = k + 1
+        k += 1
+
+
+def _is_field(tokens: list[Token], k: int) -> bool:
+    """A name after a dot, or a key in ``'{lock: 1'b0}``. It belongs to a type or to a port."""
+    if k and tokens[k - 1].text in (".", "::"):
+        return True
+    return (
+        0 < k < len(tokens) - 1 and tokens[k + 1].text == ":" and tokens[k - 1].text in ("'{", ",")
+    )
 
 
 def select(mutants: Iterable[Mutant], seed: int, limit: int) -> list[Mutant]:
@@ -184,9 +323,17 @@ def bank_sha256(mutants: Iterable[Mutant]) -> str:
 
     The fields that an operator mutant leaves at their default are not in its record, so the
     commitments of the releases before v0.5.0 stay the same.
+
+    In a certified grade it is a hash of what each mutant is, and not of the text around it. A new
+    comment in the RTL then leaves a hold-out that was declared before as it is.
     """
-    records = [asdict(m) for m in by_position(mutants)]
+    mutants = by_position(mutants)
+    if any(m.canonical for m in mutants):
+        records = [[m.canonical, m.fault_class, m.category] for m in mutants]
+        return _sha(json.dumps(records, separators=(",", ":")))
+    records = [asdict(m) for m in mutants]
     for record in records:
+        del record["canonical"]
         if record["fault_class"] == OPERATOR:
             del record["fault_class"], record["note"]
     return _sha(json.dumps(records, sort_keys=True, separators=(",", ":")))

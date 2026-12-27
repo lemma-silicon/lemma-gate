@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import json
 
-from .. import lvef
+from .. import lvef, verdicts
 from ..classes import ACCESS_GUARD, LOCK_BYPASS, OPERATOR, RESET_LEAK, TEMPORAL
 from .evidence import Evidence, Place, triggers_of, written_covers
 from .failure import LIMIT, NOT_MET, UNDECIDED, UNSUPPORTED, class_of, criteria
@@ -257,10 +257,10 @@ def _gaps(evidence: Evidence) -> list[dict]:
     found = []
     for split, score in evidence.splits():
         for mutant in score["mutants"]:
-            if mutant["class"] not in ("SURVIVED_REAL", "EQUIV_UNDECIDED"):
+            if mutant["class"] not in verdicts.OPEN:
                 continue
             fault = mutant.get("fault_class", OPERATOR)
-            real = mutant["class"] == "SURVIVED_REAL"
+            real = verdicts.real(mutant)
             change = f"`{mutant['original']}` -> `{mutant['replacement'] or '(removed)'}`"
             text = (
                 f"Verification gap, not a defect of the RTL: no assertion notices the change "
@@ -289,6 +289,7 @@ def _gaps(evidence: Evidence) -> list[dict]:
             result["properties"] |= {
                 "mutant": mutant["id"], "split": split, "class": mutant["class"],
                 "operator": mutant["operator"],
+                **{k: mutant[k] for k in ("ast_kind", "rule_id") if k in mutant},
             }  # fmt: skip
             found.append(result)
     return found
