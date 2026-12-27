@@ -4,9 +4,9 @@
     python3 benchmarks/real_defects/replay.py [--out NEW_DIRECTORY]
 
 The recorded result has the class of each historical defect, the assertion that found it, its
-cycle, and the certified kill rate of each suite. All of that has to be the same. The hash of each
-attestation is left out, because its bytes name the platform. Exit code 0 means that the result is
-the recorded one, also if a suite missed a defect.
+cycle, and the certified kill rate of each suite with the cross-host digest of its record. All of
+that has to be the same. Exit code 0 means that the result is the recorded one, also if a suite
+missed a defect.
 """
 
 import argparse
@@ -20,13 +20,6 @@ from lemma_gate.tools import default_jobs
 
 HERE = Path(__file__).resolve().parent
 RECORD = HERE / "real_defects.json"
-
-
-def comparable(record: dict) -> dict:
-    rows = json.loads(json.dumps(record["defects"]))
-    for row in rows:
-        row.get("planted_faults", {}).pop("attestation_sha256", None)
-    return {**record, "defects": rows}
 
 
 def main() -> int:
@@ -45,7 +38,7 @@ def main() -> int:
         (out / "REAL_DEFECTS.md").write_text(shown, encoding="utf-8")
     print("\n" + shown)
     recorded = json.loads(RECORD.read_text(encoding="utf-8"))
-    same = comparable(found) == comparable(recorded)
+    same = json.loads(text) == recorded
     print("identical to the record" if same else "DIFFERENT from the record")
     return 0 if same else 1
 

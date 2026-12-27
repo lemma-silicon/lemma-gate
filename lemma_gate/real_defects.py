@@ -21,6 +21,7 @@ import yaml
 from lemma_gate import equivalence, formal, pipeline
 from lemma_gate.config import Config, ConfigError, load
 from lemma_gate.mutate import Mutant
+from lemma_gate.report import cross_host_digest
 from lemma_gate.tools import ToolError
 from lemma_gate.verdicts import DESIGN, ESCAPE, KILLED, KILLED_LATE, MASKED, PROTOCOL
 
@@ -120,12 +121,10 @@ def grade(config: Config, out: Path, jobs: int) -> dict:
             "of": score["total"] - score["proven_equivalent_design"],
             "certified_kill_rate": score["certified_kill_rate"],
         }
-    whole = {k: sum(s[k] for s in short.values()) for k in ("killed", "of")}
     return {
         "disposition": record["disposition"],
         **short,
-        "both": {**whole, "certified_kill_rate": round(whole["killed"] / whole["of"], 4)},
-        "attestation_sha256": hashlib.sha256((out / "attestation.json").read_bytes()).hexdigest(),
+        "cross_host_sha256": cross_host_digest(record),
     }
 
 
@@ -190,9 +189,15 @@ def text(record: dict) -> str:
         name = row["upstream"].removeprefix("https://github.com/")
         link = f"[{name}@{row['commit'][:7]}]({row['upstream']}/commit/{row['commit']})"
         by = f"`{found['assertions'][0]}`" if found["found"] else WORDS.get(found["class"], "?")
-        both = planted and planted["both"]
         rate = "-"
-        if both:
-            rate = f"{both['killed']} of {both['of']}, {100 * both['certified_kill_rate']:.4g} %"
+        if planted:  # the two halves are never added up
+            rate = "<br>".join(
+                f"{words} {half['killed']} of {half['of']}, "
+                f"{100 * half['certified_kill_rate']:.4g} %"
+                for words, half in (
+                    ("held-out", planted["held_out"]),
+                    ("tuning", planted["tuning"]),
+                )
+            )
         lines.append(f"| {row['title']} | {link} | {by} | {found['depth'] or '-'} | {rate} |")
     return "\n".join(lines) + "\n"
