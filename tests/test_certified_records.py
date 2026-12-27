@@ -72,7 +72,7 @@ def test_the_suite_is_the_one_of_the_older_record(sealed):
 
 def test_its_own_files_are_the_graded_ones(sealed):
     for name, value in read(sealed)["source"]["files_sha256"].items():
-        path = sealed / name if name == "lemma.yaml" else sealed.parent / name
+        path = sealed.parent / name
         if path.is_file():  # the files of upstream are fetched, and not in the repository
             assert hashlib.sha256(path.read_bytes()).hexdigest() == value, name
 
