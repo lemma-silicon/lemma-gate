@@ -125,3 +125,21 @@ laptop, with the registered limits.
   of the 35 outputs. So this run shows that the setting works, not that it saves time.
 - **This is one design of moderate size.** It is no evidence for a chip of a million gates.
 - **The settings of the design** are those of `lemma.yaml`: the assertions inside the RTL are off.
+
+## The same suite under LVEF 2.0
+
+This page is about the record of its own release. `certified/` has a second one, made with lemma-gate
+1.0: every fault that can be graded, and for each survivor a proof that has no depth limit.
+
+- **The same:** the RTL, the assertions, the assumptions, and the files that get faults.
+- **Different:** the method, more classes of faults, another seed, the policy profile `milestone`, and
+  longer time limits.
+- **Fixed before the run:** `lemma.yaml` and the hash of the hidden half in `holdout_commitment.json`.
+  The salt behind it was added with the record, as `revealed_salt.txt`.
+
+The two rates must not stand in one trend. An assumption that hides a fault left the old rate alone,
+and counts against the new one.
+
+```sh
+python3 benchmarks/replay_certified.py opentitan_xbar_main
+```
