@@ -189,7 +189,7 @@ def test_nothing_that_exists_is_replaced(tree, capsys):
     assert (tree.root / "lemma.yaml").read_text() == "mine"
     assert cli.main([*words, "--force"]) == 0
     config = load(tree.root / "lemma.yaml")
-    assert (config.top, len(config.mutation.fault_classes)) == ("slot", 5)
+    assert (config.top, len(config.mutation.fault_classes)) == ("slot", 12)
     assert "not on PATH" in capsys.readouterr().out
 
 

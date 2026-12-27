@@ -1142,6 +1142,9 @@ def render(config: Config, cells: int = 0, aside: dict[str, Aside] | None = None
             f"  # The design has {cells} word-level cells, so each solver job gets only the logic\n"
             "  # that its question can see.\n  cone_slicing: true\n"
         )
+    every = "operator, temporal, cwe_1262, cwe_1280, cwe_1271"
+    if config.mutation.certified:
+        every = "operator, temporal, security, rtl_bugs"
     return f"""\
 # Written by lemma-gate init. Run it with: lemma-gate check --config {config.path.name}
 version: 1
@@ -1163,7 +1166,7 @@ mutation:
 {FIRST_ANSWER if config.mutation.certified else FIRST_ANSWER_BOUNDED}\
   max_mutants: {config.mutation.max_mutants}
 {targets}\
-  fault_classes: [operator, temporal, cwe_1262, cwe_1280, cwe_1271]
+  fault_classes: [{every}]
   # Grade every security and timing fault, however many there are:
 {strict}  tuning_threshold: 0.9
   held_out_threshold: 0.9

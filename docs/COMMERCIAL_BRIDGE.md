@@ -14,6 +14,7 @@ This reads a finished attestation and writes it in other formats. It runs no pro
 | `ucis_bridge.xml` | tools and scripts that read UCIS | valid for the UCIS 1.0 XML schema; read back with PyUCIS 0.2.3, with the same rates | any commercial tool |
 | `ucis_bridge.json` | your own scripts | the same content as the XML | |
 | `commercial_kit/` | Synopsys VCS, Cadence Xcelium, Siemens Questa Formal, Cadence JasperGold | the RTL with the generated SVA is accepted by slang (`--std 1800-2017`) and by Verilator | **every commercial tool: we have not run them** |
+| `lvef_predicate.json` | an in-toto statement, for example with `actions/attest`. Only with `--format in-toto` | signed and verified in the CI of lemma-gate | other signers |
 
 ## SARIF: findings at a line
 
@@ -22,7 +23,7 @@ This reads a finished attestation and writes it in other formats. It runs no pro
 | `LG-UNSOUND`, `LG-VACUOUS`, `LG-LINT`, `LG-PORTABILITY`, `LG-PORT-ONLY`, `LG-GATE` | error | a criterion that is not met |
 | `LG-INCOMPLETE`, `LG-INCONCLUSIVE`, `LG-UNSUPPORTED` | none | a check without a result. This is no finding about the RTL |
 | `LG-GAP-TEMPORAL`, `LG-GAP-CWE-1262-LOCK-BYPASS`, `LG-GAP-CWE-1280-ACCESS-GUARD`, `LG-GAP-CWE-1271-RESET-LEAK` | warning | a surviving mutant of this class |
-| `LG-GAP-OPERATOR` | note | a surviving operator mutant |
+| `LG-GAP-OPERATOR`, and one for each class of RTL bugs, such as `LG-GAP-PART-SELECT` | note | a surviving mutant of this class |
 
 A `LG-GAP` finding is **not a defect of the RTL**. lemma-gate put a fault there on purpose, and no assertion noticed. The text of each finding says so, because a security dashboard shows it next to real defects. A mutant that could not be decided has the kind `review`, and one whose check did not end has the kind `open`. [CI_FORMATS.md](CI_FORMATS.md) has the whole mapping.
 

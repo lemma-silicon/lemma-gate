@@ -66,7 +66,7 @@ policy:
   name: xbar-main-certified
   version: "1"
   profile: milestone         # 90 % certified in both halves, exact lower bounds, a full census
-  held_out_sha256: ""
+  held_out_sha256: d69faf03a2d809e9a56f19c65c173fff386f10680217589eaebc28467a4a0c65
   require_predeclared_holdout: true
 mutation:
   seed: 20261227
