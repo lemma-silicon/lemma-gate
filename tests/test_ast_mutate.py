@@ -1,13 +1,11 @@
 """Faults that are read from the syntax tree of slang."""
 
-import shutil
-
 import pytest
 
 from lemma_gate import ast_mutate, classes, formal, mutate, pipeline
 from lemma_gate.config import load
 
-slang = pytest.mark.skipif(not shutil.which("slang"), reason="slang is not on PATH")
+slang = pytest.mark.eda  # so that they run in the image, which has it
 
 DESIGN = """\
 module slot #(parameter int unsigned W = 4, parameter bit WIDE = 0) (
