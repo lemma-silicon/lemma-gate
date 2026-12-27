@@ -691,6 +691,47 @@ lemma-agent run --config lemma.yaml --spec spec.md --out agent-out --preregistra
 
 The file fixes the model, the thresholds, the number of rounds, and the SHA-256 of the config, of every input, of both sets of mutants, of the salt and of lemma-gate itself. The run does not start if the file is not committed or if one of these is different.
 
+## Benchmarks: every fault, with proofs that have no depth limit
+
+Four public blocks under LVEF 2.0, with the policy profile `milestone` as it is: at least 90 % certified in each half. The two halves are never added up. Every fault that can be graded was graded, so a rate is a count and has no interval.
+
+<!-- certified results: written by benchmarks/certified_table.py. Do not edit by hand. -->
+| Block | Faults | Raw | Certified | Minimal set | Proven to escape | Hidden by an `assume` | States and outputs noticed | Disposition |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [`alert_handler_esc_timer`](benchmarks/upstream_suite_alert_handler_esc_timer/certified/REPORT.md) | 174 | 63.8 % held-out (44/69)<br>61.9 % tuning (65/105) | 66.7 % held-out (44/66)<br>67.0 % tuning (65/97) | 56.0 % held-out (14/25)<br>56.2 % tuning (18/32) | 45 | 8 | 88.9 % | Review required |
+| [`cc_cdc_fifo_gray`](benchmarks/multiclock_cdc_fifo_gray/certified/REPORT.md) | 52 | 95.0 % held-out (19/20)<br>78.1 % tuning (25/32) | 100 % held-out (19/19)<br>86.2 % tuning (25/29) | 100 % held-out (9/9)<br>92.3 % tuning (12/13) | 4 | 0 | 100 % | Review required |
+<!-- /certified results -->
+
+- **`alert_handler_esc_timer` is OpenTitan's own suite.** We added nothing. If the default of `fsm_error` at line 141 becomes 1, all four escalation signals are always on, and it is proven that no assertion ever fails: the ones that forbid this make an exception when that flag is set.
+- **The suites of `xbar_main` and `rv_timer` were written by a model** from documents and ports, for the older records below. Nobody has changed them since. OpenTitan is public, so the model may have seen this RTL in training.
+- **The checker of the FIFO is ours,** and it was written with the RTL in sight.
+- **No assertion was changed after a result.** The hash of each hidden half stood in this repository before its run (`holdout_commitment.json`), and the salt was added with the record (`revealed_salt.txt`). lemma-gate itself was developed with these public blocks as test cases.
+- **The faults are planted.** No defect in OpenTitan or pulp-platform is claimed.
+
+What it cost, as measured by the tool. "Faults per minute" is the check of the faults against the assertions, the same step in both releases. The proofs that a fault escapes or is equivalent come after it and are in the wall time. The machines were in normal use.
+
+<!-- certified cost: written by benchmarks/certified_table.py. Do not edit by hand. -->
+| Block | Cells / flip-flops | Host | Killed in simulation | Left for the solvers | Faults per minute | Before | Peak memory | Wall time |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `alert_handler_esc_timer` | 119 / 75 | laptop, 3 workers | 95 of 109 kills, 87.2 % | 79 | 41.8 | not measured | 694 MB | 9 min |
+| `cc_cdc_fifo_gray` | 48 / 22 | laptop, 3 workers | 44 of 44 kills, 100 % | 8 | 64.9 | not measured | 246 MB | 2 min |
+<!-- /certified cost -->
+
+Grade one of them again and compare the result with the record:
+
+```sh
+python3 benchmarks/replay_certified.py upstream_suite_alert_handler_esc_timer
+```
+
+The CI does this for all four on x64 Linux, and signs the records that it makes. They are in the [release](https://github.com/lemma-silicon/lemma-gate/releases/tag/v1.0.0):
+
+```sh
+gh release download v1.0.0 --repo lemma-silicon/lemma-gate --pattern '*.attestation.json'
+gh attestation verify xbar_main.attestation.json --repo lemma-silicon/lemma-gate
+```
+
+The benchmarks below are the records of earlier releases. They had a depth limit and left out what an assumption hides, so `lemma-gate compare` does not put their rates beside these.
+
 ## Benchmark: an upstream suite that passes, and what escapes it
 
 [`benchmarks/upstream_suite_alert_handler_esc_timer`](benchmarks/upstream_suite_alert_handler_esc_timer/REPORT.md):
