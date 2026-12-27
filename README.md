@@ -709,7 +709,7 @@ Four public blocks under LVEF 2.0, with the policy profile `milestone` as it is:
 - **No assertion was changed after a result.** The hash of each hidden half stood in this repository before its run (`holdout_commitment.json`), and the salt was added with the record (`revealed_salt.txt`). lemma-gate itself was developed with these public blocks as test cases.
 - **The faults are planted.** No defect in OpenTitan or pulp-platform is claimed.
 
-What it cost, as measured by the tool. "Faults per minute" is the check of the faults against the assertions, the same step in both releases. The proofs that a fault escapes or is equivalent come after it and are in the wall time. The machines were in normal use.
+What it cost, as measured by the tool. "Faults per minute" is the check of the faults against the assertions, the same step in both releases. The proofs that a fault escapes or is equivalent come after it and are in the wall time. The laptop has 8 GB of memory and was in normal use. That was not enough for the crossbar: we stopped its run there when the disk filled with swapped memory, so its record is from the x64 CI, where a runner has 16 GB.
 
 <!-- certified cost: written by benchmarks/certified_table.py. Do not edit by hand. -->
 | Block | Cells / flip-flops | Host | Killed in simulation | Left for the solvers | Faults per minute | Before | Peak memory | Wall time |

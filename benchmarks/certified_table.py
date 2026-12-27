@@ -19,7 +19,7 @@ from lemma_gate import lvef
 HERE = Path(__file__).resolve().parent
 README = HERE.parent / "README.md"
 SPLITS = (("held-out", "held_out"), ("tuning", "tuning"))
-HOSTS = (("laptop", "attestation.json"), ("x64 CI", "attestation_x64_linux.json"))
+FILES = ("attestation.json", "attestation_x64_linux.json")
 NAMES = (
     "upstream_suite_alert_handler_esc_timer",
     "opentitan_xbar_main",
@@ -84,10 +84,9 @@ def cost(records: dict[str, dict]) -> list[str]:
     rows = []
     for name, data in records.items():
         size = data["design_scale"]
-        for host, file in HOSTS:
-            one, old = record(name, file), record(name, file, "") or {}
-            if one is None:
-                continue
+        for one in filter(None, (record(name, file) for file in FILES)):
+            x64 = (one.get("container") or {}).get("platform") == "linux-x64"
+            host, old = "x64 CI" if x64 else "laptop", record(name, FILES[x64], "") or {}
             spent, then = one["telemetry"], old.get("telemetry")
             sim, killed = total(one, "killed_sim"), total(one, "killed")
             before = "not measured"

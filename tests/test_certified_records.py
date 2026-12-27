@@ -78,8 +78,8 @@ def test_its_own_files_are_the_graded_ones(sealed):
 
 
 def test_x64_linux_has_the_same_result(sealed):
-    if not (sealed / "attestation_x64_linux.json").is_file():
-        pytest.skip("the first CI run makes it")
+    if (read(sealed).get("container") or {}).get("platform") == "linux-x64":
+        return  # it was sealed there, and the CI repeats it
     other = read(sealed, "attestation_x64_linux.json")
     assert other["container"]["platform"] == "linux-x64"
     assert cross_host_digest(other) == cross_host_digest(read(sealed))
