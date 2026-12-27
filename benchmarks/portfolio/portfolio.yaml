@@ -1,0 +1,33 @@
+# The four public blocks that lemma-gate 1.0 graded under LVEF 2.0, on one page:
+#
+#     lemma-gate portfolio --manifest portfolio.yaml --out portfolio_report.html
+#
+# The baseline of each block is its older record. The page says that the two cannot be compared,
+# because the method and the faults are others. No person has reviewed anything here.
+version: 1
+name: Public benchmarks of lemma-gate 1.0
+modules:
+  - name: alert_handler_esc_timer
+    owner: OpenTitan, upstream assertions
+    attestation: ../upstream_suite_alert_handler_esc_timer/certified/attestation.json
+    baseline: ../upstream_suite_alert_handler_esc_timer/attestation.json
+    report: ../upstream_suite_alert_handler_esc_timer/certified/report.html
+    note: OpenTitan's own suite, unchanged. This is no review of OpenTitan, which also has other tests.
+  - name: xbar_main
+    owner: OpenTitan, assertions by a model
+    attestation: ../opentitan_xbar_main/certified/attestation.json
+    baseline: ../opentitan_xbar_main/attestation.json
+    report: ../opentitan_xbar_main/certified/report.html
+    note: The crossbar with 4 hosts and 31 devices. The six outputs behind an asynchronous FIFO are not graded.
+  - name: rv_timer
+    owner: OpenTitan, assertions by a model
+    attestation: ../opentitan_rv_timer/certified/attestation.json
+    baseline: ../opentitan_rv_timer/attestation.json
+    report: ../opentitan_rv_timer/certified/report.html
+    note: The timer peripheral, with the suite of the older blind run.
+  - name: cc_cdc_fifo_gray
+    owner: pulp-platform, checker by Lemma Silicon
+    attestation: ../multiclock_cdc_fifo_gray/certified/attestation.json
+    baseline: ../multiclock_cdc_fifo_gray/attestation.json
+    report: ../multiclock_cdc_fifo_gray/certified/report.html
+    note: A FIFO between two unrelated clocks. Metastability is not modelled.

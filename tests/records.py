@@ -21,7 +21,9 @@ from lemma_gate.report import DIGEST, NOT_ISSUED, digest
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "examples/portfolio"
 SAMPLES = sorted(SAMPLE.glob("**/attestation.json"))
-OLDER = sorted((ROOT / "benchmarks").glob("**/attestation*.json"))
+OLDER = sorted(
+    p for p in (ROOT / "benchmarks").glob("**/attestation*.json") if p.parent.name != "certified"
+)  # fmt: skip
 SCHEMA = jsonschema.Draft202012Validator(
     json.loads((ROOT / "schemas/lvef_1_0.schema.json").read_text())
 )
