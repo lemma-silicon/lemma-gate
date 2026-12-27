@@ -2,8 +2,9 @@
 #
 #     lemma-gate portfolio --manifest portfolio.yaml --out portfolio_report.html
 #
-# The baseline of each block is its older record. The page says that the two cannot be compared,
-# because the method and the faults are others. No person has reviewed anything here.
+# The baseline of each block is its older record. The page says that the two cannot be compared: the
+# method and the faults are others, and an old record does not hold the conditions of its run. No
+# person has reviewed anything here.
 version: 1
 name: Public benchmarks of lemma-gate 1.0
 modules:

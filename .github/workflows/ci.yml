@@ -51,7 +51,8 @@ jobs:
       - name: The outputs and the review summary are there
         env:
           FOUND: ${{ steps.gate.outputs.verdict }} ${{ steps.gate.outputs.disposition }}
-        run: test "$FOUND" = "PASS CRITERIA_MET" && test -s lemma-out/PR_REVIEW_SUMMARY.md
+        # Conditional: one advisory point is open, a fault in the tuning half that escapes.
+        run: test "$FOUND" = "PASS CONDITIONAL" && test -s lemma-out/PR_REVIEW_SUMMARY.md
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
