@@ -30,7 +30,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from lemma_gate import answers, lvef, pipeline, shares
+from lemma_gate import answers, lvef, pipeline, salt, shares
 from lemma_gate.config import load
 from lemma_gate.report import TELEMETRY, as_version, cross_host_digest
 from lemma_gate.salt import SALT_VARIABLE
@@ -49,6 +49,15 @@ def fetch(folder: Path) -> None:
 
 def say(line: str) -> None:
     print(f"{time.strftime('%H:%M:%S')}  {line}", flush=True)
+
+
+def reveal(sealed: Path, out: Path) -> None:
+    """The salt goes public with the record that it was secret for, and only if it is the one whose
+    hash was published before the run."""
+    promised = json.loads((sealed / "holdout_commitment.json").read_text(encoding="utf-8"))
+    if (secret := salt.read()) and salt.commitment(secret) == promised["salt_sha256"]:
+        (out / "revealed_salt.txt").write_text(secret + "\n", encoding="utf-8")
+        print("The salt of the published hash is in revealed_salt.txt.")
 
 
 def show(record: dict) -> None:
@@ -88,8 +97,8 @@ def main() -> int:
     folder = HERE / args.name
     fetch(folder)
     sealed = folder / "certified"
-    if (salt := sealed / "revealed_salt.txt").exists():
-        os.environ[SALT_VARIABLE] = salt.read_text(encoding="utf-8").strip()
+    if (known := sealed / "revealed_salt.txt").exists():
+        os.environ[SALT_VARIABLE] = known.read_text(encoding="utf-8").strip()
     os.chdir(sealed)
     config = load("lemma.yaml")
     with tempfile.TemporaryDirectory() as scratch:
@@ -107,6 +116,8 @@ def main() -> int:
         return 0
     if not (sealed / "attestation.json").exists():
         print("There is no sealed record yet. This run may become it: see holdout_commitment.json.")
+        if args.out and found["verdict"] != "NOT_ISSUED":
+            reveal(sealed, args.out)
         return 1
     recorded = json.loads((sealed / "attestation.json").read_text(encoding="utf-8"))
     ours, theirs = (r["tools"]["lemma-gate"] for r in (found, recorded))

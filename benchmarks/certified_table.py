@@ -54,6 +54,14 @@ def rates(data: dict, basis: str) -> str:
     return "<br>".join(cells)
 
 
+def wall(cost: dict) -> str:
+    """What a run took. The time of machines that shared the proofs is added up."""
+    if "machines" not in cost:
+        return f"{cost['wall_s'] / 60:.0f} min"
+    hours, start_to_end = cost["wall_s"] / 3600, cost["elapsed_s"] / 3600
+    return f"{hours:.1f} h on {cost['machines']} machines together, {start_to_end:.1f} h elapsed"
+
+
 def coverage(data: dict) -> str:
     seen = data["dimensions"]["state_and_output_coverage"]
     kinds = [seen[k] for k in ("registers", "outputs")]
@@ -98,7 +106,7 @@ def cost(records: dict[str, dict]) -> list[str]:
                 f"{host}, {spent['workers']} workers",
                 f"{sim} of {killed} kills, {share(sim, killed)}",
                 total(one, "total") - sim, f"{spent['mutants_per_minute']:g}", before,
-                f"{spent['peak_rss_mb']:,.0f} MB", f"{spent['wall_s'] / 60:.0f} min",
+                f"{spent['peak_rss_mb']:,.0f} MB", wall(spent),
             ))  # fmt: skip
     return table(head, rows)
 

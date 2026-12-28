@@ -303,6 +303,7 @@ jobs:
             log.txt
             machine.txt
             out/run/attestation.json
+            out/run/revealed_salt.txt
             out/run/REPORT.md
             out/run/witnesses.json
             out/run/report.html
