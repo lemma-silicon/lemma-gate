@@ -839,9 +839,20 @@ def _scale_and_cost(attestation: dict) -> list[str]:
             ("Peak memory of one tool process", f"{cost['peak_rss_mb']} MB"),
             ("Solver job p50 / p95 / max", f"{median} / {high} / {most} s"),
             ("Mutants graded per minute", cost["mutants_per_minute"]),
-            ("Wall time", f"{cost['wall_s']} s with {cost['workers']} worker(s)"),
+            ("Wall time", wall_time(cost)),
         ]
     return ["", "## Design scale and telemetry", "", *table(("What", "Value"), rows)]
+
+
+def wall_time(cost: dict) -> str:
+    """What a run took. If machines shared the proofs, their time is added up, see shares.py."""
+    text = f"{cost['wall_s']} s with {cost['workers']} worker(s)"
+    if "machines" not in cost:
+        return text
+    return (
+        f"{text} on each machine: the sum of {cost['machines']} machines that shared the proofs, "
+        f"{cost['elapsed_s']} s from start to end without waiting for a machine"
+    )
 
 
 def simulation_rows(found: dict, cost: dict) -> list[tuple[str, object]]:

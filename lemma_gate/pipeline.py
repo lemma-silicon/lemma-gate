@@ -11,6 +11,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from . import (
+    answers,
     assurance,
     ast_mutate,
     dataflow,
@@ -29,6 +30,7 @@ from . import (
     requirements,
     salt,
     scaling,
+    shares,
     subsumption,
     suite,
     tools,
@@ -204,6 +206,7 @@ def run_check(
     extra_sva: dict[str, str] | None = None,
     progress: Callable[[str], None] = lambda _: None,
     keep_stopped: bool = False,
+    share: shares.Share | None = None,
 ) -> dict:
     """Run the full gate, write attestation.json and REPORT.md, return the attestation.
 
@@ -212,6 +215,9 @@ def run_check(
 
     With ``keep_stopped``, a run that the memory of the machine or an unsupported property ends
     leaves a record too. Its verdict is NOT_ISSUED. Without it, the error goes to the caller.
+
+    With ``share``, it finds the answers of one share of the work and returns nothing: a complete
+    run writes the record later, see shares.py.
     """
     extra_sva = extra_sva or {}
     versions = tools.versions(
@@ -271,6 +277,12 @@ def run_check(
             copies = distance.check(workspace)
             if suspects := copies["not_graded"]:
                 progress(f"RTL copies   suspected, so not graded: {', '.join(suspects)}")
+        if share:
+            if share.step != shares.GOLDEN and all(part["status"] == "PASS" for part in ready):
+                bank = build_bank(workspace, jobs)
+                halves = (bank.tuning, bank.held_out)
+                shares.work(share, workspace, equivalence.prover(workspace), halves, jobs, progress)
+            return {}
         if all(part["status"] == "PASS" for part in ready):
             mutation, shown, graded = _grade(workspace, jobs, progress)
             stopped = _fuse(mutation)
@@ -282,7 +294,7 @@ def run_check(
                 assured = assurance.audit(workspace, graded, jobs)
             progress(f"assurance    {assured['status']}")
     except tools.OutOfMemory as error:
-        if not keep_stopped:
+        if not keep_stopped or share:
             raise
         stopped = {"kind": "memory_limit", "stage": stage, "detail": str(error)}
         progress(f"stopped      {error}")
@@ -303,6 +315,8 @@ def run_check(
     read = linted["rtl_with_sva"]["exit_code"] == 0  # a design with a syntax error has no size
     if (config.mutation.scaled or (certified and read)) and not stopped:
         scale = scaling.describe(config, workspace.path / "src")
+        if answers.STORE:
+            METER.absorb(answers.STORE.machines())
         telemetry = METER.summary(jobs)
     attestation = report.build(
         config, source, versions, stages, exports, scale, telemetry, assured, read_suite,

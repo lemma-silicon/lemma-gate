@@ -494,11 +494,7 @@ class Certifier(Prover):
                 stopped = next(filter(None, (limits.get(w, "tool_error") for w in wrong)), None)
                 row = {**row, "class": UNDECIDED, "outcome": "unresolved"}
                 return {**row, "stopped_by": stopped} if stopped else row
-            mutant = by_id[row["id"]]
-            try:
-                return self._settle(mutant, row)
-            finally:
-                self._gates.pop(mutant.id, None)
+            return self.settle(by_id[row["id"]], row)
 
         with ThreadPoolExecutor(jobs) as pool:
             rows = list(pool.map(settle, graded["mutants"]))
@@ -534,6 +530,13 @@ class Certifier(Prover):
             answer = "PASS" if by_step else "FAIL"
             found["killed_mutant_by_step"] = {"expected": "FAIL", "found": answer}
         return found
+
+    def settle(self, mutant: Mutant, row: dict) -> dict:
+        """The class of one mutant that stage 1 left."""
+        try:
+            return self._settle(mutant, row)
+        finally:
+            self._gates.pop(mutant.id, None)
 
     def learn(self, mutant: str, **facts: object) -> None:
         """What another check found out about a mutant. What is known already stays."""

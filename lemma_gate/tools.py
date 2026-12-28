@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
+from . import answers
 from .meter import METER, Measured
 from .salt import tool_environment
 
@@ -131,6 +132,17 @@ def versions(engines: tuple[str, ...]) -> dict[str, str]:
     return found
 
 
+@cache
+def _known_version(name: str) -> str:
+    return version(name)
+
+
+def versions_of_job(text: str) -> str:
+    """The versions of the tools that the text of an SBY job names, for answers.py."""
+    names = {"yosys", "sby", *(word for word in text.split() if word in VERSION_COMMANDS)}
+    return "; ".join(_known_version(name) for name in sorted(names))
+
+
 def version(name: str) -> str:
     command = VERSION_COMMANDS[name]
     if shutil.which(command[0]) is None:
@@ -163,6 +175,9 @@ def run_sby(job: str, cwd: Path, stop: threading.Event | None = None) -> SbyResu
     """
     if stop and stop.is_set():
         return STOPPED
+    store = answers.STORE
+    if store and (output := store.recall(job, cwd)) is not None:
+        return read_sby(cwd / job, output)
     limit = re.search(r"^timeout (\d+)$", (cwd / f"{job}.sby").read_text("utf-8"), re.MULTILINE)
     began = time.monotonic()
     try:
@@ -193,6 +208,8 @@ def run_sby(job: str, cwd: Path, stop: threading.Event | None = None) -> SbyResu
         METER.memory(process.usage)
     if _NO_MEMORY.search(output):
         raise OutOfMemory(f"not enough memory for {job}; use fewer workers")
+    if store:
+        store.keep(job, cwd, output)
     return read_sby(cwd / job, output)
 
 

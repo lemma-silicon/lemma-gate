@@ -11,6 +11,14 @@ needs a network.
 What is compared is the cross-host digest: every input, setting and tool version, every property,
 every fault with its outcome and its class. Times and memory are measured, so they are printed and
 not compared. Exit code 0 means that the result is the recorded one, whatever its verdict is.
+
+The proofs of a large block can be shared by several machines, see lemma_gate/shares.py. Each share
+writes answers into a folder, and the run without ``--share`` reads them and writes the record:
+
+    replay_certified.py opentitan_xbar_main --answers DIR --share golden
+    replay_certified.py opentitan_xbar_main --answers DIR --share witnesses:1/8    (up to 8/8)
+    replay_certified.py opentitan_xbar_main --answers DIR --share proofs:1/8       (up to 8/8)
+    replay_certified.py opentitan_xbar_main --answers DIR --out NEW_DIRECTORY
 """
 
 import argparse
@@ -19,13 +27,14 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
-from lemma_gate import lvef, pipeline
+from lemma_gate import answers, lvef, pipeline, shares
 from lemma_gate.config import load
 from lemma_gate.report import TELEMETRY, as_version, cross_host_digest
 from lemma_gate.salt import SALT_VARIABLE
-from lemma_gate.tools import default_jobs
+from lemma_gate.tools import default_jobs, versions_of_job
 
 HERE = Path(__file__).resolve().parent
 NAMES = sorted(p.parent.parent.name for p in HERE.glob("*/certified/lemma.yaml"))
@@ -36,6 +45,10 @@ def fetch(folder: Path) -> None:
     script = folder / "fetch.py"
     if script.exists():
         subprocess.run([sys.executable, str(script)], check=True)
+
+
+def say(line: str) -> None:
+    print(f"{time.strftime('%H:%M:%S')}  {line}", flush=True)
 
 
 def show(record: dict) -> None:
@@ -64,7 +77,12 @@ def main() -> int:
     parser.add_argument("--out", type=Path, help="keep the result in this new directory")
     parser.add_argument("--jobs", "--max-workers", type=int, default=default_jobs())
     parser.add_argument("--record", action="store_true", help="there is no record to compare yet")
+    parser.add_argument("--answers", type=Path, metavar="DIR", help="a store of solver answers")
+    parser.add_argument("--share", type=shares.read, help="do one share of the work, no record")
     args = parser.parse_args()
+    if args.share and not args.answers:
+        parser.error("--share needs --answers, the folder for what it finds")
+    answers.use(args.answers, versions_of_job)  # before the change of the directory
     if args.out and args.out.exists() and any(args.out.iterdir()):
         parser.error(f"{args.out} is not empty")
     folder = HERE / args.name
@@ -76,9 +94,14 @@ def main() -> int:
     config = load("lemma.yaml")
     with tempfile.TemporaryDirectory() as scratch:
         out = args.out or Path(scratch) / "out"
-        found = pipeline.run_check(
-            config, out, args.jobs, progress=lambda line: print(line, flush=True), keep_stopped=True
-        )
+        if args.share:
+            with shares.Notes(args.share, args.jobs):
+                pipeline.run_check(config, out, args.jobs, progress=say, share=args.share)
+            print(f"store     {answers.STORE.found} answers found, {answers.STORE.kept} added")
+            return 0
+        found = pipeline.run_check(config, out, args.jobs, progress=say, keep_stopped=True)
+    if answers.STORE:
+        print(f"store     {answers.STORE.found} answers found, {answers.STORE.kept} added")
     show(found)
     if args.record:
         return 0

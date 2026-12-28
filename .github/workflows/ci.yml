@@ -220,7 +220,7 @@ jobs:
   certified:
     name: certified (${{ matrix.check }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 350 # every fault of the crossbar takes hours on this kind of runner
+    timeout-minutes: 350
     permissions:
       contents: read
       id-token: write # the identity of this workflow, for the signature
@@ -231,15 +231,19 @@ jobs:
         include:
           - check: rv_timer
             folder: opentitan_rv_timer
-          - check: xbar_main
-            folder: opentitan_xbar_main
-            workers: --jobs 3 # with 4, GitHub lost the runner after 100 minutes
           - check: upstream_suite
             folder: upstream_suite_alert_handler_esc_timer
           - check: multiclock
             folder: multiclock_cdc_fifo_gray
-    steps:
+    steps: &certified
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Get what the shares of this run have found
+        if: matrix.answers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: answers-*
+          path: answers
+          merge-multiple: true
       - name: Build the image, again if a server refuses
         run: .github/build-image.sh
       - name: Grade ${{ matrix.folder }}
@@ -257,8 +261,10 @@ jobs:
               "$(find out/run/equivalence -name '*.sby' 2>/dev/null | wc -l) comparisons"
           done > machine.txt 2>&1 &
           trap "kill $!" EXIT
+          mkdir -p answers
           docker run --rm --memory 14g --memory-swap 17g -e LEMMA_GATE_HELD_OUT_SALT \
-            -v "$PWD:/repo:ro" -v "$PWD/out:/out" --entrypoint sh lemma-gate -c '
+            -e PYTHONHASHSEED=0 -v "$PWD:/repo:ro" -v "$PWD/out:/out" -v "$PWD/answers:/answers" \
+            --entrypoint sh lemma-gate -c '
             set -e
             cp -r /repo/benchmarks /work && cd /work
             timeout 325m /opt/lemma-gate/bin/python replay_certified.py ${{ matrix.folder }} \
@@ -303,6 +309,83 @@ jobs:
             out/run/executive_triage.html
             out/run/badge.svg
             out/run/lvef_predicate.json
+
+  # The proofs for every fault of the crossbar take longer than the six hours that a job may run
+  # here. So machines share them, and the complete run at the end makes each question again and
+  # looks up the answer, see lemma_gate/shares.py. The answers come from this run only.
+  crossbar-golden:
+    name: crossbar (golden)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    steps: &share
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: answers-*
+          path: answers
+          merge-multiple: true
+      - name: Build the image, again if a server refuses
+        run: .github/build-image.sh
+      - name: Find the answers of this share
+        env:
+          SHARE: ${{ matrix.number && format('{0}:{1}/{2}', matrix.step, matrix.number, strategy.job-total) || 'golden' }}
+          LEMMA_GATE_HELD_OUT_SALT: ${{ secrets.HELD_OUT_SALT_XBAR_MAIN }}
+        run: .github/crossbar-share.sh "$SHARE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: answers-${{ matrix.step || 'golden' }}-${{ matrix.number || 1 }}
+          path: answers
+          retention-days: 5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: log-crossbar-${{ matrix.step || 'golden' }}-${{ matrix.number || 1 }}
+          path: |
+            log.txt
+            machine.txt
+
+  crossbar-witnesses:
+    name: crossbar (${{ matrix.step }} ${{ matrix.number }})
+    needs: crossbar-golden
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        step: [witnesses]
+        number: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps: *share
+
+  crossbar-proofs:
+    name: crossbar (${{ matrix.step }} ${{ matrix.number }})
+    needs: crossbar-witnesses
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        step: [proofs]
+        number: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    steps: *share
+
+  certified-crossbar:
+    name: certified (${{ matrix.check }})
+    needs: crossbar-proofs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      id-token: write # the identity of this workflow, for the signature
+      attestations: write
+    strategy:
+      matrix:
+        include:
+          - check: xbar_main
+            folder: opentitan_xbar_main
+            answers: true
+            workers: --jobs 3 --answers /answers # with 4, GitHub lost the runner of a whole grade
+    steps: *certified
 
   # What a release offers for download, signed. A tag does not start a run: the files of a release
   # are those of the run on main for the same commit.

@@ -137,6 +137,20 @@ class PrePass:
     _read: dict[str, str] | None = None
     _ports_only = False
 
+    def quiet(self, prover: equivalence.Certifier, mutants: list[Mutant]) -> list[Mutant]:
+        """Those for which ``simulate`` will ask for a witness. For one share of a run."""
+        if not self._ready(prover):
+            return []
+        assert self.meta is not None
+        mine = [m for m in mutants if m.id in self.meta.numbers and m.id not in self.same]
+        found = Found()
+        self._sweep(mine, found)
+        return self._left(mine, found)
+
+    @staticmethod
+    def _left(mutants: list[Mutant], found: Found) -> list[Mutant]:
+        return [m for m in mutants if m.id not in found.rows and not found.matrix.get(m.id)]
+
     def simulate(self, prover: equivalence.Certifier, mutants: list[Mutant]) -> Found:
         """The kills in the simulation. Everything that it learns goes to ``prover``."""
         found = Found()
@@ -243,7 +257,7 @@ class PrePass:
         """Ask the certifier for a witness against each mutant that looked like the design, and run
         every mutant on all of the witnesses."""
         assert self._sim is not None
-        quiet = [m for m in mutants if m.id not in found.rows and not found.matrix.get(m.id)]
+        quiet = self._left(mutants, found)
         if not quiet:
             return
         with ThreadPoolExecutor(self._jobs) as pool:

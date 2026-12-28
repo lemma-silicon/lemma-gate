@@ -57,6 +57,12 @@ Everything below `attestation.json` only reads it. No report runs a tool, and no
 | `state_and_output_coverage` | `prepass.py` | each register and each output inverted, and an assertion that fails or not |
 | the disposition | `lvef.assess` | a pure function, tested by [`conformance/`](../conformance/README.md) |
 
+## A grade on several machines
+
+The proofs for one large block can take longer than one CI job may run. What happens to a fault depends on no other fault, so machines can share the proofs (`shares.py`). Each machine writes the answers of its solvers into a folder (`answers.py`). At the end, one complete run makes every question again from the sources and looks up the answer. The name of an answer is the hash of the job, of every file that the job reads and of the tool versions. If an answer is missing, the solver runs. So sharing changes the cost and not the result, and a test compares both.
+
+The telemetry adds up the time of all machines. Who can write into that folder can write answers, so it may only come from jobs of the same CI run.
+
 ## What you have to trust
 
 yosys-slang reads the design, and Yosys turns it into a circuit. ABC, yosys-smtbmc and Bitwuzla do the proofs. Two engines with different methods work on each unbounded question, but both read the same netlist, so an error in the front end reaches both. Verilator reads the lowered netlist for the simulation and the text for lint. slang reads the text a second time for the faults.

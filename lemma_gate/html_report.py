@@ -963,7 +963,8 @@ def _scale(attestation: dict) -> str:
             ("Solver job, p50 / p95", f"{median:g} / {high:g} s",
              f"longest {most:g} s, {cost['solver_jobs']:,} jobs"),
             ("Mutants per minute", f"{cost['mutants_per_minute']:g}",
-             f"{cost['workers']} workers, {cost['wall_s'] / 60:.0f} min in total"),
+             f"{cost['workers']} workers, {cost['wall_s'] / 60:.0f} min in total"
+             + (f" on {cost['machines']} machines" if "machines" in cost else "")),
         ]  # fmt: skip
     cells = "".join(
         f"<div><dt>{escape(name)}</dt><dd>{escape(value)}<small>{escape(note)}</small></dd></div>"
