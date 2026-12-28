@@ -73,6 +73,24 @@ def test_the_solver_is_not_started_for_a_known_answer(store, tmp_path, monkeypat
     assert tools.run_sby("job", root).status == "FAIL"
 
 
+@pytest.mark.parametrize("how", ["mixed", "cut", "empty"])
+def test_a_damaged_answer_is_a_missing_one(store, tmp_path, how):
+    """Two downloads that write one file at the same time leave parts of both."""
+    root = finished(tmp_path / "run")
+    (root / "job/engine_0/trace.vcd").write_text("".join(f"{k * k % 977} " for k in range(9000)))
+    store.keep("job", root, "said")
+    file = next(store.folder.glob("*.tar.gz"))
+    good = file.read_bytes()
+    (root / "job/status").write_text("FAIL 2 1234")
+    store.keep("job", root, "said, a little later")
+    other, half = file.read_bytes(), len(good) // 2
+    file.write_bytes({"mixed": good[:half] + other[half:], "cut": good[:half], "empty": b""}[how])
+    assert store.recall("job", root) is None and store.found == 0
+    assert not (root / "job").exists() and not file.exists()
+    store.keep("job", finished(root), "said again")
+    assert store.recall("job", root) == "said again"
+
+
 def test_a_share_is_read_and_covers_each_mutant_once():
     mutants = [Mutant(f"{k:02}", "", 0, 0, "", "", "", 0, 0, "") for k in range(10)]
     parts = [shares.read(f"proofs:{k}/3").mine(reversed(mutants)) for k in (1, 2, 3)]
