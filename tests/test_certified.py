@@ -380,6 +380,10 @@ def test_the_budget_ends_pdr_and_sby_cannot_make_it_go_on():
     assert line == "abc pdr -l -F 7 -C 9"
     assert engines.budgeted("abc pdr -F 3", Effort()) == "abc pdr -F 3"  # the user has set one
     assert engines.budgeted("smtbmc z3", Effort()) == "smtbmc z3"
+    # The -F of another command before it is no budget of PDR.
+    chain = engines.budgeted("abc scorr -F 2; pdr", Effort(pdr_frames=7, pdr_conflicts=9))
+    assert chain == "abc scorr -F 2; pdr -l -F 7 -C 9"
+    assert engines._BUDGET.sub(r"\1", chain) == "abc scorr -F 2; pdr"
 
 
 def answer(status: str) -> engines.Answer:

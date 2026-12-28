@@ -72,14 +72,16 @@ class Answer:
 
 
 def budgeted(engine: str, effort: Effort) -> str:
-    """``abc pdr`` with the budget. SBY always passes ``-l``, which makes PDR try again without an
-    end when a budget is used up. A second ``-l`` switches that off."""
-    if not engine.startswith("abc pdr") or any(f in engine.split() for f in ("-F", "-C")):
+    """``abc pdr`` with the budget, also after other commands (``abc scorr -F 2; pdr``). Those have
+    limits of their own that are counted. SBY always passes ``-l``, which makes PDR try again
+    without an end when a budget is used up. A second ``-l`` switches that off."""
+    last = engine.removeprefix("abc ").split(";")[-1].split()
+    if not engine.startswith("abc ") or last[:1] != ["pdr"] or {"-F", "-C"} & set(last):
         return engine
     return f"{engine} -l -F {effort.pdr_frames} -C {effort.pdr_conflicts}"
 
 
-_BUDGET = re.compile(r"^(abc pdr.*?) -l -F \d+ -C \d+$", re.MULTILINE)
+_BUDGET = re.compile(r"^(abc (?:.*; )?pdr.*?) -l -F \d+ -C \d+$", re.MULTILINE)
 
 
 def run(job: str, cwd: Path, stop: threading.Event | None = None) -> SbyResult:
