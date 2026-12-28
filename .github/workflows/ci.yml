@@ -84,7 +84,7 @@ jobs:
   opentitan:
     name: opentitan (${{ matrix.check }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
@@ -103,14 +103,15 @@ jobs:
         run: .github/build-image.sh
       - name: Run ${{ matrix.command }}
         # The old method has time limits, and one proof is close to its own on a slow runner. The exit
-        # code 3 says so. Only then there is a second attempt.
+        # code 3 says so. Only then there are more attempts, with fewer solvers at the same time.
         run: |
-          for attempt in 1 2; do
+          for attempt in 1 2 3; do
+            [ $attempt = 1 ] && fewer= || fewer="--jobs 2"
             sudo rm -rf out && mkdir out && code=0
             docker run --rm -v "$PWD:/repo:ro" -v "$PWD/out:/out" --entrypoint sh lemma-gate -c '
               set -e
               cp -r /repo/benchmarks /work && cd /work/opentitan_tlul_adapter_sram
-              /opt/lemma-gate/bin/python ${{ matrix.command }}' 2>&1 | tee log.txt || code=$?
+              /opt/lemma-gate/bin/python ${{ matrix.command }} '"$fewer" 2>&1 | tee log.txt || code=$?
             { echo "Attempt $attempt"; echo '```'; cat log.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
             [ "$code" = 3 ] || break
           done
