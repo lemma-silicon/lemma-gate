@@ -61,6 +61,25 @@ def test_a_kill_in_the_simulation_can_be_replayed(grade):
         assert row["kill_depth"] == row["simulation"]["cycle"] + 1
 
 
+# A second clock that ticks with the first one, as OpenTitan's crossbar has three more of them.
+TWO_CLOCKS = (
+    RTL.replace("clk,", "clk, clk_too,", 1)
+    .replace("output logic [3:0] out_data", "output logic [3:0] out_data, output logic seen")
+    .replace("endmodule", "  always_ff @(posedge clk_too) seen <= in_valid;\nendmodule")
+)
+
+
+@eda
+def test_a_replay_gives_no_value_to_a_second_clock(project, tmp_path):
+    """The simulation takes the second clock for data. In the formal model it ticks with the first
+    one, so a value for it contradicts the model, and no kill could be confirmed."""
+    path = project(design=TWO_CLOCKS, mutation=EVERY)
+    record = pipeline.run_check(load(path), tmp_path / "out", 4)
+    seen = record["stages"]["mutation"]["simulation"]
+    assert seen["used"], seen.get("reason")
+    assert set(seen["controls"]["confirmed_by_formal"].values()) == {"PASS"}
+
+
 @eda
 def test_two_runs_give_the_same_result(grade):
     first, second = grade("first"), grade("second")

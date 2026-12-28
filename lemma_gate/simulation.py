@@ -247,6 +247,7 @@ class Model:
     def _steps(self) -> None:
         """One clock for everything, as in the formal model."""
         self._clock = self._bit()
+        self._ticks: set[int | str] = set()  # what clocked a register before
         first = None
         for cell in self._module["cells"].values():
             kind, pins = cell["type"], cell["connections"]
@@ -255,9 +256,11 @@ class Model:
                 cell["parameters"] = {"WIDTH": format(len(pins["D"]), "032b"), "CLK_POLARITY": "1"}
                 pins["CLK"], cell["port_directions"]["CLK"] = [self._clock], "input"
             elif "CLK" in pins:
+                self._ticks.update(pins["CLK"])
                 pins["CLK"], cell["parameters"]["CLK_POLARITY"] = [self._clock], "1"
             elif kind in MEMORIES:
                 for pin in ("RD_CLK", "WR_CLK"):
+                    self._ticks.update(pins[pin])
                     pins[pin] = [self._clock] * len(pins[pin])
                     size = cell["parameters"][f"{pin}_POLARITY"]
                     cell["parameters"][f"{pin}_POLARITY"] = "1" * len(size)
@@ -294,6 +297,7 @@ class Model:
         for name, port in module["ports"].items():
             if port["direction"] == "input" and (config.multiclock or name != config.clock):
                 given |= {b: (name, k) for k, b in enumerate(port["bits"]) if isinstance(b, int)}
+        self.clocks = {given[bit][0] for bit in self._ticks & given.keys()}
         driven = {self._clock, *self._mutsel}
         self._steady: set[int] = set()
         for name in list(module["cells"]):
@@ -611,15 +615,16 @@ class Simulation:
 
     def inputs(self, episode: int, cycles: int) -> list[dict[str, str]]:
         """{port: bits} for each of the first cycles of an episode, as ``formal.replay_trace``
-        takes them. Wires that nothing drives are not among them."""
+        takes them. Wires that nothing drives are not among them, and no clock is: all clocks of
+        the formal model tick together, and a value for one of them would contradict that."""
         sizes: dict[str, int] = defaultdict(int)
         for k, (name, _) in enumerate(self.model.inputs):
-            sizes[name] += k not in self.model.free
+            sizes[name] += k not in self.model.free and name not in self.model.clocks
         found = []
         for row in self.rows[episode][:cycles]:
             bits = {name: ["0"] * size for name, size in sizes.items() if size}
             for k, (name, index) in enumerate(self.model.inputs):
-                if k not in self.model.free and row >> k & 1:
+                if name in bits and k not in self.model.free and row >> k & 1:
                     bits[name][sizes[name] - 1 - index] = "1"
             found.append({name: "".join(word) for name, word in bits.items()})
         return found

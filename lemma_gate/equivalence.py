@@ -569,6 +569,18 @@ class Certifier(Prover):
 
     # ------------------------------------------------------------------- One mutant
 
+    def _other_clocks(self) -> frozenset[str]:
+        """Each input that clocks a register. Without ``multiclock``, all of them tick together in
+        the formal model, so a replay must not give one of them a value of its own."""
+        if self._workspace.config.multiclock:
+            return frozenset()
+        module = _module(self._gold())
+        clocks = {b for c in module["cells"].values() for b in c["connections"].get("C", ())}
+        return frozenset(
+            name for name, port in module["ports"].items()
+            if port["direction"] == "input" and clocks.intersection(port["bits"])
+        )  # fmt: skip
+
     def _settle(self, mutant: Mutant, row: dict) -> dict:
         """The row with its class, and with what the class rests on."""
         workspace, effort = self._workspace, self._workspace.config.effort
@@ -581,7 +593,7 @@ class Certifier(Prover):
 
         # Stage 2. A shorter kill does not exist if stage 1 has ended, so go on from there.
         done = workspace.config.formal.depth if row["outcome"] == "survived" else 0
-        search = _Search(workspace, mutant, done)
+        search = _Search(workspace, mutant, done, self._other_clocks())
         if facts["witness_length"]:
             search.along(self._trace_of(f"design_{mutant.id}"), facts["witness_length"],
                          effort.witness_margin)  # fmt: skip
@@ -947,8 +959,11 @@ class Certifier(Prover):
 class _Search:
     """How deep the assertions were searched on one mutant, and what was found."""
 
-    def __init__(self, workspace: formal.Workspace, mutant: Mutant, done: int):
+    def __init__(
+        self, workspace: formal.Workspace, mutant: Mutant, done: int, clocks: frozenset[str]
+    ):
         self._workspace, self._mutant, self._done = workspace, mutant, done
+        self._clocks = clocks
         self.killed_by: list[str] = []
         self.kill_depth, self.least = 0, True
 
@@ -960,7 +975,7 @@ class _Search:
         if trace and not workspace.config.multiclock:
             # The inputs of the last cycle stay free. The solver often picks a reset there, which
             # an output does not mind and which switches the assertions off.
-            inputs = trace_inputs(trace, workspace.config.clock)[: length - 1]
+            inputs = trace_inputs(trace, workspace.config.clock, self._clocks)[: length - 1]
             self._take(formal.replay_trace(workspace, self._mutant, inputs, depth), least=False)
         self._to(self.kill_depth or depth)
 
@@ -984,14 +999,17 @@ class _Search:
             self.kill_depth = 1 + min(f.step for f in result.failures)
 
 
-def trace_inputs(path: Path, clock: str) -> list[dict[str, str]]:
+def trace_inputs(
+    path: Path, clock: str, without: frozenset[str] = frozenset()
+) -> list[dict[str, str]]:
     """{port: bits} for each cycle of the trace of a miter."""
     trace = read_trace(path)
     inputs = {
         name.removeprefix("in_"): code
         for name, code in trace.top_signals().items()
         if name.startswith("in_") and not name.startswith("in_lemma_") and name != f"in_{clock}"
-    }
+        and name.removeprefix("in_") not in without
+    }  # fmt: skip
     return [{n: trace.value(row, code) for n, code in inputs.items()} for row in trace.rows]
 
 
