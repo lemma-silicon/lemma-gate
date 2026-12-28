@@ -50,7 +50,7 @@ Everything below `attestation.json` only reads it. No report runs a tool, and no
 | --- | --- | --- |
 | `KILLED_SIM` | `simulation.py` | a trace of the ports; `prepass.py` repeats some with the formal engine |
 | `KILLED`, `KILLED_LATE` | `formal.py`, `equivalence.py` | a counterexample |
-| `PROVEN_EQUIVALENT_DESIGN` | `equivalence.py` | equal netlists, one induction step, or an unbounded proof with no `assume` of the suite |
+| `PROVEN_EQUIVALENT_DESIGN` | `equivalence.py` | equal netlists, one induction step, a proof over the registers that the fault can change (`local_state`), or an unbounded proof on the miter, all with no `assume` of the suite |
 | `ASSUMPTION_MASKED` | `equivalence.py` | an unbounded proof with the `assume` lines, and which of them it needs |
 | `CERTIFIED_ESCAPE` | `formal.prove_mutant` | an unbounded proof of every assertion on the faulty design |
 | lower bounds, intervals | `scaling.py` | the hypergeometric distribution, for the set of faults that was drawn from |

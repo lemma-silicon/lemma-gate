@@ -15,12 +15,16 @@ dropped, and only the logic behind the edit, up to the next register, is left fo
 
 A counterexample to the question is not a verdict. It may start in a state that the design
 never reaches. Then the search and the proof on the whole miter follow as usual.
+
+With ``mutation.local_state`` there is a question between the two. The registers with a next value
+that can be another one are often few, such as the mask of one arbiter. Only they are followed
+over all cycles, on both sides, and all others stay inputs (``Step.over_time``).
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 FLIP_FLOPS = ("$_DFF_P_", "$_DFF_N_")
 # Cells whose outputs are a function of their inputs in the same cycle. Any other cell, for
@@ -114,8 +118,9 @@ class Step:
 
     def __init__(
         self, gold: Circuit, gate: Circuit, matched: list[tuple[int, int]],
-        targets: Iterable[str] = (),
+        targets: Iterable[str] = (), kept: Iterable[int] = (),
     ):  # fmt: skip
+        """``kept`` are registers of the design that are not taken as equal, see ``over_time``."""
         self.sides = (gold, gate)
         candidates = [*matched, *gold.fixed_like(gate)]
         self._partners = {
@@ -124,6 +129,7 @@ class Step:
             if (one := gold.register(left)) and (other := gate.register(right))
             and one["type"] == other["type"]
         }  # fmt: skip
+        self._kept = {left: self._partners.pop(left) for left in sorted(kept)}
         self._numbers = self._number()
         self._targets = set(targets)
 
@@ -162,7 +168,7 @@ class Step:
                     if isinstance(bit, int):
                         number = key if isinstance(key, int) else known.setdefault(key, len(known))
                         numbers[bit] = number
-            for bit in side.read:
+            for bit in side.read | {pair[k] for pair in self._kept.items()}:
                 value(bit)
             result.append(numbers)
         return result[0], result[1]
@@ -187,6 +193,13 @@ class Step:
 
     def question(self, pairs: list[tuple[_Bit, _Bit]]) -> dict:
         """A module ``miter`` without registers that asserts that these pairs are equal."""
+        cells, moved, result = self._logic()
+        _compare(cells, "", [(a, moved(b)) for a, b in pairs], result)
+        return {"modules": {"miter": _reachable(cells)}}
+
+    def _logic(self) -> tuple[dict[str, dict], Callable[[_Bit], _Bit], int]:
+        """The logic of the design, that of the mutant where it is another one, how to find a bit
+        of the mutant in there, and the first number that is free."""
         gold, gate = self.sides
         first: dict[int, int] = {}
         for bit, number in self._numbers[0].items():
@@ -210,14 +223,107 @@ class Step:
                     else [b + offset if isinstance(b, int) else b for b in bits]
                     for pin, bits in cell["connections"].items()}  # fmt: skip
             cells[f"gate_{name}"] = {**cell, "connections": pins}
-        width, result = _number(len(pairs)), offset + 1 + max(self._numbers[1], default=1)
-        parameters = {"A_SIGNED": _number(0), "B_SIGNED": _number(0), "A_WIDTH": width,
-                      "B_WIDTH": width, "Y_WIDTH": _number(1)}  # fmt: skip
-        cells["lemma_compare"] = _cell(
-            "$eqx", parameters, A=[a for a, _ in pairs], B=[moved(b) for _, b in pairs], Y=[result]
-        )
-        cells["lemma_equal"] = _cell("$assert", {}, A=[result], EN=["1"])
-        return {"modules": {"miter": _reachable(cells)}}
+        return cells, moved, offset + 1 + max(self._numbers[1], default=1)
+
+    # ------------------------------------------------------------------ A few registers over time
+
+    def open_words(self) -> list[tuple[list[int], list[tuple[_Bit, _Bit]]]]:
+        """The same as ``open_pairs``, for each output and each register of the source: (register
+        bits of the design, or none for an output; what has to be equal)."""
+        gold, gate = self.sides
+        found: dict[tuple[str, str], tuple[list[int], list[tuple[_Bit, _Bit]]]] = {}
+        for name, port in gold.module["ports"].items():
+            if port["direction"] == "output" and (name in self._targets or not self._targets):
+                pairs = zip(port["bits"], gate.module["ports"][name]["bits"], strict=True)
+                found["output", name] = ([], list(pairs))
+        words = {}
+        for name, net in sorted(gold.module["netnames"].items()):
+            words |= {bit: name for bit in net["bits"] if bit not in words}
+        for left, right in self._partners.items():
+            one, other = gold.register(left), gate.register(right)
+            assert one and other
+            bits, pairs = found.setdefault(("register", words.get(left, str(left))), ([], []))
+            bits.append(left)
+            pairs += [(one["connections"][pin][0], other["connections"][pin][0]) for pin in "CD"]
+        for _, pairs in found.values():
+            pairs[:] = [p for p in pairs if self._see(0, p[0]) != self._see(1, p[1])]
+        return [found[key] for key in sorted(found) if found[key][1]]
+
+    def can_keep(self, bits: Iterable[int]) -> bool:
+        """Do these registers take a value in each step, at a rising edge of an input?"""
+        gold, gate = self.sides
+        inputs = {b for p in gold.module["ports"].values() if p["direction"] == "input"
+                  for b in p["bits"]}  # fmt: skip
+        for left in bits:
+            one, other = gold.register(left), gate.register(self._partners[left])
+            assert one and other
+            clock = one["connections"]["C"][0]
+            if one["type"] != "$_DFF_P_" or clock not in inputs:
+                return False
+            if self._see(0, clock) != self._see(1, other["connections"]["C"][0]):
+                return False
+        return True
+
+    def over_time(
+        self, words: list[tuple[list[int], list[tuple[_Bit, _Bit]]]], reset: tuple[str, bool] | None
+    ) -> dict:
+        """A module ``miter`` with one assertion ``equal_<k>`` for each of these words.
+
+        The ``kept`` registers are in there twice, once for each circuit. Both start with the same,
+        arbitrary value. Every other register is an input that both sides share, so it may take any
+        value in any step. If all words are equal in every step, then so are the circuits: in the
+        first cycle all registers are equal, and as long as those that are not kept are equal, the
+        kept ones do what they do here, so the next values of the others are equal as well.
+
+        ``reset`` is (name, active high) of the reset that is active in the first cycle.
+        """
+        gold, gate = self.sides
+        cells, moved, free = self._logic()
+        begun = free
+        free += 1
+        for left, right in self._kept.items():
+            start, stored = free, (free + 1, free + 2)
+            free += 3
+            for k, (side, visible) in enumerate(((gold, left), (gate, right))):
+                register = side.register(visible)
+                assert register
+                following = register["connections"]["D"][0]
+                shown = visible if k == 0 else moved(visible)
+                name = f"lemma_{'ab'[k]}{left}"
+                cells[f"{name}_state"] = _cell(
+                    "$_FF_", {}, D=[moved(following) if k else following], Q=[stored[k]]
+                )
+                cells[f"{name}_start"] = _cell(
+                    "$_MUX_", {}, A=[start], B=[stored[k]], S=[begun], Y=[shown]
+                )
+        if self._kept:
+            cells["lemma_begin"] = _cell("$_FF_", {}, D=["1"], Q=[begun])
+            if reset:
+                name, high = reset
+                wire = gold.module["ports"][name]["bits"][0]
+                kind = "$_OR_" if high else "$_ORNOT_"
+                cells["lemma_reset"] = _cell(kind, {}, A=[begun], B=[wire], Y=[free])
+                cells["lemma_reset_first"] = _cell("$assume", {}, A=[free], EN=["1"])
+                free += 1
+        for k, (_, pairs) in enumerate(words):
+            _compare(cells, f"_{k}", [(a, moved(b)) for a, b in pairs], free + k)
+        module = _reachable(cells)
+        if self._kept:
+            module["netnames"]["lemma_begun"] = {
+                "hide_name": 0, "bits": [begun], "attributes": {"init": "0"}
+            }  # fmt: skip
+        return {"modules": {"miter": module}}
+
+
+def _compare(cells: dict, tag: str, pairs: list[tuple[_Bit, _Bit]], result: int) -> None:
+    """Assert that these pairs are equal."""
+    width = _number(len(pairs))
+    parameters = {"A_SIGNED": _number(0), "B_SIGNED": _number(0), "A_WIDTH": width,
+                  "B_WIDTH": width, "Y_WIDTH": _number(1)}  # fmt: skip
+    cells[f"lemma_compare{tag}"] = _cell(
+        "$eqx", parameters, A=[a for a, _ in pairs], B=[b for _, b in pairs], Y=[result]
+    )
+    cells[f"lemma_equal{tag}"] = _cell("$assert", {}, A=[result], EN=["1"])
 
 
 def only_outputs(module: str, targets: Iterable[str]) -> list[str]:
@@ -275,9 +381,9 @@ def _meaning(cell: dict, reads: dict[str, tuple]) -> dict[tuple[str, int], tuple
 
 
 def _reachable(cells: dict[str, dict]) -> dict:
-    """The module with what the cells without outputs read. What nothing drives is an input."""
+    """The module with what the assertions read. What nothing drives is an input."""
     driver = {bit: name for name, cell in cells.items() for bit in _pins(cell, "output")}
-    waiting = [n for n, c in cells.items() if c["type"] == "$assert"]
+    waiting = [n for n, c in cells.items() if c["type"] in ("$assert", "$assume")]
     kept, inputs = set(waiting), set()
     while waiting:
         for bit in _pins(cells[waiting.pop()], "input"):
@@ -302,7 +408,7 @@ def _cell(kind: str, parameters: dict, **connections: list) -> dict:
         "type": kind,
         "parameters": parameters,
         "attributes": {},
-        "port_directions": {p: "output" if p == "Y" else "input" for p in connections},
+        "port_directions": {p: "output" if p in "YQ" else "input" for p in connections},
         "connections": connections,
     }
 

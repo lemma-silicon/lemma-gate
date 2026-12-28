@@ -178,7 +178,7 @@ Each graded fault gets exactly one class. In a **miter**, the design and the des
 After that, three formal stages look for a kill, and two miters ask whether there is anything to see. The order is fixed:
 
 1. **Stage 1.** A bounded search to `formal.depth`, over all assertions.
-2. **Equal netlists.** Is the netlist of the fault the one of the design after `opt` and `opt_clean`, or does one induction step prove both equal? Then no miter is needed.
+2. **Equal netlists.** Is the netlist of the fault the one of the design after `opt` and `opt_clean`, or does one induction step prove both equal? Then no miter is needed. A tool may also prove it by following only the registers that the fault can change over all cycles, with every other register as a free input that both circuits share (`mutation.local_state`). This is an unbounded proof too, because it allows more behaviours than the design has.
 3. **The design-only miter.** Only the reset in the first cycle and the same arbitrary power-up state are assumed, and no `assume property` of the suite. An unbounded proof here is the only way out of the certified denominator.
 4. **Stage 2.** A counterexample of that miter is a witness of length *L* that shows the fault at an output. Its inputs are replayed on the faulty design with the assertions. If none fails, a bounded search goes on to *L* plus a margin.
 5. **The assumption-scoped miter.** The same comparison with the `assume` properties of the suite, on the side of the original design. If only this one is proven, the assumptions hide the fault. The tool then takes them away one at a time and names those without which the fault can be seen.

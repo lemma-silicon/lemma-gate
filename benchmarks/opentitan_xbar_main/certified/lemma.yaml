@@ -71,10 +71,12 @@ policy:
 mutation:
   seed: 20261227
   cone_slicing: true
-  # What decides is the effort budget. The wall clock is a fuse, and a run that it stops has no
-  # verdict. It was 1800 s when the hidden half was committed. Attempts on x64 Linux, which gave no
-  # record, showed that proofs of this block need longer. So the fuse is larger, and the two
-  # circuits of a comparison are first merged by signal correspondence, which has a counted limit.
+  # Two settings of the solvers changed after the hidden half was committed. Attempts on x64 Linux
+  # ended without a record, because the wall clock, then 1800 s, stopped comparisons. The clock is
+  # only a fuse, and a run that it stops has no verdict. So the fuse is larger, and the comparisons
+  # that took so long are now settled by following only the registers that a fault can change, or
+  # after merging both circuits by signal correspondence. Both have limits that are counted.
+  local_state: true
   timeout: 14400
   equivalence_timeout: 14400
   equivalence_engine: abc scorr -F 1; pdr

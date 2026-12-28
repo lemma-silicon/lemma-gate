@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import threading
 from collections import defaultdict
 from collections.abc import Iterable
@@ -75,6 +76,8 @@ _VERDICTS = {"PASS": EQUIVALENT, "FAIL": REAL}
 # SBY checks what ABC finds in a second model. If the two disagree, there is no result, and the
 # next engine searches in the second model itself.
 SEARCH_ENGINES, SEARCH_DEPTH, SEARCH_TIMEOUT = ("abc bmc3", "smtbmc bitwuzla"), 16, 20
+# With local_state: how many registers are followed alone, and for how many frames of PDR.
+LOCAL_TRIES, LOCAL_FRAMES = 12, 10
 # With cone_slicing. On a large design, most of the time goes into the netlists and the trace.
 LARGE_SEARCH_TIMEOUT = 120
 OUTPUTS = "-make_outputs "  # the trace of a miter then has the outputs of both sides
@@ -447,6 +450,10 @@ CERTIFIED_METHOD = (
     "miter of {outputs}, first without any assume property and then with those of the suite; "
     "every proof is unbounded"
 )
+LOCAL_METHOD = (
+    "; where the step fails, the registers that can differ are followed over all cycles, with "
+    "every other register as a free input"
+)
 CERTIFIED_ASSUMPTIONS = [
     "reset is active in the first cycle, if the config names a reset",
     "both circuits power up in the same, arbitrary state",
@@ -674,7 +681,57 @@ class Certifier(Prover):
         gate = self._gate(mutant)
         if self._equal_by_step(mutant.id, gate, solve=False) or self._equal_if_simple(mutant):
             return "structure"
-        return "induction_step" if self._equal_by_step(mutant.id, gate, solve=True) else ""
+        if self._equal_by_step(mutant.id, gate, solve=True):
+            return "induction_step"
+        if self._workspace.config.mutation.local_state and self._equal_by_state(mutant.id, gate):
+            return "local_state"
+        return ""
+
+    def _equal_by_state(self, name: str, netlist: dict) -> bool:
+        """True if following a few registers over time shows that a circuit equals the design.
+
+        The induction step has failed. So ask it again for each register: which ones can get another
+        next value? These are followed over all cycles, see ``merge.Step.over_time``. If that is no
+        proof, they are tried one by one, because a register often differs only as long as another
+        one is not followed. "No" is never an answer, it only leaves the mutant to the full miter.
+        """
+        config = self._workspace.config
+        assert self._plain
+        gold, registers = self._plain
+        gate = merge.Circuit(netlist)
+        matched, targets = _match(registers, _registers(gate.module)), config.mutation.coi_targets
+        reset = (config.reset.signal, config.reset.active == "high") if config.reset else None
+
+        def ask(tag: str, kept: Iterable[int], engine: str) -> tuple[str, list[list[int]]]:
+            step = merge.Step(gold, gate, matched, targets, kept)
+            words = step.open_words()
+            job = f"equivalence/state_{name}_{tag}"
+            (self._workspace.path / f"{job}.json").write_text(
+                json.dumps(step.over_time(words, reset)), encoding="utf-8"
+            )
+            sections = {
+                "options": ["mode prove", f"timeout {config.mutation.equivalence_timeout}",
+                            "aigsmt none", "vcd off"],
+                "engines": [engine],
+                "script": ["read_json miter.json", "prep -top miter"],
+                "files": [f"miter.json {job}.json"],
+            }  # fmt: skip
+            self._workspace.write_sections(job, sections)
+            status = engines.run(job, self._workspace.path).status
+            differ = _asserted(self._workspace.path / job) if status == "FAIL" else []
+            self._workspace.drop_models(job)
+            bits = [words[k][0] for k in differ if words[k][0]]
+            return status, [b for b in bits if step.can_keep(b)]
+
+        conflicts = config.effort.pdr_conflicts
+        found, differ = ask("each", (), f"abc --keep-going pdr -C {conflicts}")
+        if found == "PASS" or not differ:
+            return found == "PASS"
+        together = sorted(bit for bits in differ for bit in bits)
+        alone = sorted(differ, key=lambda bits: (len(bits), bits))[:LOCAL_TRIES]
+        tries = [together, *(alone if len(differ) > 1 else [])]
+        engine = f"abc pdr -l -F {LOCAL_FRAMES} -C {conflicts}"
+        return any(ask(str(k), kept, engine)[0] == "PASS" for k, kept in enumerate(tries))
 
     def _equal_if_simple(self, mutant: Mutant) -> bool:
         """The same for the netlists that Yosys simplified in full. A circuit in which an x can
@@ -946,6 +1003,14 @@ def witness_fields(workspace: formal.Workspace) -> dict[str, tuple[str, int, int
 
 def _module(netlist: dict) -> dict:
     return next(iter(netlist["modules"].values()))
+
+
+def _asserted(folder: Path) -> list[int]:
+    """The numbers k of the assertions ``lemma_equal_<k>`` that ABC found to be false."""
+    names = json.loads((folder / "model" / "design_aiger.ywa").read_text("utf-8"))["asserts"]
+    log = (folder / "engine_0" / "logfile.txt").read_text("utf-8", "replace")
+    outputs = {int(n) for n in re.findall(r"^Output +(\d+) was asserted", log, re.MULTILINE)}
+    return sorted(int(names[n][0].rsplit("_", 1)[1]) for n in outputs)
 
 
 def _all_assumptions(netlist: dict) -> frozenset[str]:

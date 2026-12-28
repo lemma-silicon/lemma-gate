@@ -539,6 +539,7 @@ mutation:
 - **`sampling: stratified`** draws a sample of the mutants in which each fault class has its share. The order depends on the seed only, so a larger sample contains the smaller one. Every kill rate then gets a **95 % Wilson score interval** and an exact **95 % lower bound**, and the lower bound has to meet the threshold.
 - **`sampling: sequential`** grades in batches and stops as soon as the lower bound is above the threshold or the upper bound is below it. The bounds are made for that, so looking after each batch does not spoil them.
 - **`cone_slicing`** gives each solver job only the logic that its question can see. An equivalent mutant is often shown by one induction step over matching registers, as a logic equivalence checker does it, and not by a proof over all cycles.
+- **`local_state`** is for equivalent mutants that this step does not settle, for example another reset value of the mask of an arbiter. It follows only the registers that the fault can change over all cycles, with every other register as a free input. On OpenTitan's crossbar, this took less than a minute for faults that needed more than an hour before. It can only show that a mutant is equivalent. It is off unless you set it.
 
 #### Strict coverage: no sample for security and timing
 

@@ -677,6 +677,8 @@ def describe_equivalence(config: Config) -> dict:
     if config.mutation.certified:
         seen = "coi_targets" if config.mutation.coi_targets else "all outputs"
         method = equivalence.CERTIFIED_METHOD.format(outputs=seen)
+        if config.mutation.local_state:
+            method += equivalence.LOCAL_METHOD
         return {
             "method": method + (multiclock.METHOD if config.multiclock else ""),
             "fuse_s": config.mutation.equivalence_timeout,

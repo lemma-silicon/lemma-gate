@@ -116,6 +116,9 @@ class Mutation:
     max_mutants_per_split: int = 0
     # Give each solver job only the logic that its question can see.
     cone_slicing: bool = False
+    # Between the induction step and the proof on the whole miter: follow only those registers over
+    # time that the fault can change, see merge.py. It is for equivalent faults of a large design.
+    local_state: bool = False
     # Classes of which every mutant is graded and none is left to a sample. max_mutants and
     # max_mutants_per_split then limit the other classes only. A class named here is also made.
     strict_coverage_classes: tuple[str, ...] = ()
@@ -876,6 +879,8 @@ def _check_policy(policy: Policy, requirements: tuple[Requirement, ...]) -> None
 
 
 def _check_clocks(config: Config) -> None:
+    if config.mutation.local_state and (config.multiclock or not config.mutation.certified):
+        raise ConfigError("'mutation.local_state' needs 'method: certified' and one clock")
     if not config.multiclock:
         if config.more_clocks or config.more_resets:
             raise ConfigError("'more_clocks' and 'more_resets' need 'multiclock: true'")
