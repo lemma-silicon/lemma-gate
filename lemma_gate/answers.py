@@ -16,6 +16,7 @@ as much as the solvers are, for example an earlier job of the same CI run.
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import io
 import json
@@ -24,6 +25,7 @@ import shutil
 import tarfile
 import tempfile
 import threading
+import zlib
 from collections.abc import Callable
 from pathlib import Path
 
@@ -55,8 +57,10 @@ class Store:
         folder = cwd / job
         shutil.rmtree(folder, ignore_errors=True)
         folder.mkdir(parents=True)
-        with tarfile.open(file) as packed:
-            packed.extractall(folder, filter="data")
+        if not _unpack(file, folder):
+            shutil.rmtree(folder)
+            file.unlink(missing_ok=True)
+            return None
         (folder / f"{Path(job).name}.xml").unlink(missing_ok=True)
         if (report := folder / "report.xml").is_file():  # SBY names it like the job
             report.rename(folder / f"{folder.name}.xml")
@@ -93,6 +97,22 @@ class Store:
     def machines(self) -> list[dict]:
         files = sorted((self.folder / MACHINES).glob("*.json"))
         return [json.loads(p.read_text(encoding="utf-8")) for p in files]
+
+
+def _unpack(file: Path, folder: Path) -> bool:
+    """False if the file is damaged, for example because two downloads wrote it at the same time.
+    The solver then has to answer again. What SBY printed is the last entry, and the checksum of
+    the whole file comes after it."""
+    try:
+        whole = gzip.decompress(file.read_bytes())
+    except (gzip.BadGzipFile, EOFError, zlib.error):
+        return False
+    try:
+        with tarfile.open(fileobj=io.BytesIO(whole)) as packed:
+            packed.extractall(folder, filter="data")
+    except tarfile.TarError:
+        return False
+    return (folder / OUTPUT).is_file()
 
 
 def inputs(text: str) -> list[str]:
