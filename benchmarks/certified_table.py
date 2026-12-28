@@ -92,7 +92,10 @@ def cost(records: dict[str, dict]) -> list[str]:
     rows = []
     for name, data in records.items():
         size = data["design_scale"]
-        for one in filter(None, (record(name, file) for file in FILES)):
+        found = [one for file in FILES if (one := record(name, file))]
+        if found[1:] == found[:1]:  # the record itself is from the x64 CI
+            del found[1]
+        for one in found:
             x64 = (one.get("container") or {}).get("platform") == "linux-x64"
             host, old = "x64 CI" if x64 else "laptop", record(name, FILES[x64], "") or {}
             spent, then = one["telemetry"], old.get("telemetry")
@@ -101,6 +104,8 @@ def cost(records: dict[str, dict]) -> list[str]:
             if then:
                 times = spent["mutants_per_minute"] / then["mutants_per_minute"]
                 before = f"{then['mutants_per_minute']:g}, so {times:.1f} times"
+                if "machines" in spent:  # each of them repeats the simulation: no fair comparison
+                    before = f"{then['mutants_per_minute']:g} on one machine"
             rows.append((
                 f"`{data['top']}`", f"{size['yosys_cell_count']:,} / {size['dff_count']:,}",
                 f"{host}, {spent['workers']} workers",

@@ -248,9 +248,6 @@ jobs:
       - name: Build the image, again if a server refuses
         run: .github/build-image.sh
       - name: Grade ${{ matrix.folder }}
-        env:
-          # Secret until the crossbar has its record. Then revealed_salt.txt takes its place.
-          LEMMA_GATE_HELD_OUT_SALT: ${{ matrix.check == 'xbar_main' && secrets.HELD_OUT_SALT_XBAR_MAIN || '' }}
         # A runner that is lost takes its log with it. So the container has a limit for the memory, and
         # machine.txt shows what was free.
         run: |
@@ -263,7 +260,7 @@ jobs:
           done > machine.txt 2>&1 &
           trap "kill $!" EXIT
           mkdir -p answers
-          docker run --rm --memory 14g --memory-swap 17g -e LEMMA_GATE_HELD_OUT_SALT \
+          docker run --rm --memory 14g --memory-swap 17g \
             -e PYTHONHASHSEED=0 -v "$PWD:/repo:ro" -v "$PWD/out:/out" -v "$PWD/answers:/answers" \
             --entrypoint sh lemma-gate -c '
             set -e
@@ -304,7 +301,6 @@ jobs:
             log.txt
             machine.txt
             out/run/attestation.json
-            out/run/revealed_salt.txt
             out/run/REPORT.md
             out/run/witnesses.json
             out/run/report.html
@@ -331,7 +327,6 @@ jobs:
       - name: Find the answers of this share
         env:
           SHARE: ${{ matrix.number && format('{0}:{1}/{2}', matrix.step, matrix.number, strategy.job-total) || 'golden' }}
-          LEMMA_GATE_HELD_OUT_SALT: ${{ secrets.HELD_OUT_SALT_XBAR_MAIN }}
         run: .github/crossbar-share.sh "$SHARE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -346,6 +341,35 @@ jobs:
           path: |
             log.txt
             machine.txt
+
+  # What the check of the faults takes on one machine, as older releases did it. The rate in the
+  # record adds up the time of all shares, and each of them repeats the simulation. The answers have
+  # another name here, so that the record is not made from them.
+  crossbar-speed:
+    name: speed (xbar_main, one machine)
+    needs: crossbar-golden
+    runs-on: ubuntu-24.04
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: answers-golden-1
+          path: answers
+      - name: Build the image, again if a server refuses
+        run: .github/build-image.sh
+      - name: Check every fault against the assertions, and stop before the proofs
+        env:
+          ONLY_SEARCH: "1"
+        run: .github/crossbar-share.sh proofs:1/1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: speed-xbar_main-x64-linux
+          path: |
+            log.txt
+            machine.txt
+            answers/machines/proofs-*.json
 
   crossbar-witnesses:
     name: crossbar (${{ matrix.step }} ${{ matrix.number }})

@@ -700,6 +700,7 @@ Four public blocks under LVEF 2.0, with the policy profile `milestone` as it is:
 | Block | Faults | Raw | Certified | Minimal set | Proven to escape | Hidden by an `assume` | States and outputs noticed | Disposition |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [`alert_handler_esc_timer`](benchmarks/upstream_suite_alert_handler_esc_timer/certified/REPORT.md) | 174 | 63.8 % held-out (44/69)<br>61.9 % tuning (65/105) | 66.7 % held-out (44/66)<br>67.0 % tuning (65/97) | 56.0 % held-out (14/25)<br>56.2 % tuning (18/32) | 45 | 8 | 88.9 % | Review required |
+| [`xbar_main`](benchmarks/opentitan_xbar_main/certified/REPORT.md) | 951 | 92.9 % held-out (353/380)<br>94.4 % tuning (539/571) | 97.8 % held-out (353/361)<br>98.9 % tuning (539/545) | 98.7 % held-out (148/150)<br>99.0 % tuning (197/199) | 14 | 0 | 48.0 % | Conditional (1 blocking, 2 advisory) |
 | [`rv_timer`](benchmarks/opentitan_rv_timer/certified/REPORT.md) | 297 | 83.1 % held-out (98/118)<br>82.7 % tuning (148/179) | 98.0 % held-out (98/100)<br>98.0 % tuning (148/151) | 98.9 % held-out (92/93)<br>99.2 % tuning (122/123) | 5 | 0 | 88.5 % | Conditional (1 blocking, 2 advisory) |
 | [`cc_cdc_fifo_gray`](benchmarks/multiclock_cdc_fifo_gray/certified/REPORT.md) | 52 | 95.0 % held-out (19/20)<br>78.1 % tuning (25/32) | 100 % held-out (19/19)<br>86.2 % tuning (25/29) | 100 % held-out (9/9)<br>92.3 % tuning (12/13) | 4 | 0 | 100 % | Review required |
 <!-- /certified results -->
@@ -708,15 +709,19 @@ Four public blocks under LVEF 2.0, with the policy profile `milestone` as it is:
 - **The suites of `xbar_main` and `rv_timer` were written by a model** from documents and ports, for the older records below. Nobody has changed them since. OpenTitan is public, so the model may have seen this RTL in training.
 - **The checker of the FIFO is ours,** and it was written with the RTL in sight.
 - **No assertion was changed after a result.** The hash of each hidden half stood in this repository before its run (`holdout_commitment.json`), and the salt was added with the record (`revealed_salt.txt`). lemma-gate itself was developed with these public blocks as test cases.
+- **The record of `xbar_main` is from its second complete run.** The first one, CI run 52237444135, had the same class for all 951 faults, and it revealed the hidden half. A defect of lemma-gate had made it drop every kill of the simulation. We repaired that and ran it again, so this second run was not blind.
 - **The faults are planted.** No defect in OpenTitan or pulp-platform is claimed.
 
 What it cost, as measured by the tool. "Faults per minute" is the check of the faults against the assertions, the same step in both releases. The proofs that a fault escapes or is equivalent come after it and are in the wall time. The laptop has 8 GB of memory and was in normal use. That was not enough for the crossbar: we stopped its run there when the disk filled with swapped memory, so its record is from the x64 CI, where a runner has 16 GB. Its proofs also take longer than one job may run there, so several machines share them ([how](docs/ARCHITECTURE.md#a-grade-on-several-machines)), and their time is added up.
+
+**The rate of the crossbar in this table is lower than before, and is no measure of the speed on one machine.** Each of the machines repeats the setup and the simulation, about 16 minutes of the 18 that a short share takes, and all of that is in the figure. The CI job `speed (xbar_main, one machine)` does the same step on one machine, as v0.6.0 did when it had 2.3 faults per minute there, and its log ends with the rate.
 
 <!-- certified cost: written by benchmarks/certified_table.py. Do not edit by hand. -->
 | Block | Cells / flip-flops | Host | Killed in simulation | Left for the solvers | Faults per minute | Before | Peak memory | Wall time |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `alert_handler_esc_timer` | 119 / 75 | laptop, 3 workers | 95 of 109 kills, 87.2 % | 79 | 41.8 | not measured | 694 MB | 9 min |
 | `alert_handler_esc_timer` | 119 / 75 | x64 CI, 4 workers | 95 of 109 kills, 87.2 % | 79 | 25.3 | not measured | 938 MB | 17 min |
+| `xbar_main` | 3,245 / 4,553 | x64 CI, 3 workers | 781 of 892 kills, 87.6 % | 170 | 1.8 | 2.3 on one machine | 2,700 MB | 23.1 h on 26 machines together, 4.4 h elapsed |
 | `rv_timer` | 405 / 240 | laptop, 3 workers | 239 of 246 kills, 97.2 % | 58 | 38 | not measured | 263 MB | 10 min |
 | `rv_timer` | 405 / 240 | x64 CI, 4 workers | 229 of 246 kills, 93.1 % | 68 | 25.9 | not measured | 312 MB | 15 min |
 | `cc_cdc_fifo_gray` | 48 / 22 | laptop, 3 workers | 44 of 44 kills, 100 % | 8 | 64.9 | not measured | 246 MB | 2 min |
