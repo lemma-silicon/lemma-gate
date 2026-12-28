@@ -30,6 +30,7 @@ from lemma_gate.tools import leaf, read_slang, run_sby
 from lemma_gate.trace import read_trace
 
 HERE = Path(__file__).resolve().parent
+METHOD = "bounded"  # of the release that sealed this record. Later ones grade in another way.
 RTL = "rtl/secure_reg_alert_ctrl.sv"
 TITLES = {
     "bug_01_late_alert": "The fatal alert comes one cycle late",
@@ -52,7 +53,7 @@ def hunt(name: str, suite: str, scratch: Path) -> dict:
     shutil.copyfile(HERE / "lemma.yaml", folder / "lemma.yaml")
     defective = (HERE / "bugs" / f"{name}.sv").read_text()
     (folder / RTL).write_text(defective)
-    config = load(folder / "lemma.yaml")
+    config = load(folder / "lemma.yaml", METHOD)
     workspace = formal.Workspace(config, folder / "work")
     workspace.add_proposal(PROPOSAL, suite)
     # Every assertion is checked, also after the first one has failed.

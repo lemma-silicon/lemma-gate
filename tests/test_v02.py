@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from conftest import AT, GOOD, RTL, checker
 
-from lemma_gate import export, formal, mutate, pipeline, ports, salt, tools
+from lemma_gate import export, formal, pipeline, ports, salt, tools
 from lemma_gate.agent_api import SCHEMAS, AgentSession
 from lemma_gate.cli import main
 from lemma_gate.config import ConfigError, load
@@ -128,11 +128,11 @@ def test_package_struct_and_parameter_with_both_front_ends(packaged, tmp_path, f
     assert result["settings"]["frontend"] == frontend
     assert ("sv2v" in result["tools"]) == (frontend == "verilog")
     mutation = result["stages"]["mutation"]
-    # What is in the branch that is switched off cannot be graded.
+    # What is in the branch that is switched off gets no fault: the syntax tree does not hold it.
     off = STRUCT_RTL.splitlines().index("    assign odd = in_data[0] ^ in_data[1];") + 1
-    everything = mutate.generate(STRUCT_RTL, "slot.sv")
-    assert set(mutation["inactive"]) == {m.id for m in everything if m.line == off}
     graded = mutation["tuning"]["mutants"] + mutation["held_out"]["mutants"]
+    assert not mutation["inactive"] and off not in {m["line"] for m in graded}
+    assert len(graded) > 10
     assert {m["file"] for m in graded} == {"slot.sv"}
     assert {m["outcome"] for m in graded} <= {"killed", "survived"}
     assert mutation["held_out"]["killed"] > 0
@@ -144,17 +144,21 @@ def test_package_struct_and_parameter_with_both_front_ends(packaged, tmp_path, f
 
 
 @pytest.mark.eda
-def test_an_assertion_in_the_rtl_does_not_count_as_a_kill(project, tmp_path):
+@pytest.mark.parametrize(("method", "outcome"), [("bounded", "unresolved"), (None, "survived")])
+def test_an_assertion_in_the_rtl_does_not_count_as_a_kill(project, tmp_path, method, outcome):
+    """bounded stops at the other assertion. certified leaves it out, and comes to an answer."""
     inside = "  own: assert property (@(posedge clk) in_ready == !out_valid);\nendmodule"
     weak = "a_reset: assert property (@(posedge clk) !rst_n |-> !out_valid);\n"
     weak += f"c_full: cover property ({AT} out_valid);"
-    _, result = gate(project(weak, RTL.replace("endmodule", inside)), tmp_path / "out")
+    settings = {"method": method} if method else {}
+    path = project(weak, RTL.replace("endmodule", inside), mutation=settings)
+    _, result = gate(path, tmp_path / "out")
     mutation = result["stages"]["mutation"]
     graded = mutation["tuning"]["mutants"] + mutation["held_out"]["mutants"]
     assert "own" in result["stages"]["soundness"]["assertions"]
     assert {k for m in graded for k in m["killed_by"]} <= {"a_reset"}
     ready = next(m for m in graded if (m["line"], m["original"]) == (11, "!"))
-    assert ready["outcome"] == "unresolved"
+    assert ready["outcome"] == outcome
 
 
 # ---------------------------------------------------------------------- Port-only

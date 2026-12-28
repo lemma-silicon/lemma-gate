@@ -12,7 +12,7 @@ lemma-gate accepts a multi-cycle form only if its meaning was compared with a se
 | Repetition of an expression | `busy [*3] \|=> done` | from 1 to 16 times |
 | Long history | `$past(d, 4)` | from 1 to 8 cycles |
 
-A delay or a count can also be a `localparam` that is a plain number, such as `##LATENCY`. A `parameter` cannot, because an instance can give it another value.
+A delay or a count can also be a constant expression, such as `##LATENCY` or `##[1:DEPTH/2]`. slang elaborates the checker with the parameters that its instance gets, and lemma-gate puts the number in place of the expression. If two instances of one checker give a delay two values, lemma-gate stops and says so, because one text cannot stand for both. With `mutation.method: bounded`, or if slang cannot elaborate the design, only a `localparam` that is a plain number works, as before 1.0.
 
 `|->` and `|=>`, `disable iff`, `$stable`, `$rose` and `$fell` work together with them.
 

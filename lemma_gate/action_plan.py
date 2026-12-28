@@ -10,21 +10,30 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import equivalence, lvef, panel
-from .classes import ACCESS_GUARD, LOCK_BYPASS, OPERATOR, RESET_LEAK, SECURITY, TEMPORAL
+from . import lvef, panel, verdicts
+from .classes import (
+    ACCESS_GUARD,
+    LOCK_BYPASS,
+    OPERATOR,
+    RESET_LEAK,
+    RTL_BUGS,
+    SECURITY,
+    TEMPORAL,
+    TITLES,
+)
 
 TITLE = "Engineering Action Plan"
 COLUMNS = ("Priority", "Observation", "Recommended Action", "Owner Role", "Closure Evidence")
-RANK = (LOCK_BYPASS, ACCESS_GUARD, RESET_LEAK, TEMPORAL, OPERATOR)
+RANK = (LOCK_BYPASS, ACCESS_GUARD, RESET_LEAK, TEMPORAL, *RTL_BUGS, OPERATOR)
 RISK = {
     LOCK_BYPASS: "Software could change a register that should be locked or write-protected.",
     ACCESS_GUARD: "An error, privilege or address check could be weaker, or act too late.",
     RESET_LEAK: "A register could leave reset with a wrong value.",
     TEMPORAL: "A neighbour block could sample this output in the wrong cycle.",
     OPERATOR: "A wrong operator, guard or constant here would pass your regression.",
+    **{name: f"{TITLES[name][1]} would pass your regression." for name in RTL_BUGS},
 }
-SHORT = {OPERATOR: "Operator", TEMPORAL: "Temporal", LOCK_BYPASS: "CWE-1262",
-         ACCESS_GUARD: "CWE-1280", RESET_LEAK: "CWE-1271"}  # fmt: skip
+SHORT = {name: short for name, (short, _) in TITLES.items()}
 DESIGNER, VERIFIER = "RTL designer", "Verification engineer"
 SECURITY_VERIFIER, FORMAL = "Security verification engineer", "Formal verification engineer"
 RUNNER, LEAD = "CAD or compute owner", "Verification lead"
@@ -44,6 +53,9 @@ class Step:
 
     def cells(self) -> tuple[str, str, str, str, str]:
         return f"P{self.priority}", self.observation, self.action, self.owner, self.evidence
+
+
+MORE_EFFORT = "Raise the budgets in the section effort of lemma.yaml"
 
 
 def priority_of(fault_class: str, real: bool) -> int:
@@ -173,15 +185,49 @@ def _points(attestation: dict) -> list[Step]:
         "not_triggered": (
             3, "", "Raise formal.depth, or show with another method that each one can happen.",
             VERIFIER, "known_unreached is empty in a new record."),
+        "effort_used_up": (
+            2, "", f"{MORE_EFFORT}, and run again.", RUNNER,
+            "UNDECIDED_EFFORT is the class of no fault in a new record."),
+        "assumption_masked": (
+            2, f" They are: {_masks(attestation)}." * bool(_masks(attestation)),
+            "Show that the surrounding design keeps each assumption, or relax it.", VERIFIER,
+            "Each named assumption has a proof on the driving side, or a signature."),
+        "rate_without_lower_bound": (
+            2, "", "Set mutation.strict_ci_gate, or grade every fault.", LEAD,
+            "The policy asks for the lower bound in a new record."),
         "audit_finding": (
             3, "", "Take the stronger property that the report proposes, or note why the "
             "assertion stays as it is.", VERIFIER, signed),
+        "not_influenced": (
+            3, "", "Assert something about each one, or note why no assertion has to see it.",
+            VERIFIER, "state_and_output_coverage counts it as observed in a new record."),
+        "rtl_copy_suspect": (
+            2, "", "Write the assertion from the specification, or sign for it in "
+            "policy.accepted_rtl_copies.", VERIFIER, signed),
+        "requirement_not_proven": (
+            2, "", "Write or strengthen the assertions with these tags.", VERIFIER,
+            "requirement_traceability shows each one as PROVEN in a new record."),
+        "requirement_tag_astray": (
+            3, "", "Correct the tag, or add the requirement to lemma.yaml.", VERIFIER,
+            "No tag is listed as astray in a new record."),
     }  # fmt: skip
     for point in lvef.of(attestation)["disposition_basis"]["open_points"]:
         if point["kind"] in words:
             priority, more, *rest = words[point["kind"]]
+            if point.get("severity") == lvef.BLOCKING:
+                priority = 1  # LVEF 2.0: somebody has to close it before anything is decided
             found.append(Step(priority, f"{point['count']} {point['text']}.{more}", *rest))
     return found
+
+
+def _masks(attestation: dict) -> str:
+    """The assume properties that hide faults, with their places."""
+    mutation, found = attestation["stages"]["mutation"], {}
+    for split in lvef.SPLITS:
+        for row in mutation.get(split, {}).get("mutants", []):
+            for mask in row.get("masked_by", []):
+                found[mask["file"], mask["line"], mask["name"]] = mask["name"]
+    return ", ".join(f"{name} at {file}:{line}" for file, line, name in sorted(found))
 
 
 def _faults(attestation: dict) -> list[Step]:
@@ -189,17 +235,19 @@ def _faults(attestation: dict) -> list[Step]:
     mutation = attestation["stages"]["mutation"]
     for split in lvef.SPLITS:
         for row in mutation.get(split, {}).get("mutants", []):
-            if row["class"] in (equivalence.REAL, equivalence.UNDECIDED):
+            if row["class"] in verdicts.OPEN:
                 key = (row.get("fault_class", OPERATOR), row["file"], row["line"])
                 places.setdefault(key, []).append(row)
     found = []
     order = sorted(places.items(), key=lambda p: (RANK.index(p[0][0]), -len(p[1]), p[0][1:]))
     for (kind, file, line), rows in order:
-        rows = sorted(rows, key=lambda r: r["class"] != equivalence.REAL)
-        real = rows[0]["class"] == equivalence.REAL
+        rows = sorted(rows, key=lambda r: not verdicts.real(r))
+        real = verdicts.real(rows[0])
         what = "goes unnoticed" if real else "is undecided"
         action = "Write a property on the outputs that depend on this line, then grade again."
-        if not real:
+        if "method" in mutation and (not real or lvef.unfinished(rows[0])):
+            action = f"{MORE_EFFORT} before anybody works on it."
+        elif not real:
             action = "Raise mutation.equivalence_timeout before anybody works on it."
         elif lvef.unfinished(rows[0]):
             action = "Raise mutation.timeout first: the solver had not checked every assertion."
@@ -220,3 +268,20 @@ def change(row: dict) -> str:
 
 def file_name(row: dict) -> str:
     return Path(row["file"]).name
+
+
+WALKTHROUGH = (
+    "Want an engineer to review these surviving faults with your team? Schedule a 30-minute "
+    "walkthrough at lemmasilicon.dev/engagements.html."
+)
+
+
+def walkthrough(attestation: dict) -> str:
+    """The last line of both HTML pages, only if a fault survived. It is text and no link: the
+    pages load nothing and lead nowhere."""
+    mutation = attestation["stages"]["mutation"]
+    rows = [r for name in ("tuning", "held_out") for r in mutation.get(name, {}).get("mutants", ())]
+    gone = verdicts.KILLS | {verdicts.DESIGN, verdicts.EQUIVALENT}
+    if all(r["class"] in gone for r in rows):
+        return ""
+    return f'<p class="note walkthrough">{WALKTHROUGH}</p>'

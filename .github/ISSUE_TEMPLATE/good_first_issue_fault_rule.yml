@@ -1,0 +1,38 @@
+name: "Good first issue: a new fault rule"
+description: A mistake that designers make and that lemma-gate does not plant yet
+title: "Fault rule: "
+labels: ["good first issue", "faults"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A fault rule is about 20 lines in `lemma_gate/ast_mutate.py` and one test.
+        [docs/PLUGIN_GUIDE.md](https://github.com/lemma-silicon/lemma-gate/blob/main/docs/PLUGIN_GUIDE.md#a-fault-rule) shows each step.
+  - type: textarea
+    id: mistake
+    attributes:
+      label: The mistake
+      description: Three lines of correct RTL, and the same lines with the mistake.
+      render: systemverilog
+    validations:
+      required: true
+  - type: textarea
+    id: seen
+    attributes:
+      label: Where it happened
+      description: A public commit or an erratum, if you know one. Please paste no confidential RTL.
+  - type: dropdown
+    id: family
+    attributes:
+      label: The class that it belongs to
+      options:
+        - part_select
+        - shift_op
+        - ternary_mux
+        - case_drop
+        - fsm_redirect
+        - const_boundary
+        - concat_reorder
+        - a new one
+    validations:
+      required: true

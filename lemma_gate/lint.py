@@ -15,6 +15,10 @@ _MESSAGE = re.compile(
     re.MULTILINE,
 )
 
+# Rules about the text and not about the circuit. A certified result must not depend on the layout
+# of a file, see tests/test_channel28_invariance.py, so it does not ask for them.
+LAYOUT = ("EOFNEWLINE", "MISINDENT")
+
 
 def check(
     config: Config, extra_sva: tuple[Path, ...] = (), prepared: dict[str, Path] | None = None
@@ -43,7 +47,8 @@ def check(
         in_the_rtl = {config.name(p) for p in config.rtl}
         sva = [path for name, path in copies.items() if name not in in_the_rtl]
 
-    waivers = [f"-Wno-{rule}" for rule in config.lint.waive]
+    layout = LAYOUT if config.mutation.certified else ()
+    waivers = [f"-Wno-{rule}" for rule in dict.fromkeys((*config.lint.waive, *layout))]
     strict = _run([*common, "-Wall", *waivers, *rtl], base)
     attached = _run([*common, "--assert", "-Wno-fatal", *with_assertions, *sva], base, extra)
     passed = strict["exit_code"] == 0 and not strict["messages"] and attached["exit_code"] == 0

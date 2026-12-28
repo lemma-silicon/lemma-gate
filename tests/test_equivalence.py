@@ -54,7 +54,8 @@ def test_nothing_left_to_grade_is_not_a_pass():
 @pytest.mark.parametrize(
     ("settings", "message"),
     [
-        ({"threshold_basis": "adjusted"}, "must be one of: effective, raw"),
+        ({"threshold_basis": "adjusted"}, "must be one of: certified, effective, raw"),
+        ({"threshold_basis": "certified", "method": "bounded"}, "certified"),
         ({"equivalence": False}, "needs 'mutation.threshold_basis: raw'"),
         ({"equivalence": 1}, "invalid value"),
         ({"equivalence_timeout": 0}, "at least 1"),
@@ -81,7 +82,7 @@ def test_failed_controls_prove_nothing(project, tmp_path, monkeypatch):
 @pytest.mark.eda
 def test_gate_reports_both_rates_and_judges_the_chosen_one(project, tmp_path):
     # Without a_done one real gap is open. The redundant guard gives an equivalent mutant.
-    limits = {"tuning_threshold": 0.0, "held_out_threshold": 0.0}
+    limits = {"tuning_threshold": 0.0, "held_out_threshold": 0.0, "method": "bounded"}
     _, result = gate(project(ONE_GAP, REDUNDANT, mutation=limits), tmp_path / "one")
     mutation = result["stages"]["mutation"]
     rows = mutation["tuning"]["mutants"] + mutation["held_out"]["mutants"]
@@ -142,3 +143,44 @@ def test_assumption_about_the_inputs_is_used(project, tmp_path):
     design = RTL.replace("else if (out_ready)", "else if (out_ready && !in_valid)")
     unseen = change(design, "out_ready && !in_valid", "out_ready")
     assert verdict(project, tmp_path, design, unseen, body) == "PROVEN_EQUIVALENT"
+
+
+@pytest.mark.eda
+@pytest.mark.parametrize(("method", "graded"), [("certified", False), ("bounded", True)])
+def test_a_fault_that_makes_a_loop_is_set_aside_by_the_new_method_only(project, method, graded):
+    """No engine can give a verdict on logic that depends on itself. The records of 0.3 to 0.9 count
+    such a fault as undecided, and "bounded" has to give the same."""
+    looped = RTL.replace("assign in_ready = ", "assign in_ready = in_ready ^ ")
+    assert looped != RTL
+    path = project(mutation={"seed": 7, "method": method})
+    workspace = formal.Workspace(load(path), path.parent / "out")
+    assert workspace.netlist("slot.sv", RTL, "design")
+    assert bool(workspace.netlist("slot.sv", looped, "looped")) is graded
+
+
+WEAK = f"""
+  a_hold: assert property ({AT} out_valid && !out_ready |=> out_valid);
+  c_full: cover property ({AT} out_valid && !out_ready);
+"""
+
+
+@pytest.mark.eda
+@pytest.mark.parametrize("large", [True, False])
+def test_the_netlists_of_an_answered_question_go_on_a_large_design(project, tmp_path, large):
+    """On a crossbar they take 100 MB and more for each fault. No result may depend on them."""
+    out = tmp_path / "out"
+    settings = {"seed": 7, "max_mutants": 0, "cone_slicing": large}
+    record = pipeline.run_check(load(project(WEAK, mutation=settings)), out, 2)
+    classes = {
+        row["id"]: row["class"]
+        for split in ("tuning", "held_out")
+        for row in record["stages"]["mutation"][split]["mutants"]
+    }
+    asked = {p.parent.name for p in (out / "equivalence").glob("*/config.sby")}
+    assert "CERTIFIED_ESCAPE" in classes.values() and asked
+    models = [*(out / "equivalence").glob("*/model"), *(out / "mutants").glob("*_prove_*/model")]
+    assert bool(models) is not large
+    escapes = [i for i, kind in classes.items() if kind == "CERTIFIED_ESCAPE"]
+    assert any((out / "equivalence").glob(f"assumed_{escapes[0]}/engine_*/trace*.vcd")) or any(
+        (out / "equivalence").glob(f"design_{escapes[0]}/engine_*/trace*.vcd")
+    )

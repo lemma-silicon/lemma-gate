@@ -45,6 +45,7 @@ from lemma_gate.report import TELEMETRY, as_version, cross_host_digest, text, wi
 from lemma_gate.tools import default_jobs
 
 HERE = Path(__file__).resolve().parent
+METHOD = "bounded"  # of the release that sealed this record. Later ones grade in another way.
 
 
 def watch_jobs(scale: int, progress: bool) -> None:
@@ -75,9 +76,9 @@ def grade(out: Path, jobs: int, exact: Path | None) -> int:
     os.environ["LEMMA_GATE_HELD_OUT_SALT"] = (HERE / "revealed_salt.txt").read_text().strip()
     with tempfile.TemporaryDirectory() as scratch:
         bundle = Path(scratch) / "bundle"
-        staged = stage_inputs(load(HERE / "lemma.yaml"), bundle)
+        staged = stage_inputs(load(HERE / "lemma.yaml", METHOD), bundle)
         shutil.copyfile(HERE / PROPOSAL, bundle / PROPOSAL)
-        result = replay(bundle, staged.name, out, jobs)
+        result = replay(bundle, staged.name, out, jobs, METHOD)
     recorded = json.loads((HERE / "attestation.json").read_text())
     cost = result[TELEMETRY]
     print(

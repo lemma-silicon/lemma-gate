@@ -1,0 +1,45 @@
+{
+  "schema_version": "lemma-gate-commitment-1",
+  "tool": "lemma-gate 1.0.0",
+  "top": "alert_handler_esc_timer",
+  "held_out_sha256": "b75a53bf427fb7908c898c0ec7285e52cb087ab15b21a95c72e2c604f66642ba",
+  "held_out_faults": 69,
+  "salt_sha256": "93d12e7eb0faf08dfc8603f48807528113d30dfde030c3a9aecdb8f3698ca86b",
+  "settings": {
+    "method": "certified",
+    "seed": 20261227,
+    "held_out_fraction": 0.4,
+    "fault_classes": [
+      "operator",
+      "temporal",
+      "cwe_1262_lock_bypass",
+      "cwe_1280_access_guard",
+      "cwe_1271_reset_leak",
+      "part_select",
+      "shift_op",
+      "ternary_mux",
+      "case_drop",
+      "fsm_redirect",
+      "const_boundary",
+      "concat_reorder"
+    ],
+    "holdout_families_drawn_by_the_salt": 0
+  },
+  "rtl_sha256": {
+    "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_reg_pkg.sv": "1e59306d6cbef1431c628c07132b2e194ea81528c279715d2d6f0db9e6ca81a2",
+    "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_pkg.sv": "5b22c3ee4a93c38fac03ac0fbffa492293e1dac5bc6c35d2de9f4fc875bf1475",
+    "opentitan/hw/ip/prim/rtl/prim_count_pkg.sv": "8e465ed25b7d59f29faf0f315243a774cf0e50d178ec2068d8c71983cb2f18df",
+    "opentitan/hw/ip/prim_generic/rtl/prim_flop.sv": "fb37474bc9fd82e648f7fda5f935d83f0f9269fe9193e82a8d47e458151460a8",
+    "opentitan/hw/ip/prim/rtl/prim_count.sv": "d1004b35b275b79e45325e475f9570342e557d562ae66f8d332ea7f69a1c215a",
+    "opentitan/hw/ip/prim/rtl/prim_sparse_fsm_flop.sv": "7c9fdf97523bb5eac16f0d219668811a790c2b5bc591660340e75b1cf429d11f",
+    "opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv": "5f14ff6296bd8f11740653243711b05de9fc3d9f7023a4c1fb05ebb8a1fbaa1b",
+    "opentitan/hw/ip/prim/rtl/prim_assert.sv": "d717d5dbcba3b5aa8a731ef9f8af18b036b49edef282f0a43a51f5ad2dd9bb40",
+    "opentitan/hw/ip/prim/rtl/prim_assert_dummy_macros.svh": "cac4a930105da662547de873f0b80246074fb22df9a398663e1c8ac3e7998218",
+    "opentitan/hw/ip/prim/rtl/prim_assert_sec_cm.svh": "25db89fe5f250c1bcbd808d0b4808206b9e85ac337b26e4ebb23f2ad569e1a13",
+    "opentitan/hw/ip/prim/rtl/prim_assert_standard_macros.svh": "4835706249e017eae999256ea807c526a39a49729196fc0aa18bb8818de86ab6",
+    "opentitan/hw/ip/prim/rtl/prim_assert_yosys_macros.svh": "d1fd8c350785a7c6d8cccc0b0c385392b71575397e7dc58c70f07716c8f9f3a3",
+    "opentitan/hw/ip/prim/rtl/prim_fifo_assert.svh": "4d695096c6582de1e723474e06ca002d3aa2cc87f85e9ffd25bb8c8275ff6118",
+    "opentitan/hw/ip/prim/rtl/prim_flop_macros.sv": "2e8e6c2ee484899ae5d0020eaf0c9732c31537c60c30cb2a0a0acd2e92baee03"
+  },
+  "note": "The salt is secret until the run is published. Nothing here says which faults are held out. Who has the salt can make them again with: lemma-gate commit-hash --check holdout_commitment.json"
+}

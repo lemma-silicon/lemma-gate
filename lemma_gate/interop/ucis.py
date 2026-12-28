@@ -18,6 +18,7 @@ import os
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
 
+from .. import verdicts
 from .evidence import Evidence, clean, triggers_of, written_covers
 
 NOTICE = (
@@ -63,7 +64,8 @@ def hierarchy(evidence: Evidence) -> dict:
             points.setdefault(m.get("fault_class", "operator"), []).append(
                 {
                     "name": m["id"], "file": evidence.shown(m["file"]), "line": m["line"],
-                    "hit": m["class"] == "KILLED", "ignored": m["class"] == "PROVEN_EQUIVALENT",
+                    "hit": m["class"] in verdicts.KILLS,
+                    "ignored": m["class"] in (verdicts.EQUIVALENT, verdicts.DESIGN),
                     "class": m["class"], "change": f"{m['original']} -> {m['replacement']}",
                 }
             )  # fmt: skip
@@ -72,6 +74,11 @@ def hierarchy(evidence: Evidence) -> dict:
                 "name": f"mutation_{split}",
                 "raw_kill_rate": score["raw_kill_rate"],
                 "effective_kill_rate": score["effective_kill_rate"],
+                **(
+                    {"certified_kill_rate": score["certified_kill_rate"]}
+                    if verdicts.is_certified(score)
+                    else {}
+                ),
                 "confidence_intervals": score.get("confidence_intervals", {}),
                 **({"intervals_are_of": "the sampled classes"} if "sampled" in score else {}),
                 "coverpoints": [
@@ -162,9 +169,13 @@ def _covergroup(instance: ET.Element, group: dict, files: dict, top: str, module
             for key in ("class", "file", "line", "change"):
                 _attribute(item, key, b[key])
         if point["coverage"] is not None:
-            _attribute(cross, "effective_kill_rate", point["coverage"])
+            # A bin is ignored if the rate leaves it out, so this is the rate of the method.
+            name = "certified" if "certified_kill_rate" in group else "effective"
+            _attribute(cross, f"{name}_kill_rate", point["coverage"])
     _attribute(node, "raw_kill_rate", group["raw_kill_rate"])
     _attribute(node, "effective_kill_rate", group["effective_kill_rate"])
+    if "certified_kill_rate" in group:
+        _attribute(node, "certified_kill_rate", group["certified_kill_rate"])
     for name, interval in sorted(group["confidence_intervals"].items()):
         for key, value in interval.items():
             _attribute(node, f"{name}_{key}", value)

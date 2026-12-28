@@ -12,9 +12,10 @@ fixed element that is false, or at the end of the range.
 
 ``disable iff`` clears every register, as it ends every attempt that is open.
 
-Delays are plain numbers, because the lowering works on the text and cannot evaluate a
-parameter. Every form that is accepted here is compared with Verilator's own sequences in
-tests/test_lowering_semantics.py, and what cannot be compared is refused:
+Delays are plain numbers here, because the lowering works on the text. ``lowering.resolved`` puts
+them there first, in place of each constant expression, as slang evaluates it. Every form that is
+accepted here is compared with Verilator's own sequences in tests/test_lowering_semantics.py, and
+what cannot be compared is refused:
 
 - a range in another place on the right side, and a function such as ``$past`` in ``disable
   iff`` together with a delay. Verilator does not read them;

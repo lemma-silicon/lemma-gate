@@ -1,0 +1,495 @@
+{
+  "evidence": {
+    "policy_source": {
+      "accept_advisory": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "accept_conditional": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "accepted_rtl_copies": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "basis": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "blocking": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "held_out_sha256": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "min_certainty": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "min_completeness": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "min_held_out_effectiveness": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "min_requirement_coverage": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "min_tuning_effectiveness": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "name": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "profile": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "require_lower_bound": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "require_predeclared_holdout": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "require_replay": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "review_open_faults": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      },
+      "version": {
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1
+      }
+    },
+    "settings": {
+      "mutated_files": [
+        "dut.sv"
+      ]
+    },
+    "source": {
+      "git_commit": "0000000000000000000000000000000000000000",
+      "git_dirty": false
+    },
+    "stages": {
+      "lint": {
+        "rtl_strict": {
+          "messages": []
+        },
+        "rtl_with_sva": {
+          "messages": []
+        },
+        "status": "PASS"
+      },
+      "mutation": {
+        "commitments": {
+          "held_out_sha256": "5f0c5f0c5f0c5f0c5f0c5f0c5f0c5f0c5f0c5f0c5f0c5f0c5f0c5f0c5f0c5f0c",
+          "tuning_sha256": "c0f5c0f5c0f5c0f5c0f5c0f5c0f5c0f5c0f5c0f5c0f5c0f5c0f5c0f5c0f5c0f5"
+        },
+        "drawn": 30,
+        "duplicates": [],
+        "fault_classes": [
+          "operator"
+        ],
+        "generated": 30,
+        "held_out": {
+          "mutants": [
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "h000",
+              "line": 10,
+              "outcome": "killed",
+              "statement": 1
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "h001",
+              "line": 11,
+              "outcome": "killed",
+              "statement": 2
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "h002",
+              "line": 12,
+              "outcome": "killed",
+              "statement": 2
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "h003",
+              "line": 13,
+              "outcome": "killed",
+              "statement": 4
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "h004",
+              "line": 14,
+              "outcome": "killed",
+              "statement": 5
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "h005",
+              "line": 15,
+              "outcome": "killed",
+              "statement": 5
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "h006",
+              "line": 16,
+              "outcome": "killed",
+              "statement": 7
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "h007",
+              "line": 17,
+              "outcome": "killed",
+              "statement": 8
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "h008",
+              "line": 18,
+              "outcome": "killed",
+              "statement": 8
+            },
+            {
+              "class": "KILLED_LATE",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "h009",
+              "line": 19,
+              "outcome": "killed",
+              "statement": 10
+            }
+          ]
+        },
+        "inactive": [],
+        "method": "certified",
+        "population": {
+          "census": true,
+          "examined": 30,
+          "generated": 30,
+          "gradable_at_most": {
+            "operator": 30
+          },
+          "graded": 30,
+          "in_scope": 30,
+          "sampling": "equal",
+          "strict_coverage_classes": []
+        },
+        "salted": false,
+        "seed": 1,
+        "state_and_output_coverage": {
+          "output": {
+            "cnt_o": {
+              "status": "observed"
+            }
+          },
+          "register": {
+            "cnt_q": {
+              "status": "observed"
+            },
+            "state_q": {
+              "status": "observed"
+            }
+          }
+        },
+        "stillborn": [],
+        "tuning": {
+          "mutants": [
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t000",
+              "line": 10,
+              "outcome": "killed",
+              "statement": 1
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t001",
+              "line": 11,
+              "outcome": "killed",
+              "statement": 2
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t002",
+              "line": 12,
+              "outcome": "killed",
+              "statement": 2
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t003",
+              "line": 13,
+              "outcome": "killed",
+              "statement": 4
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t004",
+              "line": 14,
+              "outcome": "killed",
+              "statement": 5
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t005",
+              "line": 15,
+              "outcome": "killed",
+              "statement": 5
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t006",
+              "line": 16,
+              "outcome": "killed",
+              "statement": 7
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t007",
+              "line": 17,
+              "outcome": "killed",
+              "statement": 8
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t008",
+              "line": 18,
+              "outcome": "killed",
+              "statement": 8
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t009",
+              "line": 19,
+              "outcome": "killed",
+              "statement": 10
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t010",
+              "line": 20,
+              "outcome": "killed",
+              "statement": 11
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t011",
+              "line": 21,
+              "outcome": "killed",
+              "statement": 11
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t012",
+              "line": 22,
+              "outcome": "killed",
+              "statement": 13
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t013",
+              "line": 23,
+              "outcome": "killed",
+              "statement": 14
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t014",
+              "line": 24,
+              "outcome": "killed",
+              "statement": 14
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t015",
+              "line": 25,
+              "outcome": "killed",
+              "statement": 16
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t016",
+              "line": 26,
+              "outcome": "killed",
+              "statement": 17
+            },
+            {
+              "class": "KILLED_SIM",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t017",
+              "line": 27,
+              "outcome": "killed",
+              "statement": 17
+            },
+            {
+              "class": "KILLED",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t018",
+              "line": 28,
+              "outcome": "killed",
+              "statement": 19
+            },
+            {
+              "class": "KILLED",
+              "fault_class": "operator",
+              "file": "dut.sv",
+              "id": "t019",
+              "line": 29,
+              "outcome": "killed",
+              "statement": 20
+            }
+          ]
+        }
+      },
+      "non_vacuity": {
+        "covers": {
+          "lemma_trigger_a_one": true
+        },
+        "reasons": [],
+        "status": "PASS"
+      },
+      "portability": {
+        "status": "PASS"
+      },
+      "soundness": {
+        "assertions": [
+          "a_one",
+          "a_two"
+        ],
+        "bmc": "PASS",
+        "failures": [],
+        "prove": "PASS",
+        "reasons": [],
+        "status": "PASS",
+        "unproven": []
+      }
+    },
+    "top": "dut"
+  },
+  "policy": {
+    "accept_advisory": false,
+    "accept_conditional": false,
+    "accepted_rtl_copies": [],
+    "basis": "certified",
+    "blocking": [
+      "check_not_finished",
+      "open_fault_for_review",
+      "assumption_masked",
+      "rtl_copy_suspect",
+      "requirement_not_proven",
+      "statement_set_aside"
+    ],
+    "declared_by_customer": true,
+    "held_out_sha256": "",
+    "min_certainty": 0.95,
+    "min_completeness": 0.95,
+    "min_held_out_effectiveness": 0.9,
+    "min_requirement_coverage": 0.0,
+    "min_tuning_effectiveness": 0.9,
+    "name": "reference",
+    "profile": null,
+    "require_lower_bound": true,
+    "require_predeclared_holdout": false,
+    "require_replay": false,
+    "review_open_faults": [
+      "cwe_1262_lock_bypass",
+      "cwe_1280_access_guard",
+      "cwe_1271_reset_leak"
+    ],
+    "version": "1"
+  },
+  "replay": "REPLAYED_DIFFERENT",
+  "title": "A second run gave another record, so the result cannot be trusted, whatever the rate is"
+}

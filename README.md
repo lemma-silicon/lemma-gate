@@ -2,14 +2,16 @@
 
 **Your assertions pass. Would they catch a bug?** lemma-gate grades the SystemVerilog assertions that you already have, written by a person or by any AI tool. It proves them on your RTL, plants faults in the design, and lists the faults that nothing notices. It is a command line tool and a GitHub Action, from [Lemma Silicon](https://lemmasilicon.dev).
 
-Grading needs no language model, no API key and no network. Every verdict comes from open-source tools, and the same inputs and tools give the same attestation, byte for byte.
+Grading needs no language model, no API key and no network. Every verdict comes from open-source tools, and the same inputs and tools give the same record, byte for byte. Only the times and the memory that a run took stand beside it, under `telemetry`, and no digest covers them.
 
 ## Grade your own assertions
 
 ```sh
-pip install git+https://github.com/lemma-silicon/lemma-gate@v0.9.0
+pip install git+https://github.com/lemma-silicon/lemma-gate@v1.0.0
 lemma-gate mirror rtl/ --sva sva/ --top my_block --out-dir grade/
 ```
+
+`v1.0.0` is the latest release, and this page describes it. [What is new in 1.0](#new-in-10) lists the differences to 0.9.
 
 You need Python 3.12 or later, and [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-12-09) on your `PATH`.
 
@@ -32,12 +34,12 @@ These are two questions, and they have two answers.
 | What you run | the reference project in this repository | your own RTL and assertions |
 | Command | `lemma-gate check --config examples/axi_lite_handshake/lemma.yaml` | `lemma-gate init rtl/ --sva sva/ --top my_block` |
 | It ends with | the first full report | a decision: exit code 0 = ready to grade, 1 = the gate will stop at what is listed, 2 = it cannot be read, with the reason |
-| Measured | 129 s with 2 workers, in the container without a network ([record](appliance/OFFLINE_VALIDATION_RECORD.md)). 87 s on a GitHub runner | OpenTitan `rv_timer`, 38 files: 2 s. OpenTitan `xbar_main`, 29 files: 7 s. A FIFO with two clocks, 6 files: 1 s |
+| Measured | 70 s with 2 workers on a GitHub runner, in the container without a network ([record](appliance/OFFLINE_VALIDATION_RECORD.md)) | OpenTitan `rv_timer`, 38 files: 2 s. OpenTitan `xbar_main`, 29 files: 7 s. A FIFO with two clocks, 6 files: 1 s |
 | It does not say | anything about your design | whether each proof ends in time. Only the grade shows that |
 
 The other times are from a laptop with 8 GB of memory that also did other work.
 
-The grade of your block is a third question, and its answer depends on the block. OpenTitan's escalation timer with its complete upstream suite, 38 assertions and every one of its 265 faults, took 4 minutes with 5 workers on the same laptop. The first grade draws 60 faults, unless you set `--max-mutants`.
+The grade of your block is a third question, and its answer depends on the block. OpenTitan's escalation timer with its complete upstream suite, 38 assertions and all 174 faults that can be graded, took 9 minutes with 3 workers on the same laptop, with a proof for each fault but one. The first grade draws 60 faults, unless you set `--max-mutants`.
 
 It reads suites that were written for other tools: macros such as `` `ASSERT``, wrapper modules that hold only a `bind`, and assertions inside the RTL. A statement that the open-source engine cannot check, for example a liveness property, is taken out by name, and every report lists it with the reason. Nothing is left out without a word.
 
@@ -62,14 +64,32 @@ git clone https://github.com/lemma-silicon/lemma-gate && cd lemma-gate && pip in
 lemma-gate check --config examples/axi_lite_handshake/lemma.yaml
 ```
 
+### New in 1.0
+
+- **Certified kill rate.** Only a fault that is proven to change nothing, with no `assume` of yours, leaves the denominator. A fault that your assumptions hide stays in it, and the report names the line that hides it.
+- **No fixed depth.** A survivor is followed along the trace that shows it, and then gets an unbounded proof. `CERTIFIED_ESCAPE` means that no assertion can see it at any depth.
+- **A simulation before the proofs.** All faults go into one netlist, and Verilator runs the assertions on it. Only the survivors need a proof. See [The kill engine](#the-kill-engine).
+- **Faults from the syntax tree.** slang elaborates the design, and seven new classes follow the bugs that designers make: a slice that is one bit off, a missing `case` item, a wrong next state, and more.
+- **Locks are found by what they do.** The security classes come from the elaborated netlist, so a lock with a neutral name that no port shows gets its faults too.
+- **A census is a count.** It has no interval. A sample is judged by an exact lower bound, and the chance of 5 % holds for both sets together.
+- **What the suite can see at all:** which registers and outputs influence an assertion, beside the kill rate.
+- **Open points are `blocking` or `advisory`**, and a policy can be one of three named profiles.
+- **Whole classes can be held out**, and `commit-hash` commits to the hidden faults in public before the run.
+- **Signed records.** The records of our CI carry a signature that `gh attestation verify` checks. See [Signed records](#signed-records).
+- **Bugs that really happened.** [`benchmarks/real_defects`](benchmarks/real_defects/README.md) puts five suites in front of historical bugs of open-source projects.
+- **Budgets are counted, not timed.** A slow machine gets the same classes as a fast one. If the wall clock ends a check, there is no verdict.
+- **Requirements** with a matrix, **output qualifiers** for signals that mean something only while another is high, and a search for **assertions that repeat the RTL**.
+
+A suite that passed with 0.9.0 can fail with 1.0, because the defaults ask for more. `mutation.method: bounded` gives the method and the records of 0.9.0.
+
 ## What the result says
 
-Since 0.9.0 each `attestation.json` is a record of the Lemma Verification Effectiveness Framework, **LVEF 1.0**. [docs/LVEF_v1_0.md](docs/LVEF_v1_0.md) is the whole method, and [schemas/lvef_1_0.schema.json](schemas/lvef_1_0.schema.json) is its schema. There is no total score and no grade. There are measurements, and one word that says what your policy makes of them.
+Each `attestation.json` is a record of the Lemma Verification Effectiveness Framework, **LVEF 2.0**. [docs/LVEF_v2_0.md](docs/LVEF_v2_0.md) is the whole method, [schemas/lvef_2_0.schema.json](schemas/lvef_2_0.schema.json) is its schema, and [`conformance/`](conformance/README.md) has reference cases for anybody who wants to check it or write it again. Records of [LVEF 1.0](docs/LVEF_v1_0.md) keep their meaning. There is no total score and no grade. There are measurements, and one word that says what your policy makes of them.
 
 | Disposition | Meaning |
 | --- | --- |
 | `CRITERIA_MET` | every criterion of the policy is met, and no point is open |
-| `CONDITIONAL` | every criterion is met, and a person has to accept or close the listed points |
+| `CONDITIONAL` | every criterion is met, and a person has to accept or close the listed points. A report shows how many block: `Conditional (1 blocking, 3 advisory)` |
 | `REVIEW_REQUIRED` | a check ended, and its result does not meet a criterion |
 | `INCOMPLETE` | time, memory or a tool ended the run before it could decide. This is no failed check of the RTL |
 | `INCONCLUSIVE` | the checks ended, and too much is undecided to judge |
@@ -78,12 +98,14 @@ Since 0.9.0 each `attestation.json` is a record of the Lemma Verification Effect
 
 | Dimension | What it holds |
 | --- | --- |
-| `assertion_effectiveness` | the share of the faults that an assertion noticed, raw and effective, each with its 95 % Wilson interval |
+| `assertion_effectiveness` | the share of the faults that an assertion noticed: raw, certified and effective, with their counts. A sample also has an exact lower bound, an exact interval, and a bootstrap over the statements. Beside it stands the rate of the [minimal set](docs/LVEF_v2_0.md#the-minimal-set) |
 | `assessment_completeness` | how many of the declared fault checks ended without a timeout or an error |
 | `classification_certainty` | how many faults have a conclusive class |
 | `catalogue_scope` | the counts of what was completed, excluded, unsupported and inconclusive |
+| `state_and_output_coverage` | which registers and outputs an assertion notices when they are inverted |
+| `requirement_traceability` | how many of your requirements are `PROVEN`, `BOUNDED`, `UNKNOWN` or `MISSING` |
 | `reproducibility_status` | whether a second run gave the same result. `check --replay` makes one |
-| `assessment_mode` | `DEVELOPMENT`, or `PREDECLARED_HOLDOUT` if the hidden faults were declared before the run with `lemma-gate declare-holdout` |
+| `assessment_mode` | `DEVELOPMENT`, or `PREDECLARED_HOLDOUT` if the hidden faults were declared before the run with `lemma-gate commit-hash` |
 
 The measurements are the method of Lemma. The limits are yours, and stand in the section [`policy`](#configuration) of `lemma.yaml`. A record supports an engineering decision. It does not say that a design is correct or ready for release.
 
@@ -103,7 +125,7 @@ In every mode, 2 means that the gate did not run. [docs/CI_FORMATS.md](docs/CI_F
 lemma-gate compare baseline/attestation.json lemma-out/attestation.json
 ```
 
-A rate can move because the assertions changed, or because the RTL, the faults, a tool or the policy did. The answer is `DIRECTLY_COMPARABLE`, `CONDITIONALLY_COMPARABLE`, `BASELINE_RESET_REQUIRED` or `INSUFFICIENT_INFO`, with each change and why it matters.
+A rate can move because the assertions changed, or because the RTL, the faults, a tool or the policy did. The answer is `DIRECTLY_COMPARABLE`, `CONDITIONALLY_COMPARABLE`, `PROFILE_COMPARABLE`, `BASELINE_RESET_REQUIRED` or `INSUFFICIENT_INFO`, with each change and why it matters. `PROFILE_COMPARABLE` is for two designs whose faults come from the same standard catalogue. It comes with a warning about what that does not mean.
 
 ### All modules on one page
 
@@ -123,13 +145,48 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: lemma-silicon/lemma-gate@v0.9.0
+      - uses: lemma-silicon/lemma-gate@v1.0.0
         with:
           config: lemma.yaml
           mode: advisory      # or observe, enforce; without it, the verdict decides
 ```
 
 The report is added to the job summary. The image holds pinned versions of all tools. GitHub builds it at the start of each job, which includes a download of about 700 MB.
+
+### Signed records
+
+A file that says "97 %" proves nothing by itself. GitHub can sign it with the identity of the workflow that made it. Give the job the right to do so, and add two steps:
+
+```yaml
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      # ... checkout and lemma-gate as above
+      - uses: actions/attest-build-provenance@v2   # where, when and from which commit
+        with:
+          subject-path: lemma-out/attestation.json
+      - uses: actions/attest@v4                    # and what LVEF 2.0 says about it
+        with:
+          subject-path: lemma-out/attestation.json
+          predicate-type: https://github.com/lemma-silicon/lemma-gate/blob/main/docs/LVEF_v2_0.md
+          predicate-path: lemma-out/lvef_predicate.json
+```
+
+The action writes `lvef_predicate.json`, a short summary for an [in-toto](https://in-toto.io) statement. Anybody can then check a copy of the record:
+
+```sh
+gh attestation verify attestation.json --repo OWNER/REPO
+```
+
+The signature says who ran the grade and where. It does not make a weak suite better, and it is no certificate for the design.
+
+For the README of your block there is a badge. It shows the disposition with its open points and the certified kill rate, both as they stand in the record:
+
+```sh
+lemma-gate badge --attestation attestation.json --out badge.svg --link https://github.com/OWNER/REPO/attestations/ID
+```
 
 ## GitLab, Jenkins, and machines without a network
 
@@ -169,7 +226,7 @@ Nothing in lemma-gate needs GitHub at run time. Build the image once, push it to
 | Held-out kill rate | Too few held-out mutants are killed |
 | [Assurance](#the-assertions-that-pass) (option) | Only if you ask for it: an assertion has a dead clause or notices no fault, or an assumption hides a case |
 
-Both rates are judged without the mutants that are [proven equivalent](#equivalent-mutants) to the design. The raw rates, which count them, are always reported too.
+Both rates are judged without the mutants that are [proven equal](#equivalent-mutants) to the design with no assumption. The raw rates, which count them, are always reported too.
 
 Exit codes: `0` the gate passed, `1` it failed, `2` it could not run. With [`--mode`](#what-a-ci-job-does-with-it) the policy decides instead. A timeout or an unknown result is never a pass. Only a counterexample counts as a kill.
 
@@ -215,7 +272,7 @@ formal:                               # the values below are the defaults
   depth: 20
   timeout: 600
   bmc_engine: smtbmc bitwuzla
-  prove_engine: abc pdr
+  prove_engine: abc pdr               # with the method certified, others help: see "The kill engine"
   cover_engine: smtbmc z3
   required_covers: []
   history_registers: false            # true: for checkers that follow the design one cycle late
@@ -225,50 +282,76 @@ suite:                                # for assertions that were written for ano
   defines: []                         # for the assertions only, for example FPV_ON
   inline: false                       # true: grade the assertions inside the RTL files too
   set_aside: []                       # statements that the engine cannot check; every report names them
+requirements: []                      # [{id: LOCK-1, text: "A locked register keeps its value."}]
+output_qualifiers: {}                 # {rdata: rvalid}: rdata has a meaning only while rvalid is 1
+copy_check:                           # see "Assertions that repeat the RTL"
+  enabled: true
+  rule: structure                     # or meaning, which suspects much more
+effort:                               # how hard the solvers try, counted and not timed
+  pdr_frames: 400
+  pdr_conflicts: 200000
+  induction_depth: 24
+  search_conflicts: 200000
+  witness_margin: 4
+  ric3: auto                          # on: rIC3 must be there; off: never use it
+simulation:                           # before the proofs. It can only add kills and save time
+  mode: auto                          # on: there must be a C++ compiler; off: proofs only
+  episodes: 96
+  cycles: 64
+  confirm: 3                          # kills of each set that a proof repeats as a control
 assurance:                            # see "The assertions that pass"
   enabled: false
   max_clauses: 200
   timeout: 120
   fail_on: []                         # zero_kill, dead_clause, over_constraint
 mutation:
+  method: certified                   # or bounded: the method of 0.9.0 and before
   seed: 1
-  max_mutants: 100
+  max_mutants: 100                    # 0: every fault, a full census
   held_out_fraction: 0.4
+  holdout_families: []                # fault classes that are held out as a whole
+  holdout_families_drawn: 0           # how many more of them the secret salt draws
   tuning_threshold: 0.9
   held_out_threshold: 0.9
   timeout: 120
   equivalence: true                   # classify the survivors with a proof
   equivalence_timeout: 300
   equivalence_engine: abc pdr
-  threshold_basis: effective          # or raw: count proven equivalent mutants as gaps
+  threshold_basis: certified          # or effective, or raw: see "Equivalent mutants"
   targets: []                         # RTL files to mutate; empty means all of them
   fault_classes: [operator]           # more classes: see "Fault classes"
   coi_targets: []                     # these four are for large designs, see "Large designs"
-  sampling: equal                     # or stratified
+  sampling: equal                     # or stratified, or sequential
   max_mutants_per_split: 0            # with stratified sampling, in place of max_mutants
   cone_slicing: false
   strict_coverage_classes: []         # never sample these, see "Strict coverage"
   security_coi: false                 # find the coi_targets by name: alerts, errors, locks
-  strict_ci_gate: false               # the interval must clear the threshold, not only the rate
-policy:                               # what you accept, see docs/LVEF_v1_0.md, chapter 13
+  strict_ci_gate: true                # a sample must clear the threshold with its lower bound
+policy:                               # what you accept, see docs/LVEF_v2_0.md, chapter 13
   name: gate-thresholds               # any name and version; they stand in every report
   version: "1"
+  profile: ""                         # exploration, milestone or release_review: fills in the rest
   # These four are the thresholds from `mutation` under another name. Set each in one place only.
   # min_tuning_effectiveness: 0.9     # mutation.tuning_threshold
   # min_held_out_effectiveness: 0.9   # mutation.held_out_threshold
-  # basis: effective                  # mutation.threshold_basis
-  # require_lower_bound: false        # mutation.strict_ci_gate
+  # basis: certified                  # mutation.threshold_basis
+  # require_lower_bound: true         # mutation.strict_ci_gate
   min_completeness: 0.95
   min_certainty: 0.95
   review_open_faults: [cwe_1262, cwe_1280, cwe_1271]   # an open fault of these needs a person
   require_predeclared_holdout: false
-  held_out_sha256: ""                 # from lemma-gate declare-holdout
+  held_out_sha256: ""                 # from lemma-gate commit-hash
   require_replay: false
   accept_conditional: false           # with --mode enforce: does CONDITIONAL pass?
+  accept_advisory: false              # ... or only if no open point is blocking?
+  blocking: [check_not_finished, open_fault_for_review, assumption_masked, rtl_copy_suspect,
+             requirement_not_proven, statement_set_aside]   # all other open points are advisory
+  min_requirement_coverage: 0.0       # share of `requirements` that must be PROVEN
+  accepted_rtl_copies: []             # suspected copies of the RTL that you sign for
 ```
 
 `--max-workers` (or `--jobs`) limits how many solvers run at once. The default is one for each core
-and each 4 GB of memory, so 2 on a machine with 8 GB. Every check has a time limit, and a solver
+and each 4 GB of memory, so 2 on a machine with 8 GB. Every check has a time limit as a fuse, and a solver
 that runs out of memory stops the gate with an error, not with a verdict. With `--mode`, that run
 leaves a record that says `INCOMPLETE`.
 
@@ -325,7 +408,9 @@ a_data:  assert property (@(posedge clk) disable iff (!rst_n) done |-> q == $pas
 | `##k` | `k` from 0 to 16. All delays of a property together: at most 32 cycles |
 | `##[m:n]` | only as the last delay of the right side, or of a cover |
 | `$past(x, k)` | `k` from 1 to 8 |
-| `a [*n]` | `n` a number: the same as `a ##1 a ...` |
+| `a [*n]` | the same as `a ##1 a ...` |
+
+`k`, `m` and `n` can be constant expressions with parameters, such as `##LATENCY`. slang says what they are in your configuration.
 
 Yosys cannot read an implication or a sequence, so lemma-gate rewrites it for the engine: to a boolean property, and for delays to a shift register that follows each attempt. Your file is not changed, and the export holds it as you wrote it. The test suite compares each of these forms with Verilator's own implementation on random stimulus, over 50,000 cycles for each property, with resets in the middle of an attempt, overlapping attempts, and attempts that are never triggered.
 
@@ -353,8 +438,19 @@ Each mutant changes one operator: a relational, arithmetic or bitwise operator, 
 | `cwe_1262_lock_bypass` | a register lock or a write enable is ignored or weakened |
 | `cwe_1280_access_guard` | an error, privilege or address check is ignored, weakened, or one cycle late |
 | `cwe_1271_reset_leak` | a register is not reset, or gets a wrong value from reset |
+| `part_select` | a slice is one bit off or one bit short, or an index is one off |
+| `shift_op` | a shift goes in the other direction |
+| `ternary_mux` | the two arms of `c ? a : b` are swapped |
+| `case_drop` | an item of a `case` statement is missing, or its default |
+| `fsm_redirect` | a state machine goes to another legal state |
+| `const_boundary` | a constant is 0, 1, the largest value of its width, or the one below it |
+| `concat_reorder` | two neighbours in a concatenation are swapped |
 
-The numbers are those of the [Common Weakness Enumeration](https://cwe.mitre.org/). The faults are examples of these weaknesses, not a complete test for them. lemma-gate finds locks, enables and checks by their names, such as `regwen`, `lock`, `we`, `err` or `parity`. If your design uses other names, it makes no such mutant, and the report shows the class as empty.
+`security` names the three classes with a CWE number, and `rtl_bugs` the last seven. The numbers are those of the [Common Weakness Enumeration](https://cwe.mitre.org/). The faults are examples of these weaknesses, not a complete test for them.
+
+The faults come from the syntax tree of slang after elaboration, so each one is about logic that these parameters build, with its real width. If slang cannot elaborate the design, the operator faults come from the text, and the report says so.
+
+A lock is not found by its name. lemma-gate looks in the elaborated netlist for registers that keep a value until reset and stop another register while they have it, and for comparisons of an input with a constant that decide whether a register can change. Names inside the design, comments and layout play no part. A port or struct field with a name such as `regwen`, `we` or `err` counts too.
 
 ### The two sets
 
@@ -366,23 +462,55 @@ The split can be computed by anyone who has the RTL and the seed. To keep it sec
 
 ### Equivalent mutants
 
-Some mutants change the text of the design and not its behaviour. No assertion can kill them. After grading, lemma-gate compares each survivor with the design in a miter: the same inputs drive both, and all outputs must be equal in every cycle. Each mutant gets one class.
+Some mutants change the text of the design and not its behaviour. No assertion can kill them. lemma-gate compares each survivor with the design in a miter: the same inputs drive both, and all outputs must be equal in every cycle. It asks twice, first without any `assume` of yours and then with all of them. Each mutant gets one class.
 
-| Class | Meaning |
-| --- | --- |
-| `KILLED` | An assertion fails on it |
-| `PROVEN_EQUIVALENT` | An unbounded proof shows that no output ever differs |
-| `SURVIVED_REAL` | A counterexample shows an output that differs |
-| `EQUIV_UNDECIDED` | Neither was shown in time. It counts as a gap |
+| Class | Meaning | In the certified rate |
+| --- | --- | --- |
+| `KILLED_SIM` | An assertion fails on it in the simulation. The report has the cycle and the trace | killed |
+| `KILLED` | An assertion fails on it within `formal.depth` | killed |
+| `KILLED_LATE` | An assertion fails on it, and only later. The report says in which cycle | killed |
+| `PROVEN_EQUIVALENT_DESIGN` | No output ever differs, whatever the environment does | left out |
+| `ASSUMPTION_MASKED` | An output can differ, but not while your assumptions hold. The report names the line that hides it | a gap |
+| `EQUIVALENT_UNDER_PROTOCOL` | An output can differ, but only where one of your `output_qualifiers` excuses it | a gap, listed apart |
+| `CERTIFIED_ESCAPE` | An output can differ, and no assertion fails on it at any depth | a gap |
+| `UNDECIDED_EFFORT`, `EQUIV_UNDECIDED` | The effort budget ended first | a gap, and the result is `INCOMPLETE` if it could matter |
 
 - `raw_kill_rate` = killed / all mutants
-- `effective_kill_rate` = killed / (all mutants - proven equivalent)
+- `certified_kill_rate` = killed / (all mutants - `PROVEN_EQUIVALENT_DESIGN`). The gate uses this one.
+- `effective_kill_rate` = killed / (all mutants - `PROVEN_EQUIVALENT_DESIGN` - `ASSUMPTION_MASKED`). The rate of the older releases.
 
-The report and the attestation hold both. `mutation.threshold_basis` says which one the thresholds apply to.
+So an `assume` that is too strong cannot make a suite look better. It makes a list of faults that it hides.
 
-A proof rests on three assumptions, which the attestation lists: your own `assume property` statements as the unmodified design sees them, the reset in the first cycle, and the same arbitrary power-up state in both circuits. An `assume` that is too strong can therefore make a mutant look equivalent. Each grade also runs two controls. The design must equal itself, and a killed mutant must differ. If one fails, no mutant counts as equivalent.
+A proof of `PROVEN_EQUIVALENT_DESIGN` rests on two things: the reset in the first cycle, and the same arbitrary power-up state in both circuits. Each grade also runs controls. The design must equal itself, and a killed mutant must differ. If one fails, no mutant counts as equivalent.
 
-`SURVIVED_REAL` is not always a missing check. The outputs may differ only where they have no meaning, such as data while `valid` is low. These mutants stay in both rates. And if the solver stopped before it had checked every assertion on such a mutant, the reports say so: it counts as a gap, although an assertion might still fail on it.
+`CERTIFIED_ESCAPE` is not always a missing check. The outputs may differ only where they have no meaning, such as data while `valid` is low. Say so with `output_qualifiers: {rdata: rvalid}`. The mutant stays in the rate, and the report lists it with your rule.
+
+### The kill engine
+
+Most faults are easy to notice, and a proof for each of them is a waste. So all of them go into **one** netlist that is elaborated once, and an input `mutsel` chooses which fault is active. Verilator runs the lowered assertions beside it on random stimulus that keeps your assumptions, on the traces that reached the covers, and on the traces of earlier proofs. Whatever fails an assertion there is `KILLED_SIM`. This needs a C++ compiler. Without one, every fault goes to the proofs, which takes longer.
+
+The simulation can only add kills. Three controls guard it: with `mutsel` 0 the netlist is proven equal to the design, the design runs through all of the stimulus without a failure, and the formal engine repeats some of the kills.
+
+A fault that shows itself after 30 cycles survives a search of 20. So the survivors go through three stages:
+
+1. A bounded search to `formal.depth`. Most faults end here.
+2. The miter gives a trace that shows the fault at an output. This trace is replayed against the assertions, and the search goes on until just after it.
+3. An unbounded proof of the assertions on the faulty design. It ends with a kill, however late, or with the proof that there is none.
+
+PDR and k-induction work on a proof at the same time, and the first answer counts. Each budget is a number of frames, conflicts or cycles and stands in the attestation. [rIC3](https://github.com/gipsyh/rIC3) gives a second opinion if it is on `PATH`, as in the image. It has no budget that can be counted, so it never decides: a verdict could then depend on how fast the machine is. If it contradicts the other two, the check ends as an error.
+
+### Requirements
+
+```systemverilog
+// @req:LOCK-1
+a_locked: assert property (@(posedge clk) disable iff (!rst_n) locked |=> $stable(cfg));
+```
+
+With `requirements` in `lemma.yaml`, every report has a matrix: each requirement is `PROVEN`, `BOUNDED`, `UNKNOWN` or `MISSING`, with the assertions that name it. `policy.min_requirement_coverage` makes it a criterion.
+
+### Assertions that repeat the RTL
+
+An assertion that computes the same expression as the design is always proven and kills everything. It says nothing about the specification. lemma-gate marks an assertion as `RTL_COPY_SUSPECT` if it holds an expression of at least 8 operators that stands in the design too, whatever the names are. A suspect does not take part in the grading, unless you sign for it in `policy.accepted_rtl_copies`. A copy that was rewritten into another form is not found this way. `copy_check.rule: meaning` finds more, and also suspects many independent assertions; [chapter 7](docs/LVEF_v2_0.md#7-assertion-effectiveness) has the numbers.
 
 ### The assertions that pass
 
@@ -408,8 +536,10 @@ mutation:
 ```
 
 - **`coi_targets`** makes mutants only in the structural backward cone of influence of these outputs, as Yosys finds it, and compares mutants with the design only there. Nothing is claimed about other outputs. How much this saves depends on the design: a block with separate paths loses most of its mutants, a crossbar almost none.
-- **`sampling: stratified`** draws a sample of the mutants in which each fault class has its share. The order depends on the seed only, so a larger sample contains the smaller one. Both kill rates then get a **95 % Wilson score interval**. The threshold is compared with the measured rate, unless you set `strict_ci_gate`.
+- **`sampling: stratified`** draws a sample of the mutants in which each fault class has its share. The order depends on the seed only, so a larger sample contains the smaller one. Every kill rate then gets a **95 % Wilson score interval** and an exact **95 % lower bound**, and the lower bound has to meet the threshold.
+- **`sampling: sequential`** grades in batches and stops as soon as the lower bound is above the threshold or the upper bound is below it. The bounds are made for that, so looking after each batch does not spoil them.
 - **`cone_slicing`** gives each solver job only the logic that its question can see. An equivalent mutant is often shown by one induction step over matching registers, as a logic equivalence checker does it, and not by a proof over all cycles.
+- **`local_state`** is for equivalent mutants that this step does not settle, for example another reset value of the mask of an arbiter. It follows only the registers that the fault can change over all cycles, with every other register as a free input. On OpenTitan's crossbar, this took less than a minute for faults that needed more than an hour before. It can only show that a mutant is equivalent. It is off unless you set it.
 
 #### Strict coverage: no sample for security and timing
 
@@ -425,7 +555,7 @@ lemma-gate check --strict-coverage cwe_1262,cwe_1280,cwe_1271,temporal
 
 #### A gate that does not flicker: `strict_ci_gate`
 
-A sample of 20 with 19 kills has a rate of 95 %, and its 95 % interval starts at 76 %. With `strict_ci_gate: true`, that lower bound must meet the threshold too. If it does not, the reason says how many mutants would do. You can also ask before:
+A sample of 20 with 19 kills has a rate of 95 %, and says much less about the other faults. So the lower bound of a sample must meet the threshold too. This is the default since 1.0. If every fault was graded, there is no sampling error, and the rate itself decides. If a sample is too small, the reason says how many mutants would do. You can also ask before, with the Wilson interval as a first guess:
 
 ```sh
 lemma-gate sample-size --threshold 0.85 --rate 0.95    # a lower bound of 85 % at a rate of 95 %
@@ -489,7 +619,7 @@ lemma-agent run --config lemma.yaml --spec spec.md --out agent-out
 ```
 
 1. **Plan.** The model gets the specification, the port list and the packages you name with `--interface`. The run stops if a line of the RTL body is in that text. The answer is `verif_plan.json`.
-2. **Write.** The model writes a checker with `bind`.
+2. **Draft.** For each requirement the model writes 4 drafts in two answers: two about protocol and safety, and two about corner cases and security. Each draft goes through a silent loop: slang and Verilator read it, it needs only the ports, it is proven and exercised, no clause of it is dead, it does not repeat the RTL, and no other draft implies it. What is left is the checker of round 1. The model hears no reasons. `evidence.json` holds how many drafts each check took out. `--candidates 0` switches this off, and then the model writes the checker of round 1 itself.
 3. **Refine**, at most 4 rounds. The model sees counterexample traces, unreachable covers, and a port-level witness for each surviving tuning mutant that is not proven equivalent. Assertions that are false, vacuous or not proven in the time limit are removed and recorded in `evidence.json`.
 4. **Seal.** The best suite is graded once on the held-out mutants. Then the bundle runs again in another process and directory, and `attestation.json` must have the same bytes.
 
@@ -561,6 +691,57 @@ lemma-agent run --config lemma.yaml --spec spec.md --out agent-out --preregistra
 ```
 
 The file fixes the model, the thresholds, the number of rounds, and the SHA-256 of the config, of every input, of both sets of mutants, of the salt and of lemma-gate itself. The run does not start if the file is not committed or if one of these is different.
+
+## Benchmarks: every fault, with proofs that have no depth limit
+
+Four public blocks under LVEF 2.0, with the policy profile `milestone` as it is: at least 90 % certified in each half. The two halves are never added up. Every fault that can be graded was graded, so a rate is a count and has no interval.
+
+<!-- certified results: written by benchmarks/certified_table.py. Do not edit by hand. -->
+| Block | Faults | Raw | Certified | Minimal set | Proven to escape | Hidden by an `assume` | States and outputs noticed | Disposition |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [`alert_handler_esc_timer`](benchmarks/upstream_suite_alert_handler_esc_timer/certified/REPORT.md) | 174 | 63.8 % held-out (44/69)<br>61.9 % tuning (65/105) | 66.7 % held-out (44/66)<br>67.0 % tuning (65/97) | 56.0 % held-out (14/25)<br>56.2 % tuning (18/32) | 45 | 8 | 88.9 % | Review required |
+| [`xbar_main`](benchmarks/opentitan_xbar_main/certified/REPORT.md) | 951 | 92.9 % held-out (353/380)<br>94.4 % tuning (539/571) | 97.8 % held-out (353/361)<br>98.9 % tuning (539/545) | 98.7 % held-out (148/150)<br>99.0 % tuning (197/199) | 14 | 0 | 48.0 % | Conditional (1 blocking, 2 advisory) |
+| [`rv_timer`](benchmarks/opentitan_rv_timer/certified/REPORT.md) | 297 | 83.1 % held-out (98/118)<br>82.7 % tuning (148/179) | 98.0 % held-out (98/100)<br>98.0 % tuning (148/151) | 98.9 % held-out (92/93)<br>99.2 % tuning (122/123) | 5 | 0 | 88.5 % | Conditional (1 blocking, 2 advisory) |
+| [`cc_cdc_fifo_gray`](benchmarks/multiclock_cdc_fifo_gray/certified/REPORT.md) | 52 | 95.0 % held-out (19/20)<br>78.1 % tuning (25/32) | 100 % held-out (19/19)<br>86.2 % tuning (25/29) | 100 % held-out (9/9)<br>92.3 % tuning (12/13) | 4 | 0 | 100 % | Review required |
+<!-- /certified results -->
+
+- **`alert_handler_esc_timer` is OpenTitan's own suite.** We added nothing. If the default of `fsm_error` at line 141 becomes 1, all four escalation signals are always on, and it is proven that no assertion ever fails: the ones that forbid this make an exception when that flag is set.
+- **The suites of `xbar_main` and `rv_timer` were written by a model** from documents and ports, for the older records below. Nobody has changed them since. OpenTitan is public, so the model may have seen this RTL in training.
+- **The checker of the FIFO is ours,** and it was written with the RTL in sight.
+- **No assertion was changed after a result.** The hash of each hidden half stood in this repository before its run (`holdout_commitment.json`), and the salt was added with the record (`revealed_salt.txt`). lemma-gate itself was developed with these public blocks as test cases.
+- **The record of `xbar_main` is from its second complete run.** The first one, CI run 52237444135, had the same class for all 951 faults, and it revealed the hidden half. A defect of lemma-gate had made it drop every kill of the simulation. We repaired that and ran it again, so this second run was not blind.
+- **The faults are planted.** No defect in OpenTitan or pulp-platform is claimed.
+
+What it cost, as measured by the tool. "Faults per minute" is the check of the faults against the assertions, the same step in both releases. The proofs that a fault escapes or is equivalent come after it and are in the wall time. The laptop has 8 GB of memory and was in normal use. That was not enough for the crossbar: we stopped its run there when the disk filled with swapped memory, so its record is from the x64 CI, where a runner has 16 GB. Its proofs also take longer than one job may run there, so several machines share them ([how](docs/ARCHITECTURE.md#a-grade-on-several-machines)), and their time is added up.
+
+**The rate of the crossbar in this table is lower than before, and is no measure of the speed on one machine.** Each of the machines repeats the setup and the simulation, about 16 minutes of the 18 that a short share takes, and all of that is in the figure. The CI job `speed (xbar_main, one machine)` does the same step on one machine, as v0.6.0 did when it had 2.3 faults per minute there, and its log ends with the rate.
+
+<!-- certified cost: written by benchmarks/certified_table.py. Do not edit by hand. -->
+| Block | Cells / flip-flops | Host | Killed in simulation | Left for the solvers | Faults per minute | Before | Peak memory | Wall time |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `alert_handler_esc_timer` | 119 / 75 | laptop, 3 workers | 95 of 109 kills, 87.2 % | 79 | 41.8 | not measured | 694 MB | 9 min |
+| `alert_handler_esc_timer` | 119 / 75 | x64 CI, 4 workers | 95 of 109 kills, 87.2 % | 79 | 25.3 | not measured | 938 MB | 17 min |
+| `xbar_main` | 3,245 / 4,553 | x64 CI, 3 workers | 781 of 892 kills, 87.6 % | 170 | 1.8 | 2.3 on one machine | 2,700 MB | 23.1 h on 26 machines together, 4.4 h elapsed |
+| `rv_timer` | 405 / 240 | laptop, 3 workers | 239 of 246 kills, 97.2 % | 58 | 38 | not measured | 263 MB | 10 min |
+| `rv_timer` | 405 / 240 | x64 CI, 4 workers | 229 of 246 kills, 93.1 % | 68 | 25.9 | not measured | 312 MB | 15 min |
+| `cc_cdc_fifo_gray` | 48 / 22 | laptop, 3 workers | 44 of 44 kills, 100 % | 8 | 64.9 | not measured | 246 MB | 2 min |
+| `cc_cdc_fifo_gray` | 48 / 22 | x64 CI, 4 workers | 44 of 44 kills, 100 % | 8 | 50 | not measured | 312 MB | 3 min |
+<!-- /certified cost -->
+
+Grade one of them again and compare the result with the record:
+
+```sh
+python3 benchmarks/replay_certified.py upstream_suite_alert_handler_esc_timer
+```
+
+The CI does this for all four on x64 Linux, and signs the records that it makes. They are in the [release](https://github.com/lemma-silicon/lemma-gate/releases/tag/v1.0.0):
+
+```sh
+gh release download v1.0.0 --repo lemma-silicon/lemma-gate --pattern '*.attestation.json'
+gh attestation verify xbar_main.attestation.json --repo lemma-silicon/lemma-gate
+```
+
+The benchmarks below are the records of earlier releases. They had a depth limit and left out what an assumption hides, so `lemma-gate compare` does not put their rates beside these.
 
 ## Benchmark: an upstream suite that passes, and what escapes it
 
@@ -754,15 +935,17 @@ The agent never grades itself. A proposal can add assertions and covers. It cann
 
 ## Limits
 
-- Mutants are graded up to `formal.depth`. A mutant that fails only later counts as survived.
+- The effort budget is finite. A fault that uses it up has no class, and the reports say so.
 - A kill rate says nothing about faults that these mutants do not contain.
-- Held-out grading does not detect assertions that copy the RTL. Such assertions kill mutants in both sets. `port_only_sva` rules out internal signals, not a copy of the logic between the ports.
+- The search for assertions that copy the RTL finds what is written like the RTL. A copy in another form still kills mutants in both sets. `port_only_sva` rules out internal signals, not a copy of the logic between the ports.
 - Without `multiclock: true`, a block has one clock and asynchronous resets are modelled as synchronous. With it, every clock may tick at any time and resets act at once, but metastability is not modelled, and nothing checks the structure of a clock crossing. That stays the work of a CDC tool.
 - The audit of the passing assertions looks at one clause or one assumption at a time. It does not see two clauses that are only needed when the other is gone.
 - The portability check reads the source against IEEE 1800. It has not been validated by running JasperGold, VC Formal or Questa Formal.
 - The attestation is a hash, not a signature. To show who made it, sign the file, for example with `cosign` or GitHub artifact attestations.
 
 ## Development
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) shows how the parts fit together, and [docs/PLUGIN_GUIDE.md](docs/PLUGIN_GUIDE.md) how to add a fault rule, an engine or an export. Three issue templates are for a first contribution.
 
 ```sh
 pip install -e '.[dev]'

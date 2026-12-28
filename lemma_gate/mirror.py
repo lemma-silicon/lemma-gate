@@ -71,7 +71,7 @@ def run(
         config = replace(config, formal=replace(config.formal, known_unreached=unreached))
         text = onboard.render(config, onboard.cells_of(config), found.aside)
         config.path.write_text(text, encoding="utf-8")
-        config = load(config.path)
+        config = load(config.path, choices.method)
     attestation = pipeline.run_check(
         config, out / RUN, jobs, progress=progress, keep_stopped=keep_stopped
     )

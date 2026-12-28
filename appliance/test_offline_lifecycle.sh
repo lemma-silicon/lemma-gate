@@ -16,12 +16,12 @@
 # Exit codes: 0 every check holds, 1 one does not, 2 the test did not run.
 #
 # LEMMA_GATE_IMAGE     name of the image; default lemma-gate:airgapped
-# LEMMA_GATE_PREVIOUS  git tag of the previous release; default v0.8.0
+# LEMMA_GATE_PREVIOUS  git tag of the previous release; default v0.9.0
 # LEMMA_GATE_PYTHON    for --local: a Python with lemma-gate; default python3
 # LEMMA_GATE_RUN_URL   an address for the record, for example that of the CI job
 set -eu
 image=${LEMMA_GATE_IMAGE:-lemma-gate:airgapped}
-previous=${LEMMA_GATE_PREVIOUS:-v0.8.0}
+previous=${LEMMA_GATE_PREVIOUS:-v0.9.0}
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 fail() { echo "test_offline_lifecycle.sh: $1" >&2; exit 2; }

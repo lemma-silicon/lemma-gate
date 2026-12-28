@@ -16,7 +16,7 @@ import pytest
 
 from lemma_agent import engine, prompts, sva
 from lemma_gate import html_report, report
-from lemma_gate.classes import CLASSES
+from lemma_gate.classes import CLASSES_1_0
 from lemma_gate.ports import find_header
 
 REPOSITORY = Path(__file__).parent.parent
@@ -97,7 +97,7 @@ def test_the_run_is_the_one_that_was_registered():
     assert registered["held_out_threshold"] == registered["tuning_threshold"] == 0.85
     assert registered["witness_mode"] == "port_miter_only"
     assert registered["lemma_gate"]["source_sha256"] == evidence["lemma_gate_source_sha256"]
-    assert set(registered["mutants"]["fault_classes"]) == set(CLASSES)
+    assert set(registered["mutants"]["fault_classes"]) == set(CLASSES_1_0)
     found = attestation["stages"]["mutation"]
     for split in ("tuning", "held_out"):
         assert registered["mutants"][split] == found[split]["total"]
@@ -157,7 +157,7 @@ def test_no_prompt_holds_anything_of_the_rtl(asked, answers, private):
         assert not [line for line in lines if line in prompt], number
         for word in ("mutated_line", '"line"', '"operator"', '"original"', "fault_class", ".sv:"):
             assert word not in prompt.replace("lemma_proposal.sv:", ""), number
-        for name in CLASSES[1:]:
+        for name in CLASSES_1_0[1:]:
             assert name not in prompt
         own |= words(answers[number])
 

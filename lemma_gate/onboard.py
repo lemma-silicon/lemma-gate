@@ -5,7 +5,8 @@ It reads the files that it is given and nothing else, and asks no model. From th
 - the design: the module that the assertions are bound to, or the one that no other module uses,
   with every file that it needs, packages first;
 - the assertions: files with ``bind``, or a checker whose ports have the names of the design;
-- the clock and the reset, from the clocked blocks and the port list;
+- the clock and the reset with its level, from the design as slang elaborates it (switch.py). Only
+  if slang cannot do that, they come from the text of the clocked blocks, and a note says so;
 - the front end: slang, or sv2v if slang cannot elaborate the design;
 - the Verilator rules that the RTL breaks today. They are waived by name in the config.
 
@@ -23,7 +24,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from . import faults, formal, lint, lowering, ports, suite, tools
+from . import faults, formal, lint, lowering, ports, suite, switch, tools
 from .config import Assurance, Config, ConfigError, Formal, Lint, Mutation, Reset, Suite, load
 from .lexer import CLOSERS, OPENERS, LexError, Token, match_forward, tokenize
 from .lowering import Aside, UnsupportedSVA, lower, parsed
@@ -74,6 +75,7 @@ class Choices:
     targets: tuple[str, ...] = ()  # files or modules in which faults are planted; none: all
     max_mutants: int = 0  # 0: FIRST_RUN
     depth: int = 0
+    method: str | None = None  # in place of mutation.method; it is not written to lemma.yaml
 
 
 @dataclass(frozen=True)
@@ -387,8 +389,16 @@ def _discover(
     if unused:
         notes.append(f"not needed by {top}, and left out: {_listed(unused)}")
     _, parameters, found_ports = port_list(owner, top)
-    clock_name, others = _find_clock(owner, top, found_ports, clock)
-    first, *more = _find_resets(owner, top, found_ports, reset, [clock_name, *others]) or [None]
+    seen, why = _stage0(top, rtl, headers, choices.defines)
+    if seen:
+        clock_name, others = _clocks_of(seen, top, clock)
+        first, *more = _resets_of(seen, top, reset, [clock_name, *others]) or [None]
+        notes += _what_it_is(seen, [clock_name, *others], first)
+    else:
+        clock_name, others = _find_clock(owner, top, found_ports, clock)
+        first, *more = _find_resets(owner, top, found_ports, reset, [clock_name, *others]) or [None]
+        notes.append(f"the clock and the reset were read from the text of {top}, and not from the "
+                     f"elaborated design, because {why}. Check them in lemma.yaml")  # fmt: skip
     if others:
         notes.append(
             f"{top} has {len(others) + 1} clocks, so the config says multiclock: true. Each clock "
@@ -414,7 +424,7 @@ def _discover(
         found.notes.append(f"{', '.join(s.modules[0] for s, _ in loose)} was not bound to {top}; "
                            "a bind file connects its ports by name")  # fmt: skip
     if not asserting and not (choices.inline and found.inner):
-        found.starter = starter(owner, top, clock_name, found.reset)
+        found.starter = starter(owner, top, clock_name, found.reset, seen)
     return found
 
 
@@ -531,6 +541,78 @@ def _closure(
 
 
 # --------------------------------------------------------------- Clock and reset
+
+
+def _stage0(
+    top: str, rtl: list[Path], headers: list[Path], defines: dict[str, str]
+) -> tuple[switch.Switch | None, str]:
+    """(the design as slang elaborates it, "") or (None, why there is none)."""
+    folders = [w for d in dict.fromkeys(h.parent for h in headers) for w in ("-I", str(d))]
+    first = ""
+    for extra in ({}, {"SYNTHESIS": ""}):  # in the order of choose_frontend
+        given = {**defines, **extra}
+        words = [w for k, v in given.items() for w in ("-D", f"{k}={v}" if v else k)]
+        try:
+            files = [str(p) for p in rtl]
+            names = {str(p): p.name for p in rtl}
+            return switch.read(top, files, Path.cwd(), (), [*words, *folders], names), ""
+        except ToolError as error:
+            first = first or str(error)
+    return None, first
+
+
+def _clocks_of(seen: switch.Switch, top: str, given: str) -> tuple[str, list[str]]:
+    if given:
+        first, *more = given.replace(",", " ").split()
+        for name in (first, *more):
+            if not seen.port(name):
+                raise OnboardError(f"--clock: {name} is not a port of {top}")
+        return first, more
+    names = list(dict.fromkeys(c["signal"] for c in seen.clocks))
+    if not names:
+        raise OnboardError(
+            f"no input of {top} clocks a register; name the clock with --clock. A block without a "
+            "clock cannot be graded"
+        )
+    return names[0], names[1:]
+
+
+def _resets_of(seen: switch.Switch, top: str, given: str, clocks: list[str]) -> list[Reset]:
+    """One reset, or with several clocks every one that works without a clock."""
+    levels: dict[str, str] = {}
+    for row in seen.resets:
+        levels.setdefault(row["signal"], row["active"])
+    if given:
+        found = []
+        for word in given.replace(",", " ").split():
+            name, _, level = word.partition(":")
+            if not seen.port(name) or level not in ("", "low", "high"):
+                raise OnboardError(f"--reset takes a port of {top}, as in rst_n or rst_n:low")
+            found.append(Reset(name, level or levels.get(name) or _level(name)))
+        return found
+    rows = [r for r in seen.resets if r["signal"] not in clocks]
+    if len(clocks) > 1 and any(r["kind"] == switch.ASYNCHRONOUS for r in rows):
+        rows = [r for r in rows if r["kind"] == switch.ASYNCHRONOUS]
+    names = list(dict.fromkeys(r["signal"] for r in rows))
+    return [Reset(n, levels[n]) for n in (names if len(clocks) > 1 else names[:1])]
+
+
+def _what_it_is(seen: switch.Switch, clocks: list[str], reset: Reset | None) -> list[str]:
+    """One line on what the clock, the reset and the parameters are, and where that stands."""
+    said = []
+    for row in seen.clocks:
+        if row["signal"] == clocks[0]:
+            said.append(f"{row['signal']} clocks {row['blocks']} block(s), first at "
+                        f"{row['file']}:{row['line']}")  # fmt: skip
+            break
+    for row in seen.resets:
+        if reset and (row["signal"], row["active"]) == (reset.signal, reset.active):
+            said.append(f"{row['signal']} is a reset, {row['kind']} and active {row['active']}, "
+                        f"first at {row['file']}:{row['line']}")  # fmt: skip
+            break
+    if off := [name for name, on in seen.flags.items() if not on]:
+        said.append(f"switched off by a parameter: {', '.join(off)}")
+    return [f"elaborated with slang: {'; '.join(said)}"] if said else []
 
 
 def _blocks(owner: Source, top: str) -> list[tuple[str, str]]:
@@ -707,7 +789,9 @@ def _named_again(renames: list[lowering.Rename]) -> list[str]:
     ]
 
 
-def starter(owner: Source, top: str, clock: str, reset: Reset | None) -> str:
+def starter(
+    owner: Source, top: str, clock: str, reset: Reset | None, seen: switch.Switch | None = None
+) -> str:
     """A checker with every port, one assertion that is always true, and examples to adapt."""
     imports, parameters, found = port_list(owner, top)
     name = f"{top}_sva"
@@ -728,11 +812,16 @@ def starter(owner: Source, top: str, clock: str, reset: Reset | None) -> str:
     outputs = [p.name for p in found if p.direction == "output"]
     out = outputs[0] if outputs else "an_output"
     under = f"{'!' * (reset.active == 'low')}{reset.signal}" if reset else "in_reset"
+    elaborated = ""
+    if seen and seen.parameters:
+        shown = ", ".join(f"{p['name']} = {p['value']}" for p in seen.parameters)
+        elaborated = f"\n//\n// Elaborated with {shown}."
     return f"""\
 // Starter checker for {top}, written by lemma-gate init.
 //
 // a_placeholder is always true, so it notices no fault. It is here so that the gate runs, and the
-// first report lists the faults that nothing catches yet. Replace it with your own assertions.
+// first report lists the faults that nothing catches yet. Replace it with your own assertions.\
+{elaborated}
 module {name}{f" {imports}" if imports else ""}{head} (
 {lines}
 );
@@ -948,7 +1037,8 @@ def write(
                 Path(os.path.relpath(p, folder)).as_posix()
                 for p in _targets(found, choices.targets)
             ),
-            max_mutants=choices.max_mutants or FIRST_RUN, strict_coverage_classes=choices.strict
+            max_mutants=choices.max_mutants or FIRST_RUN, strict_coverage_classes=choices.strict,
+            method=choices.method or Mutation.method,
         ),
         multiclock=bool(found.more_clocks), more_clocks=tuple(found.more_clocks),
         more_resets=tuple(found.more_resets), assurance=Assurance(enabled=choices.assurance),
@@ -976,7 +1066,7 @@ def write(
                            "the README for OSS CAD Suite, or use the Docker image")  # fmt: skip
     cells = cells_of(config) if checked and not found.problems else 0
     out.write_text(render(config, cells, found.aside), encoding="utf-8")
-    return load(out)
+    return load(out, choices.method)
 
 
 def cells_of(config: Config) -> int:
@@ -987,6 +1077,17 @@ def cells_of(config: Config) -> int:
     with tempfile.TemporaryDirectory(prefix="lemma-init-") as scratch:
         workspace = formal.Workspace(config, Path(scratch) / "work")
         return scaling.describe(config, workspace.path / "src")["yosys_cell_count"]
+
+
+FIRST_ANSWER = """\
+  # A first answer in minutes. If this leaves faults out, the grade is that of a sample, and it
+  # passes only if its 95 % lower bound meets the threshold. A larger number, or
+  # "sampling: sequential", gives a result to rely on.
+"""
+# The sealed benchmarks hold the hash of a file with this text.
+FIRST_ANSWER_BOUNDED = """\
+  # A first answer in minutes. For a result to rely on, see "lemma-gate sample-size".
+"""
 
 
 def render(config: Config, cells: int = 0, aside: dict[str, Aside] | None = None) -> str:
@@ -1041,6 +1142,9 @@ def render(config: Config, cells: int = 0, aside: dict[str, Aside] | None = None
             f"  # The design has {cells} word-level cells, so each solver job gets only the logic\n"
             "  # that its question can see.\n  cone_slicing: true\n"
         )
+    every = "operator, temporal, cwe_1262, cwe_1280, cwe_1271"
+    if config.mutation.certified:
+        every = "operator, temporal, security, rtl_bugs"
     return f"""\
 # Written by lemma-gate init. Run it with: lemma-gate check --config {config.path.name}
 version: 1
@@ -1059,10 +1163,10 @@ formal:
 {unreached}\
 mutation:
   seed: 1
-  # A first answer in minutes. For a result to rely on, see "lemma-gate sample-size".
+{FIRST_ANSWER if config.mutation.certified else FIRST_ANSWER_BOUNDED}\
   max_mutants: {config.mutation.max_mutants}
 {targets}\
-  fault_classes: [operator, temporal, cwe_1262, cwe_1280, cwe_1271]
+  fault_classes: [{every}]
   # Grade every security and timing fault, however many there are:
 {strict}  tuning_threshold: 0.9
   held_out_threshold: 0.9

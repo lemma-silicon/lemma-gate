@@ -1,0 +1,3 @@
+A model wrote the assertions for an earlier record of this benchmark, from documents and ports. OpenTitan is public, so the model may have seen this RTL in training.
+lemma-gate was developed with its public benchmarks as test cases. The assertions, the settings and the hash of the hidden half were fixed before this run, and no assertion was changed after it.
+This is one run on one block. Nothing was run on commercial tools, every fault is planted, and no defect in OpenTitan is claimed.

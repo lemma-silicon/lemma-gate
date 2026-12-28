@@ -32,6 +32,7 @@ from lemma_gate.report import as_version, cross_host_digest, text
 from lemma_gate.tools import default_jobs
 
 HERE = Path(__file__).resolve().parent
+METHOD = "bounded"  # of the release that sealed this record. Later ones grade in another way.
 KEPT = ("attestation.json", "REPORT.md", "witnesses.json")
 
 
@@ -39,7 +40,7 @@ def grade(work: Path, out: Path | None, jobs: int, exact: Path | None) -> int:
     fetch(work)
     shutil.copyfile(HERE / "lemma.yaml", work / "lemma.yaml")
     shutil.copytree(HERE / "sva", work / "sva")
-    result = run_check(load(work / "lemma.yaml"), work / "run", jobs, progress=print)
+    result = run_check(load(work / "lemma.yaml", METHOD), work / "run", jobs, progress=print)
     if out:
         out.mkdir(parents=True, exist_ok=True)
         for name in KEPT:

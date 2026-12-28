@@ -3,7 +3,7 @@ FROM ${BASE_IMAGE}
 ARG BASE_IMAGE
 
 # OSS CAD Suite holds one tested set of Verilator, Yosys, yosys-slang, SymbiYosys,
-# Z3, Bitwuzla and ABC. The release and both archives are pinned.
+# Z3, Bitwuzla, ABC, slang and rIC3. The release and both archives are pinned.
 ARG SUITE_RELEASE=2026-12-09
 ARG SUITE_SHA256_AMD64=47d45d058469b7b6b7ca0cdbaa2c9c8ce4f381b3b08271f6b2df91c77ec8b964
 ARG SUITE_SHA256_ARM64=17d5da1c23d4339a3425faf30da9ba86d8ed5624659680e4080600ccb13b05d2
@@ -21,9 +21,10 @@ RUN set -eu; \
       "$BASE_IMAGE" "$arch" "$SUITE_RELEASE" "$sha" > /etc/lemma-gate/image.json
 
 # Ubuntu 24.04 ships Python 3.12. Verilator's launcher is a Perl script and its
-# generated Makefile invokes python3 (for verilator_includer).
+# generated Makefile invokes python3 (for verilator_includer). The compiler builds the simulation
+# that runs before the proofs.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates curl git perl python3 python3.12 python3.12-venv \
+ && apt-get install -y --no-install-recommends ca-certificates curl g++ git make perl python3 python3.12 python3.12-venv \
  && rm -rf /var/lib/apt/lists/*
 
 # Place-and-route, VHDL and waveform tools are not used here, so they are not unpacked.
@@ -58,6 +59,6 @@ ENV PATH="${PATH}:/opt/oss-cad-suite/bin"
 
 # Fail the build, not a user's run, if a tool does not start.
 RUN verilator --version && yosys -m slang -V && sby --version && z3 --version \
- && bitwuzla --version && lemma-gate --version
+ && bitwuzla --version && slang --version && rIC3 --version && lemma-gate --version
 
 ENTRYPOINT ["lemma-gate"]

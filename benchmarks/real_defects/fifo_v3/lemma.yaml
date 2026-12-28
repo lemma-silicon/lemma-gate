@@ -1,0 +1,17 @@
+version: 1
+top: fifo_v3
+clock: clk_i
+reset: {signal: rst_ni, active: low}
+rtl: [fixed/fifo_v3.sv]
+sva: [sva/fifo_v3_sva.sv]
+parameters: {FALL_THROUGH: 1, DATA_WIDTH: 2, DEPTH: 4}
+defines: {VERILATOR: 1}   # as upstream does for a tool that does not read its two assertions
+lint:                      # the style of upstream, which stays as it is
+  waive: [GENUNNAMED, UNUSEDSIGNAL]
+formal:
+  depth: 14
+policy:
+  profile: milestone
+mutation:
+  seed: 20261227
+  held_out_fraction: 0.4

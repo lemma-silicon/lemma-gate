@@ -1,0 +1,558 @@
+{
+  "dimensions": {
+    "assertion_effectiveness": {
+      "cluster_method": "percentile bootstrap, 95 %, two-sided, 2000 resamples of whole clusters. A cluster holds all faults of one statement, because these are often noticed or missed together",
+      "family_wise": {
+        "correction": "Bonferroni",
+        "criteria": [
+          "held_out_effectiveness",
+          "tuning_effectiveness"
+        ],
+        "false_acceptance": 0.05,
+        "statement": "The chance that the lower bound of the tuning or of the held-out rate is above the truth is at most 5 % together (Bonferroni: 2.5 % for each). So a policy accepts a suite with a true rate below a threshold in at most 5 % of all runs. A census adds nothing to this risk"
+      },
+      "held_out": {
+        "basis": "SAMPLE",
+        "certified": {
+          "cluster_bootstrap_95": {
+            "clusters": 27,
+            "high": 1.0,
+            "low": 0.875
+          },
+          "counted": 40,
+          "exact_95": {
+            "high": 0.990385,
+            "low": 0.846153
+          },
+          "killed": 38,
+          "lower_bound": {
+            "confidence": 0.975,
+            "counted": 40,
+            "killed": 38,
+            "low": 0.846153,
+            "method": "hypergeometric",
+            "population": 104
+          },
+          "rate": 0.95
+        },
+        "effective": {
+          "cluster_bootstrap_95": {
+            "clusters": 27,
+            "high": 1.0,
+            "low": 0.875
+          },
+          "counted": 40,
+          "exact_95": {
+            "high": 0.990385,
+            "low": 0.846153
+          },
+          "killed": 38,
+          "lower_bound": {
+            "confidence": 0.975,
+            "counted": 40,
+            "killed": 38,
+            "low": 0.846153,
+            "method": "hypergeometric",
+            "population": 104
+          },
+          "rate": 0.95
+        },
+        "minimal_set": {
+          "certified_rate": 0.95,
+          "elements": 40,
+          "killed": 38,
+          "method": "dynamic mutant subsumption (Ammann, Delamaro and Offutt, ICST 2014) over pairs of a random episode and an output of the design",
+          "mutants": 40,
+          "tests": 0,
+          "without_a_test": 40
+        },
+        "raw": {
+          "cluster_bootstrap_95": {
+            "clusters": 27,
+            "high": 1.0,
+            "low": 0.875
+          },
+          "counted": 40,
+          "exact_95": {
+            "high": 0.990385,
+            "low": 0.846153
+          },
+          "killed": 38,
+          "lower_bound": {
+            "confidence": 0.975,
+            "counted": 40,
+            "killed": 38,
+            "low": 0.846153,
+            "method": "hypergeometric",
+            "population": 104
+          },
+          "rate": 0.95
+        }
+      },
+      "interval_method": "exact interval of the hypergeometric distribution or of the confidence sequence, 95 %, two-sided. Only a sample has one. If every fault of the catalogue was graded, the rate is a count, and nothing is estimated",
+      "tuning": {
+        "basis": "SAMPLE",
+        "certified": {
+          "cluster_bootstrap_95": {
+            "clusters": 27,
+            "high": 1.0,
+            "low": 0.875
+          },
+          "counted": 40,
+          "exact_95": {
+            "high": 0.990385,
+            "low": 0.846153
+          },
+          "killed": 38,
+          "lower_bound": {
+            "confidence": 0.975,
+            "counted": 40,
+            "killed": 38,
+            "low": 0.846153,
+            "method": "hypergeometric",
+            "population": 104
+          },
+          "rate": 0.95
+        },
+        "effective": {
+          "cluster_bootstrap_95": {
+            "clusters": 27,
+            "high": 1.0,
+            "low": 0.875
+          },
+          "counted": 40,
+          "exact_95": {
+            "high": 0.990385,
+            "low": 0.846153
+          },
+          "killed": 38,
+          "lower_bound": {
+            "confidence": 0.975,
+            "counted": 40,
+            "killed": 38,
+            "low": 0.846153,
+            "method": "hypergeometric",
+            "population": 104
+          },
+          "rate": 0.95
+        },
+        "minimal_set": {
+          "certified_rate": 0.95,
+          "elements": 40,
+          "killed": 38,
+          "method": "dynamic mutant subsumption (Ammann, Delamaro and Offutt, ICST 2014) over pairs of a random episode and an output of the design",
+          "mutants": 40,
+          "tests": 0,
+          "without_a_test": 40
+        },
+        "raw": {
+          "cluster_bootstrap_95": {
+            "clusters": 27,
+            "high": 1.0,
+            "low": 0.875
+          },
+          "counted": 40,
+          "exact_95": {
+            "high": 0.990385,
+            "low": 0.846153
+          },
+          "killed": 38,
+          "lower_bound": {
+            "confidence": 0.975,
+            "counted": 40,
+            "killed": 38,
+            "low": 0.846153,
+            "method": "hypergeometric",
+            "population": 104
+          },
+          "rate": 0.95
+        }
+      }
+    },
+    "assessment_completeness": {
+      "declared": 80,
+      "finished": 80,
+      "not_finished": {
+        "effort_limit": 0,
+        "time_limit": 0,
+        "tool_error": 0
+      },
+      "percent": 100.0,
+      "proof_obligations": {
+        "declared": 2,
+        "finished": 2
+      },
+      "stopped_by": null
+    },
+    "assessment_mode": "DEVELOPMENT",
+    "assessment_mode_basis": "The policy declares no hash of the held-out set.",
+    "catalogue_scope": {
+      "completed": 80,
+      "excluded": 24,
+      "fault_classes": [
+        "operator"
+      ],
+      "fault_classes_not_declared": [
+        "temporal",
+        "cwe_1262_lock_bypass",
+        "cwe_1280_access_guard",
+        "cwe_1271_reset_leak",
+        "part_select",
+        "shift_op",
+        "ternary_mux",
+        "case_drop",
+        "fsm_redirect",
+        "const_boundary",
+        "concat_reorder"
+      ],
+      "faults": {
+        "excluded": {
+          "does_not_elaborate": 0,
+          "no_effect_on_the_netlist": 0,
+          "not_drawn": 24,
+          "outside_the_declared_cone": 0,
+          "same_circuit_as_another": 0
+        },
+        "generated": 104,
+        "graded": 80
+      },
+      "inconclusive": 0,
+      "mutated_files": [
+        "dut.sv"
+      ],
+      "statement": "The catalogue holds the faults that the operators of lemma-gate make in the named files under these settings. It is no list of the faults that the design can have, and nothing is claimed about a fault outside of it.",
+      "statements_not_triggered": [],
+      "statements_set_aside": [],
+      "unsupported": 0
+    },
+    "classification_certainty": {
+      "classified": 80,
+      "conclusive": 80,
+      "percent": 100.0,
+      "undecided": 0,
+      "undecided_check_not_finished": 0,
+      "undecided_equivalence": 0
+    },
+    "reproducibility_basis": "The run was not repeated. Every input is named with its SHA-256 and every tool with its version. The inputs are those of the git commit.",
+    "reproducibility_status": "NOT_REPLAYED",
+    "requirement_traceability": null,
+    "state_and_output_coverage": {
+      "measured": false,
+      "outputs": null,
+      "reason": "there was no simulation",
+      "registers": null
+    }
+  },
+  "disposition": "REVIEW_REQUIRED",
+  "disposition_basis": {
+    "criteria": [
+      {
+        "id": "static_checks",
+        "measured": "no finding",
+        "requirement": "the RTL and the assertions elaborate, without a lint or portability finding",
+        "result": "MET",
+        "set_by": "method",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 1,
+          "rule_id": "lvef.method.static_checks"
+        }
+      },
+      {
+        "id": "assertions_hold",
+        "measured": "all of them",
+        "requirement": "every assertion has an unbounded proof on the design",
+        "result": "MET",
+        "set_by": "method",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 1,
+          "rule_id": "lvef.method.assertions_hold"
+        }
+      },
+      {
+        "id": "assertions_exercised",
+        "measured": "all of them",
+        "requirement": "every cover and every trigger is reached",
+        "result": "MET",
+        "set_by": "method",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 1,
+          "rule_id": "lvef.method.assertions_exercised"
+        }
+      },
+      {
+        "id": "held_out_effectiveness",
+        "measured": "38 of 40, at least 84.62 % of all 104 with 95 % confidence; held_out certified kill rate 95.00% is that of a sample: the 95 % lower bound for all 104 faults, 84.62%, is below 85.00%; with this rate it takes about 49 mutants in this split, and it has 40",
+        "requirement": "held-out certified kill rate of at least 85 %, and for a sample its lower bound too (95 % for both splits together)",
+        "result": "NOT_MET",
+        "set_by": "policy",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 1,
+          "rule_id": "lvef.policy.held_out_effectiveness"
+        }
+      },
+      {
+        "id": "tuning_effectiveness",
+        "measured": "38 of 40, at least 84.62 % of all 104 with 95 % confidence; tuning certified kill rate 95.00% is that of a sample: the 95 % lower bound for all 104 faults, 84.62%, is below 85.00%; with this rate it takes about 49 mutants in this split, and it has 40",
+        "requirement": "tuning certified kill rate of at least 85 %, and for a sample its lower bound too (95 % for both splits together)",
+        "result": "NOT_MET",
+        "set_by": "policy",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 1,
+          "rule_id": "lvef.policy.tuning_effectiveness"
+        }
+      },
+      {
+        "id": "completeness",
+        "measured": "80 of 80, 100 %",
+        "requirement": "at least 95 % of the declared fault checks ended",
+        "result": "MET",
+        "set_by": "policy",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 1,
+          "rule_id": "lvef.policy.completeness"
+        }
+      },
+      {
+        "id": "certainty",
+        "measured": "80 of 80, 100 %",
+        "requirement": "at least 95 % of the graded faults have a conclusive class",
+        "result": "MET",
+        "set_by": "policy",
+        "source": {
+          "ast_kind": "YamlMapping",
+          "file": "lemma.yaml",
+          "is_default": true,
+          "line": 1,
+          "rule_id": "lvef.policy.certainty"
+        }
+      }
+    ],
+    "decided_by": [
+      {
+        "ast_kind": "YamlMapping",
+        "criterion": "held_out_effectiveness",
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1,
+        "rule_id": "lvef.policy.held_out_effectiveness"
+      },
+      {
+        "ast_kind": "YamlMapping",
+        "criterion": "tuning_effectiveness",
+        "file": "lemma.yaml",
+        "is_default": true,
+        "line": 1,
+        "rule_id": "lvef.policy.tuning_effectiveness"
+      }
+    ],
+    "meaning": "A criterion is not met, and nothing that is unfinished or undecided could change that.",
+    "open_point_counts": {
+      "advisory": 1,
+      "blocking": 0
+    },
+    "open_points": [
+      {
+        "count": 4,
+        "kind": "open_fault",
+        "severity": "advisory",
+        "text": "open faults of the classes that the policy does not name"
+      }
+    ]
+  },
+  "label": "Review required",
+  "schema_version": "lvef-2.0",
+  "scores": {
+    "held_out": {
+      "assumption_masked": 0,
+      "by_fault_class": {
+        "operator": {
+          "assumption_masked": 0,
+          "certified_escapes": 2,
+          "certified_kill_rate": 0.95,
+          "effective_kill_rate": 0.95,
+          "equiv_undecided": 0,
+          "killed": 38,
+          "killed_late": 0,
+          "killed_sim": 38,
+          "protocol_equivalent": 0,
+          "proven_equivalent": 0,
+          "proven_equivalent_design": 0,
+          "raw_kill_rate": 0.95,
+          "survived_real": 2,
+          "total": 40,
+          "undecided_effort": 0
+        }
+      },
+      "certified_escapes": 2,
+      "certified_kill_rate": 0.95,
+      "effective_kill_rate": 0.95,
+      "equiv_undecided": 0,
+      "killed": 38,
+      "killed_late": 0,
+      "killed_sim": 38,
+      "lower_bounds": {
+        "certified": {
+          "confidence": 0.975,
+          "counted": 40,
+          "interval_95": {
+            "high": 0.990385,
+            "low": 0.846153
+          },
+          "killed": 38,
+          "low": 0.846153,
+          "method": "hypergeometric",
+          "population": 104
+        },
+        "effective": {
+          "confidence": 0.975,
+          "counted": 40,
+          "interval_95": {
+            "high": 0.990385,
+            "low": 0.846153
+          },
+          "killed": 38,
+          "low": 0.846153,
+          "method": "hypergeometric",
+          "population": 104
+        },
+        "raw": {
+          "confidence": 0.975,
+          "counted": 40,
+          "interval_95": {
+            "high": 0.990385,
+            "low": 0.846153
+          },
+          "killed": 38,
+          "low": 0.846153,
+          "method": "hypergeometric",
+          "population": 104
+        }
+      },
+      "minimal_set": {
+        "certified_rate": 0.95,
+        "elements": 40,
+        "killed": 38,
+        "method": "dynamic mutant subsumption (Ammann, Delamaro and Offutt, ICST 2014) over pairs of a random episode and an output of the design",
+        "mutants": 40,
+        "open": [
+          "h038",
+          "h039"
+        ],
+        "tests": 0,
+        "without_a_test": 40
+      },
+      "protocol_equivalent": 0,
+      "proven_equivalent": 0,
+      "proven_equivalent_design": 0,
+      "raw_kill_rate": 0.95,
+      "survived_real": 2,
+      "total": 40,
+      "undecided_effort": 0
+    },
+    "tuning": {
+      "assumption_masked": 0,
+      "by_fault_class": {
+        "operator": {
+          "assumption_masked": 0,
+          "certified_escapes": 2,
+          "certified_kill_rate": 0.95,
+          "effective_kill_rate": 0.95,
+          "equiv_undecided": 0,
+          "killed": 38,
+          "killed_late": 0,
+          "killed_sim": 38,
+          "protocol_equivalent": 0,
+          "proven_equivalent": 0,
+          "proven_equivalent_design": 0,
+          "raw_kill_rate": 0.95,
+          "survived_real": 2,
+          "total": 40,
+          "undecided_effort": 0
+        }
+      },
+      "certified_escapes": 2,
+      "certified_kill_rate": 0.95,
+      "effective_kill_rate": 0.95,
+      "equiv_undecided": 0,
+      "killed": 38,
+      "killed_late": 0,
+      "killed_sim": 38,
+      "lower_bounds": {
+        "certified": {
+          "confidence": 0.975,
+          "counted": 40,
+          "interval_95": {
+            "high": 0.990385,
+            "low": 0.846153
+          },
+          "killed": 38,
+          "low": 0.846153,
+          "method": "hypergeometric",
+          "population": 104
+        },
+        "effective": {
+          "confidence": 0.975,
+          "counted": 40,
+          "interval_95": {
+            "high": 0.990385,
+            "low": 0.846153
+          },
+          "killed": 38,
+          "low": 0.846153,
+          "method": "hypergeometric",
+          "population": 104
+        },
+        "raw": {
+          "confidence": 0.975,
+          "counted": 40,
+          "interval_95": {
+            "high": 0.990385,
+            "low": 0.846153
+          },
+          "killed": 38,
+          "low": 0.846153,
+          "method": "hypergeometric",
+          "population": 104
+        }
+      },
+      "minimal_set": {
+        "certified_rate": 0.95,
+        "elements": 40,
+        "killed": 38,
+        "method": "dynamic mutant subsumption (Ammann, Delamaro and Offutt, ICST 2014) over pairs of a random episode and an output of the design",
+        "mutants": 40,
+        "open": [
+          "t038",
+          "t039"
+        ],
+        "tests": 0,
+        "without_a_test": 40
+      },
+      "protocol_equivalent": 0,
+      "proven_equivalent": 0,
+      "proven_equivalent_design": 0,
+      "raw_kill_rate": 0.95,
+      "survived_real": 2,
+      "total": 40,
+      "undecided_effort": 0
+    }
+  }
+}

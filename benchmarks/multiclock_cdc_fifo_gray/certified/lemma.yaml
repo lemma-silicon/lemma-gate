@@ -1,0 +1,52 @@
+# The FIFO between two clocks from pulp-platform/common_cells with the checker of this benchmark, unchanged.
+#
+# Graded with the method of lemma-gate 1.0 (LVEF 2.0): every fault of all twelve classes, proofs
+# without a depth limit, and the policy profile "milestone" as it is. Nobody has changed an
+# assertion or an assumption for this run. These settings and the hash of the hidden half were
+# committed before the run, and the salt after it.
+version: 1
+top: cc_cdc_fifo_gray
+multiclock: true           # each clock may tick whenever it likes, also at the same time
+clock: src_clk_i
+more_clocks: [dst_clk_i]
+reset: {signal: src_rst_ni, active: low}
+more_resets: [{signal: dst_rst_ni, active: low}]
+frontend: slang
+parameters: {Width: 2, LogDepth: 1}
+# Upstream has three assertions of its own here: two about parameters and one about a flush input
+# that this FIFO ties to 0. They are switched off, so only the checker in sva/ is graded.
+defines: {SYNTHESIS: "", COMMON_CELLS_ASSERTS_OFF: ""}
+
+rtl:
+  - ../pulp/tech_cells_generic/src/rtl/tc_sync.sv
+  - ../pulp/common_cells/src/cc_gray_to_binary.sv
+  - ../pulp/common_cells/src/cc_binary_to_gray.sv
+  - ../pulp/common_cells/src/cc_spill_register_flushable.sv
+  - ../pulp/common_cells/src/cc_spill_register.sv
+  - ../pulp/common_cells/src/cc_cdc_fifo_gray.sv
+headers:
+  - ../pulp/common_cells/include/common_cells/registers.svh
+  - ../pulp/common_cells/include/common_cells/assertions.svh
+  - ../pulp/common_cells/include/common_cells/deprecated/registers.svh
+sva:
+  - ../sva/cc_cdc_fifo_gray_sva.sv
+
+lint:
+  # What Verilator -Wall reports on the RTL as it is upstream.
+  waive: [DECLFILENAME, UNUSEDSIGNAL, GENUNNAMED]
+formal:
+  depth: 24                # steps of the solver, not cycles of one clock
+  timeout: 1800
+assurance:
+  enabled: true
+
+policy:
+  name: cdc-fifo-gray-certified
+  version: "1"
+  profile: milestone         # 90 % certified in both halves, exact lower bounds, a full census
+  held_out_sha256: ef2fd6223f04d8bd0719a25a4c11e2443229e7b8932c20a9502751af5e5d3fb3
+  require_predeclared_holdout: true
+mutation:
+  seed: 20261227
+  timeout: 1800              # a fuse only: what decides is the effort budget
+  equivalence_timeout: 1800

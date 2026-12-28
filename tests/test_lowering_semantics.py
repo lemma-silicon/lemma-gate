@@ -11,8 +11,9 @@ import subprocess
 
 import pytest
 
+from lemma_gate import switch
 from lemma_gate.lexer import match_forward, tokenize
-from lemma_gate.lowering import UnsupportedSVA, lower
+from lemma_gate.lowering import UnsupportedSVA, lower, resolved
 
 CYCLES = 25_000  # for each way to drive the reset, so 50,000 for each property
 
@@ -84,6 +85,28 @@ COVERS = {
     "c03": ("", "a == 3'd1 ##2 b ##[0:2] c"),
     "c04": ("r", "a == $past(a, 3) && $past(b, 7)"),
 }
+# Delays, counts and depths made of parameters. slang says what they are in the instance, and
+# Verilator reads them as they stand.
+PARAMETERS = """#(parameter int LAT = 1, parameter logic [2:0] SPAN = 3'd2)"""
+LOCAL = """
+  localparam int DEPTH = LAT + $clog2(8);
+  localparam bit EN = 1'b1;
+"""
+PACKAGE = "package held; localparam int unsigned HOLD = 2; endpackage\n"
+OVERRIDE = "#(.LAT(3))"
+SEQUENCES |= {
+    "v01": ("r", "a[0] && b", "|->", "##LAT c"),
+    "v02": ("r", "a[1]", "|->", "##(LAT + 1) b || c"),
+    "v03": ("r", "a[0]", "|=>", "##[held::HOLD:DEPTH] c && b"),
+    "v04": ("r", "a[2]", "|->", "##(DEPTH - LAT) b ##(EN ? held::HOLD : 7) c"),
+    "v05": ("r", "a[0] ##SPAN b", "|->", "##[EN:LAT] c"),
+    "v06": ("r", "b [*LAT]", "|->", "c"),
+    "v07": ("", "a[0]", "|->", "b [*(held::HOLD)] ##1 c"),
+    "v08": ("r", "$past(b, LAT) && a[0]", "|->", "$past(c, DEPTH - 1) || b"),
+    "v09": ("r || c", "a[0]", "|=>", "##(LAT * 2 - DEPTH / 4) a[1]"),
+    "v10": ("r", "a == SPAN", "|->", "##[$clog2(SPAN):(1 << held::HOLD)] c && b"),
+}
+COVERS["c05"] = ("r", "a[0] ##LAT b ##[EN:held::HOLD] c")
 PORTS = ("(input logic clk, input logic r, input logic [2:0] a, input logic b, input logic c, "
          "input logic signed [3:0] s)")  # fmt: skip
 # The reset and the data change with the clock edge, or between two edges.
@@ -91,7 +114,7 @@ BENCH = """
 module tb;
   logic clk = 0, r = 1, b = 0, c = 0; logic [2:0] a = 0; logic signed [3:0] s = 0;
   int n = 0; int unsigned x;
-  native u_native (.*); lowered u_lowered (.*);
+  native #(.LAT(3)) u_native (.*); lowered #(.LAT(3)) u_lowered (.*);
   always #5 clk = ~clk;
   always @({edge} clk) begin
     x = $urandom;
@@ -135,6 +158,20 @@ def trigger(name: str) -> str:
     return f"cover property (@(posedge clk) {iff}{body})"
 
 
+def module(name: str, text: str) -> str:
+    return f"module {name} {PARAMETERS}{PORTS};{LOCAL}{text}\nendmodule\n"
+
+
+def in_numbers(text: str, folder) -> str:
+    """The statements with the constants that slang finds in an instance with ``OVERRIDE``."""
+    text = module("native", text)
+    top = f"module probe{PORTS}; native {OVERRIDE} u_native (.*); endmodule\n"
+    (folder / "probe.sv").write_text(PACKAGE + text + top)
+    values = switch.read("probe", ["probe.sv"], folder).constants
+    found = resolved(text, "native.sv", lambda: values)
+    return found.split(LOCAL)[1].removesuffix("\nendmodule\n")
+
+
 def reporting(text: str, side: str) -> str:
     """Let every property say when it fails, and every cover when it is reached."""
     tokens, out, copied = tokenize(text), [], 0
@@ -155,16 +192,18 @@ def reporting(text: str, side: str) -> str:
 @pytest.mark.parametrize(("edge", "sets"), [("posedge", "<="), ("negedge", "=")])
 def test_lowered_properties_fail_in_the_same_cycles(tmp_path, edge, sets):
     statements = written()
-    lowered = lower(";\n".join(statements.values()) + ";").text
+    plain = in_numbers(";\n".join(statements.values()) + ";", tmp_path)
+    assert not re.search(r"##\s*[\[(]?\s*(LAT|DEPTH|SPAN|EN|held)", plain)
+    lowered = lower(plain).text
     native = ";\n".join(statements.values()) + ";\n"
     implications = [name for name, (_, left, *_) in (IMPLICATIONS | SEQUENCES).items() if left]
     native += "".join(f"lemma_trigger_{name}: {trigger(name)};\n" for name in implications)
     bench = BENCH.replace("{edge}", edge).replace("{set}", sets).replace("{cycles}", str(CYCLES))
     source = [
-        f"module {side}{PORTS};\n{reporting(text, side)}\nendmodule\n"
+        module(side, reporting(text, side))
         for side, text in (("native", native), ("lowered", lowered))
     ]
-    (tmp_path / "tb.sv").write_text("".join([*source, bench]))
+    (tmp_path / "tb.sv").write_text("".join([PACKAGE, *source, bench]))
     build = ("verilator --binary --assert --coverage-user -Wno-fatal -Wno-lint -O1 -j 2 "
              "--top-module tb tb.sv")  # fmt: skip
     made = subprocess.run(build.split(), cwd=tmp_path, capture_output=True, text=True)
@@ -208,8 +247,8 @@ def test_named_properties_and_defaults_mean_what_verilator_reads(tmp_path):
     sides = {"native": NAMED, "lowered": lower(NAMED).text}
     assert "endproperty" not in sides["lowered"] and "default" not in sides["lowered"]
     bench = BENCH.replace("{edge}", "negedge").replace("{set}", "=").replace("{cycles}", "5000")
-    source = [f"module {s}{PORTS};\n{reporting(t, s)}\nendmodule\n" for s, t in sides.items()]
-    (tmp_path / "tb.sv").write_text("".join([*source, bench]))
+    source = [module(s, reporting(t, s)) for s, t in sides.items()]
+    (tmp_path / "tb.sv").write_text("".join([PACKAGE, *source, bench]))
     build = "verilator --binary --assert --coverage-user -Wno-fatal -Wno-lint --top-module tb tb.sv"
     made = subprocess.run(build.split(), cwd=tmp_path, capture_output=True, text=True)
     assert made.returncode == 0, made.stdout + made.stderr

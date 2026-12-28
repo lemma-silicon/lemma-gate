@@ -6,10 +6,11 @@ records before anybody reads their numbers. Each difference gets an effect:
 
 - NOTED: it changes no number, or it is what the numbers are meant to show, such as new assertions.
 - CONDITIONAL: the numbers can stand side by side, together with this difference.
+- PROFILE: two designs whose faults were made by the same rules, the standard catalogue.
 - RESET: the numbers are about different things. The current record starts a new baseline.
 - INSUFFICIENT: a record does not hold what the comparison needs.
 
-The strongest effect decides the answer. docs/LVEF_v1_0.md, chapter 12, has the whole table.
+The strongest effect decides the answer. docs/LVEF_v2_0.md, chapter 12, has the whole table.
 """
 
 from __future__ import annotations
@@ -24,17 +25,25 @@ from .tools import without_build_host
 COMPARISON = "lemma-gate/comparison/v1"
 DIRECT, CONDITIONAL = "DIRECTLY_COMPARABLE", "CONDITIONALLY_COMPARABLE"
 RESET, INSUFFICIENT = "BASELINE_RESET_REQUIRED", "INSUFFICIENT_INFO"
-STATES = (DIRECT, CONDITIONAL, RESET, INSUFFICIENT)
-EFFECTS = {"NOTED": DIRECT, "CONDITIONAL": CONDITIONAL, "RESET": RESET,
+PROFILE = "PROFILE_COMPARABLE"
+STATES = (DIRECT, CONDITIONAL, PROFILE, RESET, INSUFFICIENT)
+EFFECTS = {"NOTED": DIRECT, "CONDITIONAL": CONDITIONAL, "PROFILE": PROFILE, "RESET": RESET,
            "INSUFFICIENT": INSUFFICIENT}  # fmt: skip
 MEANING = {
     DIRECT: "Both records grade the same faults in the same way. A difference in the rates is a "
     "difference in what the assertions notice.",
     CONDITIONAL: "The rates can stand side by side only together with the changes below.",
+    PROFILE: "Two designs, and the same rules made and judged their faults. The rates can stand in "
+    "one table. They are no trend and no ranking.",
     RESET: "The rates are about different things. Do not put them into one trend. The current "
     "record starts a new baseline.",
     INSUFFICIENT: "A record does not hold what a comparison needs.",
 }
+CROSS_DESIGN = (
+    "These are two designs. Each has faults of its own, and some designs are easier to check "
+    "than others. A higher rate does not say that its suite is better, that its block has fewer "
+    "bugs, or that the team did better work. Compare each block with its own policy first."
+)
 # Settings that decide which faults are made, drawn and held out.
 _CATALOGUE = ("seed", "salted", "held_out_fraction", "fault_classes", "strict_coverage_classes",
               "coi_targets", "targets", "sampling", "max_mutants", "max_mutants_per_split",
@@ -61,6 +70,11 @@ _WHY = {
                         "the same assertions."),
     "equivalence check": ("RESET", "Without this check the effective rate is the raw rate, so it "
                           "means something else."),
+    "grading method": ("RESET", "bounded stops at formal.depth and leaves out what an assumption "
+                       "hides. certified does neither, so the same suite gets other rates."),
+    "effort budget": ("CONDITIONAL", "A larger budget can kill or classify more faults with the "
+                      "same assertions."),
+    "output qualifiers": ("NOTED", "They change how a survivor is listed, and no rate."),
     "assessment mode": ("RESET", "A development number was visible while the assertions were "
                         "written. A predeclared holdout was not."),
     "acceptance policy": ("CONDITIONAL", "The rates can be compared. The dispositions cannot, "
@@ -130,6 +144,12 @@ class _Differences:
 
 def _conditions(old: dict, new: dict, found: _Differences) -> None:
     both = (old, new)
+    if old["top"] != new["top"] and _standard(old) and _standard(old) == _standard(new):
+        why = f"These are two designs. Both have the faults of the catalogue {_standard(old)}."
+        found.add("module", old["top"], new["top"], "PROFILE", why)
+        found.same.append("catalogue profile")
+        _judged(old, new, found)
+        return
     found.look("module", old["top"], new["top"])
     rtl = [{**_files(one, "rtl"), **_files(one, "header")} for one in both]
     options = [(one["settings"]["parameters"], one["catalogue_settings"]["defines"])
@@ -141,7 +161,16 @@ def _conditions(old: dict, new: dict, found: _Differences) -> None:
         found.add("RTL", *(_only_changed(*rtl) if rtl[0] != rtl[1] else options))
     found.look("assertions", *_only_changed(*(_files(one, "sva") for one in both)))
     _catalogue(old, new, found, same_design)
+    _judged(old, new, found)
 
+
+def _standard(record: dict) -> str | None:
+    return record["catalogue_settings"].get("profile")
+
+
+def _judged(old: dict, new: dict, found: _Differences) -> None:
+    """The tools, the effort, the mode and the policy. They count for two designs as well."""
+    both = (old, new)
     settings = [one["catalogue_settings"] for one in both]
     versions = [{k: without_build_host(v) for k, v in one["tools"].items() if k != "lemma-gate"}
                 for one in both]  # fmt: skip
@@ -149,6 +178,12 @@ def _conditions(old: dict, new: dict, found: _Differences) -> None:
     found.look("EDA tool versions", *_only_changed(*versions))
     found.look("solver settings", *_only_changed(*({k: s[k] for k in _EFFORT} for s in settings)))
     found.look("equivalence check", *(s["equivalence"] for s in settings))
+    if any("method" in s for s in settings):
+        found.look("grading method", *(s.get("method", "bounded") for s in settings))
+    graded = [one["stages"]["mutation"] for one in both]
+    for aspect, key in (("effort budget", "effort"), ("output qualifiers", "output_qualifiers")):
+        if any(key in one for one in graded) and all("method" in s for s in settings):
+            found.look(aspect, *_only_changed(*(one.get(key, {}) for one in graded)))
     found.look("assessment mode", *(one["dimensions"]["assessment_mode"] for one in both))
 
     policies = [one["acceptance_policy"] for one in both]
@@ -221,7 +256,8 @@ def _answer(old: dict, new: dict, differences: _Differences) -> dict:
         "current": _named(new),
         "changes": sorted(changes, key=lambda c: -list(EFFECTS).index(c["effect"])),
         "unchanged": differences.same,
-        "rates": _rates(old, new) if found in (DIRECT, CONDITIONAL) else None,
+        "rates": _rates(old, new) if found in (DIRECT, CONDITIONAL, PROFILE) else None,
+        **({"warning": CROSS_DESIGN} if found == PROFILE else {}),
         "decision_support": lvef.DECISION_SUPPORT,
     }
 
@@ -239,7 +275,8 @@ def _rates(old: dict, new: dict) -> list[dict]:
         both = [one["dimensions"]["assertion_effectiveness"][split] for one in (old, new)]
         rows += [
             {"split": split, "rate": kind, "baseline": both[0][kind], "current": both[1][kind]}
-            for kind in ("effective", "raw")
+            for kind in ("certified", "effective", "raw")
+            if all(kind in one for one in both)
         ]
     return rows
 
@@ -247,6 +284,8 @@ def _rates(old: dict, new: dict) -> list[dict]:
 def text(found: dict) -> str:
     """The answer for a terminal."""
     lines = [found["eligibility"], found["meaning"], ""]
+    if "warning" in found:
+        lines += [f"WARNING: {found['warning']}", ""]
     for name in ("baseline", "current"):
         one = found[name]
         lines.append(f"{name:<9} {one['top']}  {one['disposition'] or one['verdict']}  "
@@ -261,7 +300,7 @@ def text(found: dict) -> str:
     if found["unchanged"]:
         lines += ["", f"The same in both: {', '.join(found['unchanged'])}"]
     if found["rates"]:
-        lines += ["", "Rates, with 95 % Wilson intervals:"]
+        lines += ["", "Rates, with 95 % intervals if there is one:"]
         lines += [
             f"  {r['split'].replace('_', '-'):<9} {r['rate']:<10} {_rate(r['baseline'])} -> "
             f"{_rate(r['current'])}" for r in found["rates"]
@@ -277,6 +316,6 @@ def _short(value: object) -> str:
 def _rate(rate: dict) -> str:
     if rate["rate"] is None:
         return "none"
-    ci = rate["wilson_95"]
+    ci = rate.get("wilson_95") or rate.get("exact_95")
     between = f" [{ci['low']:.1%}, {ci['high']:.1%}]" if ci else ""
     return f"{rate['killed']}/{rate['counted']} = {rate['rate']:.1%}{between}"

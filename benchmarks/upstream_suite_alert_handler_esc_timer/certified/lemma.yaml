@@ -1,0 +1,72 @@
+# The escalation timer of OpenTitan with its upstream assertions, unchanged.
+#
+# Graded with the method of lemma-gate 1.0 (LVEF 2.0): every fault of all twelve classes, proofs
+# without a depth limit, and the policy profile "milestone" as it is. Nobody has changed an
+# assertion or an assumption for this run. These settings and the hash of the hidden half were
+# committed before the run, and the salt after it.
+version: 1
+top: alert_handler_esc_timer
+clock: clk_i
+reset: {signal: rst_ni, active: low}
+frontend: slang
+defines: {SYNTHESIS: ""}
+
+rtl:
+  - ../opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_reg_pkg.sv
+  - ../opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_pkg.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_count_pkg.sv
+  - ../opentitan/hw/ip/prim_generic/rtl/prim_flop.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_count.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_sparse_fsm_flop.sv
+  - ../opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv
+headers:
+  - ../opentitan/hw/ip/prim/rtl/prim_assert.sv
+  - ../opentitan/hw/ip/prim/rtl/prim_assert_dummy_macros.svh
+  - ../opentitan/hw/ip/prim/rtl/prim_assert_sec_cm.svh
+  - ../opentitan/hw/ip/prim/rtl/prim_assert_standard_macros.svh
+  - ../opentitan/hw/ip/prim/rtl/prim_assert_yosys_macros.svh
+  - ../opentitan/hw/ip/prim/rtl/prim_fifo_assert.svh
+  - ../opentitan/hw/ip/prim/rtl/prim_flop_macros.sv
+
+# The assertions to grade, written by a person or by a tool. They are not changed.
+sva:
+  - ../opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/tb/alert_handler_esc_timer_bind_fpv.sv
+  - ../opentitan/hw/top_earlgrey/ip_autogen/alert_handler/fpv/vip/alert_handler_esc_timer_assert_fpv.sv
+
+suite:
+  expand_macros: true      # the assertions are written with macros
+  inline: true             # grade the assertions in the RTL files too
+  defines: [FPV_ON]
+  # Not read by the open-source engine. The reports name each of them.
+  set_aside:
+    # 'CrashdumpTrigger_A' is clocked by the expression 'posedge esc_state_o == FsmError', and not by a clock
+    - CrashdumpTrigger_A
+    # 'TerminalState_A' uses 'strong', which the open-source engine cannot check here; use one top-level |-> or |=>, bounded ## delays and boolean expressions
+    - TerminalState_A
+# Audit the assertions that pass: dead clauses, assumptions, kills of each one.
+assurance:
+  enabled: true
+lint:
+  # Verilator -Wall reports these rules on the RTL today. They are waived, so that the
+  # verdict is about the assertions. Remove one, and the gate fails until it is fixed.
+  waive: [PINCONNECTEMPTY, UNUSEDPARAM]
+formal:
+  depth: 24                # cycles that the bounded checks look at
+  timeout: 1800
+  # Not reached within the depth. The reports show each one as never triggered.
+  known_unreached:
+    - lemma_trigger_DnCntIncrStable_A
+    - lemma_trigger_UpCntIncrStable_A
+
+policy:
+  name: esc-timer-certified
+  version: "1"
+  profile: milestone         # 90 % certified in both halves, exact lower bounds, a full census
+  held_out_sha256: b75a53bf427fb7908c898c0ec7285e52cb087ab15b21a95c72e2c604f66642ba
+  require_predeclared_holdout: true
+mutation:
+  seed: 20261227
+  timeout: 1800              # a fuse only: what decides is the effort budget
+  equivalence_timeout: 1800
+  targets:
+    - ../opentitan/hw/top_earlgrey/ip_autogen/alert_handler/rtl/alert_handler_esc_timer.sv

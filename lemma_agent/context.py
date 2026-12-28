@@ -11,9 +11,9 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from lemma_gate import ports
+from lemma_gate import ports, switch
 from lemma_gate.config import Config
-from lemma_gate.lowering import lower
+from lemma_gate.lowering import parsed
 from lemma_gate.witness import logic_lines
 
 
@@ -44,9 +44,13 @@ def build(config: Config, specs: list[Path], interfaces: list[Path]) -> Context:
     if leaked:
         raise BlindnessError(f"the context holds a line of the RTL body: {sorted(leaked)[0]!r}")
     top = ports.top_source(config).read_text(encoding="utf-8")
-    header = ports.interface(top, config.top)
+    certified = config.mutation.certified
+    header = (ports.canonical if certified else ports.interface)(top, config.top)
     shown.append((f"port list of {config.top}", header))
-    if config.parameters:
+    elaborated = _elaborated(config) if certified else ""
+    if elaborated:
+        shown.append(("ports and parameters after elaboration", elaborated))
+    elif config.parameters:
         values = "\n".join(f"{k} = {v}" for k, v in sorted(config.parameters.items()))
         shown.append(("parameter values of this configuration", values))
     given = "given environment and base checker" if base_suite(config) else "given environment"
@@ -56,13 +60,38 @@ def build(config: Config, specs: list[Path], interfaces: list[Path]) -> Context:
     return Context(text, {name: hashlib.sha256(body.encode()).hexdigest() for name, body in shown})
 
 
+def _elaborated(config: Config) -> str:
+    """The exact width of each port and the value of each parameter in the header, from slang.
+
+    A ``localparam`` in the body is part of the implementation, so it is not shown. Neither is a
+    file, a line or a comment: two texts of one design give the same words here.
+    """
+    try:
+        seen = switch.of(config)
+    except switch.NoSwitch:
+        return ""
+    lines = [
+        f"parameter {p['name']} = {p['value']}"
+        for p in seen.parameters
+        if p["declared"] == "header"
+    ]
+    for p in seen.ports:
+        fields = ", ".join(f"{f['name']}: {f['width']}" for f in p["fields"])
+        width = f"{p['width']} bit" if p["width"] else p["type"]
+        lines.append(f"{p['direction']} {p['name']}: {width}{p['unpacked'] and ' ' + p['unpacked']}"
+                     + (f" {{{fields}}}" if fields else ""))  # fmt: skip
+    return "\n".join(lines)
+
+
 def base_suite(config: Config) -> dict[str, int]:
     """{SVA file of the config: number of its assertions}, without files that hold none.
 
     A file with assumptions only is the environment of the design. It checks nothing.
     """
     counts = {
-        config.name(p): len(lower(p.read_text(encoding="utf-8"), p.name).assertions)
+        config.name(p): sum(
+            one.directive == "assert" for one in parsed(p.read_text(encoding="utf-8"), p.name)[1]
+        )
         for p in config.sva
     }
     return {name: count for name, count in counts.items() if count}

@@ -7,11 +7,12 @@ test has to run a solver, and none has a record that is written by hand.
 
 import copy
 import json
+import re
 from pathlib import Path
 
 import jsonschema
 
-from lemma_gate import equivalence, lvef, thresholds
+from lemma_gate import __version__, equivalence, lvef, thresholds
 from lemma_gate.classes import OPERATOR
 from lemma_gate.config import Mutation
 from lemma_gate.interop import Evidence
@@ -20,7 +21,9 @@ from lemma_gate.report import DIGEST, NOT_ISSUED, digest
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLE = ROOT / "examples/portfolio"
 SAMPLES = sorted(SAMPLE.glob("**/attestation.json"))
-OLDER = sorted((ROOT / "benchmarks").glob("**/attestation*.json"))
+OLDER = sorted(
+    p for p in (ROOT / "benchmarks").glob("**/attestation*.json") if p.parent.name != "certified"
+)  # fmt: skip
 SCHEMA = jsonschema.Draft202012Validator(
     json.loads((ROOT / "schemas/lvef_1_0.schema.json").read_text())
 )
@@ -28,6 +31,17 @@ TIMEOUT = {"outcome": "unresolved", "engine_status": "TIMEOUT", "class": equival
 ERROR = {**TIMEOUT, "engine_status": "ERROR"}
 UNDECIDED = {"outcome": "survived", "engine_status": "PASS", "class": equivalence.UNDECIDED}
 MISSED = {"outcome": "survived", "engine_status": "PASS", "class": equivalence.REAL}
+# A release candidate has no tag and no image. So whatever names a tag or describes an image, such
+# as the CI templates and the SBOM, still names the last release.
+LAST_RELEASE = "0.9.0"
+PUBLISHED = LAST_RELEASE if "rc" in __version__ else __version__
+
+
+def without_version(page: str) -> str:
+    """A page without the release of lemma-gate that drew it."""
+    text, found = re.subn(r"lemma-gate \d+\.\d+\.\d+(rc\d+)?(?=\">|, lvef-)", "lemma-gate", page)
+    assert found
+    return text
 
 
 def load(name: str = "axil_regs") -> dict:
@@ -67,7 +81,7 @@ def with_faults(record: dict, change: dict, count: int, split: str = "held_out",
     for name in ("tuning", "held_out"):
         least = rules[f"min_{name}_effectiveness"]
         mutation[name]["threshold"] = least
-        settings = Mutation(threshold_basis=rules["basis"])
+        settings = Mutation(method="bounded", threshold_basis=rules["basis"], strict_ci_gate=False)
         reasons += thresholds.shortfalls(name, mutation[name], settings, least, True)
     mutation |= {"reasons": reasons, "status": "FAIL" if reasons else "PASS"}
     record |= {"verdict": mutation["status"], "failed_stages": ["mutation"] * bool(reasons)}

@@ -34,7 +34,8 @@ CALLS = re.compile(
     r"\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|import)\s*\("
 )  # of a script, to another place
 PAGES = ("report.html", "executive.html", "portfolio_report.html")
-POLICY = '\npolicy:\n  name: lifecycle-check\n  version: "1"\n'
+# Settings that the previous release does not know, in place of a line of the example.
+NEWER = ("mutation:\n", "mutation:\n  method: certified\n")
 
 
 class Checks:
@@ -107,8 +108,10 @@ def first_report(checks: Checks, manifest: dict, project: Path, out: Path) -> di
     done = gate("check", "--config", project / "lemma.yaml", "--out", out / "run", "--jobs", 2,
                 "--mode", "enforce")  # fmt: skip
     record = out / "run/attestation.json"
-    if not checks.add(FIRST, "the reference project is graded, --mode enforce",
-                      done.returncode == 0 and record.is_file(), last(done)):  # fmt: skip
+    # The example is conditional, and its policy does not accept that: a gate has to say so.
+    code = manifest["self_check"]["enforce_exit_code"]
+    if not checks.add(FIRST, f"the reference project is graded, and --mode enforce gives {code}",
+                      done.returncode == code and record.is_file(), last(done)):  # fmt: skip
         return None
     data = json.loads(record.read_text(encoding="utf-8"))
     made = [
@@ -229,38 +232,52 @@ def upgrade(checks: Checks, previous: Path, project: Path, out: Path, new: dict)
             UPGRADE, f"this release reads its record: {name}", made.returncode == 0, last(made)
         )
     made = gate("compare", path, out / "run/attestation.json")
-    checks.add(UPGRADE, "compare refuses to trend a record without LVEF fields",
-               made.returncode == 0 and made.stdout.startswith("INSUFFICIENT_INFO"),
+    checks.add(UPGRADE, "compare asks for a new baseline, because the grading method is another",
+               made.returncode == 0 and made.stdout.startswith("BASELINE_RESET_REQUIRED"),
                made.stdout.partition("\n")[0] or last(made))  # fmt: skip
     from lemma_gate import report
 
-    same = report.same_result(old, new)
-    checks.add(UPGRADE, "both releases give the same result for every property and fault", same,
-               "digests for all hosts, without the new fields")  # fmt: skip
+    done = gate("check", "--config", project / "lemma.yaml", "--out", folder / "bounded",
+                "--jobs", 2, "--method", "bounded")  # fmt: skip
+    path = folder / "bounded/attestation.json"
+    same = False
+    if path.is_file():
+        again = json.loads(path.read_text(encoding="utf-8"))
+        # The record says how the run was started, and here that was with --method.
+        again["settings"].pop("command_line", None)
+        same = report.same_result(old, {**again, "replay": old["replay"]})
+    checks.add(UPGRADE, "with the method of the previous release, both give the same result for "
+               "every property and fault", same,
+               "all but the command of the run" if path.is_file() else last(done))  # fmt: skip
     return old
 
 
 def rollback(checks: Checks, previous: Path, project: Path, out: Path, old: dict) -> None:
     """This release ran here before, and the previous one comes back."""
-    folder, path = out / "rollback", out / "run/attestation.json"
+    folder, path = out / "rollback", out / "previous/bounded/attestation.json"
     for name, words in (
         ("report", ("--out", folder / "report.html")),
         ("export", ("--config", project / "lemma.yaml", "--out-dir", folder / "exports")),
     ):
         made = gate(name, "--attestation", path, *words, code=previous)
-        checks.add(ROLLBACK, f"the previous release reads the new record: {name}",
+        checks.add(ROLLBACK, f"the previous release reads a new record of its own method: {name}",
                    made.returncode == 0, last(made))  # fmt: skip
+    made = gate("report", "--attestation", out / "run/attestation.json",
+                "--out", folder / "certified.html", code=previous)  # fmt: skip
+    checks.add(ROLLBACK, "known limit: it does not draw a record of the method certified",
+               made.returncode == 2 and "not a survivor" in made.stderr, last(made))  # fmt: skip
     done = gate("check", "--config", project / "lemma.yaml", "--out", folder / "run", "--jobs", 2,
                 code=previous)  # fmt: skip
     again = folder / "run/attestation.json"
     digest = json.loads(again.read_text())["attestation_sha256"] if again.is_file() else last(done)
     checks.add(ROLLBACK, "it grades the project again with its own digest from before",
                digest == old["attestation_sha256"], digest)  # fmt: skip
-    config = project / "with_policy.yaml"
-    config.write_text((project / "lemma.yaml").read_text(encoding="utf-8") + POLICY, "utf-8")
-    refused = gate("check", "--config", config, "--out", folder / "policy", code=previous)
-    said = refused.returncode == 2 and "policy" in refused.stderr
-    checks.add(ROLLBACK, "known limit: it refuses a config with the section policy, and says so",
+    config = project / "with_method.yaml"
+    text = (project / "lemma.yaml").read_text(encoding="utf-8")
+    config.write_text(text.replace(*NEWER, 1), encoding="utf-8")
+    refused = gate("check", "--config", config, "--out", folder / "method", code=previous)
+    said = refused.returncode == 2 and "method" in refused.stderr
+    checks.add(ROLLBACK, "known limit: it refuses a config with mutation.method, and says so",
                said, last(refused))  # fmt: skip
 
 
@@ -322,8 +339,12 @@ def record(args: argparse.Namespace) -> int:
         "## What this does not show", "",
         "- The reference project is small. The time to its first report says nothing about your "
         "module.",
-        "- Rollback works for records. A `lemma.yaml` with the section `policy` has to lose that "
-        "section before 0.8.0 reads it.",
+        "- Rollback works for records of the method `bounded`. 0.9.0 does not know the fault "
+        "classes of `certified`. It refuses to draw such a record if `witnesses.json` is beside "
+        "it. If not, it draws a page that leaves out the open faults. So read a certified record "
+        "with 1.0 or later.",
+        "- A `lemma.yaml` with a setting that came with 1.0, such as `mutation.method`, has to "
+        "lose it before 0.9.0 reads it.",
         "- The archive is not signed. Compare its SHA-256 with one that you got another way.", "",
         "## Tools", "", "| Tool | Version |", "| --- | --- |",
         *(f"| {k} | {v} |" for k, v in data["tools"].items()), "",

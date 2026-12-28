@@ -33,7 +33,7 @@ HERE = Path(__file__).resolve().parent
 SUITE = Path("/opt/oss-cad-suite")
 DOCS = Path("/usr/share/doc")
 # What the default configuration of lemma-gate starts, or what is part of such a program.
-CALLED = {"yosys", "yosys-slang-plugin", "sby", "verilator", "bitwuzla", "z3", "python3"}
+CALLED = {"yosys", "yosys-slang-plugin", "sby", "verilator", "bitwuzla", "z3", "ric3", "python3"}
 ROLE = "lemma-gate:role"
 OURS, STARTED, PRESENT, SYSTEM = (
     "product", "started by lemma-gate", "in the image, not started by lemma-gate",
@@ -334,8 +334,10 @@ def inventory(bom: dict) -> str:
         "files under `benchmarks/` are under the **MIT licence**, see `LICENSE`. If you install "
         "it with pip, you get this code and PyYAML, and nothing else from the lists below.",
         "",
-        "lemma-gate starts the tools below as separate programs and reads their output. It links "
-        "no code of them and changes none of them.",
+        "lemma-gate starts the tools below as separate programs and reads their output. It "
+        "changes none of them. One of them ends up in a program of its own: Verilator turns the "
+        "design into C++, and the simulation that the compiler builds from it on your machine "
+        "holds the runtime library of Verilator and that of the compiler.",
         "",
         "## 2. Programs that lemma-gate starts",
         "",

@@ -28,8 +28,20 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-from . import equivalence, formal, lint, pipeline, portability, ports, report, scaling, witness
-from .config import Config, load
+from . import (
+    distance,
+    equivalence,
+    formal,
+    lint,
+    pipeline,
+    portability,
+    ports,
+    report,
+    scaling,
+    verdicts,
+    witness,
+)  # fmt: skip
+from .config import Config, ConfigError, load
 from .lexer import LexError, tokenize
 from .lowering import UnsupportedSVA, lower
 from .mutate import Mutant
@@ -71,8 +83,14 @@ _VALUES = {"type": "object", "additionalProperties": _TEXT}
 _SCORE = _object(
     total=_COUNT, killed=_COUNT, proven_equivalent=_COUNT, survived_real=_COUNT,
     equiv_undecided=_COUNT, raw_kill_rate=_RATE, effective_kill_rate=_RATE,
-    threshold=_RATE, threshold_basis={"enum": ["effective", "raw"]}, met=_FLAG,
+    threshold=_RATE, threshold_basis={"enum": ["certified", "effective", "raw"]}, met=_FLAG,
 )  # fmt: skip
+# With mutation.method "certified" only. ``lower_bound`` is that of the basis, for all faults.
+_SCORE["properties"] |= {
+    "killed_late": _COUNT, "proven_equivalent_design": _COUNT, "assumption_masked": _COUNT,
+    "protocol_equivalent": _COUNT, "certified_escapes": _COUNT, "killed_sim": _COUNT,
+    "undecided_effort": _COUNT, "certified_kill_rate": _RATE, "lower_bound": _RATE,
+}  # fmt: skip
 
 SCHEMAS: dict[str, dict[str, dict]] = {
     "propose_sva": {
@@ -142,10 +160,15 @@ class AgentSession:
     def __init__(self, config: str | Path | Config, out: str | Path, jobs: int | None = None):
         self._config = config if isinstance(config, Config) else load(config)
         self._out = Path(out)
+        if self._config.mutation.sequential:
+            raise ConfigError(
+                "'mutation.sampling: sequential' is for lemma-gate check: an agent looks at its "
+                "tuning mutants again and again, and that needs a sample of a fixed size"
+            )
         self._jobs = jobs or default_jobs()
         self._workspace = formal.Workspace(self._config, self._out / "tuning")
         self._bank = pipeline.build_bank(self._workspace, self._jobs)
-        self._prover = equivalence.Prover(self._workspace)
+        self._prover = equivalence.prover(self._workspace)
         self._layout = witness.Layout(self._config, self._workspace.path)
         self._leaks = witness.LeakGuard(self._config)
         self._witnesses: dict[str, dict | None] = {}
@@ -179,13 +202,21 @@ class AgentSession:
         if self._given:
             return None
         graded = pipeline.grade_nothing(self._prover, self._bank.tuning, self._jobs)
-        return self._score(graded, self._config.mutation.tuning_threshold)
+        return self._score(self._bounded(graded), self._config.mutation.tuning_threshold)
+
+    def _bounded(self, graded: dict) -> dict:
+        """The score with its lower bounds. The held-out half is hidden, so what is known to be
+        equivalent there is not taken into account, and the bound is a little lower for it."""
+        if not self._config.mutation.certified:
+            return graded
+        return {**graded, "lower_bounds": scaling.bounds(self._bank.population, graded)}
 
     @property
     def commitments(self) -> dict:
         """The number of mutants in each split, and a hash of each split."""
         sizes = {"tuning": len(self._bank.tuning), "held_out": len(self._bank.held_out)}
-        if self._config.mutation.classified:
+        # What the salt has drawn stays hidden, so there is no number for each class then.
+        if self._config.mutation.classified and not self._config.mutation.holdout_families_drawn:
             sizes["by_fault_class"] = self._bank.sizes()
         if self._scale:
             sizes["design_scale"] = self._scale
@@ -195,14 +226,14 @@ class AgentSession:
         return {**self._bank.commitments, **sizes}
 
     @property
-    def verdicts(self) -> dict[str, str]:
+    def verdicts(self) -> dict[str, Any]:
         """The equivalence verdicts so far. They depend on the RTL, not on a proposal."""
         return self._prover.known
 
-    def recall(self, verdicts: dict[str, str]) -> None:
+    def recall(self, found: dict[str, Any]) -> None:
         """Take over the verdicts of an interrupted session. The seal does not use them."""
         ours = {m.id for m in self._bank.tuning}
-        self._prover.recall({k: v for k, v in verdicts.items() if k in ours})
+        self._prover.recall({k: v for k, v in found.items() if k in ours})
 
     def propose_sva(self, sva: str) -> dict:
         """Replace the current proposal. It is added to the SVA files of the config."""
@@ -210,6 +241,7 @@ class AgentSession:
         if not isinstance(sva, str):
             raise ProtocolError("'sva' must be a string")
         self._proposal = self._golden = self._tuning = None
+        self._workspace.unrated = set()
         problems, warnings = self._screen(sva)
         if not problems:
             original = self._workspace.add_proposal(PROPOSAL, sva)
@@ -236,19 +268,33 @@ class AgentSession:
         }
         return self._leaks.check(response, sva)
 
-    def evaluate_tuning(self) -> dict:
-        """Check the proposal on the golden RTL, then grade it on the tuning mutants."""
+    @property
+    def workspace(self) -> formal.Workspace:
+        """Where the tools work. It is for the trusted side of an agent, see
+        lemma_agent/scratchpad.py. Nothing in it may be shown to the model."""
+        return self._workspace
+
+    def prove_proposal(self) -> dict:
+        """Check the proposal on the design, and grade nothing. Not for the eyes of the model."""
         self._require_open()
-        proposal = self._require_proposal()
+        self._require_proposal()
         # The sealed grade has a workspace of its own and proves everything again.
         self._golden = formal.check_golden(self._workspace, self._jobs, PROPOSAL)
-        sound = self._golden["soundness"]["status"] == "PASS"
-        live = self._golden["non_vacuity"]["status"] == "PASS"
         self._tuning = None
+        return self._golden
+
+    def evaluate_tuning(self) -> dict:
+        """Check the proposal on the golden RTL, then grade it on the tuning mutants."""
+        golden, proposal = self.prove_proposal(), self._require_proposal()
+        sound = golden["soundness"]["status"] == "PASS"
+        live = golden["non_vacuity"]["status"] == "PASS"
+        if sound and self._config.mutation.certified:
+            distance.check(self._workspace)  # the seal does not count a copy of the RTL either
         if sound and live:
-            self._tuning = pipeline.grade_split(
+            graded = pipeline.grade_split(
                 self._prover, self._workspace, self._bank.tuning, self._jobs
             )
+            self._tuning = self._bounded(graded)
         return {
             "proposal_sha256": _sha(proposal),
             "sound": sound,
@@ -262,10 +308,11 @@ class AgentSession:
         ``step`` is SBY's number. The last value of each signal is from the cycle
         in which the assertion was violated. Signals are the ports, field by field, and the
         inside of the checkers, in hexadecimal. A mutant is shown as a witness, see
-        witness.py. A mutant that is proven equivalent is not listed, because
-        no assertion on the ports can kill it. ``mutants_without_witness`` counts those that
-        are neither proven equivalent nor told apart. ``unproven`` names the assertions
-        without a counterexample and without an unbounded proof in time.
+        witness.py. A mutant that is proven equivalent, that an assumption hides or that the
+        protocol excuses is not listed, because no assertion on the ports has to kill it.
+        ``mutants_without_witness`` counts those that are neither settled nor told apart.
+        ``unproven`` names the assertions without a counterexample and without an unbounded
+        proof in time.
         """
         self._require_open()
         proposal = self._require_proposal()
@@ -280,7 +327,7 @@ class AgentSession:
         survivors = [
             m["id"]
             for m in (self._tuning or {"mutants": []})["mutants"]
-            if m["class"] not in (equivalence.KILLED, equivalence.EQUIVALENT)
+            if m["class"] in verdicts.OPEN
         ]
         witnesses = self._witness_all(survivors)
         response = {
@@ -345,7 +392,10 @@ class AgentSession:
                 for a, b in pairwise(tokens)
                 if a.text in (self._config.top, "$root") and b.text == "."
             ]
-            lowered = lower(sva, PROPOSAL)
+            if problems:  # slang must not read a text that reaches for other files
+                return problems, []
+            self._workspace.stage_proposal(PROPOSAL, sva)
+            lowered = lower(self._workspace.resolved(PROPOSAL, sva), PROPOSAL)
             problems += [
                 f"{PROPOSAL}: the suite already has an assertion '{label}'; use another label"
                 for label in self._workspace.used_again(PROPOSAL, sva)
@@ -368,7 +418,9 @@ class AgentSession:
             return None
         basis = self._config.mutation.threshold_basis
         given = ("threshold", "threshold_basis", "met")
-        score = {key: graded[key] for key in _SCORE["properties"] if key not in given}
+        score = {k: graded[k] for k in _SCORE["properties"] if k not in given and k in graded}
+        if "lower_bounds" in graded:
+            score["lower_bound"] = graded["lower_bounds"][basis]["low"]
         settings, census = self._config.mutation, pipeline.is_census(self._bank.sampling)
         met = not pipeline.shortfalls("", graded, settings, threshold, census)
         return {**score, "threshold": threshold, "threshold_basis": basis, "met": met}

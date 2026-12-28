@@ -99,3 +99,21 @@ writes assertions against the first half. Nobody did here, so read both halves t
   completely. Before that we read the suites of three more OpenTitan blocks (`rv_timer`,
   `prim_fifo_sync`, `rv_plic`) and ran none of them, so this is not the worst of several grades.
 - lemma-gate models one clock here, and a reset that is active in the first cycle and free after that.
+
+## The same suite under LVEF 2.0
+
+This page is about the record of its own release. `certified/` has a second one, made with lemma-gate
+1.0: every fault that can be graded, and for each survivor a proof that has no depth limit.
+
+- **The same:** the RTL, the assertions, the assumptions, and the files that get faults.
+- **Different:** the method, more classes of faults, another seed, the policy profile `milestone`, and
+  longer time limits.
+- **Fixed before the run:** `lemma.yaml` and the hash of the hidden half in `holdout_commitment.json`.
+  The salt behind it was added with the record, as `revealed_salt.txt`.
+
+The two rates must not stand in one trend. An assumption that hides a fault left the old rate alone,
+and counts against the new one.
+
+```sh
+python3 benchmarks/replay_certified.py upstream_suite_alert_handler_esc_timer
+```

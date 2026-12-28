@@ -1,0 +1,14 @@
+version: 1
+top: delta_counter
+clock: clk_i
+reset: {signal: rst_ni, active: low}
+rtl: [fixed/delta_counter.sv]
+sva: [sva/delta_counter_sva.sv]
+parameters: {WIDTH: 4, STICKY_OVERFLOW: 1}
+formal:
+  depth: 12
+policy:
+  profile: milestone
+mutation:
+  seed: 20261227
+  held_out_fraction: 0.4

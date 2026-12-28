@@ -29,8 +29,10 @@ def exit_code(attestation: dict, mode: str) -> int:
         return ACCEPTED
     disposition = attestation["disposition"]
     if disposition == lvef.CONDITIONAL:
-        accepts = attestation["acceptance_policy"]["accept_conditional"]
-        return ACCEPTED if accepts else NOT_ACCEPTED
+        policy = attestation["acceptance_policy"]
+        counts = attestation["disposition_basis"].get("open_point_counts")
+        advice = policy.get("accept_advisory") and counts and not counts[lvef.BLOCKING]
+        return ACCEPTED if policy["accept_conditional"] or advice else NOT_ACCEPTED
     return {lvef.CRITERIA_MET: ACCEPTED, lvef.REVIEW_REQUIRED: NOT_ACCEPTED}.get(
         disposition, NO_DECISION
     )
@@ -39,13 +41,13 @@ def exit_code(attestation: dict, mode: str) -> int:
 def review_summary(attestation: dict) -> str:
     """Markdown for the review of a change: the disposition, each criterion, and the first steps."""
     basis = attestation["disposition_basis"]
-    lines = [f"### lemma-gate: `{attestation['top']}` is {attestation['disposition']}", "",
+    lines = [f"### lemma-gate: `{attestation['top']}` is {lvef.label(attestation)}", "",
              basis["meaning"], "", report.policy_line(attestation), ""]  # fmt: skip
     lines += report.table(
         ("Criterion", "Set by", "Result", "Measured"), report.criterion_rows(attestation)
     )
     if points := basis["open_points"]:
-        lines += ["", "Open points:", "", *(f"- {p['count']} {p['text']}" for p in points)]
+        lines += ["", "Open points:", "", *(f"- {report.point(p)}" for p in points)]
     if steps := action_plan.steps(attestation):
         lines += ["", f"#### {action_plan.TITLE}", ""]
         lines += report.table(action_plan.COLUMNS, [step.cells() for step in steps[:MOST]])

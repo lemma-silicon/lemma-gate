@@ -28,12 +28,13 @@ from records import (
 )  # fmt: skip
 
 from lemma_gate import action_plan, executive, html_report, lvef, modes, report, scaling
-from lemma_gate.classes import ACCESS_GUARD, CLASSES, LOCK_BYPASS, SECURITY, TEMPORAL
+from lemma_gate.classes import ACCESS_GUARD, CLASSES_1_0, LOCK_BYPASS, SECURITY, TEMPORAL
 from lemma_gate.config import ConfigError, Policy
 from lemma_gate.config import load as load_config
 from lemma_gate.report import DIGEST, digest
 
 METHOD = (ROOT / "docs/LVEF_v1_0.md").read_text()
+NEW = set(lvef._CERTIFIED_ONLY)  # the settings that came with LVEF 2.0
 IDS = [str(p.parent.relative_to(ROOT)) + ("/x64" if "x64" in p.name else "") for p in OLDER]
 
 
@@ -307,9 +308,9 @@ def test_the_schema_knows_the_words_of_the_code():
     assert schema["properties"]["disposition"]["enum"] == list(lvef.DISPOSITIONS)
     assert set(lvef.KEYS) - {"stopped"} <= set(schema["required"])
     policy = schema["$defs"]["policy"]["properties"]
-    assert set(policy) == {*Policy.__dataclass_fields__, "declared_by_customer"}
+    assert set(policy) == {*Policy.__dataclass_fields__, "declared_by_customer"} - NEW
     assert schema["$defs"]["policy"]["properties"]["review_open_faults"]["items"]["enum"] == list(
-        CLASSES
+        CLASSES_1_0
     )
 
 
@@ -418,15 +419,24 @@ def test_no_report_and_no_document_claims_too_much():
         assert not forbidden.search(text), (name, forbidden.search(text))
 
 
-def test_the_methodology_has_sixteen_chapters_and_its_policy_is_accepted(project):
-    chapters = re.findall(r"^## (\d+)\. ", METHOD, re.MULTILINE)
-    assert chapters == [str(n) for n in range(1, 17)]
-    block = re.search(r"```yaml\n(policy:.*?)```", METHOD, re.DOTALL)[1]
+@pytest.mark.parametrize(
+    ("version", "last", "method", "missing"),
+    [("v1_0", 16, "bounded", NEW), ("v2_0", 18, "certified", set())],
+)
+def test_the_chapters_of_the_methodology_and_its_policy(project, version, last, method, missing):
+    text = (ROOT / f"docs/LVEF_{version}.md").read_text()
+    chapters = re.findall(r"^## (\d+)\. ", text, re.MULTILINE)
+    assert chapters == [str(n) for n in range(1, last + 1)]
+    for title, anchor in re.findall(r"\[(\d+) [^\]]+\]\(#([^)]+)\)", text):
+        heading = next(h for h in re.findall(r"^## (.*)$", text, re.MULTILINE)
+                       if h.startswith(f"{title}. "))  # fmt: skip
+        assert re.sub(r"[^a-z0-9 -]", "", heading.lower()).replace(" ", "-") == anchor
+    block = re.search(r"```yaml\n(policy:.*?)```", text, re.DOTALL)[1]
     policy = yaml.safe_load(block)["policy"]
-    assert set(policy) == set(Policy.__dataclass_fields__)
+    assert set(policy) == set(Policy.__dataclass_fields__) - missing
     path = project()
     raw = yaml.safe_load(path.read_text())
-    raw["mutation"], raw["policy"] = {"seed": 7}, policy
+    raw["mutation"], raw["policy"] = {"seed": 7, "method": method}, policy
     path.write_text(yaml.safe_dump(raw))
     found = load_config(path)
     raw["policy"] = {}
@@ -441,7 +451,9 @@ def test_the_policy_in_the_readme_is_the_default():
     block = re.search(r"^policy: .*?\n(.*?)^```", (ROOT / "README.md").read_text(), re.M | re.S)[1]
     shown = yaml.safe_load(block)
     assert {k: v for k, v in shown.items() if k != "review_open_faults"} == {
-        k: v for k, v in vars(Policy()).items() if v is not None and k != "review_open_faults"
+        k: list(v) if isinstance(v, tuple) else v
+        for k, v in vars(Policy()).items()
+        if v is not None and k != "review_open_faults"
     }
     assert {f"cwe_{re.search('[0-9]+', name)[0]}" for name in SECURITY} == set(
         shown["review_open_faults"]

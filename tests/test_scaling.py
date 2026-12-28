@@ -237,10 +237,12 @@ def test_the_step_and_the_miter_agree(project, tmp_path, design, original, repla
 
 
 @pytest.mark.eda
-def test_every_verdict_is_the_same_with_and_without_slicing(project, tmp_path):
+@pytest.mark.parametrize("method", ["bounded", "certified"])
+def test_every_verdict_is_the_same_with_and_without_slicing(project, tmp_path, method):
     classes = {}
     for sliced in (False, True):
-        path = project(ONE_GAP, mutation={"fault_classes": FAULTS, "cone_slicing": sliced})
+        settings = {"fault_classes": FAULTS, "cone_slicing": sliced, "method": method}
+        path = project(ONE_GAP, mutation=settings)
         out = tmp_path / f"sliced_{sliced}"
         main(["check", "--config", str(path), "--out", str(out), "--jobs", "2"])
         found = json.loads((out / "attestation.json").read_text())["stages"]["mutation"]
@@ -249,20 +251,27 @@ def test_every_verdict_is_the_same_with_and_without_slicing(project, tmp_path):
         }
         controls = found["tuning"]["equivalence_controls"]
         assert all(c["found"] == c["expected"] for c in controls.values())
-        assert len(controls) == (3 if sliced else 2)
+        assert len(controls) == (3 if sliced or method == "certified" else 2)
     assert classes[False] == classes[True]
-    assert set(classes[True].values()) >= {equivalence.KILLED, equivalence.REAL}
+    gap = {"bounded": equivalence.REAL, "certified": equivalence.ESCAPE}[method]
+    assert set(classes[True].values()) >= {equivalence.KILLED, gap}
 
 
 @pytest.mark.eda
-def test_a_step_that_calls_everything_equal_is_caught(project, tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    ("method", "control"),
+    [("bounded", "killed_mutant"), ("certified", "killed_mutant_by_step")],
+)
+def test_a_step_that_calls_everything_equal_is_caught(
+    project, tmp_path, monkeypatch, method, control
+):
     monkeypatch.setattr(merge.Step, "open_pairs", lambda self: [])
-    path = project(ONE_GAP, mutation={"cone_slicing": True})
+    path = project(ONE_GAP, mutation={"cone_slicing": True, "method": method})
     main(["check", "--config", str(path), "--out", str(tmp_path / "out"), "--jobs", "2"])
     found = json.loads((tmp_path / "out" / "attestation.json").read_text())["stages"]["mutation"]
     for split in ("tuning", "held_out"):
         if found[split]["equivalence_controls"]:
-            assert found[split]["equivalence_controls"]["killed_mutant"]["found"] == "PASS"
+            assert found[split]["equivalence_controls"][control]["found"] == "PASS"
         assert found[split]["proven_equivalent"] == 0
 
 

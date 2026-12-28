@@ -11,7 +11,7 @@ import urllib.error
 from types import SimpleNamespace
 
 import pytest
-from conftest import AT, GOOD, RTL, checker
+from conftest import AT, GOOD, RTL, checker, lasting
 
 from lemma_agent import cli, context, engine, plan, prompts, providers, sva
 from lemma_gate.agent_api import AgentSession
@@ -235,6 +235,8 @@ def test_mailbox_waits_for_the_answer(tmp_path):
 
 
 def agent(config, spec, transcript, out, *more) -> int:
+    """Without the scratchpad, which has a file of its own: test_scratchpad.py."""
+    more = more if "--candidates" in more else (*more, "--candidates", "0")
     return cli.main([
         "run", "--config", str(config), "--spec", str(spec), "--provider", "replay",
         "--transcript", str(transcript), "--out", str(out), "--jobs", "2", *more,
@@ -274,7 +276,7 @@ def test_loop_catches_wrong_answers_and_seals_once(project, spec, tmp_path, monk
     assert evidence["rounds"][0]["tuning"] is None
     assert evidence["rounds"][1]["tuning"]["killed"] < evidence["rounds"][2]["tuning"]["killed"]
     assert evidence["grade"]["verdict"] == "PASS" and evidence["replay"]["identical"]
-    digest = hashlib.sha256((out / "attestation.json").read_bytes()).hexdigest()
+    digest = hashlib.sha256(lasting(out / "attestation.json").encode()).hexdigest()
     assert evidence["replay"]["file_sha256"] == digest
     assert evidence["plan_trace"]["open"] == ["R3"]  # both of its covers have other names
     assert json.loads((out / "verif_plan.json").read_text()) == PLAN
@@ -287,10 +289,10 @@ def test_loop_catches_wrong_answers_and_seals_once(project, spec, tmp_path, monk
     assert "held_out" not in prompts
     assert not any(SECRET in p.read_text() for p in out.rglob("*") if p.is_file())
 
-    # The published bundle is enough to get the same bytes again.
+    # The published bundle is enough to get the same record again.
     again = tmp_path / "again"
     assert cli.main(["replay", "--bundle", str(out / "bundle"), "--out", str(again)]) == 0
-    assert (again / "attestation.json").read_bytes() == (out / "attestation.json").read_bytes()
+    assert lasting(again / "attestation.json") == lasting(out / "attestation.json")
 
 
 @pytest.mark.eda

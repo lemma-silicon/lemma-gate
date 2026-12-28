@@ -1,5 +1,5 @@
 name: lemma-gate
-description: Deterministic RTL formal verification gate with anti-vacuity checks and held-out mutation grading
+description: Would your SystemVerilog assertions catch a bug? Plants faults in your RTL and proves which ones the suite misses.
 author: Lemma Silicon
 branding:
   icon: check-circle
@@ -20,7 +20,7 @@ outputs:
   verdict:
     description: PASS, FAIL, or NOT_ISSUED if a limit ended the run. Empty if the gate could not run.
   disposition:
-    description: The LVEF 1.0 disposition, for example CRITERIA_MET. Empty if the gate could not run.
+    description: The LVEF 2.0 disposition, for example CRITERIA_MET. Empty if the gate could not run.
   attestation-sha256:
     description: SHA-256 digest of the attestation
 runs:

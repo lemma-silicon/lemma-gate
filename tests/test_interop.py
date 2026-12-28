@@ -185,7 +185,10 @@ def test_an_unknown_format_is_an_error(rv_timer, tmp_path, capsys):
     path = str(rv_timer.directory / "attestation.json")
     assert main(["export", "--attestation", path, "--format", "xlsx",
                  "--out-dir", str(tmp_path)]) == 2  # fmt: skip
-    assert "'xlsx' is not one of: sarif, junit, ucis, commercial-kit" in capsys.readouterr().err
+    assert (
+        "'xlsx' is not one of: sarif, junit, ucis, commercial-kit, in-toto"
+        in capsys.readouterr().err
+    )
 
 
 def test_the_time_in_the_ucis_file_is_fixed_and_without_a_zone(rv_timer, monkeypatch):

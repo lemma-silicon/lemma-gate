@@ -1,0 +1,62 @@
+# Defects that were in released open-source RTL, each with the commit that corrected it.
+#
+# Every file in fixed/ and defective/ is the file of upstream, byte for byte: `fixed` as it is in the
+# commit, and `defective` as it is in the parent of that commit. The hashes below are checked before
+# each run, so a file that somebody edited stops it.
+version: 1
+defects:
+  - id: fifo_v3
+    title: A fall-through FIFO shows old data while a word is pushed into the empty queue
+    upstream: https://github.com/pulp-platform/common_cells
+    commit: 7f387051a80f91afa65a8f4151da481bd2ec8bfb
+    date: 2019-03-05
+    message: "fifo_v3: Fix data output when pushing into empty fall-through FIFO"
+    path: src/fifo_v3.sv
+    license: SHL-0.51
+    config: fifo_v3/lemma.yaml
+    fixed: {file: fifo_v3/fixed/fifo_v3.sv, sha256: b0133ed5f5f599c6ac9e92c82eb7f4f3b23595c6e34303a210b08441c2235bc9}
+    defective: {file: fifo_v3/defective/fifo_v3.sv, sha256: f0ae45a5333db399f7ab786cdf7dd5867d7b0c7336ab3dd4b86c71e5d2720e41}
+  - id: delta_counter
+    title: The sticky overflow flag is held in reset while the reset is not active
+    upstream: https://github.com/pulp-platform/common_cells
+    commit: 554ebbcdd3d4d55f9d94dbee47f957af93a835a8
+    date: 2024-10-09
+    message: "delta_counter: Fix inverted reset (#242)"
+    path: src/delta_counter.sv
+    license: SHL-0.51
+    config: delta_counter/lemma.yaml
+    fixed: {file: delta_counter/fixed/delta_counter.sv, sha256: 95e28f8eaca7d5524081d51f2ea8b43a14bc8a5837dcf8f65080c09b85943636}
+    defective: {file: delta_counter/defective/delta_counter.sv, sha256: afcbe19f525fd22e87a9c109236edb9cabf8ab5b8ce0617dcab39aeb967b666b}
+  - id: stream_throttle
+    title: A credit of zero lets every request through
+    upstream: https://github.com/pulp-platform/common_cells
+    commit: 8ae4c683912846b93134fcd00293e72b7696b977
+    date: 2026-12-16
+    message: "cc_stream_throttle: Block requests at zero credit and size credit_i to represent MaxNumPending (#377)"
+    path: src/cc_stream_throttle.sv
+    license: SHL-0.51
+    config: stream_throttle/lemma.yaml
+    fixed: {file: stream_throttle/fixed/cc_stream_throttle.sv, sha256: e33d7361c785712e23a6ee95872907d79638baceaa2143679494e72b31f18511}
+    defective: {file: stream_throttle/defective/cc_stream_throttle.sv, sha256: 83e8826af2de625bd5fe0755a89d962babe9cab4eb9cc1494d1cf1f8f682c0a5}
+  - id: axis_fifo
+    title: A frame that overflowed is accepted again after a pause, with words missing
+    upstream: https://github.com/alexforencich/verilog-axis
+    commit: a9c04a465150ae5fc9cd8f32906213d9ba9afb06
+    date: 2019-10-24
+    message: Fix frame FIFO drop
+    path: rtl/axis_fifo.v
+    license: MIT
+    config: axis_fifo/lemma.yaml
+    fixed: {file: axis_fifo/fixed/axis_fifo.v, sha256: 16de6b97244e59a1ea86c4868321bb6dc93a9c54f563113ce0fe00cee0c69fde}
+    defective: {file: axis_fifo/defective/axis_fifo.v, sha256: 0cb2105addbf2d91acd05edd91bb47eee5829b72ecd04305695c31aa3aac9d83}
+  - id: axis_frame_len
+    title: The length of a frame with one transfer includes the frame before it
+    upstream: https://github.com/alexforencich/verilog-axis
+    commit: 0b2066abe3d8983a120cb8afe598c2710f2e5be6
+    date: 2021-08-25
+    message: Fix corner case with back-to-back single-cycle transfers
+    path: rtl/axis_frame_len.v
+    license: MIT
+    config: axis_frame_len/lemma.yaml
+    fixed: {file: axis_frame_len/fixed/axis_frame_len.v, sha256: 98a06aa6a4102f55d7670ef524418eeb8b347cc52122b09c63aed0170e49f449}
+    defective: {file: axis_frame_len/defective/axis_frame_len.v, sha256: b0c9b1e5b2473a313b8a82b1411dc7ede92962a5e4b0a6b03f166763b64d050d}

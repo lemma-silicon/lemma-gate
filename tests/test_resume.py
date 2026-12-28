@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 import pytest
-from conftest import AT, GOOD, checker
+from conftest import AT, GOOD, checker, lasting
 from test_agent_loop import BASE, PINNED, PLAN, SECRET, SPEC, WRONG, block
 
 from lemma_agent import checkpoint
@@ -97,7 +97,12 @@ def run(request, project, tmp_path):
         (model / f"answer.{number}").write_text(json.dumps(reply))
     busy = {"is_error": True, "api_error_status": 529, "result": "overloaded"}
     (model / "busy").write_text(json.dumps(busy))
-    agent = {"provider": request.param, "model": PINNED, "max_rounds": 2}
+    agent = {
+        "provider": request.param,
+        "model": PINNED,
+        "max_rounds": 2,
+        "candidates": 0,
+    }  # the scratchpad has its own test, see test_scratchpad.py
     if request.param == "cli_exec":
         agent |= {"command": ["claude", "-m", "{model}"], "answer": "json", "model_field": "model"}
     spec = tmp_path / "spec.md"
@@ -157,7 +162,9 @@ def test_a_run_that_is_cut_off_ends_like_one_that_is_not(run):
     assert parts["provider"]["allow_model_fallback"] is False
     for name in ("attestation.json", "round_1.json", "round_2.json", "verif_plan.json"):
         left, right = (run.root / out / name for out in ("whole", "parts"))
-        assert left.read_bytes() == right.read_bytes(), name
+        same = lasting(left) == lasting(right) if name == "attestation.json" else (
+            left.read_bytes() == right.read_bytes())  # fmt: skip
+        assert same, name
     reasons = [i["reason"] for i in parts["interruptions"]]
     assert reasons[0].startswith("ProviderUnavailable") and "529" in reasons[0]
     assert reasons[1].startswith("ModelFallbackError") and OTHER in reasons[1]

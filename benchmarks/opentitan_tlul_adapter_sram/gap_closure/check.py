@@ -24,6 +24,7 @@ from lemma_gate import formal, mutate  # noqa: E402
 from lemma_gate.config import load  # noqa: E402
 from lemma_gate.tools import run_sby  # noqa: E402
 
+METHOD = "bounded"  # of the release that sealed this benchmark
 FILE, LINE = "tlul_sram_byte.sv", 328
 ATTEMPTS = 3  # of the unbounded proof at once; the first one that ends counts
 
@@ -31,7 +32,7 @@ ATTEMPTS = 3  # of the unbounded proof at once; the first one that ends counts
 def main() -> int:
     fetch(HERE.parent / "opentitan")
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix="gap-"))
-    base = load(HERE.parent / "lemma.yaml")
+    base = load(HERE.parent / "lemma.yaml", METHOD)
     # No secret is needed: these mutants are found by their place, not by their split.
     env = tuple(p for p in base.sva if p.name == "sram_env.sv")
     workspace = formal.Workspace(replace(base, sva=env), out / "work")

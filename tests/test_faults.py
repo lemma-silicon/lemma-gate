@@ -5,10 +5,11 @@ import json
 import pytest
 from conftest import GOOD, RTL, checker
 
-from lemma_gate import equivalence, faults, formal, mutate, pipeline
+from lemma_gate import faults, formal, mutate, pipeline, verdicts
 from lemma_gate.classes import (
     ACCESS_GUARD,
     CLASSES,
+    CLASSES_1_0,
     LOCK_BYPASS,
     OPERATOR,
     RESET_LEAK,
@@ -52,7 +53,7 @@ endmodule
 """
 
 
-def made(source: str = DESIGN, classes: tuple[str, ...] = CLASSES) -> list[mutate.Mutant]:
+def made(source: str = DESIGN, classes: tuple[str, ...] = CLASSES_1_0) -> list[mutate.Mutant]:
     return mutate.generate(source, "guarded.sv", classes)
 
 
@@ -131,7 +132,7 @@ def test_the_classes_only_add_to_the_operator_mutants():
     assert {m.id for m in operators} <= {m.id for m in everything}  # some have another class now
     assert all(m.fault_class == OPERATOR and not m.note for m in operators)
     assert len({m.id for m in everything}) == len(everything)
-    assert {m.fault_class for m in everything} == set(CLASSES)
+    assert {m.fault_class for m in everything} == set(CLASSES_1_0)
     only = made(classes=(TEMPORAL, RESET_LEAK))
     assert {m.fault_class for m in only} == {TEMPORAL, RESET_LEAK}
 
@@ -154,8 +155,8 @@ def test_signals_are_known_by_whole_words(name, expected):
 def test_both_splits_hold_every_class():
     tuning, held_out = mutate.partition(made(), 5, 0.4, "a secret salt of some length")
     for split in (tuning, held_out):
-        assert {m.fault_class for m in split} == set(CLASSES)
-    for name in CLASSES:
+        assert {m.fault_class for m in split} == set(CLASSES_1_0)
+    for name in CLASSES_1_0:
         total = sum(m.fault_class == name for m in made())
         held = sum(m.fault_class == name for m in held_out)
         assert abs(held - 0.4 * total) <= 1
@@ -163,7 +164,7 @@ def test_both_splits_hold_every_class():
 
 def test_a_small_class_is_not_crowded_out_of_a_draw():
     drawn = mutate.select(made(), 1, 20)
-    sizes = {name: sum(m.fault_class == name for m in drawn) for name in CLASSES}
+    sizes = {name: sum(m.fault_class == name for m in drawn) for name in CLASSES_1_0}
     assert len(drawn) == 20 and min(sizes.values()) == 4
     assert mutate.select(made(), 1, 20) == mutate.select(made()[::-1], 1, 20)
     assert len(mutate.select(made(), 1, 1000)) == len(made())
@@ -183,7 +184,9 @@ def test_a_fault_with_two_texts_is_graded_once(project, tmp_path):
     twice = RTL.replace("if (in_valid && in_ready) out_data", "if ((in_valid_we)) out_data")
     enable = "  logic in_valid_we;\n  assign in_valid_we = in_valid && in_ready;\n"
     twice = twice.replace("  assign in_ready", f"{enable}  assign in_ready")
-    config = load(project(design=twice, mutation={"fault_classes": list(CLASSES)}))
+    # The enable is known by its internal name, which only the bounded method reads.
+    settings = {"fault_classes": list(CLASSES_1_0), "method": "bounded"}
+    config = load(project(design=twice, mutation=settings))
     bank = pipeline.build_bank(formal.Workspace(config, tmp_path / "work"), 2)
     assert [(m.fault_class, m.replacement) for m in bank.twins] == [(LOCK_BYPASS, "1'b1")]
     kept = {m.id for m in (*bank.tuning, *bank.held_out)}
@@ -239,12 +242,12 @@ def test_the_gate_reports_each_class(project, tmp_path):
         assert sum(s["total"] for s in score["by_fault_class"].values()) == score["total"]
         assert {r["fault_class"] for r in rows} == set(score["by_fault_class"])
         for name, part in score["by_fault_class"].items():
-            killed = sum(r["class"] == equivalence.KILLED for r in rows if r["fault_class"] == name)
+            killed = sum(r["class"] in verdicts.KILLS for r in rows if r["fault_class"] == name)
             assert part["killed"] == killed
             assert f"| {name} | {split.replace('_', '-')} | {part['total']} |" in text
     # Each survivor that is not equivalent has a trace of the ports that shows it.
     real = {r["id"] for s in ("tuning", "held_out") for r in mutation[s]["mutants"]
-            if r["class"] == equivalence.REAL}  # fmt: skip
+            if verdicts.real(r)}  # fmt: skip
     shown = json.loads((out / "witnesses.json").read_text())
     assert {w["id"] for w in shown["witnesses"]} == real and shown["clock"] == "clk"
 

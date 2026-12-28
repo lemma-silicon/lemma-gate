@@ -6,6 +6,7 @@ from fractions import Fraction
 
 from . import scaling
 from .config import Mutation
+from .verdicts import denominator
 
 
 def is_census(sampling: dict) -> bool:
@@ -19,8 +20,9 @@ def shortfalls(
     """Why a split does not pass, or an empty list.
 
     The measured rate of all graded mutants must meet the threshold. With ``strict_ci_gate``, two
-    parts must meet it too, each by the number that says something about it: the sample by the
-    lower bound of its interval, and the classes that are covered in full by their rate.
+    parts must meet it too, each by the number that says something about it: the sample by its
+    lower bound, and the classes that are covered in full by their rate. For the method
+    ``certified`` this is the default, and the bound is the one that ``graded`` holds.
     """
     basis = settings.threshold_basis
     if not graded["total"]:
@@ -40,6 +42,8 @@ def shortfalls(
             f"{name} {basis} kill rate {full[f'{basis}_kill_rate']:.2%} of the classes with strict "
             f"coverage is below {threshold:.2%}"
         )
+    if settings.certified:
+        return reasons + _below_the_bound(name, graded["lower_bounds"][basis], basis, threshold)
     if census or not sample["total"]:
         return reasons
     left = denominator(sample, basis)
@@ -58,9 +62,23 @@ def shortfalls(
     return reasons
 
 
-def denominator(graded: dict, basis: str) -> int:
-    """How many mutants the rate counts. Only a proven equivalent one is ever left out."""
-    return graded["total"] - (graded["proven_equivalent"] if basis == "effective" else 0)
+def _below_the_bound(name: str, bound: dict, basis: str, threshold: float) -> list[str]:
+    """The reason if a sample does not show that the rate of all faults meets the threshold."""
+    if bound["method"] == scaling.NO_ERROR or not bound["population"]:
+        return []
+    if Fraction(str(bound["low"])) >= Fraction(str(threshold)):
+        return []
+    rate = bound["killed"] / bound["counted"] if bound["counted"] else 0.0
+    enough = scaling.graded_to_clear(threshold, rate, bound["population"])
+    advice = (
+        f"with this rate it takes about {enough} mutants in this split, and it has "
+        f"{bound['counted']}" if enough else "grading all of them with this rate would not change "
+        "that"
+    )  # fmt: skip
+    return [
+        f"{name} {basis} kill rate {rate:.2%} is that of a sample: the 95 % lower bound for all "
+        f"{bound['population']} faults, {bound['low']:.2%}, is below {threshold:.2%}; {advice}"
+    ]
 
 
 def meets(killed: int, total: int, threshold: float) -> bool:

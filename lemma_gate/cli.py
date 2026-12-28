@@ -1,5 +1,6 @@
-"""Command line: ``mirror``, ``init``, ``check``, ``report``, ``export``, ``compare``,
-``portfolio``, ``declare-holdout`` and ``sample-size``."""
+"""Command line: ``mirror``, ``init``, ``check``, ``report``, ``badge``, ``export``, ``compare``,
+``portfolio``, ``conformance``, ``defects``, ``declare-holdout``, ``commit-hash`` and
+``sample-size``."""
 
 from __future__ import annotations
 
@@ -12,23 +13,28 @@ from pathlib import Path
 
 from . import (
     __version__,
+    badge,
+    commitment,
     compare,
+    conformance,
     executive,
     html_report,
     interop,
+    lvef,
     mirror,
     modes,
     onboard,
     pipeline,
     portfolio,
+    real_defects,
     scaling,
 )
-from .config import ConfigError, load, named_classes, with_strict_coverage
+from .config import METHODS, Config, ConfigError, load, named_classes, with_strict_coverage
 from .html_report import ReportError
 from .lexer import LexError
 from .lowering import UnsupportedSVA
 from .report import DIGEST, cross_host_digest
-from .salt import SALT_VARIABLE, SaltError, guard
+from .salt import SALT_VARIABLE, SaltError, for_publication, guard
 from .salt import read as read_salt
 from .tools import ToolError, default_jobs
 
@@ -77,6 +83,12 @@ def main(argv: list[str] | None = None) -> int:
     )  # fmt: skip
     command.add_argument("--replay", action="store_true",
                          help="run everything twice, and record whether both agree")  # fmt: skip
+    command.add_argument(
+        "--publish", action="store_true",
+        help="refuse to run unless the held-out faults were declared before, with commit-hash or "
+             "declare-holdout, and a secret salt chose them",
+    )  # fmt: skip
+    _add_method(command)
     _add_mode(command)
     page = commands.add_parser("report", help="write one HTML file about an attestation")
     page.add_argument("--attestation", type=Path, default=Path("attestation.json"),
@@ -87,17 +99,23 @@ def main(argv: list[str] | None = None) -> int:
                       help="default: report.html, or executive_triage.html")  # fmt: skip
     bridge = commands.add_parser("export", help="write an attestation in the format of other tools")
     bridge.add_argument("--attestation", type=Path, default=Path("attestation.json"))
-    formats = ",".join(interop.FORMATS)
-    bridge.add_argument("--format", default=formats, help="a list; default: %(default)s")
+    formats = ",".join(interop.USUAL)
+    bridge.add_argument(
+        "--format", default=formats, help="a list; default: %(default)s. There is also in-toto"
+    )
     bridge.add_argument("--out-dir", type=Path, default=Path("dist"))
     bridge.add_argument("--config", type=Path, help="lemma.yaml, if it is not near the attestation")
     bridge.add_argument(
         "--source-root",
         help="path from the root of the repository to the inputs; default: found from here",
     )
+    _add_badge(commands)
     _add_compare(commands)
     _add_portfolio(commands)
+    _add_conformance(commands)
+    _add_defects(commands)
     _add_declare_holdout(commands)
+    _add_commit_hash(commands)
     _add_sample_size(commands)
     args = parser.parse_args(argv)
     if args.command == "init":
@@ -110,22 +128,34 @@ def main(argv: list[str] | None = None) -> int:
         return _report(args)
     if args.command == "export":
         return _export(args)
+    if args.command == "badge":
+        return _badge(args)
     if args.command == "sample-size":
         return _sample_size(args)
     if args.command == "compare":
         return _compare(args)
     if args.command == "portfolio":
         return _portfolio(args)
+    if args.command == "conformance":
+        return _conformance(args)
     if args.jobs < 1:
         parser.error("--jobs must be at least 1")
+    if args.command == "defects":
+        return _defects(args)
     if args.command == "declare-holdout":
         return _declare_holdout(args)
+    if args.command == "commit-hash":
+        return _commit_hash(args)
 
     try:
-        config = load(args.config)
+        config = load(args.config, args.method)
         if args.strict_coverage:
             names = args.strict_coverage.replace(",", " ").split()
             config = with_strict_coverage(config, names)
+        if args.method:
+            config = replace(config, options=(*config.options, "--method", args.method))
+        if args.publish:
+            config = _for_publication(config)
         out = args.out or config.path.parent / "lemma-out"
 
         def progress(text: str) -> None:
@@ -148,6 +178,14 @@ def main(argv: list[str] | None = None) -> int:
     return _finish(attestation, args.mode, out)
 
 
+def _add_method(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--method", choices=METHODS,
+        help="in place of mutation.method in the config. bounded is the method of the releases "
+             "before 1.0, and repeats their records. Default: that of the config, or certified",
+    )  # fmt: skip
+
+
 def _add_mode(command: argparse.ArgumentParser) -> None:
     command.add_argument(
         "--mode", choices=modes.MODES,
@@ -158,7 +196,7 @@ def _add_mode(command: argparse.ArgumentParser) -> None:
 
 def _finish(attestation: dict, mode: str | None, out: Path) -> int:
     """Print the disposition, and turn it into the exit code of the mode."""
-    print(f"disposition        {attestation['disposition']}: "
+    print(f"disposition        {lvef.label(attestation)}: "
           f"{attestation['disposition_basis']['meaning']}")  # fmt: skip
     if not mode:
         return EXIT_PASS if attestation["verdict"] == "PASS" else EXIT_FAIL
@@ -206,6 +244,7 @@ def _add_mirror(commands: argparse._SubParsersAction) -> None:
     command.add_argument("--max-mutants", type=int, default=0,
                          help=f"faults to draw; default: {onboard.FIRST_RUN}")  # fmt: skip
     command.add_argument("--depth", type=int, default=0, help="cycles of the bounded checks")
+    _add_method(command)
     command.add_argument("--max-workers", "--jobs", type=int, default=default_jobs(),
                          help="solvers that run at once; default: %(default)s here")  # fmt: skip
     _add_mode(command)
@@ -231,6 +270,7 @@ def _mirror(args: argparse.Namespace) -> int:
         targets=tuple(args.target),
         max_mutants=args.max_mutants,
         depth=args.depth,
+        method=args.method,
     )
     try:
         found = onboard.discover(args.rtl, args.top, args.sva, args.clock, args.reset, choices)
@@ -381,7 +421,7 @@ def _sample_size(args: argparse.Namespace) -> int:
 def _add_compare(commands: argparse._SubParsersAction) -> None:
     command = commands.add_parser(
         "compare", help="may two results be compared, and what changed between them?",
-        description="Compare the conditions of two LVEF 1.0 records: method, tools, RTL, "
+        description="Compare the conditions of two LVEF records: method, tools, RTL, "
                     "assertions, faults, sampling and policy. The answer is one of "
                     f"{', '.join(compare.STATES)}.",
         epilog="Exit codes: 0 = there is an answer, whichever it is, 2 = a file cannot be read.",
@@ -430,6 +470,90 @@ def _portfolio(args: argparse.Namespace) -> int:
     return EXIT_PASS
 
 
+def _add_badge(commands: argparse._SubParsersAction) -> None:
+    command = commands.add_parser(
+        "badge", help="write a small SVG picture of an attestation, for a README",
+        description="The picture shows the disposition with its open points and the certified "
+                    "kill rate of the hidden faults, as they stand in the attestation.",
+    )  # fmt: skip
+    command.add_argument("--attestation", type=Path, default=Path("lemma-out/attestation.json"))
+    command.add_argument("--out", type=Path, default=Path("badge.svg"))
+    command.add_argument("--link", default="", metavar="URL",
+                         help="where the signed record is, https:// only")  # fmt: skip
+
+
+def _badge(args: argparse.Namespace) -> int:
+    try:
+        picture = badge.svg(args.attestation.read_bytes(), args.link)
+        args.out.write_text(guard(picture, "the badge"), encoding="utf-8")
+    except (badge.BadgeError, SaltError, OSError) as error:
+        print(f"lemma-gate: error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    print(args.out)
+    print(f"for a README: {badge.markdown(args.out.as_posix(), args.link)}")
+    return EXIT_PASS
+
+
+def _add_conformance(commands: argparse._SubParsersAction) -> None:
+    command = commands.add_parser(
+        "conformance", help="check the rules of LVEF 2.0 against the reference cases",
+        description="Work out the assessment of each reference case and compare it with the "
+                    "published one, byte for byte. No EDA tool is needed.",
+        epilog="Exit codes: 0 = every case conforms, 1 = one does not, 2 = there is no case.",
+    )  # fmt: skip
+    command.add_argument("cases", type=Path, nargs="?", default=Path("conformance/cases"),
+                         help="the folder with the cases (default: conformance/cases)")  # fmt: skip
+
+
+def _conformance(args: argparse.Namespace) -> int:
+    try:
+        rows = conformance.check(args.cases)
+    except conformance.ConformanceError as error:
+        print(f"lemma-gate: error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    for name, conforms, title in rows:
+        print(f"{'conforms' if conforms else 'DIFFERS ':<10}{name}: {title}")
+    wrong = sum(not conforms for _, conforms, _ in rows)
+    print(f"\n{len(rows) - wrong} of {len(rows)} cases conform to {lvef.SCHEMA_VERSION}")
+    return EXIT_FAIL if wrong else EXIT_PASS
+
+
+def _add_defects(commands: argparse._SubParsersAction) -> None:
+    command = commands.add_parser(
+        "defects", help="would the suites have found bugs that really happened?",
+        description="For each entry of the manifest: grade the suite on the corrected design with "
+                    "planted faults, then put the historical file from before the correction in "
+                    "its place and see whether an assertion fails.",
+        epilog="Exit codes: 0 = every check ended, whatever was found, 2 = an error.",
+    )  # fmt: skip
+    command.add_argument("manifest", type=Path, nargs="?",
+                         default=Path("benchmarks/real_defects/defects.yaml"))  # fmt: skip
+    command.add_argument("--out", type=Path, default=Path("defects-out"))
+    command.add_argument("--jobs", "--max-workers", type=int, default=default_jobs())
+    command.add_argument("--only", default="", help="the id of one defect")
+    command.add_argument("--no-planted", action="store_true",
+                         help="only the historical defects, no certified kill rates")  # fmt: skip
+
+
+def _defects(args: argparse.Namespace) -> int:
+    try:
+        record = real_defects.run(
+            args.manifest, args.out, args.jobs, args.only, not args.no_planted,
+            lambda line: print(line, flush=True),
+        )  # fmt: skip
+    except (ConfigError, ToolError, OSError) as error:
+        print(f"lemma-gate: error: {error}", file=sys.stderr)
+        return EXIT_ERROR
+    shown = real_defects.text(record)
+    args.out.mkdir(parents=True, exist_ok=True)
+    (args.out / "real_defects.json").write_text(
+        json.dumps(record, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    (args.out / "REAL_DEFECTS.md").write_text(shown, encoding="utf-8")
+    print("\n" + shown.split("\n", 1)[0])
+    return EXIT_PASS
+
+
 def _add_declare_holdout(commands: argparse._SubParsersAction) -> None:
     command = commands.add_parser(
         "declare-holdout", help="the hash of the held-out faults, to commit before the run",
@@ -452,6 +576,59 @@ def _declare_holdout(args: argparse.Namespace) -> int:
         return EXIT_ERROR
     print(f"# {found['faults']} held-out faults\npolicy:\n"
           f"  held_out_sha256: {found['held_out_sha256']}")  # fmt: skip
+    return EXIT_PASS
+
+
+def _for_publication(config: Config) -> Config:
+    """A result that is published has to show that its hidden half was fixed before."""
+    for_publication()
+    if not config.policy.held_out_sha256:
+        raise ConfigError(
+            "'--publish' needs 'policy.held_out_sha256'. Run lemma-gate commit-hash, write the "
+            "hash into lemma.yaml, and commit both before this run"
+        )
+    policy = replace(config.policy, require_predeclared_holdout=True)
+    return replace(config, policy=policy, options=(*config.options, "--publish"))
+
+
+def _add_commit_hash(commands: argparse._SubParsersAction) -> None:
+    command = commands.add_parser(
+        "commit-hash", help="commit to the held-out faults and to the salt, in one small file",
+        description="Write holdout_commitment.json with the hash of the held-out faults and the "
+                    "hash of the secret salt. Publish it before the run, and the salt after it. "
+                    "No assertion is graded.",
+    )  # fmt: skip
+    command.add_argument("--config", type=Path, default=Path("lemma.yaml"))
+    command.add_argument("--jobs", "--max-workers", type=int, default=default_jobs())
+    command.add_argument("--out", type=Path, default=Path(commitment.NAME))
+    either = command.add_mutually_exclusive_group()
+    either.add_argument(
+        "--rekor", action="store_true",
+        help="also sign the file with cosign, which writes its hash and the identity that signs "
+             "into the public log Rekor. This uses the network",
+    )  # fmt: skip
+    either.add_argument("--check", type=Path, metavar="FILE",
+                        help="does the revealed salt give this commitment?")  # fmt: skip
+
+
+def _commit_hash(args: argparse.Namespace) -> int:
+    try:
+        config = load(args.config)
+        if args.check:
+            published = json.loads(args.check.read_text(encoding="utf-8"))
+            wrong = commitment.differences(published, config, args.jobs)
+            print("\n".join(wrong) or "the salt gives the published commitment")
+            return EXIT_FAIL if wrong else EXIT_PASS
+        made = commitment.make(config, args.jobs)
+        args.out.write_text(commitment.render(made), encoding="utf-8")
+        print(f"{args.out}: {made['held_out_faults']} held-out faults\npolicy:\n"
+              f"  held_out_sha256: {made['held_out_sha256']}")  # fmt: skip
+        if args.rekor:
+            print(f"{commitment.log_in_rekor(args.out)}: the proof of the entry in Rekor")
+    except (ConfigError, LexError, SaltError, UnsupportedSVA, ToolError, OSError,
+            json.JSONDecodeError) as error:  # fmt: skip
+        print(f"lemma-gate: error: {error}", file=sys.stderr)
+        return EXIT_ERROR
     return EXIT_PASS
 
 

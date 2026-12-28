@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="lemma-gate 1.0.0">
+<title>xbar_main: CONDITIONAL, executive triage report</title>
+<style>
+/* Two sheets of paper. On a screen they follow the theme of the reader, in print they are light.
+   The height of a sheet is that of US Letter and its width that of A4, so both papers work. */
+:root {
+  color-scheme: dark;
+  --canvas: #0C1017; --surface: #131924; --line: rgba(148, 163, 184, 0.20);
+  --text: #E2E8F0; --text-2: #A3B1C6; --label: #8291A8; --track: rgba(148, 163, 184, 0.18);
+  --accent: #2EC4B6; --amber: #E5A93B; --fail: #F08A84; --raw: #6F8FEA; --hit: rgba(240, 138, 132, 0.16);
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --head: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Liberation Sans", Arial, system-ui, sans-serif;
+  --body: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Liberation Sans", Arial, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --canvas: #EEF1F5; --surface: #FFFFFF; --line: rgba(15, 23, 42, 0.14);
+    --text: #0F172A; --text-2: #3F4D63; --label: #566479; --track: rgba(15, 23, 42, 0.08);
+    --accent: #0F766E; --amber: #9A4A07; --fail: #B42318; --raw: #3B5BDB; --hit: rgba(180, 35, 24, 0.10);
+  }
+}
+@page { size: portrait; margin: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--canvas); color: var(--text);
+  font: 11.5px/1.45 var(--body);
+  -webkit-font-smoothing: antialiased;
+}
+main { display: grid; gap: 28px; justify-content: center; padding: 28px 12px; }
+.sheet {
+  width: 210mm; max-width: 100%; min-height: 278mm; padding: 11mm 13mm 9mm; background: var(--surface);
+  border: 1px solid var(--line); border-radius: 6px; display: flex; flex-direction: column;
+}
+header {
+  display: flex; gap: 14px; align-items: baseline; padding-bottom: 7px; margin-bottom: 12px;
+  border-bottom: 1px solid var(--line); color: var(--label); font-size: 10.5px;
+}
+.brand { font: 700 13px var(--head); color: var(--text); }
+header span:nth-child(2) { margin-right: auto; }
+h1 { margin: 0 0 2px; font: 700 21px/1.2 var(--head); overflow-wrap: anywhere; }
+h2 { margin: 13px 0 4px; font: 700 13px/1.35 var(--head); }
+p { margin: 0; }
+code { font: 0.92em var(--mono); overflow-wrap: anywhere; }
+small { display: block; font-weight: 400; font-size: 10px; line-height: 1.35; color: var(--label); }
+.note { margin-top: 5px; font-size: 10px; color: var(--label); }
+
+.verdict { display: flex; gap: 18px; align-items: center; }
+.verdict p:not(.word) { font-size: 13px; color: var(--text-2); }
+.word {
+  font: 700 34px/1 var(--head); padding: 10px 14px; border-radius: 8px; border: 2px solid;
+}
+.word.long { font-size: 20px; line-height: 1.12; max-width: 190px; text-align: center; }
+.pass .word { color: var(--accent); }
+.conditional .word { color: var(--amber); }
+.open .word { color: var(--text-2); }
+.fail .word { color: var(--fail); }
+.why { margin: 8px 0 0; padding: 0 0 0 16px; color: var(--text-2); font-size: 10.5px; line-height: 1.38; }
+.why li { margin: 1px 0; }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 600; vertical-align: top; }
+thead th { font-size: 10.5px; color: var(--text-2); padding: 0 10px 5px 0; }
+tbody th, td { padding: 4px 10px 4px 0; border-top: 1px solid var(--line); vertical-align: top; }
+td { font-variant-numeric: tabular-nums; }
+.rates th:first-child { width: 24%; }
+.rates .part th { padding-left: 12px; font-weight: 500; }
+.rates .whole strong { font-size: 17px; line-height: 1.2; }
+.rates .part strong { font-size: 13px; }
+.ci { color: var(--text-2); }
+.count { float: right; color: var(--label); }
+.part .bar { display: none; }
+.part small, .audit small { display: inline; margin-left: 6px; }
+.bar { position: relative; display: block; height: 5px; margin-top: 4px; border-radius: 3px;
+  background: var(--track); }
+.bar i, .bar b { position: absolute; top: 0; height: 5px; border-radius: 3px; }
+.bar i { left: 0; background: var(--accent); }
+.rates td:nth-child(2) .bar i { background: var(--raw); }
+.bar b { top: -2px; height: 9px; border: solid var(--text); border-width: 0 1.5px; border-radius: 0; }
+.audit td, .audit thead th:not(:first-child) { text-align: right; }
+.audit td.none { text-align: left; }
+.audit .good { color: var(--accent); font-weight: 600; }
+.audit .gap { color: var(--fail); font-weight: 700; }
+
+dl, dd { margin: 0; }
+.facts { margin-top: auto; padding-top: 10px; font-size: 10.5px; }
+.facts div { display: flex; gap: 12px; padding: 1px 0; }
+.facts dt { flex: 0 0 128px; color: var(--text-2); }
+.facts dd { font: 10px/1.5 var(--mono); overflow-wrap: anywhere; }
+.facts dd.words { font: 10.5px/1.45 var(--body); }
+
+.dims { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0 14px; }
+.dims dt { font-size: 10px; color: var(--label); }
+.dims dd { font: 700 11.5px/1.35 var(--head); overflow-wrap: anywhere; }
+.dims dd.more { font: 400 9.5px/1.35 var(--body); color: var(--text-2); }
+
+.list { font-size: 21px; }
+.lead { color: var(--text-2); font-size: 12px; margin-bottom: 8px; }
+.plan { table-layout: fixed; }
+.plan thead th:nth-child(1) { width: 52px; }
+.plan thead th:nth-child(3) { width: 23.5%; }
+.plan thead th:nth-child(4) { width: 11.5%; }
+.plan thead th:nth-child(5) { width: 19.5%; }
+.plan tr { break-inside: avoid; }
+.plan td { font-size: 10px; line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; }
+.plan tbody th { font: 700 14px/1.2 var(--head); color: var(--label); }
+.plan h2 { margin: 0 0 1px; font: 600 11px/1.45 var(--head); color: var(--text); }
+.plan .empty td { font-size: 13px; }
+.plan .drawn td { border-top: 0; padding-top: 0; }
+.plan .wave { max-width: 270px; }
+.note.end { margin-top: auto; padding-top: 6px; }
+.also { font-weight: 400; color: var(--label); }
+.tag { padding: 1px 6px; border-radius: 4px; border: 1px solid; font-size: 9.5px; }
+.tag.security { color: var(--fail); }
+.tag.timing { color: var(--amber); }
+.tag.operator { color: var(--raw); }
+.tag.undecided { color: var(--label); }
+.none { color: var(--label); }
+
+.wave { display: block; width: 100%; height: auto; }
+.wave text { font: 8px var(--mono); fill: var(--text-2); }
+.wave .s-cycle, .wave .s-value { text-anchor: middle; }
+.wave .s-cycle { fill: var(--label); }
+.wave .s-value { font-size: 7px; fill: var(--text); }
+.s-line { fill: none; stroke: var(--text-2); stroke-width: 1.2; }
+.s-clock { stroke: var(--label); stroke-width: 0.8; }
+.s-good { stroke: var(--accent); }
+.s-bad { stroke: var(--fail); stroke-dasharray: 3 1.5; }
+.s-hit { fill: var(--hit); }
+
+@media screen and (max-width: 760px) {
+  .sheet { min-height: 0; padding: 20px 16px; }
+  header { flex-wrap: wrap; }
+  .verdict { flex-direction: column; align-items: flex-start; }
+  .dims { grid-template-columns: 1fr 1fr; gap: 8px 14px; }
+  .wide { overflow-x: auto; }
+  .plan { min-width: 640px; }
+  .audit { display: block; overflow-x: auto; }
+  .count { float: none; display: block; }
+}
+@media print {
+  :root {
+    color-scheme: light;
+    --surface: #FFFFFF; --line: #C9D1DC; --text: #0F172A; --text-2: #334155; --label: #566479;
+    --track: #E4E9F0; --accent: #0F766E; --amber: #9A4A07; --fail: #B42318; --raw: #3B5BDB;
+    --hit: #FBE3E0;
+  }
+  body { background: #FFFFFF; line-height: 1.38; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  main { display: block; padding: 0; }
+  .sheet { min-height: 0; height: 278mm; border: 0; border-radius: 0; margin: 0 auto;
+    padding: 9mm 13mm 7mm; break-inside: avoid; }
+  tbody th, td { padding-top: 3px; padding-bottom: 3px; }
+  h1 { font-size: 19px; }
+  h2 { margin-top: 8px; }
+  .facts div { padding: 0; }
+  .sheet + .sheet { break-before: page; }
+}
+</style>
+</head>
+<body>
+<main>
+<section class="sheet" id="verdict">
+<header><span class="brand">Lemma Silicon</span><span>Assertion trust report</span><span>lemma-gate 1.0.0</span><span>Page 1 of 2</span></header>
+<div class="verdict conditional"><p class="word long">Conditional (1 blocking, 2 advisory)</p>
+<div><h1>xbar_main</h1><p>The assertions notice 892 of the 906 faults that count. The other 14 are at 11 places in the RTL, see page 2.</p></div></div>
+<ul class="why"><li>Every criterion of the policy is met. The open points need a person who accepts or closes them.</li><li>Open: [blocking] 5 open faults of the classes that the policy names</li><li>Open: [advisory] 9 open faults of the classes that the policy does not name</li><li>and 1 more, see REPORT.md</li></ul>
+<h2>Assessment dimensions</h2><dl class="dims"><div><dt>Minimal set, held-out</dt><dd>148/150 = 98.67%</dd><dd class="more">150 elements stand for 361 faults: whoever notices these notices the others too</dd></div><div><dt>Minimal set, tuning</dt><dd>197/199 = 99.00%</dd><dd class="more">199 elements stand for 545 faults: whoever notices these notices the others too</dd></div><div><dt>Registers that influence an assertion</dt><dd>569 of 1223, 46.52 %</dd><dd class="more">inverted one at a time; 378 more are read by an assertion, 276 by none</dd></div><div><dt>Outputs that influence an assertion</dt><dd>35 of 35, 100 %</dd><dd class="more">inverted one at a time; 0 more are read by an assertion, 0 by none</dd></div><div><dt>Completeness</dt><dd>100 %</dd><dd class="more">951 of 951 fault checks ended</dd></div><div><dt>Certainty</dt><dd>100 %</dd><dd class="more">951 conclusive, 0 undecided, of 951</dd></div><div><dt>Catalogue scope</dt><dd>951 completed</dd><dd class="more">143 excluded, 0 statements unsupported, 0 inconclusive</dd></div><div><dt>Reproducibility</dt><dd>NOT REPLAYED</dd><dd class="more">The run was not repeated</dd></div><div><dt>Mode</dt><dd>PREDECLARED HOLDOUT</dd><dd class="more">The held-out set has the hash that the policy declares, and a secret salt chose it</dd></div></dl><h2>Kill rates</h2><table class="rates"><thead><tr><th></th><th scope="col">Raw kill rate<small>all graded faults</small></th><th scope="col">Certified kill rate<small>without faults that are proven to change nothing</small></th></tr></thead><tbody><tr class="whole"><th scope="row">Held-out faults</th><td><strong>92.9%</strong> <span class="ci">all graded</span><span class="count">353 of 380</span><span class="bar" aria-hidden="true"><i style="width:92.89%"></i></span></td><td><strong>97.8%</strong> <span class="ci">all graded</span><span class="count">353 of 361</span><span class="bar" aria-hidden="true"><i style="width:97.78%"></i></span></td></tr><tr class="whole"><th scope="row">Tuning faults</th><td><strong>94.4%</strong> <span class="ci">all graded</span><span class="count">539 of 571</span><span class="bar" aria-hidden="true"><i style="width:94.40%"></i></span></td><td><strong>98.9%</strong> <span class="ci">all graded</span><span class="count">539 of 545</span><span class="bar" aria-hidden="true"><i style="width:98.90%"></i></span></td></tr></tbody></table><p class="note">Every fault was graded, so the rates are counts and have no interval. The gate asks for 90.0% (certified).</p><h2>Security and timing audit</h2><table class="audit"><thead><tr><th scope="col">Weakness</th><th scope="col">Made</th><th scope="col">Graded</th><th scope="col">Noticed</th><th scope="col">No effect</th><th scope="col">Open</th><th scope="col">Coverage</th></tr></thead><tbody><tr><th scope="row">CWE-1262<small>A register lock or write enable that does not hold</small></th><td>–</td><td>0</td><td>0</td><td>0</td><td class="good">0</td><td>all made</td></tr><tr><th scope="row">CWE-1280<small>An error, privilege or address check, weakened or late</small></th><td>–</td><td>21</td><td>16</td><td>5</td><td class="good">0</td><td>all made</td></tr><tr><th scope="row">CWE-1271<small>A register with a wrong value after reset</small></th><td>–</td><td>28</td><td>14</td><td>9</td><td class="gap">5</td><td>all made</td></tr><tr><th scope="row">Temporal<small>An output one cycle late, or a pulse cut short</small></th><td>–</td><td>29</td><td>20</td><td>9</td><td class="good">0</td><td>all made</td></tr></tbody></table><p class="note">The faults are examples of each weakness, not a full test for it. Use --strict-coverage to grade all of them.</p>
+<dl class="facts"><div><dt>Design and run</dt><dd class="words">3,245 word-level cells, 4,553 flip-flop bits, 951 faults graded, 1,385 min and 2,700 MB with 3 workers</dd></div><div><dt>Acceptance policy</dt><dd class="words">Policy profile milestone, version 1, unchanged. Its name here: xbar-main-certified, version 1.</dd></div><div><dt>Attestation SHA-256</dt><dd>d474dbb5eeaa7658e9dded787468e5c175eb511470f001c5983a939b546485df</dd></div><div><dt>The same on any host</dt><dd>c33298a9881394b20aa48649e99d7a1a26c83713ac3df80931db1490662ebfc5</dd></div><div><dt>Commit of the inputs</dt><dd>not recorded</dd></div></dl>
+<p class="note">Split: secret salt. Time and memory are in no digest. The digest shows that the content is unchanged; it is not a signature. This record supports an engineering decision. It does not say that the design, the block or the silicon is correct, complete or ready for release, and it replaces no sign-off.</p>
+</section>
+<section class="sheet" id="actions">
+<header><span class="brand">Lemma Silicon</span><span>Assertion trust report</span><span>lemma-gate 1.0.0</span><span>Page 2 of 2</span></header>
+<h1 class="list">Engineering Action Plan</h1>
+<p class="lead">A fault below changes an output, and no assertion was seen to fail. P1 comes before any decision, P2 before the next milestone, P3 as time allows.</p>
+<div class="wide"><table class="plan"><thead><tr><th scope="col">Priority</th><th scope="col">Observation</th><th scope="col">Recommended Action</th><th scope="col">Owner Role</th><th scope="col">Closure Evidence</th></tr></thead>
+<tbody><tr class="security"><th scope="row" rowspan="2">P1</th><td rowspan="2"><h2><span class="tag security">CWE-1271</span> <code>prim_fifo_async.sv:118</code> <span class="also">and 1 more here</span></h2><p>fifo_rptr_sync_q is not reset. A register could leave reset with a wrong value. First seen in cycle 0 of clk_main_i: <code>tl_cheriot_mem_sys__cored_o.a_ready</code> is <code>0</code> and should be <code>1</code>.</p></td><td>Assert the value of <code>tl_cheriot_mem_sys__cored_o.a_ready</code> in the first cycle after reset, before any write: <code>1</code> in this trace.</td><td>Security verification engineer</td><td>Fault 083070af7ffa and 1 more here is KILLED in a new record, or its acceptance is signed.</td></tr><tr class="drawn"><td colspan="3"><svg class="wave" role="img" viewBox="0 0 360 63" width="360" height="63" aria-label="tl_cheriot_mem_sys__cored_o.a_ready in the design and in the faulty version"><rect class="s-hit" x="132" y="0" width="38" height="63"/><text class="s-cycle" x="151" y="9">0</text><text class="s-name" x="0" y="24">clk_main_i</text><path class="s-line s-clock" d="M132 25V16H151V25H170"/><text class="s-name" x="0" y="40">…cored_o.a_ready, design</text><path class="s-line s-good" d="M132 32V32H170"/><text class="s-name" x="0" y="56">…cored_o.a_ready, faulty</text><path class="s-line s-bad" d="M132 57V57H170"/></svg></td></tr><tr class="security"><th scope="row" rowspan="2">P1</th><td rowspan="2"><h2><span class="tag security">CWE-1271</span> <code>tlul_socket_1n.sv:118</code> <span class="also">and 1 more here</span></h2><p>dev_select_outstanding is not reset. A register could leave reset with a wrong value. First seen in cycle 0 of clk_main_i: <code>tl_cheriot_mem_sys__tbre_o.d_valid</code> is <code>0</code> and should be <code>1</code>.</p></td><td>Assert the value of <code>tl_cheriot_mem_sys__tbre_o.d_valid</code> in the first cycle after reset, before any write: <code>1</code> in this trace.</td><td>Security verification engineer</td><td>Fault cf3b9a6de69a and 1 more here is KILLED in a new record, or its acceptance is signed.</td></tr><tr class="drawn"><td colspan="3"><svg class="wave" role="img" viewBox="0 0 360 63" width="360" height="63" aria-label="tl_cheriot_mem_sys__tbre_o.d_valid in the design and in the faulty version"><rect class="s-hit" x="132" y="0" width="38" height="63"/><text class="s-cycle" x="151" y="9">0</text><text class="s-name" x="0" y="24">clk_main_i</text><path class="s-line s-clock" d="M132 25V16H151V25H170"/><text class="s-name" x="0" y="40">…_tbre_o.d_valid, design</text><path class="s-line s-good" d="M132 32V32H170"/><text class="s-name" x="0" y="56">…_tbre_o.d_valid, faulty</text><path class="s-line s-bad" d="M132 57V57H170"/></svg></td></tr><tr class="security"><th scope="row" rowspan="2">P1</th><td rowspan="2"><h2><span class="tag security">CWE-1271</span> <code>prim_arbiter_ppc.sv:91</code></h2><p>mask is not reset. A register could leave reset with a wrong value. First seen in cycle 0 of clk_main_i: <code>tl_cheriot_mem_sys__tbre_o.a_ready</code> is <code>1</code> and should be <code>0</code> and 2 more outputs.</p></td><td>Assert the value of <code>tl_cheriot_mem_sys__tbre_o.a_ready</code> in the first cycle after reset, before any write: <code>0</code> in this trace.</td><td>Security verification engineer</td><td>Fault a10c1ee7b746 is KILLED in a new record, or its acceptance is signed.</td></tr><tr class="drawn"><td colspan="3"><svg class="wave" role="img" viewBox="0 0 360 63" width="360" height="63" aria-label="tl_cheriot_mem_sys__tbre_o.a_ready in the design and in the faulty version"><rect class="s-hit" x="132" y="0" width="38" height="63"/><text class="s-cycle" x="151" y="9">0</text><text class="s-name" x="0" y="24">clk_main_i</text><path class="s-line s-clock" d="M132 25V16H151V25H170"/><text class="s-name" x="0" y="40">…_tbre_o.a_ready, design</text><path class="s-line s-good" d="M132 41V41H170"/><text class="s-name" x="0" y="56">…_tbre_o.a_ready, faulty</text><path class="s-line s-bad" d="M132 48V48H170"/></svg></td></tr><tr class="step"><th scope="row">P3</th><td>654 outputs and registers that no assertion noticed inverted: tl_sm1_42_us_d2h, tl_sm1_58_us_d2h, tl_sm1_59_us_d2h, tl_sm1_60_us_d2h, tl_sm1_62_us_d2h, tl_sm1_65_us_d2h and 648 more.</td><td>Assert something about each one, or note why no assertion has to see it.</td><td>Verification engineer</td><td>state_and_output_coverage counts it as observed in a new record.</td></tr><tr class="operator"><th scope="row" rowspan="2">P3</th><td rowspan="2"><h2><span class="tag operator">Operator</span> <code>prim_arbiter_ppc.sv:95</code> <code>valid_o</code> → <code>1&#x27;b1</code> <span class="also">and 1 more here</span></h2><p>A wrong operator, guard or constant here would pass your regression. First seen in cycle 3 of clk_main_i: <code>tl_sram_ctrl_main__ram_o.a_mask</code> is <code>f</code> and should be <code>d</code> and 3 more outputs.</p></td><td>Assert the value of <code>tl_sram_ctrl_main__ram_o.a_mask</code>, when <code>tl_aes_i.d_valid</code> changes, not only that it is stable or known: <code>d</code> is right in this trace.</td><td>Verification engineer</td><td>Fault acd2a0b33498 and 1 more here is KILLED in a new record, or its acceptance is signed.</td></tr><tr class="drawn"><td colspan="3"><svg class="wave" role="img" viewBox="0 0 360 95" width="360" height="95" aria-label="tl_sram_ctrl_main__ram_o.a_mask in the design and in the faulty version"><rect class="s-hit" x="246" y="0" width="38" height="95"/><text class="s-cycle" x="151" y="9">0</text><text class="s-cycle" x="189" y="9">1</text><text class="s-cycle" x="227" y="9">2</text><text class="s-cycle" x="265" y="9">3</text><text class="s-name" x="0" y="24">clk_main_i</text><path class="s-line s-clock" d="M132 25V16H151V25H170M170 25V16H189V25H208M208 25V16H227V25H246M246 25V16H265V25H284"/><text class="s-name" x="0" y="40">tl_aes_i.d_valid</text><path class="s-line s-input" d="M132 41V41H170V41H208V32H246V41H284"/><text class="s-name" x="0" y="56">…trl_main__ram_o.a_valid</text><path class="s-line s-input" d="M132 48V48H170V48H208V57H246V48H284"/><text class="s-name" x="0" y="72">…n__ram_o.a_mask, design</text><rect class="s-line s-bus s-good" x="133" y="64" width="112" height="9" rx="2"/><text class="s-value" x="189" y="71.5">0</text><rect class="s-line s-bus s-good" x="247" y="64" width="36" height="9" rx="2"/><text class="s-value" x="265" y="71.5">d</text><text class="s-name" x="0" y="88">…n__ram_o.a_mask, faulty</text><rect class="s-line s-bus s-bad" x="133" y="80" width="112" height="9" rx="2"/><text class="s-value" x="189" y="87.5">0</text><rect class="s-line s-bus s-bad" x="247" y="80" width="36" height="9" rx="2"/><text class="s-value" x="265" y="87.5">f</text></svg></td></tr></tbody></table></div>
+<p class="note end">7 more places with 7 open faults are in REPORT.md. A proposed property comes from one trace. Prove it on the design before you keep it.</p>
+<p class="note">This record supports an engineering decision. It does not say that the design, the block or the silicon is correct, complete or ready for release, and it replaces no sign-off.</p>
+<p class="note walkthrough">Want an engineer to review these surviving faults with your team? Schedule a 30-minute walkthrough at lemmasilicon.dev/engagements.html.</p>
+</section>
+</main>
+</body>
+</html>

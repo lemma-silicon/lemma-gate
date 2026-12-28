@@ -15,7 +15,10 @@ from pathlib import Path
 import jsonschema
 import pytest
 import yaml
+from records import PUBLISHED
 from test_equivalence import ONE_GAP
+
+from lemma_gate import __version__
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -60,7 +63,8 @@ def test_the_jenkinsfile_is_balanced_and_reads_its_parameters_from_the_shell():
 @pytest.mark.parametrize("path", sorted(TEMPLATES.iterdir()), ids=lambda p: p.name)
 def test_the_templates_name_the_current_release(path):
     version = re.search(r'^version = "(.+)"', (HERE.parent / "pyproject.toml").read_text(), re.M)[1]
-    assert set(re.findall(r"lemma-gate[:-]v?(\d+\.\d+\.\d+)", path.read_text())) == {version}
+    assert version == __version__
+    assert set(re.findall(r"lemma-gate[:-]v?(\d+\.\d+\.\d+)", path.read_text())) == {PUBLISHED}
 
 
 # ------------------------------------------------------------------- Air-gapped script

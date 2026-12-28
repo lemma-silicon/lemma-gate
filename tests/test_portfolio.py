@@ -5,7 +5,7 @@ import shutil
 
 import pytest
 import yaml
-from records import MISSED, OLDER, SAMPLE, load, sealed, violated, with_faults
+from records import MISSED, OLDER, SAMPLE, load, sealed, violated, with_faults, without_version
 
 from lemma_gate import compare, html_report, lvef, portfolio
 from lemma_gate.cli import main
@@ -142,10 +142,12 @@ def test_a_wrong_manifest_is_an_error_and_writes_no_page(tmp_path, capsys, raw, 
 
 
 def test_the_published_sample_is_made_from_its_records(tmp_path, capsys):
-    """The page and both reports of each module are those that this release writes."""
+    """The page and both reports of each module are those that this release writes. Only the name
+    of the release can be another one."""
     out = SAMPLE / "portfolio_report.html"
     title, modules, notes = portfolio.collect(SAMPLE / "portfolio.yaml", out)
-    assert portfolio.render(title, modules, notes) == out.read_text() and not notes
+    drawn = portfolio.render(title, modules, notes)
+    assert without_version(drawn) == without_version(out.read_text()) and not notes
     graded = [m for m in modules if m.record and lvef.is_record(m.record)]
     planned = [m for m in modules if not m.record]
     assert len(graded) >= 3 and planned and len(modules) > len(graded)
@@ -156,6 +158,7 @@ def test_the_published_sample_is_made_from_its_records(tmp_path, capsys):
             again = tmp_path / name
             assert main(["report", *words, "--attestation", str(folder / "attestation.json"),
                          "--out", str(again)]) == 0  # fmt: skip
-            assert again.read_bytes() == (folder / name).read_bytes(), folder / name
+            both = [without_version(p.read_text()) for p in (again, folder / name)]
+            assert both[0] == both[1], folder / name
     # What is only planned says so in the manifest too.
     assert all("not a real" in m.entry.note or "sample" in m.entry.note.lower() for m in planned)

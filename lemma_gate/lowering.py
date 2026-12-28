@@ -19,6 +19,9 @@ one attempt that completes.
 Named properties and sequences, ``default clocking`` and ``default disable iff`` are written into
 each assertion first, see inline.py.
 
+A delay may be a constant expression of parameters. ``resolved`` writes it as a number first, with
+the values that slang gives the parameters after elaboration.
+
 Anything else that is temporal is an error, or is set aside by name if the caller asks for that.
 A property is never dropped and never weakened silently. Line numbers are kept, so tool messages
 point at the file that the user wrote. The hand-over files hold the SVA as written, see export.py.
@@ -27,10 +30,11 @@ point at the file that the user wrote. The hand-over files hold the SVA as writt
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Callable, Container
+from collections.abc import Callable, Container, Mapping
 from dataclasses import dataclass, field, replace
 
 from . import sequence
+from .constants import Names, NoValue, evaluate
 from .inline import inline
 from .lexer import CLOSERS, OPENERS, Token, match_forward, tokenize
 
@@ -446,6 +450,92 @@ def _targets(tokens: list[Token], at: int) -> set[str]:
     if tokens[at].text in ("++", "--") and at + 1 < len(tokens):
         found.add(tokens[at + 1].text)
     return found
+
+
+def resolved(
+    source: str,
+    path: str,
+    values: Callable[[], Mapping[str, Names] | None],
+    leave: Container[str] = (),
+) -> str:
+    """The source with a number in place of each constant expression in a delay, a count or the
+    depth of ``$past``. Lines stay where they are.
+
+    ``values`` gives {module: {name: value}} after elaboration, with "" for the packages. It is
+    asked only if there is something to work out. A text without such an expression is returned
+    as it is, and so is everything if there are no values. ``leave`` names statements that are
+    taken out later, so nothing in them has to have a value.
+    """
+
+    def fail(token: Token, what: str) -> UnsupportedSVA:
+        return UnsupportedSVA(f"{path}:{token.line}: {what}")
+
+    text = inline(source, fail)
+    tokens = tokenize(text)
+    places, module, statements = [], "", dict.fromkeys(_directives(tokens))
+    for i, token in enumerate(tokens):
+        if token.text in ("module", "interface") and i + 2 < len(tokens):
+            module = tokens[i + 1 + (tokens[i + 1].text in ("automatic", "static"))].text
+        elif token.text in ("endmodule", "endinterface"):
+            module = ""
+        if i in statements:
+            one = _statement(tokens, i, fail)
+            if one.label not in leave:
+                places += [(module, one.label, *p) for p in _depths(tokens, one)]
+    if not places or (table := values()) is None:
+        return source
+    out, copied = [], 0
+    for module, label, first, stop in places:
+        part = tokens[first:stop]
+        try:
+            value = evaluate(part, {**table.get("", {}), **table.get(module, {})})
+        except NoValue as error:
+            shown = text[part[0].start : part[-1].end]
+            raise fail(part[0], f"'{label}' has the delay or depth '{shown}', which cannot be "
+                                f"worked out: {error}") from error  # fmt: skip
+        start, end = part[0].start, part[-1].end
+        out += [text[copied:start], str(value), "\n" * text.count("\n", start, end)]
+        copied = end
+    return "".join([*out, text[copied:]])
+
+
+def _depths(tokens: list[Token], statement: Statement) -> list[tuple[int, int]]:
+    """(first token, the one after the last) of each delay, count or depth that is no number."""
+    found = []
+    for i in range(statement.opening, statement.close):
+        word = tokens[i].text
+        if word == "##" and tokens[i + 1].text == "[":
+            parts = _bounds(tokens, i + 1)
+        elif word == "##" and tokens[i + 1].text == "(":
+            parts = [(i + 1, match_forward(tokens, i + 1) + 1)]
+        elif word == "##" and tokens[i + 1].kind == "ident":
+            parts = [(i + 1, i + 2 + 2 * (tokens[i + 2].text == "::"))]
+        elif word == "[*":
+            parts = _bounds(tokens, i)
+        elif word == "$past" and tokens[i + 1].text == "(":
+            parts = _bounds(tokens, i + 1, ",")[1:2]
+        else:
+            continue
+        found += [
+            (a, b) for a, b in parts
+            if a < b and not (b == a + 1 and (tokens[a].text.isdigit() or tokens[a].text == "$"))
+        ]  # fmt: skip
+    return found
+
+
+def _bounds(tokens: list[Token], opening: int, mark: str = ":") -> list[tuple[int, int]]:
+    """The parts between two brackets, split at ``mark``. A ``?`` keeps its own colon."""
+    close = match_forward(tokens, opening)
+    parts, depth, choices, start = [], 0, 0, opening + 1
+    for k in range(opening + 1, close):
+        word = tokens[k].text
+        if depth == 0 and word == mark and not (mark == ":" and choices):
+            parts.append((start, k))
+            start = k + 1
+        elif depth == 0 and word in ("?", ":"):
+            choices += 1 if word == "?" else -1
+        depth += (word in OPENERS) - (word in CLOSERS)
+    return [*parts, (start, close)]
 
 
 def constants(tokens: list[Token]) -> dict[str, str]:

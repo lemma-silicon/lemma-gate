@@ -1,6 +1,6 @@
 """``lemma-gate report --executive``: two printed pages about one attestation.
 
-Page 1 is for the person who decides: the disposition and the dimensions of LVEF 1.0, both kill
+Page 1 is for the person who decides: the disposition and the dimensions of LVEF, both kill
 rates with their intervals, the security and timing classes, the size of the design, what the run
 took, and the digest. An attestation from before LVEF 1.0 has a verdict and no disposition.
 Page 2 is the Engineering Action Plan: what to do, who does it, and what shows that it is done.
@@ -21,7 +21,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import __version__, action_plan, equivalence, lvef, panel, report, scaling
+from . import __version__, action_plan, lvef, panel, report, scaling, verdicts
 from .action_plan import NOTED, RANK, RISK, Step
 from .classes import ACCESS_GUARD, LOCK_BYPASS, OPERATOR, RESET_LEAK, SECURITY, TEMPORAL
 from .config import OVER_CONSTRAINT
@@ -62,14 +62,12 @@ class Action:
 
     @property
     def real(self) -> bool:
-        return any(row["class"] == equivalence.REAL for row in self.rows)
+        return any(verdicts.real(row) for row in self.rows)
 
     @property
     def unfinished(self) -> bool:
         """No fault here is a survivor for certain: the solver stopped on each of them."""
-        return self.real and all(
-            unfinished(row) for row in self.rows if row["class"] == equivalence.REAL
-        )
+        return self.real and all(unfinished(row) for row in self.rows if verdicts.real(row))
 
 
 # ----------------------------------------------------------------------- Page 2: ranking
@@ -83,7 +81,7 @@ def actions(found: Material) -> list[Action]:
     places: dict[tuple, Action] = {}
     for split in ("held_out", "tuning"):
         for row in mutation.get(split, {}).get("mutants", []):
-            if row["class"] not in (equivalence.REAL, equivalence.UNDECIDED):
+            if row["class"] not in verdicts.OPEN:
                 continue
             kind = row.get("fault_class", OPERATOR)
             action = places.setdefault((kind, row["file"], row["line"]), Action(kind))
@@ -92,7 +90,7 @@ def actions(found: Material) -> list[Action]:
     for action in places.values():
         # The fault that is shown first is one with a trace, if there is one.
         shown = action.trace.id if action.trace else ""
-        action.rows.sort(key=lambda r: (r["id"] != shown, r["class"] != equivalence.REAL))
+        action.rows.sort(key=lambda r: (r["id"] != shown, not verdicts.real(r)))
     return sorted(
         places.values(),
         key=lambda a: (RANK.index(a.fault_class), not a.real, _quiet(a.trace), -len(a.rows),
@@ -155,6 +153,8 @@ def _fix(action: Action, clocks: tuple[str, ...]) -> str:
     if trace is None:
         if action.real:
             return "Write a property on the outputs that depend on this line, then grade again."
+        if any("equivalence" in row for row in action.rows):
+            return f"{action_plan.MORE_EFFORT} before anybody works on it."
         return "Raise mutation.equivalence_timeout before anybody works on it."
     name = _loudest(trace)
     should = trace.golden[name][trace.at]
@@ -280,19 +280,29 @@ def _headline(attestation: dict, open_: list[Action]) -> str:
         return "The faults were not graded, because an earlier check did not pass."
     scores = [mutation[s] for s in ("tuning", "held_out")]
     killed = sum(s["killed"] for s in scores)
-    left = sum(s["total"] - s["proven_equivalent"] for s in scores)
+    best = verdicts.bases(scores[1])[0]
+    left = sum(verdicts.denominator(s, best) for s in scores)
     text = f"The assertions notice {killed} of the {left} faults that count."
     if not open_:
         also = "" if attestation["verdict"] == "PASS" else " The gate still fails, because:"
-        return f"{text} None is open.{also}"
+        return f"{text}{_aside(scores)} None is open.{also}"
     places = f"{len(open_)} place{'s' * (len(open_) != 1)}"
-    other = left - killed
+    aside = sum(s.get("assumption_masked", 0) + s.get("protocol_equivalent", 0) for s in scores)
+    other = left - killed - aside
     rest = "The other one is" if other == 1 else f"The other {other} are"
     text += f" {rest} at {places} in the RTL, see page 2."
     if stopped := sum(unfinished(row) for action in open_ for row in action.rows):
         which = "it" if other == 1 else f"{stopped} of them"
         text += f" On {which} the solver did not finish, so an assertion may still fail."
-    return text
+    return text + _aside(scores)
+
+
+def _aside(scores: list[dict]) -> str:
+    """The faults that count and that no property can catch as things are."""
+    masked = sum(s.get("assumption_masked", 0) for s in scores)
+    excused = sum(s.get("protocol_equivalent", 0) for s in scores)
+    text = f" An assume property hides {masked} of them." if masked else ""
+    return text + (f" A declared output qualifier excuses {excused} of them." if excused else "")
 
 
 def _rates(mutation: dict) -> str:
@@ -312,11 +322,14 @@ def _rates(mutation: dict) -> str:
                 ("Operator faults", how, score["sampled"], ""),
                 ("Strict classes", "all graded", score["exhaustive"], full),
             ]
+        known = scaling.shown_intervals(score) if "population" in mutation else None
+        if known == {}:  # a census, and since LVEF 2.0 it has no interval
+            parts = [(*rest, without or "all graded") for *rest, without in parts]
         for number, (name, note, part, without) in enumerate(parts):
             if not part["total"]:
                 continue
             label = f"<small>{note}</small>" if note else ""
-            cells = "".join(_rate_cell(part, basis, without) for basis in ("raw", "effective"))
+            cells = "".join(_rate_cell(part, b, without, known) for b in ("raw", _best(mutation)))
             rows.append(f'<tr class="{"part" if number else "whole"}"><th scope="row">{name}'
                         f"{label}</th>{cells}</tr>")  # fmt: skip
     basis = mutation["threshold_basis"]
@@ -324,8 +337,15 @@ def _rates(mutation: dict) -> str:
     rule = f"The gate asks for {percent(limit)} ({basis})"
     strict = mutation.get("strict_ci_gate") and _is_sample(mutation)
     rule += ", also of the lower end of the interval." if strict else "."
-    brackets = "Brackets: 95 % Wilson interval of a sample."
-    if not _is_sample(mutation):
+    if strict and (low := mutation["held_out"].get("lower_bounds")):
+        found = low[basis]
+        rule = (f"The gate asks for {percent(limit)} ({basis}), also of the exact lower bound for "
+                f"all {found['population']} faults, which is {percent(found['low'])}.")  # fmt: skip
+    exact = "population" in mutation
+    brackets = f"Brackets: {'exact 95 %' if exact else '95 % Wilson'} interval of a sample."
+    if not _is_sample(mutation) and exact:
+        brackets = "Every fault was graded, so the rates are counts and have no interval."
+    elif not _is_sample(mutation):
         brackets = (
             "Every fault was graded, none was left to a sample. Brackets: 95 % Wilson interval for "
             "faults like them."
@@ -333,22 +353,24 @@ def _rates(mutation: dict) -> str:
     return (
         '<table class="rates"><thead><tr><th></th>'
         '<th scope="col">Raw kill rate<small>all graded faults</small></th>'
-        '<th scope="col">Effective kill rate<small>without faults that are proven to change '
-        f"nothing</small></th></tr></thead><tbody>{''.join(rows)}</tbody></table>"
+        f'<th scope="col">{_best(mutation).capitalize()} kill rate<small>without faults that are '
+        f"proven to change nothing</small></th></tr></thead><tbody>{''.join(rows)}</tbody></table>"
         f'<p class="note">{brackets} {rule}</p>'
     )
 
 
-def _rate_cell(score: dict, basis: str, without: str) -> str:
+def _rate_cell(
+    score: dict, basis: str, without: str, known: dict[str, tuple[float, float]] | None
+) -> str:
     """One rate with its interval, or with the words ``without`` in place of an interval."""
-    total = score["total"] - (score["proven_equivalent"] if basis == "effective" else 0)
+    total = verdicts.denominator(score, basis)
     if not total:
         return "<td>none</td>"
     value = score["killed"] / total
     interval = without
     bar = f'<i style="width:{value:.2%}"></i>'
     if not without:
-        low, high = scaling.wilson(score["killed"], total)
+        low, high = known[basis] if known else scaling.wilson(score["killed"], total)
         interval = f"[{percent(low)}, {percent(high)}]"
         bar += f'<b style="left:{low:.2%};width:{high - low:.2%}"></b>'
     return (f'<td><strong>{percent(value)}</strong> <span class="ci">{interval}</span>'
@@ -356,7 +378,13 @@ def _rate_cell(score: dict, basis: str, without: str) -> str:
             f'<span class="bar" aria-hidden="true">{bar}</span></td>')  # fmt: skip
 
 
+def _best(mutation: dict) -> str:
+    return verdicts.bases(mutation["held_out"])[0]
+
+
 def _is_sample(mutation: dict) -> bool:
+    if "population" in mutation:
+        return not mutation["population"]["census"]
     if sampling := mutation.get("sampling"):
         return sampling["examined"] < sampling["population_size"]
     return mutation["drawn"] < mutation["generated"]
@@ -375,8 +403,8 @@ def _audit(mutation: dict) -> str:
         if name not in made:
             rows.append(f'<tr>{head}<td colspan="6" class="none">not tried in this run</td></tr>')
             continue
-        graded, killed, equal = (sum(s[k] for s in scores)
-                                 for k in ("total", "killed", "proven_equivalent"))  # fmt: skip
+        graded, killed = (sum(s[k] for s in scores) for k in ("total", "killed"))
+        equal = graded - sum(verdicts.denominator(s, verdicts.bases(s)[0]) for s in scores)
         gaps = graded - killed - equal
         cover = "a sample" if _is_sample(mutation) else "all made"
         generated: object = "\N{EN DASH}"
@@ -465,8 +493,10 @@ def _page_one(found: Material, open_: list[Action]) -> str:
     a = found.attestation
     mutation = a["stages"]["mutation"]
     record = lvef.is_record(a)
-    word = a["disposition"] if record else a["verdict"]
-    tone = TONE.get(word, "open") if record else "pass" if a["verdict"] == "PASS" else "fail"
+    word = lvef.label(a) if record else a["verdict"]
+    tone = "pass" if a["verdict"] == "PASS" else "fail"
+    if record:
+        tone = TONE.get(a["disposition"], "open")
     reasons = _not_met(a) if record else _reasons(a)
     why = "".join(f"<li>{escape(_clip(r, 200))}</li>" for r in reasons[:3])
     if len(reasons) > 3:
@@ -515,7 +545,7 @@ def _not_met(attestation: dict) -> list[str]:
         f"{c['result'].replace('_', ' ')}: {c['requirement']}. Measured: {c['measured']}"
         for c in basis["criteria"] if c["result"] not in (lvef.MET, lvef.NOT_EVALUATED)
     ]  # fmt: skip
-    return found + [f"Open: {p['count']} {p['text']}" for p in basis["open_points"]]
+    return found + [f"Open: {report.point(p)}" for p in basis["open_points"]]
 
 
 def _dimensions(attestation: dict) -> str:
@@ -577,6 +607,7 @@ before any decision, P2 before the next milestone, P3 as time allows.</p>
 <tbody>{items}</tbody></table></div>
 <p class="note end">{" ".join(notes)}</p>
 <p class="note">{lvef.DECISION_SUPPORT}</p>
+{action_plan.walkthrough(a)}
 </section>"""
 
 

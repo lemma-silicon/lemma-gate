@@ -7,12 +7,14 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
+from . import answers
 from .meter import METER, Measured
 from .salt import tool_environment
 
@@ -26,6 +28,8 @@ VERSION_COMMANDS = {
     "yices": ["yices-smt2", "--version"],
     "cvc5": ["cvc5", "--version"],
     "sv2v": ["sv2v", "--version"],
+    "slang": ["slang", "--version"],
+    "rIC3": ["rIC3", "--version"],
 }
 REQUIRED = ("verilator", "yosys", "sby")
 
@@ -66,6 +70,10 @@ class SbyResult:
     assertions: tuple[str, ...]  # every assertion that was elaborated
     covers: dict[str, bool]  # every elaborated cover: was it reached?
     message: str  # first error line, if any
+
+
+# Another engine had the answer first. This is no result of any kind.
+STOPPED = SbyResult("STOPPED", (), (), {}, "stopped, because another engine had the answer")
 
 
 def run(command: list[str], cwd: Path, timeout: float | None = None) -> tuple[int, str]:
@@ -124,6 +132,17 @@ def versions(engines: tuple[str, ...]) -> dict[str, str]:
     return found
 
 
+@cache
+def _known_version(name: str) -> str:
+    return version(name)
+
+
+def versions_of_job(text: str) -> str:
+    """The versions of the tools that the text of an SBY job names, for answers.py."""
+    names = {"yosys", "sby", *(word for word in text.split() if word in VERSION_COMMANDS)}
+    return "; ".join(_known_version(name) for name in sorted(names))
+
+
 def version(name: str) -> str:
     command = VERSION_COMMANDS[name]
     if shutil.which(command[0]) is None:
@@ -148,11 +167,17 @@ def without_build_host(version_line: str) -> str:
     return f"{match[1]})" if match else version_line
 
 
-def run_sby(job: str, cwd: Path) -> SbyResult:
+def run_sby(job: str, cwd: Path, stop: threading.Event | None = None) -> SbyResult:
     """Run ``<job>.sby`` in ``cwd``. SBY writes its results to the directory ``<job>``.
 
-    SBY keeps the time limit in the job. If it does not end by itself, it is stopped here.
+    SBY keeps the time limit in the job. If it does not end by itself, it is stopped here. It is
+    also stopped when ``stop`` is set, for example because another engine has the answer.
     """
+    if stop and stop.is_set():
+        return STOPPED
+    store = answers.STORE
+    if store and (output := store.recall(job, cwd)) is not None:
+        return read_sby(cwd / job, output)
     limit = re.search(r"^timeout (\d+)$", (cwd / f"{job}.sby").read_text("utf-8"), re.MULTILINE)
     began = time.monotonic()
     try:
@@ -164,7 +189,7 @@ def run_sby(job: str, cwd: Path) -> SbyResult:
     except FileNotFoundError as error:
         raise ToolError("'sby' is not on PATH") from error
     try:
-        output, _ = process.communicate(timeout=int(limit[1]) + GRACE if limit else None)
+        output = _wait(process, int(limit[1]) + GRACE if limit else None, stop)
     except subprocess.TimeoutExpired:
         process.terminate()  # SBY then stops the solvers that it started
         try:
@@ -172,6 +197,8 @@ def run_sby(job: str, cwd: Path) -> SbyResult:
         except subprocess.TimeoutExpired:
             process.kill()
             process.communicate()
+        if stop and stop.is_set():
+            return STOPPED
         return SbyResult("TIMEOUT", (), (), {}, "stopped after the time limit")
     except BaseException:
         process.terminate()
@@ -181,7 +208,24 @@ def run_sby(job: str, cwd: Path) -> SbyResult:
         METER.memory(process.usage)
     if _NO_MEMORY.search(output):
         raise OutOfMemory(f"not enough memory for {job}; use fewer workers")
+    if store:
+        store.keep(job, cwd, output)
     return read_sby(cwd / job, output)
+
+
+def _wait(
+    process: subprocess.Popen, seconds: float | None, stop: threading.Event | None
+) -> str:  # fmt: skip
+    """The output of a process. TimeoutExpired if the time is over or ``stop`` is set."""
+    if stop is None:
+        return process.communicate(timeout=seconds)[0]
+    end = time.monotonic() + seconds if seconds else float("inf")
+    while True:
+        try:
+            return process.communicate(timeout=0.1)[0]
+        except subprocess.TimeoutExpired:
+            if stop.is_set() or time.monotonic() > end:
+                raise
 
 
 _FAILED = re.compile(

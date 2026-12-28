@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from lemma_gate.agent_api import AgentSession
-from lemma_gate.config import PROVIDERS, Config, ConfigError, load
+from lemma_gate.config import CANDIDATES, METHODS, PROVIDERS, Agent, Config, ConfigError, load
 from lemma_gate.lexer import LexError
 from lemma_gate.lowering import UnsupportedSVA
 from lemma_gate.salt import SaltError
@@ -70,12 +70,18 @@ def main(argv: list[str] | None = None) -> int:
                      help="one more directory that a local program must not read")  # fmt: skip
     run.add_argument("--transcript", type=Path, help="for the providers replay and mailbox")
     run.add_argument("--rounds", type=int, help="default: that of the config, or 4")
+    run.add_argument("--candidates", type=int, choices=CANDIDATES,
+                     help="drafts for each requirement that go through the silent scratchpad "
+                          "before round 1; 0 switches it off; default: that of the config, "
+                          "or 4")  # fmt: skip
     run.add_argument("--allow-public-split", action="store_true",
                      help="run without a salt; the held-out grade is then not secret")  # fmt: skip
     again = commands.add_parser("replay", help="run the gate again on a sealed bundle")
     again.add_argument("--bundle", type=Path, required=True)
     again.add_argument("--config", default="lemma.yaml", help="its name in the bundle")
     again.add_argument("--out", type=Path, required=True)
+    again.add_argument("--method", choices=METHODS,
+                       help="bounded for a bundle that a release before 1.0 sealed")  # fmt: skip
     for command in (register, run, again):
         command.add_argument("--jobs", "--max-workers", type=int, default=default_jobs(),
                              help="solvers that run at once")  # fmt: skip
@@ -88,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.command == "replay":
-            result = engine.replay(args.bundle, args.config, args.out, args.jobs)
+            result = engine.replay(args.bundle, args.config, args.out, args.jobs, args.method)
             progress(f"{result['verdict']}  attestation sha256 {result['attestation_sha256']}")
             return 0 if result["verdict"] == "PASS" else 1
         config = load(args.config)
@@ -112,6 +118,7 @@ def main(argv: list[str] | None = None) -> int:
         result = engine.run(
             config, args.spec, args.interface, provider, args.out, args.jobs, rounds,
             args.allow_public_split, progress, args.preregistration, args.resume,
+            drafts(config, args.candidates),
         )  # fmt: skip
     except engine.Interrupted as error:
         print(f"lemma-agent: interrupted: {error}", file=sys.stderr)
@@ -142,6 +149,19 @@ def settings(
         if asked not in ("", None, fixed):
             raise SettingsError(f"the config fixes the {name} to {fixed}")
     return provider or agent.provider, agent.model, agent.effort, agent.max_rounds
+
+
+def drafts(config: Config, asked: int | None) -> int:
+    """How many drafts for each requirement. The method "bounded" has no scratchpad."""
+    if not config.mutation.certified:
+        if asked:
+            raise SettingsError("--candidates needs 'mutation.method: certified'")
+        return 0
+    if config.agent is None:
+        return Agent().candidates if asked is None else asked
+    if asked not in (None, config.agent.candidates):
+        raise SettingsError(f"the config fixes the candidates to {config.agent.candidates}")
+    return config.agent.candidates
 
 
 def _project(path: Path) -> Path:

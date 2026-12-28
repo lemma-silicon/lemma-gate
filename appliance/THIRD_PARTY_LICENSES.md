@@ -1,12 +1,12 @@
 # Third-party licences
 
-This is the inventory of the lemma-gate appliance 0.9.0, on linux-x64. `appliance/sbom.py` made it from the image itself, together with `sbom.cdx.json`, which has every commit, version and hash. It is an inventory and no legal advice.
+This is the inventory of the lemma-gate appliance 1.0.0, on linux-x64. `appliance/sbom.py` made it from the image itself, together with `sbom.cdx.json`, which has every commit, version and hash. It is an inventory and no legal advice.
 
 ## 1. lemma-gate itself
 
 The command `lemma-gate` and all code in this repository except the marked third-party files under `benchmarks/` are under the **MIT licence**, see `LICENSE`. If you install it with pip, you get this code and PyYAML, and nothing else from the lists below.
 
-lemma-gate starts the tools below as separate programs and reads their output. It links no code of them and changes none of them.
+lemma-gate starts the tools below as separate programs and reads their output. It changes none of them. One of them ends up in a program of its own: Verilator turns the design into C++, and the simulation that the compiler builds from it on your machine holds the runtime library of Verilator and that of the compiler.
 
 ## 2. Programs that lemma-gate starts
 
@@ -15,6 +15,7 @@ lemma-gate starts the tools below as separate programs and reads their output. I
 | PyYAML | `6.0.5` | MIT. | pkg:pypi/pyyaml@6.0.5 |
 | bitwuzla | `8d1eb01093ae` | MIT. | https://github.com/bitwuzla/bitwuzla |
 | python3 | `8b6ee5ba3bd0` | PSF-2.0 AND ISC. | https://github.com/python/cpython |
+| ric3 | `02c12ff1407b` | GPL-3.0. | https://github.com/gipsyh/rIC3 |
 | sby | `b21f778333ef` | ISC. | https://github.com/YosysHQ/sby |
 | verilator | `3b026d6506b7` | LGPL-3.0-only OR Artistic-2.0. Upstream offers both. The suite has the text of the first. | https://github.com/verilator/verilator |
 | yosys | `0717fcbab0cc` | ISC. | https://github.com/YosysHQ/yosys |
@@ -66,7 +67,6 @@ OSS CAD Suite is one archive with many programs. The image leaves out what belon
 | picosat | `2c4d88d95db4` | MIT. | https://github.com/mmicko/picosat |
 | pono | `b243cef7ea0c` | BSD-3-Clause. | https://github.com/upscale-project/pono |
 | prjpeppercorn | `2531c1596392` | ISC. | https://github.com/YosysHQ/prjpeppercorn |
-| ric3 | `02c12ff1407b` | GPL-3.0. | https://github.com/gipsyh/rIC3 |
 | sby-gui | `e3fddcdf16c5` | ISC. | https://github.com/YosysHQ/sby-gui |
 | scy | `d06fad84fdfe` | ISC. | https://github.com/YosysHQ/scy |
 | smt-switch | `f2d7d3d6dfcc` | BSD-3-Clause. | https://github.com/makaimann/smt-switch |
@@ -119,9 +119,16 @@ The base image is `ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690
 | base-files | 13ubuntu10.5 | see /usr/share/doc/base-files/copyright |
 | base-passwd | 3.6.3build1 | GPL-2, public-domain |
 | bash | 5.2.21-2ubuntu4 | BSD-4-clause-UC, BSD-4-clause-UC and MIT-like, GFDL-NIV-1.3, GPL-2+, GPL-3+, GPL-3+ with Bison exception, Latex2e, MIT-like, permissive |
+| binutils | 2.42-4ubuntu2.12 | see /usr/share/doc/binutils/copyright |
+| binutils-common | 2.42-4ubuntu2.12 | see /usr/share/doc/binutils-common/copyright |
+| binutils-x86-64-linux-gnu | 2.42-4ubuntu2.12 | see /usr/share/doc/binutils-x86-64-linux-gnu/copyright |
 | bsdutils | 1:2.39.3-9ubuntu6.7 | BSD-3-clause, BSD-4-clause, BSLA, GPL-2, GPL-2+, GPL-3+, LGPL, LGPL-2+, LGPL-2.1+, LGPL-3+, MIT, public-domain |
 | ca-certificates | 20261130ubuntu0.24.04.1 | GPL-2+, MPL-2.0 |
 | coreutils | 9.4-3ubuntu6.3 | BSD-4-clause-UC, FSFULLR, GFDL-NIV-1.3, GPL-3+, GPL-3+ and BSD-4-clause-UC, GPL-3+ and ISC, ISC |
+| cpp | 4:13.2.0-7ubuntu1 | see /usr/share/doc/cpp/copyright |
+| cpp-13 | 13.3.0-6ubuntu2~24.04.2 | see /usr/share/doc/cpp-13/copyright |
+| cpp-13-x86-64-linux-gnu | 13.3.0-6ubuntu2~24.04.2 | see /usr/share/doc/cpp-13-x86-64-linux-gnu/copyright |
+| cpp-x86-64-linux-gnu | 4:13.2.0-7ubuntu1 | see /usr/share/doc/cpp-x86-64-linux-gnu/copyright |
 | curl | 8.5.0-2ubuntu10.17 | BSD-3-Clause, BSD-3-clause, BSD-4-Clause-UC, FSFULLR, GPL-2+ with Autoconf-data exception, GPL-2+ with Libtool exception, GPL-3+ with Autoconf-data exception, … |
 | dash | 0.5.12-6ubuntu5 | BSD-3-Clause, BSD-3-clause, GPL-2+, public-domain |
 | debconf | 1.5.86ubuntu1 | BSD-2-clause |
@@ -130,7 +137,16 @@ The base image is `ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690
 | dpkg | 1.22.6ubuntu6.6 | GPL-2+, public-domain-s-s-d |
 | e2fsprogs | 1.47.0-2.4~exp1ubuntu4.1 | Apache-2, BSD-3-Clause, GPL or MIT-US-export, GPL-2, GPL-2+ with Texinfo exception, ISC, Kazlib, LGPL-2, Latex2e |
 | findutils | 4.9.0-5build1 | BSD-3-clause, BSD-3-clause and/or GPL-3+, FSFAP, FSFULLR, GFDL-NIV-1.3+, GPL with automake exception, GPL-2+, GPL-2+ with Autoconf-data exception, GPL-3+, GPL-… |
+| g++ | 4:13.2.0-7ubuntu1 | see /usr/share/doc/g++/copyright |
+| g++-13 | 13.3.0-6ubuntu2~24.04.2 | see /usr/share/doc/g++-13/copyright |
+| g++-13-x86-64-linux-gnu | 13.3.0-6ubuntu2~24.04.2 | see /usr/share/doc/g++-13-x86-64-linux-gnu/copyright |
+| g++-x86-64-linux-gnu | 4:13.2.0-7ubuntu1 | see /usr/share/doc/g++-x86-64-linux-gnu/copyright |
+| gcc | 4:13.2.0-7ubuntu1 | see /usr/share/doc/gcc/copyright |
+| gcc-13 | 13.3.0-6ubuntu2~24.04.2 | see /usr/share/doc/gcc-13/copyright |
+| gcc-13-base | 13.3.0-6ubuntu2~24.04.2 | see /usr/share/doc/gcc-13-base/copyright |
+| gcc-13-x86-64-linux-gnu | 13.3.0-6ubuntu2~24.04.2 | see /usr/share/doc/gcc-13-x86-64-linux-gnu/copyright |
 | gcc-14-base | 14.2.0-4ubuntu2~24.04.2 | see /usr/share/doc/gcc-14-base/copyright |
+| gcc-x86-64-linux-gnu | 4:13.2.0-7ubuntu1 | see /usr/share/doc/gcc-x86-64-linux-gnu/copyright |
 | git | 1:2.43.0-1ubuntu7.5 | Apache-2.0, BSD-3-clause, Boost, EDL-1.0, Expat, GPL-1+ or Artistic-1, GPL-2, GPL-2+, ISC, LGPL-2+, LGPL-2.1+, Zlib, dlmalloc, mingw-runtime |
 | git-man | 1:2.43.0-1ubuntu7.5 | Apache-2.0, BSD-3-clause, Boost, EDL-1.0, Expat, GPL-1+ or Artistic-1, GPL-2, GPL-2+, ISC, LGPL-2+, LGPL-2.1+, Zlib, dlmalloc, mingw-runtime |
 | gpgv | 2.4.4-2ubuntu17.7 | BSD-3-clause, CC0-1.0, Expat, GPL-2+, GPL-3+, GPL-3+ or BSD-3-clause, LGPL-2.1+, LGPL-3+, LGPL-3+ or GPL-2+, RFC-Reference, TinySCHEME, permissive |
@@ -140,19 +156,28 @@ The base image is `ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690
 | init-system-helpers | 1.66ubuntu1 | BSD-3-clause, GPL-2+ |
 | libacl1 | 2.3.2-1build1.1 | GPL-2+, LGPL-2+ |
 | libapt-pkg6.0t64 | 2.8.4ubuntu0.1 | BSD-3-clause, Expat, GPL-2, GPL-2+ |
+| libasan8 | 14.2.0-4ubuntu2~24.04.2 | see /usr/share/doc/libasan8/copyright |
 | libassuan0 | 2.5.6-1build1 | GAP, GAP~FSF, GPL-2+, GPL-2+ with libtool exception, GPL-3+, LGPL-2.1+, LGPL-3+ |
+| libatomic1 | 14.2.0-4ubuntu2~24.04.2 | see /usr/share/doc/libatomic1/copyright |
 | libattr1 | 1:2.5.2-1ubuntu0.1 | GPL-2+, LGPL-2+ |
 | libaudit-common | 1:3.1.2-2.1ubuntu0.1 | GPL-2, LGPL-2.1 |
 | libaudit1 | 1:3.1.2-2.1ubuntu0.1 | GPL-2, LGPL-2.1 |
+| libbinutils | 2.42-4ubuntu2.12 | see /usr/share/doc/libbinutils/copyright |
 | libblkid1 | 2.39.3-9ubuntu6.7 | BSD-3-clause, BSD-4-clause, BSLA, GPL-2, GPL-2+, GPL-3+, LGPL, LGPL-2+, LGPL-2.1+, LGPL-3+, MIT, public-domain |
 | libbrotli1 | 1.1.0-2ubuntu0.1 | MIT |
 | libbz2-1.0 | 1.0.8-5.1ubuntu0.1 | BSD-variant, GPL-2 |
-| libc-bin | 2.39-0ubuntu8.13 | see /usr/share/doc/libc-bin/copyright |
-| libc6 | 2.39-0ubuntu8.13 | see /usr/share/doc/libc6/copyright |
+| libc-bin | 2.39-0ubuntu8.14 | see /usr/share/doc/libc-bin/copyright |
+| libc-dev-bin | 2.39-0ubuntu8.14 | see /usr/share/doc/libc-dev-bin/copyright |
+| libc6 | 2.39-0ubuntu8.14 | see /usr/share/doc/libc6/copyright |
+| libc6-dev | 2.39-0ubuntu8.14 | see /usr/share/doc/libc6-dev/copyright |
 | libcap-ng0 | 0.8.4-2build2 | GPL-2+, GPL-3, LGPL-2.1+ |
 | libcap2 | 1:2.66-5ubuntu2.4 | BSD-3-clause, BSD-3-clause or GPL-2, BSD-3-clause or GPL-2+, GPL-2, GPL-2+ |
+| libcc1-0 | 14.2.0-4ubuntu2~24.04.2 | see /usr/share/doc/libcc1-0/copyright |
 | libcom-err2 | 1.47.0-2.4~exp1ubuntu4.1 | Apache-2, BSD-3-Clause, GPL or MIT-US-export, GPL-2, GPL-2+ with Texinfo exception, ISC, Kazlib, LGPL-2, Latex2e |
+| libcrypt-dev | 1:4.4.36-4build1 | see /usr/share/doc/libcrypt-dev/copyright |
 | libcrypt1 | 1:4.4.36-4build1 | see /usr/share/doc/libcrypt1/copyright |
+| libctf-nobfd0 | 2.42-4ubuntu2.12 | see /usr/share/doc/libctf-nobfd0/copyright |
+| libctf0 | 2.42-4ubuntu2.12 | see /usr/share/doc/libctf0/copyright |
 | libcurl3t64-gnutls | 8.5.0-2ubuntu10.17 | BSD-3-Clause, BSD-3-clause, BSD-4-Clause-UC, FSFULLR, GPL-2+ with Autoconf-data exception, GPL-2+ with Libtool exception, GPL-3+ with Autoconf-data exception, … |
 | libcurl4t64 | 8.5.0-2ubuntu10.17 | BSD-3-Clause, BSD-3-clause, BSD-4-Clause-UC, FSFULLR, GPL-2+ with Autoconf-data exception, GPL-2+ with Libtool exception, GPL-3+ with Autoconf-data exception, … |
 | libdb5.3t64 | 5.3.28+dfsg2-7 | Artistic or BSD-3-clause, BSD-3-clause, BSD-3-clause-fjord, GPL, GPL or Artistic, GPL-3, MIT-old, Ms-PL, Sleepycat, Sleepycat and BSD-3-clause, TCL-like, X11, … |
@@ -161,25 +186,35 @@ The base image is `ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690
 | libexpat1 | 2.6.1-2ubuntu0.10 | MIT |
 | libext2fs2t64 | 1.47.0-2.4~exp1ubuntu4.1 | Apache-2, BSD-3-Clause, GPL or MIT-US-export, GPL-2, GPL-2+ with Texinfo exception, ISC, Kazlib, LGPL-2, Latex2e |
 | libffi8 | 3.4.6-1build1 | Expat, GPL, GPL-2+, GPL-3+, MPL-1.1 or GPL-2+ or LGPL-2.1+, X11, public-domain |
+| libgcc-13-dev | 13.3.0-6ubuntu2~24.04.2 | see /usr/share/doc/libgcc-13-dev/copyright |
 | libgcc-s1 | 14.2.0-4ubuntu2~24.04.2 | see /usr/share/doc/libgcc-s1/copyright |
 | libgcrypt20 | 1.10.3-2ubuntu0.2 | see /usr/share/doc/libgcrypt20/copyright |
 | libgdbm-compat4t64 | 1.23-5.1build1 | GFDL-NIV-1.3+, GPL-2+, GPL-3+ |
 | libgdbm6t64 | 1.23-5.1build1 | GFDL-NIV-1.3+, GPL-2+, GPL-3+ |
 | libgmp10 | 2:6.3.0+dfsg-2ubuntu6.1 | GPL-2+, GPL-2+ or LGPL-3+, GPL-3+, GPL-3+ with Bison exception, LGPL-3+ |
 | libgnutls30t64 | 3.8.3-1.1ubuntu3.6 | see /usr/share/doc/libgnutls30t64/copyright |
+| libgomp1 | 14.2.0-4ubuntu2~24.04.2 | see /usr/share/doc/libgomp1/copyright |
 | libgpg-error0 | 1.47-3build2.1 | BSD-3-clause, GPL-3+, LGPL-2.1+, LGPL-2.1+ or BSD-3-clause, g10-permissive |
+| libgprofng0 | 2.42-4ubuntu2.12 | see /usr/share/doc/libgprofng0/copyright |
 | libgssapi-krb5-2 | 1.20.1-6ubuntu2.13 | see /usr/share/doc/libgssapi-krb5-2/copyright |
 | libhogweed6t64 | 3.9.1-2.2build1.1 | Expat, GAP, GPL-2, GPL-2+, GPL-3+ with Autoconf exception, LGPL-2+, LGPL-3+, LGPL-3+ or GPL-2+, public-domain |
+| libhwasan0 | 14.2.0-4ubuntu2~24.04.2 | see /usr/share/doc/libhwasan0/copyright |
 | libidn2-0 | 2.3.7-2build1.1 | GPL-2+, GPL-3+, LGPL-3+, LGPL-3+ or GPL-2+, Unicode |
+| libisl23 | 0.26-3build1.1 | BSD-2-clause, LGPL-2.1+, MIT |
+| libitm1 | 14.2.0-4ubuntu2~24.04.2 | see /usr/share/doc/libitm1/copyright |
+| libjansson4 | 2.14-2build2 | Expat |
 | libk5crypto3 | 1.20.1-6ubuntu2.13 | see /usr/share/doc/libk5crypto3/copyright |
 | libkeyutils1 | 1.6.3-3build1 | GPL-2+, LGPL-2+ |
 | libkrb5-3 | 1.20.1-6ubuntu2.13 | see /usr/share/doc/libkrb5-3/copyright |
 | libkrb5support0 | 1.20.1-6ubuntu2.13 | see /usr/share/doc/libkrb5support0/copyright |
 | libldap2 | 2.6.10+dfsg-0ubuntu0.24.04.1 | BSD-3-clause, BSD-3-clause-California, BSD-3-clause-variant, BSD-4-clause-California, Beerware, Expat, Expat-ISC, Expat-UNM, F5, FSF-unlimited, FSF-unlimited a… |
+| liblsan0 | 14.2.0-4ubuntu2~24.04.2 | see /usr/share/doc/liblsan0/copyright |
 | liblz4-1 | 1.9.4-1build1.1 | BSD-2-clause, GPL-2+, GPL-2+ or BSD-2-clause |
 | liblzma5 | 5.6.1+really5.4.5-1ubuntu0.4 | Autoconf, GPL-2, GPL-2+, LGPL-2.1+, PD, PD-debian, config-h, noderivs, none, permissive-fsf, permissive-nowarranty, probably-PD |
 | libmd0 | 1.1.0-2build1.1 | BSD-2-clause, BSD-2-clause-NetBSD, BSD-3-clause, BSD-3-clause-Aaron-D-Gifford, Beerware, ISC, public-domain-md4, public-domain-md5, public-domain-sha1 |
 | libmount1 | 2.39.3-9ubuntu6.7 | BSD-3-clause, BSD-4-clause, BSLA, GPL-2, GPL-2+, GPL-3+, LGPL, LGPL-2+, LGPL-2.1+, LGPL-3+, MIT, public-domain |
+| libmpc3 | 1.3.1-1build1.1 | see /usr/share/doc/libmpc3/copyright |
+| libmpfr6 | 4.2.1-1build1.1 | see /usr/share/doc/libmpfr6/copyright |
 | libncursesw6 | 6.4+20240113-1ubuntu2.2 | BSD-3-clause, MIT/X11, X11 |
 | libnettle8t64 | 3.9.1-2.2build1.1 | Expat, GAP, GPL-2, GPL-2+, GPL-3+ with Autoconf exception, LGPL-2+, LGPL-3+, LGPL-3+ or GPL-2+, public-domain |
 | libnghttp2-14 | 1.59.0-1ubuntu0.5 | BSD-2-clause, Expat, GPL-3+ with autoconf exception, MIT, all-permissive |
@@ -196,6 +231,7 @@ The base image is `ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690
 | libpython3-stdlib | 3.12.3-0ubuntu2.1 | see /usr/share/doc/libpython3-stdlib/copyright |
 | libpython3.12-minimal | 3.12.3-1ubuntu0.19 | see /usr/share/doc/libpython3.12-minimal/copyright |
 | libpython3.12-stdlib | 3.12.3-1ubuntu0.19 | see /usr/share/doc/libpython3.12-stdlib/copyright |
+| libquadmath0 | 14.2.0-4ubuntu2~24.04.2 | see /usr/share/doc/libquadmath0/copyright |
 | libreadline8t64 | 8.2-4build1 | GFDL-NIV-1.3+, GPL-2+, GPL-3, GPL-3+, ISC-no-attribution |
 | librtmp1 | 2.4+20151223.gitfa8646d.1-2build7 | see /usr/share/doc/librtmp1/copyright |
 | libsasl2-2 | 2.1.28+dfsg1-5ubuntu3.2 | BSD-2-clause, BSD-2-clause and MIT-CMU, BSD-2.2-clause, BSD-3-Clause-Attribution, BSD-3-Clause-Attribution and IBM-as-is, BSD-3-Clause-Attribution and MIT-Expo… |
@@ -205,22 +241,28 @@ The base image is `ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690
 | libsemanage-common | 3.5-1build5 | GPL-2, LGPL-2.1+ |
 | libsemanage2 | 3.5-1build5 | GPL-2, LGPL-2.1+ |
 | libsepol2 | 3.5-2build1 | GPL-2, GPL-2+, LGPL-2.1+, Zlib |
+| libsframe1 | 2.42-4ubuntu2.12 | see /usr/share/doc/libsframe1/copyright |
 | libsmartcols1 | 2.39.3-9ubuntu6.7 | BSD-3-clause, BSD-4-clause, BSLA, GPL-2, GPL-2+, GPL-3+, LGPL, LGPL-2+, LGPL-2.1+, LGPL-3+, MIT, public-domain |
 | libsqlite3-0 | 3.45.1-1ubuntu2.12 | GPL-2+, public-domain |
 | libss2 | 1.47.0-2.4~exp1ubuntu4.1 | Apache-2, BSD-3-Clause, GPL or MIT-US-export, GPL-2, GPL-2+ with Texinfo exception, ISC, Kazlib, LGPL-2, Latex2e |
 | libssh-4 | 0.10.6-2ubuntu0.6 | BSD-2-clause, BSD-3-clause, LGPL-2.1, LGPL-2.1+~OpenSSL, LGPL-2.1+~OpenSSL or BSD-2-clause or BSD-3-clause, public-domain |
 | libssl3t64 | 3.0.13-0ubuntu3.18 | Apache-2.0, Artistic, Artistic or GPL-1+, GPL-1+ |
+| libstdc++-13-dev | 13.3.0-6ubuntu2~24.04.2 | see /usr/share/doc/libstdc++-13-dev/copyright |
 | libstdc++6 | 14.2.0-4ubuntu2~24.04.2 | see /usr/share/doc/libstdc++6/copyright |
 | libsystemd0 | 255.4-1ubuntu8.19 | CC0-1.0, Expat, GPL-2 with Linux-syscall-note exception, GPL-2+, LGPL-2.1+, public-domain |
 | libtasn1-6 | 4.19.0-3ubuntu0.24.04.2 | see /usr/share/doc/libtasn1-6/copyright |
 | libtinfo6 | 6.4+20240113-1ubuntu2.2 | BSD-3-clause, MIT/X11, X11 |
+| libtsan2 | 14.2.0-4ubuntu2~24.04.2 | see /usr/share/doc/libtsan2/copyright |
+| libubsan1 | 14.2.0-4ubuntu2~24.04.2 | see /usr/share/doc/libubsan1/copyright |
 | libudev1 | 255.4-1ubuntu8.19 | CC0-1.0, Expat, GPL-2 with Linux-syscall-note exception, GPL-2+, LGPL-2.1+, public-domain |
 | libunistring5 | 1.1-2build1.1 | FreeSoftware, GFDL-NIV-1.2+, GPL-2+, GPL-2+ with distribution exception, GPL-2+ with distribution exception, Expat and GPL-2+, GPL-3+, GPL-3+ or GFDL-NIV-1.2+,… |
 | libuuid1 | 2.39.3-9ubuntu6.7 | BSD-3-clause, BSD-4-clause, BSLA, GPL-2, GPL-2+, GPL-3+, LGPL, LGPL-2+, LGPL-2.1+, LGPL-3+, MIT, public-domain |
 | libxxhash0 | 0.8.2-2build1 | BSD-2-clause, BSD-2-clause or GPL-2+, GPL-2+ |
 | libzstd1 | 1.5.5+dfsg2-2ubuntu0.1 | BSD-3-clause, BSD-3-clause or GPL-2, Expat, GPL-2, zlib |
+| linux-libc-dev | 6.8.0-163.163 | see /usr/share/doc/linux-libc-dev/copyright |
 | login | 1:4.13+dfsg1-4ubuntu3.2 | BSD-3-clause, GPL-1, GPL-2+, public-domain |
 | logsave | 1.47.0-2.4~exp1ubuntu4.1 | Apache-2, BSD-3-Clause, GPL or MIT-US-export, GPL-2, GPL-2+ with Texinfo exception, ISC, Kazlib, LGPL-2, Latex2e |
+| make | 4.3-4.1build2 | GPL-3+ |
 | mawk | 1.3.4.20240123-1build1 | CC-BY-3.0, GPL-2.0-only, X11 |
 | media-types | 10.1.0 | ad-hoc |
 | mount | 2.39.3-9ubuntu6.7 | BSD-3-clause, BSD-4-clause, BSLA, GPL-2, GPL-2+, GPL-3+, LGPL, LGPL-2+, LGPL-2.1+, LGPL-3+, MIT, public-domain |
@@ -241,6 +283,7 @@ The base image is `ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690
 | python3.12-minimal | 3.12.3-1ubuntu0.19 | see /usr/share/doc/python3.12-minimal/copyright |
 | python3.12-venv | 3.12.3-1ubuntu0.19 | see /usr/share/doc/python3.12-venv/copyright |
 | readline-common | 8.2-4build1 | GFDL-NIV-1.3+, GPL-2+, GPL-3, GPL-3+, ISC-no-attribution |
+| rpcsvc-proto | 1.4.2-0ubuntu7 | BSD-3-clause, GPL-2+-autoconf-exception, GPL-3+-autoconf-exception, MIT, permissive-autoconf-m4, permissive-autoconf-m4-no-warranty, permissive-configure, perm… |
 | sed | 4.9-2ubuntu0.24.04.1 | BSD-4-clause-UC, BSL-1, GFDL-NIV-1.3+, GPL-3+, GPL-3+ and ISC, ISC, X11, pcre |
 | sensible-utils | 0.0.22 | All-permissive, BSD-2-clause, GPL-2+, configure, installsh |
 | sysvinit-utils | 3.08-6ubuntu3 | GPL-2.0, GPL-2.0+, GPL-3.0, LGPL-2.1+ |
