@@ -140,7 +140,7 @@ def test_package_struct_and_parameter_with_both_front_ends(packaged, tmp_path, f
     on = packaged(tmp_path, frontend=frontend, parameters={"Extra": 1})
     workspace = formal.Workspace(load(on), tmp_path / "bank")
     assert pipeline.build_bank(workspace, 2).generated > 0
-    assert "-G Extra=1" in " ".join(workspace._script())
+    assert "-G Extra=1" in " ".join(workspace.script())
 
 
 @pytest.mark.eda
@@ -264,7 +264,7 @@ def test_internal_signal_fails_only_the_port_only_check(project, tmp_path, text)
     config = load(project(design=design))
     workspace = formal.Workspace(config, tmp_path / "work")
     workspace.add_proposal("leak.sv", text)
-    script = "; ".join(workspace._script())
+    script = "; ".join(workspace.script())
     assert tools.run(["yosys", "-q", "-p", script], tmp_path / "work/src")[0] == 0
     sva = {"slot_sva.sv": checker(GOOD), "leak.sv": text}
     result = ports.check(config, sva, workspace.path)

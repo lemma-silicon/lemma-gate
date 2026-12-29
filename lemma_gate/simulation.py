@@ -37,6 +37,11 @@ WORD = 32
 _REPLACED = "simplemap t:$bwmux t:$bweqx %u t:$tribuf %u"
 DATA, RESET_LOW, RESET_HIGH, CLOCK, CONSTANT = range(5)
 MOST_PATTERNS, MOST_CONSTANTS, MOST_TRACES = 400, 400, 256
+STORED = "lemma_stored"  # marks a net that a register drives, while its name is looked up
+_NAMED = re.compile(
+    rf'\(\* {STORED} = "(\w+)" \*\)(?:\s*\(\*.*?\*\))*\s*(?:reg|wire)\s+'
+    r"(?:\[[^\]]*\]\s+)?(\S+?)\s*[;=]"
+)
 WHOLE, KILL, DIFFERENCE = range(3)  # when a mutant is done in a sweep
 
 
@@ -430,7 +435,7 @@ class Model:
     def write(self, folder: Path, name: str, numbers: set[int]) -> None:
         """The Verilog text of the model with these mutants. The select of each other one is 0 for
         good, so nothing is left of its logic. The ports are the same for every part."""
-        module = self._numbered = self._numbered or numbered(self._module)
+        module = self._numbered = self._numbered or self._pinned(folder)
         cells = dict(module["cells"])
         for key, cell in module["cells"].items():
             pins = cell["connections"]
@@ -453,6 +458,37 @@ class Model:
 
     _numbered: dict | None = None
 
+    def _pinned(self, folder: Path) -> dict:
+        """The model with a fixed name for each register, which every part then has. Without a name,
+        Yosys gives it a number that depends on the mutants in the text. The names are those of the
+        text with all of the mutants, so a part starts in the state in which that one would."""
+        module = numbered(self._module)
+        nets = module["netnames"]
+        marked = {
+            name: {**net, "attributes": {**net["attributes"], STORED: name[1:]}}
+            if name in module["stored"] else net for name, net in nets.items()
+        }  # fmt: skip
+        stored = module.pop("stored")
+        source = folder / "names.json"
+        source.write_text(
+            json.dumps({"modules": {"lemma": {**module, "netnames": marked}}}), encoding="utf-8"
+        )
+        steps = "read_json names.json; opt_clean; write_verilog -simple-lhs names.v"
+        code, said = run(["yosys", "-q", "-p", steps], folder, self._config.formal.timeout)
+        source.unlink()
+        if code != 0:
+            raise ToolError(f"no Verilog for the simulation: {said.strip()[-300:]}")
+        text = folder / "names.v"
+        names = {f"${k}": n for k, n in _NAMED.findall(text.read_text(encoding="utf-8"))}
+        text.unlink()
+        if missing := stored - names.keys():
+            raise ToolError(f"{len(missing)} registers of the model have no name")
+        return {**module, "netnames": {
+            names.get(name, name): {**net, "hide_name": int(name not in names)
+                                    if name in stored else net["hide_name"]}
+            for name, net in nets.items()
+        }}  # fmt: skip
+
 
 def numbered(module: dict) -> dict:
     """The same circuit with a number for each cell and each net, and without any name.
@@ -460,8 +496,7 @@ def numbered(module: dict) -> dict:
     Verilator gives a register without a reset a random first value, and takes it from the name of
     the register. So a new name, or a new line above it, would start the design in another state.
     The numbers come from a walk that begins at the outputs and goes backwards through the pins.
-    The name of a register is made from its number and is public. So Yosys keeps it, also if some
-    mutants are taken out, and the design starts in the same state in every part of a model.
+    ``stored`` names the nets that a register drives.
     """
     cells, driver, first = module["cells"], {}, {}
     for name, cell in cells.items():
@@ -485,7 +520,7 @@ def numbered(module: dict) -> dict:
         sides = cells[name]["port_directions"]
         waiting += [b for p in sorted(pins) if sides[p] == "input" for b in pins[p]][::-1]
     nets = {n: {"hide_name": 0, "bits": p["bits"], "attributes": {}} for n, p in ports.items()}
-    kept = {}
+    kept, stored = {}, set()
     for number, name in enumerate(order):
         cell = cells[name]
         kept[f"$c{number}"] = {**cell, "hide_name": 1, "attributes": {}}
@@ -494,10 +529,11 @@ def numbered(module: dict) -> dict:
             if cell["port_directions"][pin] == "output":
                 start = "".join(first.get(b, "x") for b in reversed(bits))
                 told = {"init": start} if start.strip("x") else {}
-                stored = cell["type"] in REGISTERS
-                name = f"state_{number}" if stored else f"$n{number}{pin}"
-                nets[name] = {"hide_name": int(not stored), "bits": bits, "attributes": told}
-    return {"attributes": {"top": "1"}, "ports": ports, "cells": kept, "netnames": nets}
+                nets[f"$n{number}{pin}"] = {"hide_name": 1, "bits": bits, "attributes": told}
+                if cell["type"] in REGISTERS:
+                    stored.add(f"$n{number}{pin}")
+    return {"attributes": {"top": "1"}, "ports": ports, "cells": kept, "netnames": nets,
+            "stored": stored}  # fmt: skip
 
 
 class Simulation:

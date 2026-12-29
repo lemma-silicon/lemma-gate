@@ -244,7 +244,7 @@ def test_the_help_has_the_exit_codes(capsys):
 
 @pytest.mark.eda
 def test_observe_keeps_a_record_of_a_property_that_the_engine_cannot_read(project, tmp_path):
-    body = GOOD + f"  a_live: assert property ({AT} in_valid |-> s_eventually out_valid);\n"
+    body = GOOD + f"  a_live: assert property ({AT} in_valid |-> in_valid s_until out_valid);\n"
     words = ["check", "--config", str(project(body)), "--out", str(tmp_path / "out")]
     assert cli.main(words) == modes.NO_RECORD
     assert not (tmp_path / "out/attestation.json").exists()
