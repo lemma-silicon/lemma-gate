@@ -1,0 +1,29 @@
+version: 1
+top: axil_interconnect
+clock: clk
+reset:
+  signal: rst
+  active: high
+rtl:
+- library/rtl/arbiter.v
+- library/rtl/priority_encoder.v
+- fixed/axil_interconnect.v
+sva:
+- axil_interconnect_sva.sv
+formal:
+  depth: 24
+mutation:
+  seed: 20261229
+  max_mutants: 100
+  held_out_fraction: 0.4
+  fault_classes:
+  - operator
+  - temporal
+  - rtl_bugs
+  targets:
+  - fixed/axil_interconnect.v
+suite:
+  set_aside:
+  - a_ar_from
+  - a_aw_from
+  - a_w_from

@@ -1,0 +1,13 @@
+{
+  "holds": true,
+  "taken_out": {
+    "a_addr": "does not hold on the fixed module (prove, cycle 5)",
+    "a_data": "never triggered, or never reached",
+    "a_few_bursts": "no proof within the budget",
+    "a_first_addr": "no proof within the budget",
+    "a_last": "never triggered, or never reached",
+    "a_last_now": "no proof within the budget",
+    "a_length": "no proof within the budget",
+    "a_w_accepts": "no proof within the budget"
+  }
+}

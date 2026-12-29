@@ -1,0 +1,31 @@
+version: 1
+top: eth_axis_rx
+clock: clk
+reset:
+  signal: rst
+  active: high
+rtl:
+- fixed/eth_axis_rx.v
+sva:
+- eth_axis_rx_sva.sv
+formal:
+  depth: 24
+mutation:
+  seed: 20261229
+  max_mutants: 100
+  held_out_fraction: 0.4
+  fault_classes:
+  - operator
+  - temporal
+  - rtl_bugs
+  targets:
+  - fixed/eth_axis_rx.v
+suite:
+  set_aside:
+  - a_dest
+  - a_early_no_hdr
+  - a_hdr_held
+  - a_hdr_once
+  - a_hdr_waits
+  - a_src
+  - a_type

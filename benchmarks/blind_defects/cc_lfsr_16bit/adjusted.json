@@ -1,0 +1,7 @@
+{
+  "holds": true,
+  "taken_out": {
+    "a_not_stuck": "does not hold on the fixed module (prove, cycle 44)",
+    "a_shift_down": "does not hold on the fixed module (prove, cycle 4)"
+  }
+}

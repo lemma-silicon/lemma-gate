@@ -1,0 +1,31 @@
+version: 1
+top: ptp_perout
+clock: clk
+reset:
+  signal: rst
+  active: high
+rtl:
+- fixed/ptp_perout.v
+sva:
+- ptp_perout_sva.sv
+formal:
+  depth: 16
+mutation:
+  seed: 20261229
+  max_mutants: 100
+  held_out_fraction: 0.4
+  fault_classes:
+  - operator
+  - temporal
+  - rtl_bugs
+  targets:
+  - fixed/ptp_perout.v
+suite:
+  set_aside:
+  - a_begins
+  - a_disabled
+  - a_disabled_soon
+  - a_ends
+  - a_low_between
+  - a_not_before
+  - a_stays

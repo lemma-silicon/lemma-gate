@@ -1,0 +1,32 @@
+version: 1
+top: axi_ram_wr_if
+clock: clk
+reset:
+  signal: rst
+  active: high
+rtl:
+- fixed/axi_ram_wr_if.v
+sva:
+- axi_ram_wr_if_sva.sv
+formal:
+  depth: 24
+mutation:
+  seed: 20261229
+  max_mutants: 100
+  held_out_fraction: 0.4
+  fault_classes:
+  - operator
+  - temporal
+  - rtl_bugs
+  targets:
+  - fixed/axi_ram_wr_if.v
+suite:
+  set_aside:
+  - a_addr
+  - a_data
+  - a_few_bursts
+  - a_first_addr
+  - a_last
+  - a_last_now
+  - a_length
+  - a_w_accepts

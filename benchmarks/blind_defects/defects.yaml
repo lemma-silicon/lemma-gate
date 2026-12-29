@@ -1,0 +1,108 @@
+version: 1
+suites: blind
+defects:
+- id: eth_axis_rx
+  title: Defect of eth_axis_rx, corrected on 2014-09-25
+  upstream: https://github.com/alexforencich/verilog-ethernet
+  commit: ac57a22050804f139cd75ef88995e35104c71f5d
+  date: '2014-09-25'
+  message: see the commit
+  path: rtl/eth_axis_rx.v
+  license: MIT
+  config: eth_axis_rx/lemma.yaml
+  fixed:
+    file: eth_axis_rx/fixed/eth_axis_rx.v
+    sha256: 1981374755fa11ab9b8cfff9329f7073729fd473afdcadc2f83e539032600a4f
+  defective:
+    file: eth_axis_rx/defective/eth_axis_rx.v
+    sha256: 2403572fcf1d2b95c72ac78f8d69ece80bb47eefd3b0bad85fbaa14bec1c8679
+- id: ptp_perout
+  title: Defect of ptp_perout, corrected on 2021-03-30
+  upstream: https://github.com/alexforencich/verilog-ethernet
+  commit: 42950abf127e6247d328d3246032db026c698df4
+  date: '2021-03-30'
+  message: see the commit
+  path: rtl/ptp_perout.v
+  license: MIT
+  config: ptp_perout/lemma.yaml
+  fixed:
+    file: ptp_perout/fixed/ptp_perout.v
+    sha256: 940f4602a7f64fe5672bc0baa1979f3cf2b1054fee888b9da40c54f6343b3b00
+  defective:
+    file: ptp_perout/defective/ptp_perout.v
+    sha256: dfc0efd0166a5fe8cf80fc4d33272234efc735f8edaec45c8ce43c5586b09acb
+- id: axi_ram_wr_if
+  title: Defect of axi_ram_wr_if, corrected on 2019-05-06
+  upstream: https://github.com/alexforencich/verilog-axi
+  commit: 7b33dde0699555b04256e07ed751cc133252efe8
+  date: '2019-05-06'
+  message: see the commit
+  path: rtl/axi_ram_wr_if.v
+  license: MIT
+  config: axi_ram_wr_if/lemma.yaml
+  fixed:
+    file: axi_ram_wr_if/fixed/axi_ram_wr_if.v
+    sha256: 807cc3741722c0eafa4e0f8c8640fe98d698248dee8be0dcb77cec963d1db1fb
+  defective:
+    file: axi_ram_wr_if/defective/axi_ram_wr_if.v
+    sha256: 562e1c3ea278776887a88b7dd19468de34f0ac26b1b3d869a86f2c9427badc63
+- id: cc_lfsr_16bit
+  title: Defect of cc_lfsr_16bit, corrected on 2026-12-15
+  upstream: https://github.com/pulp-platform/common_cells
+  commit: c2bbfab99a332ed87cc5b7461b362d9d086e73e6
+  date: '2026-12-15'
+  message: see the commit
+  path: src/cc_lfsr_16bit.sv
+  license: SHL-0.51
+  config: cc_lfsr_16bit/lemma.yaml
+  fixed:
+    file: cc_lfsr_16bit/fixed/cc_lfsr_16bit.sv
+    sha256: 0e7816cc8fd3e1836f4414c097c60b2dff1ba32d5b509781d936d5e34d7ade05
+  defective:
+    file: cc_lfsr_16bit/defective/cc_lfsr_16bit.sv
+    sha256: be5577a6c7543e66a231361c859aa1226472b629f1a26f785cb2c90cbe5cccf7
+- id: cc_passthrough_stream_fifo
+  title: Defect of cc_passthrough_stream_fifo, corrected on 2026-06-30
+  upstream: https://github.com/pulp-platform/common_cells
+  commit: c777d27e5aa585f6c53cc68fbbcae6a542d9b1c1
+  date: '2026-06-30'
+  message: see the commit
+  path: src/cc_passthrough_stream_fifo.sv
+  license: SHL-0.51
+  config: cc_passthrough_stream_fifo/lemma.yaml
+  fixed:
+    file: cc_passthrough_stream_fifo/fixed/cc_passthrough_stream_fifo.sv
+    sha256: 68de1c713e40d97950591111dccd37a7546025f7fe6750fa3092826422557352
+  defective:
+    file: cc_passthrough_stream_fifo/defective/cc_passthrough_stream_fifo.sv
+    sha256: 6fa8b79d6d375179cfbf5bc369d1a6a5911d5a58d2c38a3a37f6ed86d1a0af1a
+- id: axis_pipeline_fifo
+  title: Defect of axis_pipeline_fifo, corrected on 2021-09-28
+  upstream: https://github.com/alexforencich/verilog-axis
+  commit: 0b5fc5b0e0a0b240ed782637386d74cd2f238306
+  date: '2021-09-28'
+  message: see the commit
+  path: rtl/axis_pipeline_fifo.v
+  license: MIT
+  config: axis_pipeline_fifo/lemma.yaml
+  fixed:
+    file: axis_pipeline_fifo/fixed/axis_pipeline_fifo.v
+    sha256: 3d7694fb71e61e426efc906bd0a8d52a99ec2db421edf4877cc3c567ce14537b
+  defective:
+    file: axis_pipeline_fifo/defective/axis_pipeline_fifo.v
+    sha256: d92dc8e87e4bb5af1225a6cc489712203bd66ac6be925d935055fa8090ada06b
+- id: axil_interconnect
+  title: Defect of axil_interconnect, corrected on 2019-06-12
+  upstream: https://github.com/alexforencich/verilog-axi
+  commit: b0cda50abaaa1786dc6685f6b9bca59eecadf4ca
+  date: '2019-06-12'
+  message: see the commit
+  path: rtl/axil_interconnect.v
+  license: MIT
+  config: axil_interconnect/lemma.yaml
+  fixed:
+    file: axil_interconnect/fixed/axil_interconnect.v
+    sha256: 667943d12b31718a9e2e374e17bc3ec5c0ec39d78bf91f0e17958cc0833cfd7e
+  defective:
+    file: axil_interconnect/defective/axil_interconnect.v
+    sha256: 7fc4edeea6b6bc06f41938fd96737efce4995b54fccef02cb22fcad3018cffc1

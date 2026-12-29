@@ -1,0 +1,28 @@
+version: 1
+top: axis_pipeline_fifo
+clock: clk
+reset:
+  signal: rst
+  active: high
+rtl:
+- fixed/axis_pipeline_fifo.v
+sva:
+- axis_pipeline_fifo_sva.sv
+formal:
+  depth: 16
+mutation:
+  seed: 20261229
+  max_mutants: 100
+  held_out_fraction: 0.4
+  fault_classes:
+  - operator
+  - temporal
+  - rtl_bugs
+  targets:
+  - fixed/axis_pipeline_fifo.v
+suite:
+  set_aside:
+  - a_data
+  - a_empty_ready
+  - a_last
+  - a_user

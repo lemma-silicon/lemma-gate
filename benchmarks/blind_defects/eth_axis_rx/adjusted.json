@@ -1,0 +1,12 @@
+{
+  "holds": true,
+  "taken_out": {
+    "a_dest": "does not hold on the fixed module (prove, cycle 18)",
+    "a_early_no_hdr": "does not hold on the fixed module (bmc, cycle 17)",
+    "a_hdr_held": "does not hold on the fixed module (prove, cycle 18)",
+    "a_hdr_once": "does not hold on the fixed module (prove, cycle 18)",
+    "a_hdr_waits": "does not hold on the fixed module (prove, cycle 30)",
+    "a_src": "does not hold on the fixed module (prove, cycle 24)",
+    "a_type": "does not hold on the fixed module (prove, cycle 30)"
+  }
+}

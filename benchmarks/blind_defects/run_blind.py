@@ -17,15 +17,18 @@ import re
 import subprocess
 import sys
 import tempfile
+from dataclasses import replace
 from pathlib import Path
 
 import yaml
 from select_defects import git
 
 HERE = Path(__file__).resolve().parent
-FORMAL = {"depth": 24, "bmc_engine": "smtbmc --keep-going bitwuzla"}
+FORMAL = {"depth": 24}
 MUTATION = {"seed": 20261229, "max_mutants": 100, "held_out_fraction": 0.4,
             "fault_classes": ["operator", "temporal", "rtl_bugs"]}  # fmt: skip
+# The switch of common_cells for the assertions in its RTL, some of which the engine cannot read.
+UPSTREAM_OFF = {"COMMON_CELLS_ASSERTS_OFF": 1}
 LIBRARY = {
     "pulp-platform/common_cells": ["src", "include"],
     "alexforencich/verilog-axi": ["rtl"],
@@ -102,7 +105,7 @@ def files(clones: Path) -> None:
             "version": 1, "top": name, "clock": one["clock"],
             "reset": {"signal": one["reset"], "active": one["reset_active"]},
             "rtl": rtl, "sva": [f"{name}_sva.sv"],
-            **({"headers": headers} if headers else {}),
+            **({"headers": headers, "defines": UPSTREAM_OFF} if headers else {}),
             "formal": FORMAL, "mutation": {**MUTATION, "targets": [f"fixed/{Path(file).name}"]},
         }  # fmt: skip
         (folder / "lemma.yaml").write_text(yaml.safe_dump(config, sort_keys=False), "utf-8")
@@ -117,7 +120,8 @@ def files(clones: Path) -> None:
             "defective": {"file": f"{name}/defective/{Path(file).name}", "sha256": sha256(broken)},
         })  # fmt: skip
         print(f"{name}: {len(rtl)} RTL files, {len(headers)} headers")
-    text = yaml.safe_dump({"version": 1, "defects": entries}, sort_keys=False, width=1000)
+    manifest = {"version": 1, "suites": "blind", "defects": entries}
+    text = yaml.safe_dump(manifest, sort_keys=False, width=1000)
     (HERE / "defects.yaml").write_text(text, encoding="utf-8")
 
 
@@ -142,20 +146,29 @@ def adjust(name: str, jobs: int) -> None:
 
     check_seal()
     path, gone = HERE / name / "lemma.yaml", {}
+    if (before := HERE / name / "adjusted.json").is_file():  # go on where the last call ended
+        gone = json.loads(before.read_text(encoding="utf-8"))["taken_out"]
     assumed = set(re.findall(r"^\s*(\w+)\s*:\s*assume\b",
                              (HERE / name / f"{name}_sva.sv").read_text(), re.M))  # fmt: skip
     for turn in range(40):
         with tempfile.TemporaryDirectory() as scratch:
-            workspace = formal.Workspace(load(path), Path(scratch) / "run")
+            config = load(path)  # every false assertion at once, and not only the first one
+            engine = formal.keep_going(config.formal.bmc_engine)
+            config = replace(config, formal=replace(config.formal, bmc_engine=engine))
+            workspace = formal.Workspace(config, Path(scratch) / "run")
             golden = liveness.add(formal.check_golden(workspace, jobs), workspace, jobs)
         statuses = [golden[k]["status"] for k in ("soundness", "non_vacuity")]
         print(f"{name}, run {turn + 1}: {statuses} {golden['soundness']['reasons']}", flush=True)
         found = {k: v for k, v in broken(golden).items() if k not in gone and k not in assumed}
-        if not found:
-            break
-        gone |= found
         config = yaml.safe_load(path.read_text(encoding="utf-8"))
-        config["suite"] = {"set_aside": sorted(gone)}
+        depth = config["formal"]["depth"]
+        if golden["soundness"]["bmc"] == "TIMEOUT" and not found and depth > 8:
+            config["formal"]["depth"] = depth - 8  # the proofs have no depth and come after it
+        elif found:
+            gone |= found
+            config["suite"] = {"set_aside": sorted(gone)}
+        else:
+            break
         path.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
     record = {"holds": statuses == ["PASS", "PASS"], "taken_out": dict(sorted(gone.items()))}
     text = json.dumps(record, indent=2) + "\n"

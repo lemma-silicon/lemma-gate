@@ -1,0 +1,10 @@
+{
+  "holds": true,
+  "taken_out": {
+    "a_after_flush": "does not hold on the fixed module (prove, cycle 3)",
+    "a_full_pop": "does not hold on the fixed module (bmc, cycle 10)",
+    "a_ready_room": "does not hold on the fixed module (prove, cycle 3)",
+    "a_reset": "does not hold on the fixed module (bmc, cycle 2)",
+    "a_valid": "does not hold on the fixed module (bmc, cycle 10)"
+  }
+}

@@ -1,0 +1,32 @@
+version: 1
+top: cc_lfsr_16bit
+clock: clk_i
+reset:
+  signal: rst_ni
+  active: low
+rtl:
+- fixed/cc_lfsr_16bit.sv
+sva:
+- cc_lfsr_16bit_sva.sv
+headers:
+- library/include/common_cells/assertions.svh
+- library/include/common_cells/registers.svh
+- library/include/common_cells/deprecated/registers.svh
+defines:
+  COMMON_CELLS_ASSERTS_OFF: 1
+formal:
+  depth: 24
+mutation:
+  seed: 20261229
+  max_mutants: 100
+  held_out_fraction: 0.4
+  fault_classes:
+  - operator
+  - temporal
+  - rtl_bugs
+  targets:
+  - fixed/cc_lfsr_16bit.sv
+suite:
+  set_aside:
+  - a_not_stuck
+  - a_shift_down

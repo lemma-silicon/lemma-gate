@@ -1,0 +1,12 @@
+{
+  "holds": true,
+  "taken_out": {
+    "a_begins": "never triggered, or never reached",
+    "a_disabled": "does not hold on the fixed module (prove, cycle 12)",
+    "a_disabled_soon": "does not hold on the fixed module (bmc, cycle 14)",
+    "a_ends": "no proof within the budget",
+    "a_low_between": "no proof within the budget",
+    "a_not_before": "no proof within the budget",
+    "a_stays": "never triggered, or never reached"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "holds": true,
+  "taken_out": {
+    "a_data": "no proof within the budget",
+    "a_empty_ready": "does not hold on the fixed module (prove, cycle 18)",
+    "a_last": "no proof within the budget",
+    "a_user": "no proof within the budget"
+  }
+}
