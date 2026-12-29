@@ -1,18 +1,19 @@
 """One grade on several machines, for a design whose proofs take longer than one job may run.
 
 What happens to a mutant depends on the mutant, the suite, the settings and the tools, and on no
-other mutant. So the mutants can be shared. The work has three steps, and the shares of one step
-run side by side. Each share starts with the answers of the steps before it, see answers.py:
+other mutant. So the mutants can be shared. The work has two phases:
 
-    golden       the checks of the design itself. It is one share.
-    witnesses    a proof or a witness for each mutant that looks like the design in the simulation.
-                 The simulation then runs all mutants on all witnesses, so the next step needs all.
-    proofs       the search, the comparisons and the proofs for each mutant that is still open
+    golden    one coordinator. It checks the design itself, elaborates all mutants, and runs the
+              whole simulation: the kills, the falsifier and the fast proofs of prepass.py. What it
+              finds goes into ``sim_survivors.json`` in the folder with the answers.
+    proofs    N workers side by side. Each reads that file and grades its share of the survivors.
+              No worker elaborates the mutants together, and none runs the simulation.
 
 A share writes no record. The record comes from a complete run at the end, which makes every
-question itself and finds the answers in the store. If a share did not finish, that run does the
-rest. So how the work was shared changes what a grade costs, and not what it says. The telemetry
-says how many machines there were and adds up their time.
+question itself and finds the answers in the store. It reads the same file. Of the simulation it
+runs only the last step, which starts from the witnesses that the workers found. If a share did not
+finish, that run does the rest. So how the work was shared changes what a grade costs, and not what
+it says. The telemetry says how many machines there were and adds up their time.
 """
 
 from __future__ import annotations
@@ -26,9 +27,10 @@ from dataclasses import dataclass
 from . import answers, equivalence, formal
 from .meter import METER
 from .mutate import Mutant
+from .prepass import SURVIVORS
 from .tools import OutOfMemory
 
-GOLDEN, WITNESSES, PROOFS = "golden", "witnesses", "proofs"
+GOLDEN, PROOFS = "golden", "proofs"
 EVERY = 60.0  # seconds between two notes of what this machine has measured
 
 
@@ -47,13 +49,13 @@ class Share:
 
 
 def read(text: str) -> Share:
-    """``golden``, ``witnesses:3/8`` or ``proofs:3/8``."""
+    """``golden`` or ``proofs:3/8``."""
     if text == GOLDEN:
         return Share(GOLDEN)
-    match = re.fullmatch(rf"({WITNESSES}|{PROOFS}):(\d+)/(\d+)", text)
-    if not match or not 1 <= int(match[2]) <= int(match[3]):
-        raise ValueError(f"'{text}' is no share: golden, witnesses:NUMBER/OF or proofs:NUMBER/OF")
-    return Share(match[1], int(match[2]), int(match[3]))
+    match = re.fullmatch(rf"{PROOFS}:(\d+)/(\d+)", text)
+    if not match or not 1 <= int(match[1]) <= int(match[2]):
+        raise ValueError(f"'{text}' is no share: golden or proofs:NUMBER/OF")
+    return Share(PROOFS, int(match[1]), int(match[2]))
 
 
 class Notes:
@@ -94,41 +96,37 @@ def work(
     """Find the answers of one share. The design itself has passed its checks."""
     early = workspace.prepass
     METER.grading(True)
-    if share.step == WITNESSES:
-        quiet = early.quiet(prover, [m for half in halves for m in half])
-        mine = share.mine(quiet)
-        progress(f"share        {len(mine)} of {len(quiet)} mutants without a witness")
-
-        def witness(mutant: Mutant) -> None:
-            path = prover.witness(mutant)
-            progress(f"answered     {mutant.id} {'has a witness' if path else 'has none'}")
-
-        _each(witness, mine, jobs, progress)
-    else:
-        open_ = []
-        for half in halves:
-            known = early.before_formal(prover, half)
-            open_ += [m for m in half if m.id not in known]
-        mine = share.mine(open_)
-        progress(f"share        {len(mine)} of {len(open_)} mutants that are left to the solvers")
-
-        def search(mutant: Mutant) -> None:
-            rows.append(formal.grade(workspace, [mutant], 1)["mutants"][0])
-
-        rows: list[dict] = []
-        _each(search, mine, jobs, progress)
+    open_ = [m for half in halves for m in early.survivors(prover, half)]
+    everything = sum(map(len, halves))
+    if share.step == GOLDEN:
         METER.grading(False)
-        killed = {r["id"] for r in rows if r["outcome"] == "killed"}
-        progress(f"searched     {len(killed)} of {len(rows)} killed; the rest need proofs")
-        by_id = {r["id"]: r for r in rows}
+        METER.early(early.seconds)
+        progress(f"simulated    {everything - len(open_)} of {everything} killed; "
+                 f"{len(open_)} survivors in {SURVIVORS}")  # fmt: skip
+        return
+    if not early.from_file:
+        progress(f"note         there is no {SURVIVORS} of this run, so it was simulated here")
+    mine = share.mine(open_)
+    progress(f"share        {len(mine)} of {len(open_)} mutants that are left to the solvers")
+    rows: dict[str, dict] = {}
 
-        def settle(mutant: Mutant) -> None:
-            row = prover.settle(mutant, by_id[mutant.id])
-            stopped = f", stopped by {row['stopped_by']}" if "stopped_by" in row else ""
-            progress(f"answered     {mutant.id} {row['class']}{stopped}")
+    def search(mutant: Mutant) -> None:
+        if early.is_quiet(mutant):
+            prover.witness(mutant)
+        row = early.hidden(prover, mutant)
+        rows[mutant.id] = row or formal.grade(workspace, [mutant], 1)["mutants"][0]
 
-        _each(settle, [m for m in mine if m.id in by_id and m.id not in killed], jobs, progress)
+    _each(search, mine, jobs, progress)
     METER.grading(False)
+    killed = {name for name, row in rows.items() if row["outcome"] == "killed"}
+    progress(f"searched     {len(killed)} of {len(rows)} killed; the rest need proofs")
+
+    def settle(mutant: Mutant) -> None:
+        row = prover.settle(mutant, rows[mutant.id])
+        stopped = f", stopped by {row['stopped_by']}" if "stopped_by" in row else ""
+        progress(f"answered     {mutant.id} {row['class']}{stopped}")
+
+    _each(settle, [m for m in mine if m.id in rows and m.id not in killed], jobs, progress)
 
 
 def _each(

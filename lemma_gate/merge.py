@@ -29,7 +29,7 @@ from collections.abc import Callable, Iterable
 FLIP_FLOPS = ("$_DFF_P_", "$_DFF_N_")
 # Cells whose outputs are a function of their inputs in the same cycle. Any other cell, for
 # example a latch or $anyseq, is never taken as equal to one of the other circuit.
-_FUNCTIONS = {
+FUNCTIONS = {
     "$not", "$pos", "$neg", "$and", "$or", "$xor", "$xnor", "$reduce_and", "$reduce_or",
     "$reduce_xor", "$reduce_xnor", "$reduce_bool", "$shl", "$shr", "$sshl", "$sshr", "$shift",
     "$shiftx", "$lt", "$le", "$eq", "$ne", "$eqx", "$nex", "$ge", "$gt", "$add", "$sub", "$mul",
@@ -39,6 +39,8 @@ _FUNCTIONS = {
     "$_BUF_", "$_NOT_", "$_AND_", "$_NAND_", "$_OR_", "$_NOR_", "$_XOR_", "$_XNOR_", "$_ANDNOT_",
     "$_ORNOT_", "$_MUX_", "$_NMUX_",
 }  # fmt: skip
+# Those that can give an x although no input is x.
+PARTIAL = {"$shiftx", "$div", "$mod", "$divfloor", "$modfloor", "$pow"}
 _Bit = int | str
 
 
@@ -80,7 +82,7 @@ class Circuit:
                     state[name] = True
                     order.append(name)
                     continue
-                if name in state or self.cells[name]["type"] not in _FUNCTIONS:
+                if name in state or self.cells[name]["type"] not in FUNCTIONS:
                     continue
                 state[name] = False
                 stack.append((name, True))
@@ -194,8 +196,8 @@ class Step:
     def question(self, pairs: list[tuple[_Bit, _Bit]]) -> dict:
         """A module ``miter`` without registers that asserts that these pairs are equal."""
         cells, moved, result = self._logic()
-        _compare(cells, "", [(a, moved(b)) for a, b in pairs], result)
-        return {"modules": {"miter": _reachable(cells)}}
+        compare(cells, "", [(a, moved(b)) for a, b in pairs], result)
+        return {"modules": {"miter": reachable(cells)}}
 
     def _logic(self) -> tuple[dict[str, dict], Callable[[_Bit], _Bit], int]:
         """The logic of the design, that of the mutant where it is another one, how to find a bit
@@ -213,7 +215,7 @@ class Step:
             return first.get(self._numbers[1][bit], bit + offset)
 
         cells = {
-            f"gold_{name}": cell for name, cell in gold.cells.items() if cell["type"] in _FUNCTIONS
+            f"gold_{name}": cell for name, cell in gold.cells.items() if cell["type"] in FUNCTIONS
         }
         for name in gate.order:
             cell = gate.cells[name]
@@ -306,8 +308,8 @@ class Step:
                 cells["lemma_reset_first"] = _cell("$assume", {}, A=[free], EN=["1"])
                 free += 1
         for k, (_, pairs) in enumerate(words):
-            _compare(cells, f"_{k}", [(a, moved(b)) for a, b in pairs], free + k)
-        module = _reachable(cells)
+            compare(cells, f"_{k}", [(a, moved(b)) for a, b in pairs], free + k)
+        module = reachable(cells)
         if self._kept:
             module["netnames"]["lemma_begun"] = {
                 "hide_name": 0, "bits": [begun], "attributes": {"init": "0"}
@@ -315,7 +317,7 @@ class Step:
         return {"modules": {"miter": module}}
 
 
-def _compare(cells: dict, tag: str, pairs: list[tuple[_Bit, _Bit]], result: int) -> None:
+def compare(cells: dict, tag: str, pairs: list[tuple[_Bit, _Bit]], result: int) -> None:
     """Assert that these pairs are equal."""
     width = _number(len(pairs))
     parameters = {"A_SIGNED": _number(0), "B_SIGNED": _number(0), "A_WIDTH": width,
@@ -380,7 +382,7 @@ def _meaning(cell: dict, reads: dict[str, tuple]) -> dict[tuple[str, int], tuple
     return outputs
 
 
-def _reachable(cells: dict[str, dict]) -> dict:
+def reachable(cells: dict[str, dict]) -> dict:
     """The module with what the assertions read. What nothing drives is an input."""
     driver = {bit: name for name, cell in cells.items() for bit in _pins(cell, "output")}
     waiting = [n for n, c in cells.items() if c["type"] in ("$assert", "$assume")]

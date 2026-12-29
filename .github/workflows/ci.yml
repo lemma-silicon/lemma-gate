@@ -78,6 +78,49 @@ jobs:
             python3.12 -m venv /tmp/venv && /tmp/venv/bin/pip install -q ".[dev]"
             /tmp/venv/bin/pytest -m eda -n 4 -rs --durations 15'
 
+  # The same image on an arm64 machine, not an emulator: the tests with the EDA tools, the check
+  # against the manifest, and the offline life of the appliance.
+  arm64:
+    name: arm64 (${{ matrix.check }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [eda, appliance]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the lifecycle test takes the previous release from its tag
+      - name: Build the image, again if a server refuses
+        run: .github/build-image.sh
+      - name: Run the EDA tests
+        if: matrix.check == 'eda'
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" --entrypoint sh lemma-gate -c '
+            set -e
+            uname -m
+            cp -r /repo /work && cd /work
+            for fetch in benchmarks/*/fetch.py; do python3.12 "$fetch"; done
+            python3.12 -m venv /tmp/venv && /tmp/venv/bin/pip install -q ".[dev]"
+            /tmp/venv/bin/pytest -m eda -n 4 -rs --durations 15'
+      - name: Test the offline life of the appliance
+        if: matrix.check == 'appliance'
+        env:
+          LEMMA_GATE_IMAGE: lemma-gate
+        run: |
+          status=0
+          appliance/test_offline_lifecycle.sh --image lifecycle || status=$?
+          cat lifecycle/OFFLINE_VALIDATION_RECORD.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.check == 'appliance'
+        with:
+          name: offline-lifecycle-arm64-linux
+          path: |
+            lifecycle/OFFLINE_VALIDATION_RECORD.md
+            lifecycle/results.json
+
   # The OpenTitan benchmark on x64 Linux: the sealed grade, the baseline, which
   # behaviour OpenTitan can reach, and the assertion for the gap that the suite leaves
   # open. The jobs do not depend on each other.
@@ -181,9 +224,19 @@ jobs:
   # Files of open-source projects from before and after a public bug fix. The suites are graded with
   # planted faults on the corrected files, and then they meet the historical ones.
   real-defects:
-    name: real-defect recall
+    name: ${{ matrix.name }} recall
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: real-defect
+            benchmark: real_defects
+            artifact: real-defects
+          - name: blind-defect
+            benchmark: blind_defects
+            artifact: blind-defects
     permissions:
       contents: read
       id-token: write # the identity of this workflow, for the signature
@@ -198,7 +251,7 @@ jobs:
           docker run --rm -v "$PWD:/repo:ro" -v "$PWD/out:/out" --entrypoint sh lemma-gate -c '
             set -e
             cp -r /repo/benchmarks /work && cd /work/real_defects
-            /opt/lemma-gate/bin/python replay.py --out /out' 2>&1 | tee log.txt
+            /opt/lemma-gate/bin/python replay.py --benchmark ${{ matrix.benchmark }} --out /out' 2>&1 | tee log.txt
           cat out/REAL_DEFECTS.md >> "$GITHUB_STEP_SUMMARY"
         shell: bash
       - name: Sign the result
@@ -209,7 +262,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: real-defects-x64-linux
+          name: ${{ matrix.artifact }}-x64-linux
           path: |
             log.txt
             out/real_defects.json
@@ -311,8 +364,9 @@ jobs:
             out/run/lvef_predicate.json
 
   # The proofs for every fault of the crossbar take longer than the six hours that a job may run
-  # here. So machines share them, and the complete run at the end makes each question again and
-  # looks up the answer, see lemma_gate/shares.py. The answers come from this run only.
+  # here. So one machine checks the design and simulates every fault, and the others share what is
+  # left, without a simulation of their own. The complete run at the end makes each question again
+  # and looks up the answer, see lemma_gate/shares.py. The answers come from this run only.
   crossbar-golden:
     name: crossbar (golden)
     runs-on: ubuntu-24.04
@@ -345,9 +399,9 @@ jobs:
             log.txt
             machine.txt
 
-  # What the check of the faults takes on one machine, as older releases did it. The rate in the
-  # record adds up the time of all shares, and each of them repeats the simulation. The answers have
-  # another name here, so that the record is not made from them.
+  # What the check of the faults takes without shares, as older releases did it: the simulation of
+  # the job before, and then every search on this machine. The answers have another name here, so
+  # that the record is not made from them.
   crossbar-speed:
     name: speed (xbar_main, one machine)
     needs: crossbar-golden
@@ -374,21 +428,9 @@ jobs:
             machine.txt
             answers/machines/proofs-*.json
 
-  crossbar-witnesses:
-    name: crossbar (${{ matrix.step }} ${{ matrix.number }})
-    needs: crossbar-golden
-    runs-on: ubuntu-24.04
-    timeout-minutes: 345
-    strategy:
-      fail-fast: false
-      matrix:
-        step: [witnesses]
-        number: [1, 2, 3, 4, 5, 6, 7, 8]
-    steps: *share
-
   crossbar-proofs:
     name: crossbar (${{ matrix.step }} ${{ matrix.number }})
-    needs: crossbar-witnesses
+    needs: crossbar-golden
     runs-on: ubuntu-24.04
     timeout-minutes: 345
     strategy:

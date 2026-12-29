@@ -8,11 +8,12 @@ from pathlib import Path
 import pytest
 from conftest import AT
 
-from lemma_gate import answers, shares, tools
+from lemma_gate import answers, metamutant, shares, simulation, tools
 from lemma_gate.config import load
 from lemma_gate.meter import Meter
 from lemma_gate.mutate import Mutant
 from lemma_gate.pipeline import run_check
+from lemma_gate.prepass import SURVIVORS
 from lemma_gate.report import TELEMETRY, cross_host_digest
 
 JOB = "[options]\nmode bmc\n\n[engines]\nsmtbmc\n\n[files]\na.sv src/a.sv\n\n[script]\nprep\n"
@@ -97,7 +98,7 @@ def test_a_share_is_read_and_covers_each_mutant_once():
     assert sorted(m.id for part in parts for m in part) == [m.id for m in mutants]
     assert [len(p) for p in parts] == [4, 3, 3]
     assert shares.read("golden") == shares.Share("golden")
-    for wrong in ("proofs", "proofs:0/3", "proofs:4/3", "golden:1/2", "other:1/2"):
+    for wrong in ("proofs", "witnesses:1/3", "proofs:0/3", "proofs:4/3", "golden:1/2", "other:1/2"):
         with pytest.raises(ValueError):
             shares.read(wrong)
 
@@ -121,19 +122,32 @@ def test_the_time_of_all_machines_is_added_up():
 
 
 @pytest.mark.eda
-def test_shares_give_the_record_of_a_whole_run(project, tmp_path):
+def test_shares_give_the_record_of_a_whole_run(project, tmp_path, monkeypatch):
+    """One machine simulates, the workers only prove, and the record is that of one machine."""
     # Without a_done and a_load, some faults are left to the proofs.
     body = f"  a_hold: assert property ({AT} out_valid && !out_ready |=> out_valid);\n"
     config = load(project(body, mutation={"method": "certified", "max_mutants": 0}))
     whole = run_check(config, tmp_path / "whole", 2)
     answers.use(tmp_path / "answers", tools.versions_of_job)
+
+    def run(name: str) -> str:
+        said: list[str] = []
+        share = shares.read(name)
+        with shares.Notes(share, 2):
+            folder = tmp_path / name.replace("/", "_").replace(":", "_")
+            assert run_check(config, folder, 2, progress=said.append, share=share) == {}
+        return "\n".join(said)
+
     try:
-        for number, text in enumerate(
-            ("golden", "witnesses:1/2", "witnesses:2/2", "proofs:1/2", "proofs:2/2")
-        ):
-            share = shares.read(text)
-            with shares.Notes(share, 2):
-                assert run_check(config, tmp_path / f"share{number}", 2, share=share) == {}
+        assert "survivors in sim_survivors.json" in run("golden")
+        left = json.loads((tmp_path / "answers" / SURVIVORS).read_text())["survivors"]
+        with monkeypatch.context() as patched:
+            for name in ("Model", "Simulation"):  # a worker needs none of this
+                patched.setattr(simulation, name, forbidden)
+            patched.setattr(metamutant, "build", forbidden)
+            said = [run("proofs:1/2"), run("proofs:2/2")]
+        assert all("was simulated here" not in text for text in said)
+        assert sum(int(t.split("share        ")[1].split()[0]) for t in said) == len(left) > 0
         assert answers.STORE.kept > 0
         known = answers.STORE.found
         last = run_check(config, tmp_path / "last", 2)
@@ -141,7 +155,30 @@ def test_shares_give_the_record_of_a_whole_run(project, tmp_path):
     finally:
         answers.use(None, str)
     assert cross_host_digest(last) == cross_host_digest(whole)
-    assert last[TELEMETRY]["machines"] == 6 and "machines" not in whole[TELEMETRY]
+    assert last[TELEMETRY]["machines"] == 4 and "machines" not in whole[TELEMETRY]
     survivors = [m for m in json.loads(json.dumps(whole))["stages"]["mutation"]["tuning"]["mutants"]
                  if m["outcome"] != "killed"]  # fmt: skip
     assert survivors
+
+
+def forbidden(*_, **__):
+    raise AssertionError("a worker must not simulate")
+
+
+@pytest.mark.eda
+def test_the_file_of_another_question_is_not_used(project, tmp_path):
+    """The coordinator had another suite. So the worker does its own simulation, and says so."""
+    body = f"  a_hold: assert property ({AT} out_valid && !out_ready |=> out_valid);\n"
+    settings = {"method": "certified", "max_mutants": 0}
+    answers.use(tmp_path / "answers", tools.versions_of_job)
+    said: list[str] = []
+    try:
+        config = load(project(body, mutation=settings))
+        run_check(config, tmp_path / "one", 2, share=shares.read("golden"))
+        config = load(project(body.replace("|=> out_valid", "|=> 1"), mutation=settings))
+        run_check(
+            config, tmp_path / "two", 2, progress=said.append, share=shares.read("proofs:1/9")
+        )
+    finally:
+        answers.use(None, str)
+    assert any("was simulated here" in line for line in said)

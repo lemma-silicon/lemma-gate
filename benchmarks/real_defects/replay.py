@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Repeat the real-defect benchmark and compare it with the recorded result.
 
-    python3 benchmarks/real_defects/replay.py [--out NEW_DIRECTORY]
+    python3 benchmarks/real_defects/replay.py [--out NEW_DIRECTORY] [--benchmark blind_defects]
 
 The recorded result has the class of each historical defect, the assertion that found it, its
 cycle, and the certified kill rate of each suite with the cross-host digest of its record. All of
@@ -21,18 +21,18 @@ from lemma_gate.report import as_version, cross_host_digest
 from lemma_gate.tools import default_jobs
 
 HERE = Path(__file__).resolve().parent
-RECORD = HERE / "real_defects.json"
-RECORDED_BY = "1.0.0"  # the lemma-gate that made RECORD
+# The benchmark, and the lemma-gate that made its record.
+RECORDED_BY = {"real_defects": "1.0.0", "blind_defects": "1.1.0"}
 
 
-def as_recorded(found: dict, out: Path) -> dict:
-    """The result with the digests that RECORDED_BY gives to the same grades."""
+def as_recorded(found: dict, out: Path, version: str) -> dict:
+    """The result with the digests that ``version`` gives to the same grades."""
     rows = []
     for row in found["defects"]:
         grade = json.loads((out / row["id"] / "attestation.json").read_text(encoding="utf-8"))
         planted = row["planted_faults"]
         assert planted["cross_host_sha256"] == cross_host_digest(grade)
-        same = cross_host_digest(as_version(grade, RECORDED_BY))
+        same = cross_host_digest(as_version(grade, version))
         rows.append({**row, "planted_faults": {**planted, "cross_host_sha256": same}})
     return {**found, "defects": rows}
 
@@ -41,21 +41,23 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, help="keep the result in this new directory")
     parser.add_argument("--jobs", "--max-workers", type=int, default=default_jobs())
+    parser.add_argument("--benchmark", choices=sorted(RECORDED_BY), default="real_defects")
     args = parser.parse_args()
+    folder, version = HERE.parent / args.benchmark, RECORDED_BY[args.benchmark]
     with tempfile.TemporaryDirectory() as scratch:
         out = args.out or Path(scratch) / "out"
         found = real_defects.run(
-            HERE / "defects.yaml", out, args.jobs, progress=lambda line: print(line, flush=True)
+            folder / "defects.yaml", out, args.jobs, progress=lambda line: print(line, flush=True)
         )
         text = json.dumps(found, indent=2, sort_keys=True) + "\n"
         (out / "real_defects.json").write_text(text, encoding="utf-8")
         shown = real_defects.text(found)
         (out / "REAL_DEFECTS.md").write_text(shown, encoding="utf-8")
-        if __version__ != RECORDED_BY:
-            print(f"this is lemma-gate {__version__}; compared as if it were {RECORDED_BY}")
-            found = as_recorded(found, out)
+        if __version__ != version:
+            print(f"this is lemma-gate {__version__}; compared as if it were {version}")
+            found = as_recorded(found, out, version)
     print("\n" + shown)
-    recorded = json.loads(RECORD.read_text(encoding="utf-8"))
+    recorded = json.loads((folder / "real_defects.json").read_text(encoding="utf-8"))
     same = json.loads(json.dumps(found)) == recorded
     print("identical to the record" if same else "DIFFERENT from the record")
     return 0 if same else 1

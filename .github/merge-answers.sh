@@ -6,5 +6,8 @@ set -euo pipefail
 mkdir -p parts answers/machines
 find parts -type f -name '*.tar.gz' -exec cp {} answers/ \;
 find parts -type f -path '*/machines/*.json' -exec cp {} answers/machines/ \;
+# What the first machine found in the simulation. The others only add to the answers.
+find parts -type f -path '*answers-golden-*' -name sim_survivors.json -exec cp {} answers/ \;
 rm -rf parts
-echo "$(find answers -name '*.tar.gz' | wc -l) answers of $(find answers/machines -name '*.json' | wc -l) machines"
+echo "$(find answers -name '*.tar.gz' | wc -l) answers of $(find answers/machines -name '*.json' | wc -l) machines," \
+  "$([ -f answers/sim_survivors.json ] && echo with || echo without) the simulation"

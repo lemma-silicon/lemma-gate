@@ -485,6 +485,10 @@ class Certifier(Prover):
     So it is kept for the next proposal of an agent.
     """
 
+    def __init__(self, workspace: formal.Workspace):
+        super().__init__(workspace)
+        self._shown: dict[str, tuple[list[dict[str, str]], bool]] = {}  # see ``show``
+
     def classify(self, graded: dict, mutants: Iterable[Mutant], jobs: int) -> dict:
         by_id = {m.id: m for m in mutants}
         killed = [r["id"] for r in graded["mutants"] if r["outcome"] == "killed"]
@@ -550,6 +554,18 @@ class Certifier(Prover):
         known = self._known.setdefault(mutant, {})
         known |= {k: v for k, v in facts.items() if k not in known}
 
+    def show(self, mutant: str, inputs: list[dict[str, str]], free: bool) -> None:
+        """Inputs on which an output differs in the last cycle. The simulation found them. ``free``:
+        they may break an assume property."""
+        self._shown[mutant] = (inputs, free)
+
+    def differs(self, mutant: Mutant) -> str:
+        """FAIL if a miter finds a difference to the design, PASS if there is none at any depth."""
+        try:
+            return self._ask(f"witness_{mutant.id}", mutant, self._user_cells())[0]
+        finally:
+            self._gates.pop(mutant.id, None)
+
     def witness(self, mutant: Mutant) -> Path | None:
         """Settle whether an output differs from the design, and return the trace that shows it."""
         facts = self._known.setdefault(mutant.id, {})
@@ -597,6 +613,8 @@ class Certifier(Prover):
         if facts["witness_length"]:
             search.along(self._trace_of(f"design_{mutant.id}"), facts["witness_length"],
                          effort.witness_margin)  # fmt: skip
+        if mutant.id in self._shown:
+            search.follow(*self._shown[mutant.id], effort.witness_margin, self._other_clocks())
         if search.killed_by:
             return self._late(row, search, 2, {**shown, "assumed": None})
 
@@ -640,7 +658,9 @@ class Certifier(Prover):
             if facts["protocol"] == "PASS":
                 row["excused_by"] = facts["excused_by"]
                 return self._close(row, PROTOCOL, shown, facts)
-        if facts.get("by") == "simulation":  # a trace that is as short as possible is worth more
+        if facts.get("by") == "simulation" and not facts.get(
+            "assumed_length"
+        ):  # a trace that is as short as possible is worth more
             answer, length = self._ask(f"assumed_{mutant.id}", mutant, frozenset())
             if answer == "FAIL":
                 facts["witness_length"] = facts["assumed_length"] = length
@@ -991,6 +1011,20 @@ class _Search:
         if self.killed_by:
             self._to(self.kill_depth)
 
+    def follow(
+        self, inputs: list[dict[str, str]], free: bool, margin: int, clocks: frozenset[str]
+    ) -> None:  # fmt: skip
+        """Stage 2 with a witness of the simulation: replay it, and leave some cycles after it to
+        the solver. There is no search in all of its depth, since it can be long. Inputs that break
+        an assume property kill nothing, so they are not replayed."""
+        depth = len(inputs) + margin
+        if free or depth <= self._done or self._workspace.config.multiclock:
+            return
+        if not self._workspace.graded_assertions:
+            return
+        rows = [{n: v for n, v in row.items() if n not in clocks} for row in inputs[:-1]]
+        self._take(formal.replay_trace(self._workspace, self._mutant, rows, depth), least=False)
+
     def waits(self, name: str, lasso: liveness.Lasso) -> None:
         """A property with s_eventually fails in a loop, see liveness.py."""
         self.killed_by, self.kill_depth = [name], lasso.stem + lasso.loop
@@ -1045,17 +1079,13 @@ def _all_assumptions(netlist: dict) -> frozenset[str]:
     return frozenset(n for n, c in _module(netlist)["cells"].items() if c["type"] == "$assume")
 
 
-# Cells that can give an x although no input is x.
-_PARTIAL = {"$shiftx", "$div", "$mod", "$divfloor", "$modfloor", "$pow"}
-
-
 def can_be_x(module: dict) -> bool:
     """True if a bit of the circuit can be x: it is written so, it has no driver, or a cell gives
     one, for example a division by zero."""
     driven = {b for p in module["ports"].values() if p["direction"] == "input" for b in p["bits"]}
     read = [b for p in module["ports"].values() if p["direction"] == "output" for b in p["bits"]]
     for cell in module["cells"].values():
-        if cell["type"] in _PARTIAL:
+        if cell["type"] in merge.PARTIAL:
             return True
         for pin, bits in cell["connections"].items():
             if cell["port_directions"][pin] == "output":

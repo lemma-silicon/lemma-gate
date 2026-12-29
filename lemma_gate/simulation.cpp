@@ -46,7 +46,9 @@ struct Plan {
     std::vector<Pattern> patterns;
     std::vector<std::pair<int, uint64_t>> constants;  // (width, value)
     std::vector<std::vector<Row>> traces;
-    std::vector<uint32_t> graded;  // which assertions count
+    std::vector<uint32_t> graded;    // which assertions count
+    std::vector<uint32_t> assumed;   // which assume properties have to hold
+    std::vector<uint32_t> compared;  // which output bits are compared with the design
     std::vector<int> port_of;      // the output port of each output bit
     int episodes = 0, cycles = 0, groups = 0, settle = 1;
     int plain = 0;        // the first episodes, which use no trace
@@ -107,6 +109,9 @@ static Plan read_plan(const char* path) {
         } else if (word == "graded") {
             uint32_t value = 0;
             while (in >> value) plan.graded.push_back(value);
+        } else if (word == "assumed" || word == "compared") {
+            uint32_t value = 0;
+            while (in >> value) (word == "assumed" ? plan.assumed : plan.compared).push_back(value);
         } else if (word == "ports") {
             int port = 0;
             while (in >> port) plan.port_of.push_back(port);
@@ -151,9 +156,9 @@ static void rise(Vlemma& m) {
     m.lemma_clk = 1;
     m.eval();
 }
-static bool broken(const Vlemma& m) {
+static bool broken(const Vlemma& m, const Plan& plan) {
     uint32_t any = 0;
-    for (int k = 0; k < LEMMA_ASSUMED; ++k) any |= m.lemma_broken[k];
+    for (int k = 0; k < LEMMA_ASSUMED; ++k) any |= m.lemma_broken[k] & plan.assumed[k];
     return any != 0;
 }
 static bool fails(const Vlemma& m, const std::vector<uint32_t>& graded) {
@@ -304,7 +309,7 @@ static int make(const Plan& plan, const char* target) {
                     row = driver.propose(before, c, attempt);
                 }
                 settle(m, row);
-                found = !broken(m);
+                found = !broken(m, plan);
             }
             if (!found) break;
             if (fails(m, plan.graded)) {
@@ -332,20 +337,28 @@ static int run(const Plan& plan, const char* stimulus, const char* list) {
         for (Row& row : rows) in.read(reinterpret_cast<char*>(row.data()), 4 * LEMMA_IN);
     }
     std::vector<std::vector<Seen>> golden(episodes.size());
+    uint64_t design = 0xcbf29ce484222325ull;  // FNV-1a over what the design shows
     for (size_t e = 0; e < episodes.size(); ++e) {
         Vlemma& m = bench.load(e % 2);
         m.lemma_mutsel = 0;
         for (const Row& row : episodes[e]) {
             settle(m, row);
             Seen seen;
-            for (int k = 0; k < LEMMA_OUT; ++k) seen[k] = m.lemma_out[k];
+            for (int k = 0; k < LEMMA_OUT; ++k) {
+                seen[k] = m.lemma_out[k];
+                design = (design ^ seen[k]) * 0x100000001b3ull;
+            }
             golden[e].push_back(seen);
             rise(m);
         }
     }
+    // Every process says what the design did. All of them have to say the same, whatever mutants are
+    // in the model with it.
+    std::printf("design %016llx\n", static_cast<unsigned long long>(design));
     std::ifstream mutants(list);
-    uint32_t number = 0, first_only = 0;
-    while (mutants >> number >> first_only) {
+    uint32_t number = 0, until = 0;  // 0: the whole stimulus, 1: a kill, 2: the first difference
+    while (mutants >> number >> until) {
+        size_t shortest = ~size_t{0};
         for (size_t e = 0; e < episodes.size(); ++e) {
             Vlemma& m = bench.load(e % 2);
             m.lemma_mutsel = number;
@@ -353,7 +366,7 @@ static int run(const Plan& plan, const char* stimulus, const char* list) {
             bool valid = true;
             std::array<uint32_t, LEMMA_ASSERTED> by{};
             Seen changed{}, other{};
-            for (size_t c = 0; c < episodes[e].size(); ++c) {
+            for (size_t c = 0; c < episodes[e].size() && c < shortest; ++c) {
                 // With several clocks, an output counts where a clock samples it: at a rising edge,
                 // with the value of the step before. The miter compares there too.
                 const bool sampled = c > 0 && rises(plan, episodes[e][c - 1], episodes[e][c]);
@@ -363,18 +376,19 @@ static int run(const Plan& plan, const char* stimulus, const char* list) {
                 }
                 settle(m, episodes[e][c]);
                 for (int k = 0; k < LEMMA_OUT; ++k) {
-                    other[k] = m.lemma_out[k] ^ golden[e][c][k];
+                    other[k] = (m.lemma_out[k] ^ golden[e][c][k]) & plan.compared[k];
                     if (plan.clocks) continue;
                     changed[k] |= other[k];
                     if (other[k] && differs < 0) differs = static_cast<int>(c);
                 }
                 // A trace that breaks an assume property on the mutant kills nothing from there on.
-                valid = valid && !broken(m);
+                valid = valid && !broken(m, plan);
                 if (valid && killed < 0 && fails(m, plan.graded)) {
                     killed = static_cast<int>(c);
                     for (int k = 0; k < LEMMA_ASSERTED; ++k) by[k] = m.lemma_fail[k] & plan.graded[k];
-                    if (first_only) break;
+                    if (until == 1) break;
                 }
+                if (until == 2 && differs >= 0) break;
                 rise(m);
             }
             if (killed < 0 && differs < 0) continue;
@@ -391,7 +405,8 @@ static int run(const Plan& plan, const char* stimulus, const char* list) {
                 }
             }
             std::printf("\n");
-            if (first_only && killed >= 0) break;
+            if (until == 1 && killed >= 0) break;
+            if (until == 2) shortest = static_cast<size_t>(differs);
         }
     }
     std::printf("end\n");

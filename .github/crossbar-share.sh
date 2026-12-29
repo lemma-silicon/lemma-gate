@@ -31,12 +31,14 @@ docker run --rm --name share --memory 14g --memory-swap 17g -e PYTHONHASHSEED=0 
   exit \$code" 2>&1 | tee log.txt || code=$?
 xargs -r rm -f < known.txt
 if [ -n "${ONLY_SEARCH:-}" ] && grep -q " searched " log.txt; then
-  python3 - benchmarks/opentitan_xbar_main/certified/attestation.json answers/machines/proofs-*.json <<'EOF' | tee -a log.txt
+  python3 - benchmarks/opentitan_xbar_main/certified/attestation.json answers/machines/golden-*.json answers/machines/proofs-*.json <<'EOF' | tee -a log.txt
 import json, sys
-record, one = (json.load(open(path)) for path in sys.argv[1:])
+record, *parts = (json.load(open(path)) for path in sys.argv[1:])
 faults = sum(record["stages"]["mutation"][half]["total"] for half in ("tuning", "held_out"))
-print(f"measured  {faults} faults in {one['grading_s']:.0f} s on one machine with {one['workers']} workers:"
-      f" {60 * faults / one['grading_s']:.1f} faults/min, peak {one['peak_rss_mb']:.1f} MB")
+spent = sum(part["grading_s"] for part in parts)  # the simulation on the first machine, and the search
+print(f"measured  {faults} faults in {spent:.0f} s with {parts[0]['workers']} workers"
+      f" ({', '.join(f'{p['step']} {p['grading_s']:.0f} s' for p in parts)}):"
+      f" {60 * faults / spent:.1f} faults/min, peak {max(p['peak_rss_mb'] for p in parts):.1f} MB")
 EOF
   code=0
 fi

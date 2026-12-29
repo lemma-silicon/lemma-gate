@@ -36,6 +36,8 @@ CALLS = re.compile(
 PAGES = ("report.html", "executive.html", "portfolio_report.html")
 # Settings that the previous release does not know, in place of a line of the example.
 NEWER = ("mutation:\n", "mutation:\n  method: certified\n")
+# The same for a previous release that grades with the method of this one.
+NEWER_SIMULATION = "simulation:\n  meta_chunk_size: 64\n"
 
 
 class Checks:
@@ -232,6 +234,9 @@ def upgrade(checks: Checks, previous: Path, project: Path, out: Path, new: dict)
             UPGRADE, f"this release reads its record: {name}", made.returncode == 0, last(made)
         )
     made = gate("compare", path, out / "run/attestation.json")
+    if knows_certified(old):
+        same_method(checks, old, new, made)
+        return old
     checks.add(UPGRADE, "compare asks for a new baseline, because the grading method is another",
                made.returncode == 0 and made.stdout.startswith("BASELINE_RESET_REQUIRED"),
                made.stdout.partition("\n")[0] or last(made))  # fmt: skip
@@ -252,9 +257,52 @@ def upgrade(checks: Checks, previous: Path, project: Path, out: Path, new: dict)
     return old
 
 
+def knows_certified(record: dict) -> bool:
+    """Did a release from 1.0 on make this record?"""
+    return int(record["tools"]["lemma-gate"].partition(".")[0]) >= 1
+
+
+def same_method(checks: Checks, old: dict, new: dict, compared) -> None:
+    """Both releases grade in the same way, so an upgrade must not change a single result."""
+    from lemma_gate import report
+
+    first = compared.stdout.partition("\n")[0]
+    checks.add(UPGRADE, "compare accepts the record of the previous release as a baseline",
+               compared.returncode == 0 and "BASELINE_RESET" not in first,
+               first or last(compared))  # fmt: skip
+    version = new["tools"]["lemma-gate"]
+    digests = [report.cross_host_digest(r) for r in (report.as_version(old, version), new)]
+    checks.add(UPGRADE, "both releases give every property and fault the same result",
+               digests[0] == digests[1], digests[1])  # fmt: skip
+
+
+def rollback_same_method(checks: Checks, previous: Path, project: Path, out: Path) -> None:
+    """The previous release grades like this one. So it has to read what this one wrote."""
+    folder, path = out / "rollback", out / "run/attestation.json"
+    for name, words in (
+        ("report", ("--out", folder / "report.html")),
+        ("report --executive", ("--executive", "--out", folder / "executive.html")),
+        ("export", ("--config", project / "lemma.yaml", "--out-dir", folder / "exports")),
+    ):
+        made = gate(name.split()[0], "--attestation", path, *words, code=previous)
+        checks.add(ROLLBACK, f"the previous release reads a new record: {name}",
+                   made.returncode == 0, last(made))  # fmt: skip
+    config = project / "with_new_setting.yaml"
+    text = (project / "lemma.yaml").read_text(encoding="utf-8")
+    config.write_text(text.rstrip() + "\n" + NEWER_SIMULATION, encoding="utf-8")
+    refused = gate("check", "--config", config, "--out", folder / "setting", code=previous)
+    said = refused.returncode == 2 and "meta_chunk_size" in refused.stderr
+    checks.add(ROLLBACK, "known limit: it refuses a config with a new setting, and names it",
+               said, last(refused))  # fmt: skip
+
+
 def rollback(checks: Checks, previous: Path, project: Path, out: Path, old: dict) -> None:
     """This release ran here before, and the previous one comes back."""
     folder, path = out / "rollback", out / "previous/bounded/attestation.json"
+    again_as_before(checks, previous, project, folder, old)
+    if knows_certified(old):
+        rollback_same_method(checks, previous, project, out)
+        return
     for name, words in (
         ("report", ("--out", folder / "report.html")),
         ("export", ("--config", project / "lemma.yaml", "--out-dir", folder / "exports")),
@@ -266,12 +314,6 @@ def rollback(checks: Checks, previous: Path, project: Path, out: Path, old: dict
                 "--out", folder / "certified.html", code=previous)  # fmt: skip
     checks.add(ROLLBACK, "known limit: it does not draw a record of the method certified",
                made.returncode == 2 and "not a survivor" in made.stderr, last(made))  # fmt: skip
-    done = gate("check", "--config", project / "lemma.yaml", "--out", folder / "run", "--jobs", 2,
-                code=previous)  # fmt: skip
-    again = folder / "run/attestation.json"
-    digest = json.loads(again.read_text())["attestation_sha256"] if again.is_file() else last(done)
-    checks.add(ROLLBACK, "it grades the project again with its own digest from before",
-               digest == old["attestation_sha256"], digest)  # fmt: skip
     config = project / "with_method.yaml"
     text = (project / "lemma.yaml").read_text(encoding="utf-8")
     config.write_text(text.replace(*NEWER, 1), encoding="utf-8")
@@ -279,6 +321,24 @@ def rollback(checks: Checks, previous: Path, project: Path, out: Path, old: dict
     said = refused.returncode == 2 and "method" in refused.stderr
     checks.add(ROLLBACK, "known limit: it refuses a config with mutation.method, and says so",
                said, last(refused))  # fmt: skip
+
+
+def again_as_before(checks: Checks, previous: Path, project: Path, folder: Path, old: dict):
+    from lemma_gate import report
+
+    done = gate("check", "--config", project / "lemma.yaml", "--out", folder / "run", "--jobs", 2,
+                code=previous)  # fmt: skip
+    path = folder / "run/attestation.json"
+    if not path.is_file():
+        checks.add(ROLLBACK, "it grades the project again", False, last(done))
+        return
+    new = json.loads(path.read_text(encoding="utf-8"))
+    if knows_certified(old):  # its whole digest covers which engine answered first
+        digests = [report.cross_host_digest(r) for r in (old, new)]
+    else:
+        digests = [r["attestation_sha256"] for r in (old, new)]
+    checks.add(ROLLBACK, "it grades the project again with its own digest from before",
+               digests[0] == digests[1], digests[1])  # fmt: skip
 
 
 # ----------------------------------------------------------------------------- Commands
@@ -300,6 +360,25 @@ def run(args: argparse.Namespace) -> int:
     data = {"release": manifest["release"], "tools": seen, "checks": checks.rows}
     (args.out / "results.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return 0 if all(row["ok"] is not False for row in checks.rows) else 1
+
+
+def limits(rows: list[dict]) -> list[str]:
+    """What a rollback to the release of this run cannot do."""
+    if any("mutation.method" in r["check"] for r in rows):
+        return [
+            "- Rollback works for records of the method `bounded`. 0.9.0 does not know the fault "
+            "classes of `certified`. It refuses to draw such a record if `witnesses.json` is "
+            "beside it. If not, it draws a page that leaves out the open faults. So read a "
+            "certified record with 1.0 or later.",
+            "- A `lemma.yaml` with a setting that came with 1.0, such as `mutation.method`, has "
+            "to lose it before 0.9.0 reads it.",
+        ]
+    return [
+        "- A `lemma.yaml` with a setting that came with 1.1, such as `simulation.meta_chunk_size`, "
+        "has to lose it before 1.0.1 reads it.",
+        "- A suite with a form that came with 1.1, such as a range on the left side or "
+        "`s_eventually`, stops 1.0.1 with an error. The reference project has none.",
+    ]
 
 
 def record(args: argparse.Namespace) -> int:
@@ -339,12 +418,7 @@ def record(args: argparse.Namespace) -> int:
         "## What this does not show", "",
         "- The reference project is small. The time to its first report says nothing about your "
         "module.",
-        "- Rollback works for records of the method `bounded`. 0.9.0 does not know the fault "
-        "classes of `certified`. It refuses to draw such a record if `witnesses.json` is beside "
-        "it. If not, it draws a page that leaves out the open faults. So read a certified record "
-        "with 1.0 or later.",
-        "- A `lemma.yaml` with a setting that came with 1.0, such as `mutation.method`, has to "
-        "lose it before 0.9.0 reads it.",
+        *limits(rows),
         "- The archive is not signed. Compare its SHA-256 with one that you got another way.", "",
         "## Tools", "", "| Tool | Version |", "| --- | --- |",
         *(f"| {k} | {v} |" for k, v in data["tools"].items()), "",

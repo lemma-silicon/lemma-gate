@@ -4,10 +4,11 @@
 ``mutsel``. It adds one more kind of select, a flip of each register and of each output of the
 design. A flip that no assertion notices is a piece of state that the suite does not observe.
 
-``Simulation`` chooses the stimulus once, on the design, and runs every mutant on it. The random
-numbers come from ``mutation.seed`` and from no clock, so another machine gets the same traces.
-Traces of the solvers join them: those of the covers at first, and the witnesses of other mutants
-in a second sweep. A solver may find another trace on another machine, and so may this.
+``Simulation`` compiles that netlist in parts, chooses the stimulus once, on the design, and runs
+every mutant on it. The random numbers come from ``mutation.seed`` and from no clock, so another
+machine gets the same traces. Traces of the solvers join them: those of the covers at
+first, and the witnesses of the mutants in a last sweep. A solver may find another trace on another
+machine, and so may this.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ import json
 import re
 import shutil
 import struct
+import time
 from collections import defaultdict
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
@@ -25,7 +27,7 @@ from pathlib import Path
 from . import formal, metamutant, multiclock, ports, schemata
 from .config import Config
 from .meter import METER
-from .numbering import MARKS, MEMORIES
+from .numbering import MARKS, MEMORIES, REGISTERS
 from .tools import ToolError, leaf, run
 from .witness import Layout
 
@@ -35,10 +37,25 @@ WORD = 32
 _REPLACED = "simplemap t:$bwmux t:$bweqx %u t:$tribuf %u"
 DATA, RESET_LOW, RESET_HIGH, CLOCK, CONSTANT = range(5)
 MOST_PATTERNS, MOST_CONSTANTS, MOST_TRACES = 400, 400, 256
+WHOLE, KILL, DIFFERENCE = range(3)  # when a mutant is done in a sweep
 
 
-# (the rows of each episode, the names of its traces, its number, how many episodes use no trace)
-Stimulus = tuple[list[list[int]], list[str], int, int]
+@dataclass(frozen=True)
+class Stimulus:
+    """The inputs of one sweep. They are chosen on the design, so every mutant gets the same."""
+
+    number: int
+    rows: list[list[int]]  # {episode: a number for each cycle}
+    traces: list[str]  # where each trace comes from
+    plain: int  # the first episodes, which use no trace
+    free: bool = False  # may an input break an assume property of the suite?
+
+    def origin(self, episode: int) -> str:
+        """What an episode was made of."""
+        if episode < self.plain:
+            return "random"
+        episode -= self.plain
+        return self.traces[episode] if episode < len(self.traces) else "random with trace rows"
 
 
 @dataclass(frozen=True)
@@ -102,6 +119,7 @@ class Model:
             (b for n in self._module["netnames"].values() for b in n["bits"]
              if isinstance(b, int)), default=1))  # fmt: skip
         self.assertions: list[str] = []
+        self.environment: list[bool] = []  # for each assumption: is it about the reset only?
         self.flips: dict[int, tuple[str, str]] = {}  # {mutsel: (register or output, name)}
         self.inputs: list[tuple[str, int]] = []  # what each bit of the input word is
         self.outputs: list[tuple[str, int]] = []
@@ -241,6 +259,7 @@ class Model:
                     self._fail.append(seen)
                 else:
                     self._broken.append(seen)
+                    self.environment.append(name.startswith(f"u_{formal.RESET_ENVIRONMENT}."))
             if cell["type"] in MARKS:
                 del cells[name]
 
@@ -408,17 +427,31 @@ class Model:
         found = [patterns[key] for key in sorted(patterns)]
         return found[:MOST_PATTERNS], sorted(constants)[:MOST_CONSTANTS]
 
-    def write(self, folder: Path) -> None:
-        """The Verilog text of the model."""
-        name = "lemma"
-        (folder / "model.json").write_text(
-            json.dumps({"modules": {name: numbered(self._module)}}), encoding="utf-8"
+    def write(self, folder: Path, name: str, numbers: set[int]) -> None:
+        """The Verilog text of the model with these mutants. The select of each other one is 0 for
+        good, so nothing is left of its logic. The ports are the same for every part."""
+        module = self._numbered = self._numbered or numbered(self._module)
+        cells = dict(module["cells"])
+        for key, cell in module["cells"].items():
+            pins = cell["connections"]
+            if cell["type"] == "$eq" and pins["A"] == self._mutsel:
+                number = int("".join(reversed(pins["B"])), 2)
+                if number not in numbers:
+                    zero = ["0"] * len(self._mutsel)
+                    cells[key] = {**cell, "connections": {**pins, "A": zero}}
+        (folder / f"{name}.json").write_text(
+            json.dumps({"modules": {"lemma": {**module, "cells": cells}}}), encoding="utf-8"
         )
-        steps = "read_json model.json; opt_clean; write_verilog -noattr -simple-lhs model.v"
-        code, said = run(["yosys", "-q", "-p", steps], folder, self._config.formal.timeout)
-        (folder / "model.json").unlink()
+        # Not opt_merge: two registers with one input can hold two values when the power comes on.
+        steps = [f"read_json {name}.json", "setundef -zero", "opt_expr", "opt_muxtree", "opt_expr",
+                 "opt_clean", f"write_verilog -noattr -simple-lhs {name}.v"]  # fmt: skip
+        code, said = run(["yosys", "-q", "-p", "; ".join(steps)], folder,
+                         self._config.formal.timeout)  # fmt: skip
+        (folder / f"{name}.json").unlink()
         if code != 0:
             raise ToolError(f"no Verilog for the simulation: {said.strip()[-300:]}")
+
+    _numbered: dict | None = None
 
 
 def numbered(module: dict) -> dict:
@@ -427,6 +460,8 @@ def numbered(module: dict) -> dict:
     Verilator gives a register without a reset a random first value, and takes it from the name of
     the register. So a new name, or a new line above it, would start the design in another state.
     The numbers come from a walk that begins at the outputs and goes backwards through the pins.
+    The name of a register is made from its number and is public. So Yosys keeps it, also if some
+    mutants are taken out, and the design starts in the same state in every part of a model.
     """
     cells, driver, first = module["cells"], {}, {}
     for name, cell in cells.items():
@@ -459,25 +494,45 @@ def numbered(module: dict) -> dict:
             if cell["port_directions"][pin] == "output":
                 start = "".join(first.get(b, "x") for b in reversed(bits))
                 told = {"init": start} if start.strip("x") else {}
-                nets[f"$n{number}{pin}"] = {"hide_name": 1, "bits": bits, "attributes": told}
+                stored = cell["type"] in REGISTERS
+                name = f"state_{number}" if stored else f"$n{number}{pin}"
+                nets[name] = {"hide_name": int(not stored), "bits": bits, "attributes": told}
     return {"attributes": {"top": "1"}, "ports": ports, "cells": kept, "netnames": nets}
 
 
 class Simulation:
-    """A compiled model with its stimulus."""
+    """A model with all of the mutants, in parts of ``meta_chunk_size``.
+
+    A part is compiled when it is needed first. The stimulus is chosen on the first one, and the
+    design is the same in all of them, so the size of a part changes what a sweep costs and not what
+    it finds."""
 
     def __init__(self, model: Model, jobs: int):
         self.model, self._jobs = model, jobs
         self._workspace = model.meta.workspace
         self._config = self._workspace.config
         self._folder = self._workspace.path / metamutant.FOLDER
-        self.sweeps = self._made = self.plain = 0
-        self.traces: list[str] = []  # where each trace of the first episodes comes from
-        self.rows: list[list[int]] = []  # {episode: a number for each cycle}
-        self._compile()
+        size, count = self._config.simulation.meta_chunk_size, len(model.meta.numbers)
+        size = size or max(count, 1)
+        self._parts = [set(range(k, min(k + size, count + 1)))
+                       for k in range(1, max(count, 1) + 1, size)]  # fmt: skip
+        self._parts[0] |= set(model.flips)
+        self.compiled: dict[int, float] = {}  # {part: seconds}
+        self._plans: dict[int, list[str]] = {}
+        self._shows: dict[int, str] = {}  # {stimulus: the hash of what the design does}
 
-    def _compile(self) -> None:
-        self.model.write(self._folder)
+    @property
+    def parts(self) -> int:
+        return len(self._parts)
+
+    def _program(self, part: int) -> str:
+        """The compiled model of one part."""
+        built = f"built_{part}"
+        program = f"{built}/lemma_sim"
+        if part in self.compiled:
+            return program
+        began = time.monotonic()
+        self.model.write(self._folder, f"model_{part}", self._parts[part])
         shutil.copyfile(BENCH, self._folder / "simulation.cpp")
         s = self.model.sizes
         flags = " ".join(
@@ -489,36 +544,43 @@ class Simulation:
             "verilator", "--cc", "--exe", "--build", "-j", str(self._jobs), "-Wno-fatal",
             "-Wno-lint", "-Wno-style", "--x-assign", "0", "--x-initial", "unique", "-O3",
             "--output-split", "20000", "--top-module", "lemma", "--prefix", "Vlemma",
-            "--Mdir", "built", "-CFLAGS", f"-O1 -std=c++17 {flags}", "-MAKEFLAGS", "-s",
-            "-o", "lemma_sim", "model.v", "simulation.cpp",
+            "--Mdir", built, "-CFLAGS", f"-O1 -std=c++17 {flags}", "-MAKEFLAGS", "-s",
+            "-o", "lemma_sim", f"model_{part}.v", "simulation.cpp",
         ]  # fmt: skip
         code, said = run(command, self._folder, timeout=self._config.formal.timeout)
-        if code != 0 or not (self._folder / "built" / "lemma_sim").is_file():
+        if code != 0 or not (self._folder / program).is_file():
             wrong = [x for x in said.splitlines() if "rror" in x] or said.splitlines()[-3:]
             raise ToolError(f"the model does not compile: {' '.join(wrong)[:300]}")
-        for path in (self._folder / "built").iterdir():
+        for path in (self._folder / built).iterdir():
             if path.name != "lemma_sim":
                 shutil.rmtree(path) if path.is_dir() else path.unlink()
+        self.compiled[part] = round(time.monotonic() - began, 1)
+        return program
 
     # --------------------------------------------------------------------- The stimulus
 
-    def make(self, traces: Iterable[tuple[str, list[dict[str, str]]]] = ()) -> None:
-        """Choose the inputs of the next sweep. Every trace is an episode of its own, and its values
-        are a pool for the random ones."""
+    def make(
+        self, number: int, episodes: int, traces: Iterable[tuple[str, list[dict[str, str]]]] = (),
+        free: bool = False,
+    ) -> Stimulus:  # fmt: skip
+        """Choose the inputs of a sweep. Every trace is an episode of its own, and its values are a
+        pool for the random ones. The same ``number`` gives the same random choices.
+
+        With ``free``, the inputs may break the assume properties of the suite. What the formal
+        model says about the reset still holds. So a difference to the design that comes up there is
+        a witness against the first question of the certifier, which has no other assumption."""
         settings = self._config.simulation
         chosen = list(traces)[:MOST_TRACES]
-        self._made = self.sweeps = max(self._made, self.sweeps) + 1
-        self.traces = [name for name, _ in chosen]
         # First the random inputs that rest on no trace, then the traces, and at last inputs that
         # are put together from the rows of the traces.
-        around = settings.episodes // 4 if chosen else 0
-        self.plain = settings.episodes - around if self.sweeps == 1 else 0
-        lines = [f"run {self.plain + len(chosen) + around} {settings.cycles} "
-                 f"{self._config.mutation.seed + self.sweeps - 1} "
+        around = episodes // 4 if chosen else 0
+        plain = episodes - around
+        lines = [f"run {plain + len(chosen) + around} {settings.cycles} "
+                 f"{self._config.mutation.seed + number - 1} "
                  f"{4 * len(self._config.clocks) if self._config.multiclock else 1} "
-                 f"{self.plain}"]  # fmt: skip
+                 f"{plain}"]  # fmt: skip
         lines += self._fields()
-        patterns, constants = self.model.comparisons()
+        patterns, constants = self._hints = self._hints or self.model.comparisons()
         for asked in patterns:
             lines.append("pattern " + " ".join(f"{k} {v}" for k, v in sorted(asked.items())))
         lines += [f"constant {width} {value}" for width, value in constants]
@@ -536,10 +598,12 @@ class Simulation:
         numbers = {name: k for k, name in enumerate(names)}
         self._names = names
         lines.append("ports " + " ".join(str(numbers[name]) for name, _ in self.model.outputs))
-        self._plan = lines
-        self._write_plan()
-        self._ask("make", self._stimulus)
-        self._read_rows()
+        self._plans[number] = lines
+        self._write_plan(number, free)
+        self._ask(0, "make", number)
+        return Stimulus(number, self._read_rows(number), [n for n, _ in chosen], plain, free)
+
+    _hints: tuple | None = None
 
     def _fields(self) -> list[str]:
         """``field <lowest bit> <width> <kind> <group>`` for each field of each input."""
@@ -566,23 +630,28 @@ class Simulation:
             lines += [f"field {low + at} {width} {kind} {group}" for at, width in sorted(parts)]
         return lines
 
-    def _write_plan(self) -> None:
-        graded = self._workspace.graded_assertions
-        words = [0] * self.model.sizes["lemma_fail"]
-        for k, name in enumerate(self.model.assertions):
-            if name in graded:
-                words[k // WORD] |= 1 << (k % WORD)
-        text = [*self._plan, "graded " + " ".join(map(str, words))]
-        (self._folder / f"plan_{self.sweeps}.txt").write_text("\n".join(text) + "\n", "utf-8")
+    def _write_plan(self, number: int, free: bool) -> None:
+        """The plan of a stimulus. The masks say what counts in this sweep."""
+        graded = set() if free else self._workspace.graded_assertions
+        targets = self._config.mutation.coi_targets
+        masks = {
+            "graded": ("lemma_fail", [n in graded for n in self.model.assertions]),
+            "assumed": ("lemma_broken", [e or not free for e in self.model.environment]),
+            # The proofs of equivalence compare these outputs, so a difference counts only there.
+            "compared": ("lemma_out", [not targets or n in targets for n, _ in self.model.outputs]),
+        }  # fmt: skip
+        text = list(self._plans[number])
+        for name, (port, bits) in masks.items():
+            words = [0] * self.model.sizes[port]
+            for k, on in enumerate(bits):
+                words[k // WORD] |= on << (k % WORD)
+            text.append(f"{name} {' '.join(map(str, words))}")
+        (self._folder / f"plan_{number}.txt").write_text("\n".join(text) + "\n", "utf-8")
 
-    @property
-    def _stimulus(self) -> str:
-        return f"stimulus_{self.sweeps}.bin"
-
-    def _ask(self, mode: str, *arguments: str) -> list[str]:
-        command = ["built/lemma_sim", mode, f"plan_{self.sweeps}.txt", *arguments]
-        code, said = run([str(self._folder / command[0]), *command[1:]], self._folder,
-                         timeout=self._config.simulation.timeout)  # fmt: skip
+    def _ask(self, part: int, mode: str, number: int, *arguments: str) -> list[str]:
+        command = [str(self._folder / self._program(part)), mode, f"plan_{number}.txt",
+                   f"stimulus_{number}.bin", *arguments]  # fmt: skip
+        code, said = run(command, self._folder, timeout=self._config.simulation.timeout)
         lines = said.splitlines()
         if code != 0 or not lines:
             raise ToolError(f"the simulation stopped: {said.strip()[-300:] or code}")
@@ -591,29 +660,20 @@ class Simulation:
             raise ToolError(f"an assertion fails on the design in cycle {cycle} of {episode}")
         return lines
 
-    def _read_rows(self) -> None:
-        data = (self._folder / self._stimulus).read_bytes()
-        size, at = 4 * self.model.sizes["lemma_in"], 4
-        self.rows = []
+    def _read_rows(self, number: int) -> list[list[int]]:
+        data = (self._folder / f"stimulus_{number}.bin").read_bytes()
+        size, at, rows = 4 * self.model.sizes["lemma_in"], 4, []
         for _ in range(struct.unpack_from("<I", data, 0)[0]):
             count = struct.unpack_from("<I", data, at)[0]
             at += 4
-            self.rows.append([
+            rows.append([
                 int.from_bytes(data[at + k * size : at + (k + 1) * size], "little")
                 for k in range(count)
             ])  # fmt: skip
             at += count * size
+        return rows
 
-    def recall(self, earlier: Stimulus) -> None:
-        """Go back to the stimulus of an earlier sweep."""
-        self._made = max(self._made, self.sweeps)
-        self.rows, self.traces, self.sweeps, self.plain = earlier
-
-    @property
-    def stimulus(self) -> Stimulus:
-        return self.rows, self.traces, self.sweeps, self.plain
-
-    def inputs(self, episode: int, cycles: int) -> list[dict[str, str]]:
+    def inputs(self, stimulus: Stimulus, episode: int, cycles: int) -> list[dict[str, str]]:
         """{port: bits} for each of the first cycles of an episode, as ``formal.replay_trace``
         takes them. Wires that nothing drives are not among them, and no clock is: all clocks of
         the formal model tick together, and a value for one of them would contradict that."""
@@ -621,7 +681,7 @@ class Simulation:
         for k, (name, _) in enumerate(self.model.inputs):
             sizes[name] += k not in self.model.free and name not in self.model.clocks
         found = []
-        for row in self.rows[episode][:cycles]:
+        for row in stimulus.rows[episode][:cycles]:
             bits = {name: ["0"] * size for name, size in sizes.items() if size}
             for k, (name, index) in enumerate(self.model.inputs):
                 if name in bits and k not in self.model.free and row >> k & 1:
@@ -629,47 +689,54 @@ class Simulation:
             found.append({name: "".join(word) for name, word in bits.items()})
         return found
 
-    def origin(self, episode: int) -> str:
-        """What an episode was made of."""
-        if episode < self.plain:
-            return "random"
-        episode -= self.plain
-        return self.traces[episode] if episode < len(self.traces) else "random with trace rows"
-
     # ------------------------------------------------------------------------- The sweep
 
-    def sweep(self, numbers: Iterable[int], first_only: bool = False) -> dict[int, Seen]:
-        """Run these mutants. With ``first_only`` a mutant is done at its first kill."""
-        numbers = list(numbers)
-        self._write_plan()  # which assertions count can have changed since
-        parts = [numbers[k :: self._jobs] for k in range(self._jobs) if numbers[k :: self._jobs]]
+    def sweep(
+        self, stimulus: Stimulus, numbers: Iterable[int], until: int = WHOLE
+    ) -> dict[int, Seen]:
+        """Run these mutants, each until the end of the stimulus, or until its first kill, or until
+        the shortest trace is known on which an output differs."""
+        numbers = sorted(numbers)
+        self._write_plan(stimulus.number, stimulus.free)  # what counts can have changed since
+        found: dict[int, Seen] = {n: Seen() for n in numbers}
+        for part, inside in enumerate(self._parts):
+            if some := [n for n in numbers if n in inside]:
+                self._program(part)
+                self._run(stimulus, part, some, until, found)
+        METER.simulated(len(numbers), sum(map(len, stimulus.rows)))
+        return found
+
+    def _run(
+        self, stimulus: Stimulus, part: int, numbers: list[int], until: int, found: dict[int, Seen]
+    ) -> None:
+        shares = [numbers[k :: self._jobs] for k in range(min(self._jobs, len(numbers)))]
 
         def ask(k: int) -> list[str]:
-            name = f"mutants_{self.sweeps}_{k}.txt"
+            name = f"mutants_{stimulus.number}_{k}.txt"
             # The design runs first and last. It has to look like itself both times.
-            text = "\n".join(f"{n} {int(first_only)}" for n in (0, *parts[k], 0))
+            text = "\n".join(f"{n} {until}" for n in (0, *shares[k], 0))
             (self._folder / name).write_text(text + "\n", encoding="utf-8")
-            lines = self._ask("run", self._stimulus, name)
+            lines = self._ask(part, "run", stimulus.number, name)
             (self._folder / name).unlink()
             if lines[-1] != "end":
                 raise ToolError("the simulation ended early")
             return lines[:-1]
 
-        found: dict[int, Seen] = {n: Seen() for n in numbers}
         with ThreadPoolExecutor(self._jobs) as pool:
-            for lines in pool.map(ask, range(len(parts))):
+            for first, *lines in pool.map(ask, range(len(shares))):
+                shown = first.removeprefix("design ")
+                if self._shows.setdefault(stimulus.number, shown) != shown:
+                    raise ToolError(f"the design does something else in part {part} of the model")
                 for line in lines:
                     number, episode, killed, *rest = line.split()
                     if number == "0":
                         raise ToolError("the design does not behave like itself in the simulation")
-                    self._note(found[int(number)], int(episode), int(killed), rest)
-        METER.simulated(len(numbers), sum(map(len, self.rows)))
-        return found
+                    plain = int(episode) < stimulus.plain
+                    self._note(found[int(number)], int(episode), int(killed), rest, plain)
 
-    def _note(self, seen: Seen, episode: int, killed: int, rest: list[str]) -> None:
+    def _note(self, seen: Seen, episode: int, killed: int, rest: list[str], plain: bool) -> None:
         if killed >= 0:
             names = {self.model.assertions[int(w[1:])] for w in rest if w[0] == "a"}
-            plain = episode < self.plain
             seen.kills.append(Kill(episode, killed, tuple(sorted(names)), plain))
         at = next(int(w[1:]) for w in rest if w[0] == "d")
         if at >= 0:
@@ -719,5 +786,7 @@ def yosys_witness(path: Path) -> list[dict[str, str]]:
 def keep_small(workspace: formal.Workspace) -> None:
     """Take out what a run can make again. The model of a large design has tens of megabytes."""
     folder = workspace.path / metamutant.FOLDER
-    for name in ("built", "off", "alone"):
-        shutil.rmtree(folder / name, ignore_errors=True)
+    for path in [folder / "off", folder / "alone", *folder.glob("built_*")]:
+        shutil.rmtree(path, ignore_errors=True)
+    for path in folder.glob("model_*.v"):
+        path.unlink()

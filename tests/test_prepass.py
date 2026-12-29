@@ -131,8 +131,9 @@ def test_the_simulation_keeps_the_assumptions(project, tmp_path):
     found = workspace.prepass.simulate(prover, [*bank.tuning, *bank.held_out])
     sim = workspace.prepass._sim
     names = [name for name, *_ in sim.model.inputs]
-    assert "in_data" in names and found.rows
-    steps = [step for episode in range(sim.plain) for step in sim.inputs(episode, 64)]
+    assert "in_data" in names and found
+    plain = workspace.prepass._stimuli[prepass.PLAIN]
+    steps = [step for episode in range(plain.plain) for step in sim.inputs(plain, episode, 64)]
     seen = {step["in_data"] for step in steps if step["rst_n"] == "1"}
     assert "1111" not in seen and len(seen) == 15  # every other value came up
 

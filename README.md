@@ -41,7 +41,7 @@ The other times are from a laptop with 8 GB of memory that also did other work.
 
 The grade of your block is a third question, and its answer depends on the block. OpenTitan's escalation timer with its complete upstream suite, 38 assertions and all 174 faults that can be graded, took 9 minutes with 3 workers on the same laptop, with a proof for each fault but one. The first grade draws 60 faults, unless you set `--max-mutants`.
 
-It reads suites that were written for other tools: macros such as `` `ASSERT``, wrapper modules that hold only a `bind`, and assertions inside the RTL. A statement that the open-source engine cannot check, for example a liveness property, is taken out by name, and every report lists it with the reason. Nothing is left out without a word.
+It reads suites that were written for other tools: macros such as `` `ASSERT``, wrapper modules that hold only a `bind`, and assertions inside the RTL. A statement that the open-source engine cannot check, for example one with `within`, is taken out by name, and every report lists it with the reason. Nothing is left out without a word.
 
 ### Step by step
 
@@ -63,6 +63,16 @@ To see it on the reference project first:
 git clone https://github.com/lemma-silicon/lemma-gate && cd lemma-gate && pip install .
 lemma-gate check --config examples/axi_lite_handshake/lemma.yaml
 ```
+
+### New in 1.1
+
+- **Sequences.** Ranges on both sides of `|->`, `[*m:n]`, `throughout`, `intersect` and `##[1:$]` work, as finite automata. See [docs/MULTI_CYCLE_SVA.md](docs/MULTI_CYCLE_SVA.md).
+- **Liveness.** `s_eventually` is proven at any depth, or the report has the shortest loop in which a request waits for ever.
+- **Two fast filters before the proofs of equivalence**, see [The kill engine](#the-kill-engine).
+- **One simulation for all machines.** A coordinator simulates every fault once, and the machines that share the proofs start from its file.
+- **Blind recall.** [`benchmarks/blind_defects`](benchmarks/blind_defects/README.md): a script chose seven historical bugs, and the suites were sealed before anybody looked at them.
+
+The method, the classes and the thresholds are those of 1.0. A suite without the new forms gets the same class for each fault.
 
 ### New in 1.0
 
@@ -298,6 +308,8 @@ simulation:                           # before the proofs. It can only add kills
   mode: auto                          # on: there must be a C++ compiler; off: proofs only
   episodes: 96
   cycles: 64
+  deep_episodes: 768                  # more runs for the faults that the first ones do not kill
+  meta_chunk_size: 128                # faults in one compiled model, 0: all. Less needs less memory
   confirm: 3                          # kills of each set that a proof repeats as a control
 assurance:                            # see "The assertions that pass"
   enabled: false
@@ -405,20 +417,22 @@ a_data:  assert property (@(posedge clk) disable iff (!rst_n) done |-> q == $pas
 
 | Form | Limits |
 | --- | --- |
-| `##k` | `k` from 0 to 16. All delays of a property together: at most 32 cycles |
-| `##[m:n]` | only as the last delay of the right side, or of a cover |
+| `##k`, `##[m:n]` | from 0 to 16, on both sides of `\|->` and `\|=>`. One side: at most 32 cycles |
+| `a [*n]`, `a [*m:n]` | from 1 to 16 times, on both sides, also for a sequence |
+| `##[m:$]`, `[*m:$]` | on the left side, and on the right side where the property can fail |
+| `a throughout s`, `s intersect t` | both sides |
+| `s_eventually e` | alone, or after `\|->` and `\|=>`; in an `assume` it is a fairness assumption |
 | `$past(x, k)` | `k` from 1 to 8 |
-| `a [*n]` | the same as `a ##1 a ...` |
 
 `k`, `m` and `n` can be constant expressions with parameters, such as `##LATENCY`. slang says what they are in your configuration.
 
-Yosys cannot read an implication or a sequence, so lemma-gate rewrites it for the engine: to a boolean property, and for delays to a shift register that follows each attempt. Your file is not changed, and the export holds it as you wrote it. The test suite compares each of these forms with Verilator's own implementation on random stimulus, over 50,000 cycles for each property, with resets in the middle of an attempt, overlapping attempts, and attempts that are never triggered.
+Yosys cannot read an implication or a sequence, so lemma-gate rewrites it for the engine: to a boolean property, and for sequences to registers that run a finite automaton. slang's syntax tree has to show the same structure as that translation, or the gate stops. Your file is not changed, and the export holds it as you wrote it. The test suite compares these forms with Verilator's own implementation on random stimulus, over 50,000 cycles for each property, and those that Verilator does not read with a reference of our own, with resets in the middle of an attempt, overlapping attempts, and attempts that are never triggered.
 
 Two assertions can have the same label, for example in two checkers. The second one then gets a name of its own, `a_ready_2`, and every report says which statement that is.
 
-Everything else stops the gate with an error and is never skipped: `$isunknown`, since the engine has no `x`, repetition with a range (`[*m:n]`), `throughout`, liveness operators, unbounded delays, local variables, a clocking block with signals, and a range on the left side. In a suite that you do not want to change, name such a statement in `suite.set_aside`. It is then taken out, and listed in every report.
+Everything else stops the gate with an error and is never skipped: `$isunknown`, since the engine has no `x`, `[->n]`, `[=n]`, `within`, `first_match`, liveness operators other than `s_eventually`, local variables, and a clocking block with signals. In a suite that you do not want to change, name such a statement in `suite.set_aside`. It is then taken out, and listed in every report.
 
-For `a ##[1:2] b |-> c`, write one assertion for each delay. IEEE 1800 asks for `c` after every match, and Verilator 5.055 misses matches that overlap, so there is no reference to compare a rewrite with. [docs/MULTI_CYCLE_SVA.md](docs/MULTI_CYCLE_SVA.md) shows this with a trace of four cycles, which a test repeats.
+`s_eventually` is proven with a liveness-to-safety reduction: either no request can wait for ever, at any depth, or the record names the shortest loop in which one does. For `a ##[1:2] b |-> c`, IEEE 1800 asks for `c` after every match, and Verilator 5.055 misses matches that overlap. So lemma-gate can report a failure that your simulation does not show. [docs/MULTI_CYCLE_SVA.md](docs/MULTI_CYCLE_SVA.md) lists four such differences, each with a test that repeats it.
 
 ## Mutation grading
 
@@ -489,7 +503,14 @@ A proof of `PROVEN_EQUIVALENT_DESIGN` rests on two things: the reset in the firs
 
 Most faults are easy to notice, and a proof for each of them is a waste. So all of them go into **one** netlist that is elaborated once, and an input `mutsel` chooses which fault is active. Verilator runs the lowered assertions beside it on random stimulus that keeps your assumptions, on the traces that reached the covers, and on the traces of earlier proofs. Whatever fails an assertion there is `KILLED_SIM`. This needs a C++ compiler. Without one, every fault goes to the proofs, which takes longer.
 
-The simulation can only add kills. Three controls guard it: with `mutsel` 0 the netlist is proven equal to the design, the design runs through all of the stimulus without a failure, and the formal engine repeats some of the kills.
+The model is compiled in parts of `meta_chunk_size` faults, 128 unless you set another number, so that the memory of the compiler does not grow with the design. The size of a part changes the cost and never a result.
+
+What the simulation leaves goes through two fast filters before a proof of equivalence is tried:
+
+- **The falsifier.** A fault that looks like the design so far runs on inputs that may break your assumptions. If an output differs in any cycle, no proof of equivalence can succeed, and none is tried. This is a `NON_EQUIVALENT_SIM_WITNESS`. Each one is a trace, and a trace that keeps your assumptions is also the start of the next search for a kill.
+- **The fast proof.** A SAT solver is asked whether the fault changes the next value of a register or an output, whatever the registers hold. If not, it is equal to the design. Only the logic around the edit is in that question, so it takes a fraction of a second, and it needs no new elaboration.
+
+The simulation adds kills and witnesses, and never decides alone that a fault escapes. These controls guard it: with `mutsel` 0 the netlist is proven equal to the design, the design runs through all of the stimulus without a failure and gives the same outputs in every part, the formal engine repeats some of the kills and one witness, and the fast proof has to say no for faults that are known to differ.
 
 A fault that shows itself after 30 cycles survives a search of 20. So the survivors go through three stages:
 

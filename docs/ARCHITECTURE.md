@@ -59,7 +59,7 @@ Everything below `attestation.json` only reads it. No report runs a tool, and no
 
 ## A grade on several machines
 
-The proofs for one large block can take longer than one CI job may run. What happens to a fault depends on no other fault, so machines can share the proofs (`shares.py`). Each machine writes the answers of its solvers into a folder (`answers.py`). At the end, one complete run makes every question again from the sources and looks up the answer. The name of an answer is the hash of the job, of every file that the job reads and of the tool versions. If an answer is missing, the solver runs. So sharing changes the cost and not the result, and a test compares both.
+The proofs for one large block can take longer than one CI job may run. What happens to a fault depends on no other fault, so machines can share the proofs (`shares.py`). One machine, the coordinator, checks the design and simulates every fault once. It writes what is left to `sim_survivors.json`, with the class of evidence for each fault that already has one. Every other machine reads that file, takes its part of the survivors and proves. It compiles no simulator. Each machine writes the answers of its solvers into a folder (`answers.py`). At the end, one complete run makes every question again from the sources and looks up the answer. The name of an answer is the hash of the job, of every file that the job reads and of the tool versions. If an answer is missing, the solver runs. So sharing changes the cost and not the result, and a test compares both.
 
 The telemetry adds up the time of all machines. Who can write into that folder can write answers, so it may only come from jobs of the same CI run.
 

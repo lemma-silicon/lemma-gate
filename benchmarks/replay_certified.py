@@ -16,8 +16,7 @@ The proofs of a large block can be shared by several machines, see lemma_gate/sh
 writes answers into a folder, and the run without ``--share`` reads them and writes the record:
 
     replay_certified.py opentitan_xbar_main --answers DIR --share golden
-    replay_certified.py opentitan_xbar_main --answers DIR --share witnesses:1/8    (up to 8/8)
-    replay_certified.py opentitan_xbar_main --answers DIR --share proofs:1/8       (up to 8/8)
+    replay_certified.py opentitan_xbar_main --answers DIR --share proofs:1/8    (up to 8/8)
     replay_certified.py opentitan_xbar_main --answers DIR --out NEW_DIRECTORY
 """
 

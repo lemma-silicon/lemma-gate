@@ -279,7 +279,7 @@ def run_check(
             if suspects := copies["not_graded"]:
                 progress(f"RTL copies   suspected, so not graded: {', '.join(suspects)}")
         if share:
-            if share.step != shares.GOLDEN and all(part["status"] == "PASS" for part in ready):
+            if all(part["status"] == "PASS" for part in ready):
                 bank = build_bank(workspace, jobs)
                 halves = (bank.tuning, bank.held_out)
                 shares.work(share, workspace, equivalence.prover(workspace), halves, jobs, progress)

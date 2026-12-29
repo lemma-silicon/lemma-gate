@@ -29,6 +29,13 @@ FORMAT = "lemma-real-defects/1"
 FIELDS = {"id", "title", "upstream", "commit", "date", "message", "path", "license", "config",
           "fixed", "defective"}  # fmt: skip
 FOUND = (KILLED, KILLED_LATE)
+# How the suites were written. A manifest says ``suites: blind`` only if its folder shows it.
+BASIS = {
+    "informed": "a count of chosen defects, not a sample; the suites were written with knowledge "
+                "of them",
+    "blind": "a count, not a sample; a script chose the defects, and the suites were sealed before "
+             "their author saw a module, a defect or a fix",
+}  # fmt: skip
 REFUSED = "REFUSED_BY_FRONT_END"
 WORDS = {
     KILLED: "found",
@@ -56,6 +63,8 @@ def read(manifest: Path) -> list[dict]:
             path = manifest.parent / entry[side]["file"]
             if hashlib.sha256(path.read_bytes()).hexdigest() != entry[side]["sha256"]:
                 raise ConfigError(f"{manifest.name}: {path.name} is not the {side} file of {name}")
+    if raw.get("suites", "informed") not in BASIS:
+        raise ConfigError(f"{manifest.name}: 'suites' is one of {', '.join(BASIS)}")
     if len({e["id"] for e in raw["defects"]}) < len(raw["defects"]):
         raise ConfigError(f"{manifest.name}: two defects have the same id")
     return raw["defects"]
@@ -152,10 +161,11 @@ def run(
         found = row["historical_defect"]
         by = f" by {found['assertions'][0]}, cycle {found['depth']}" if found["found"] else ""
         progress(f"{entry['id']:<16} {WORDS.get(found['class'], 'not decided')}{by}")
-    return {"format": FORMAT, "recall": recall(rows), "defects": rows}
+    how = yaml.safe_load(manifest.read_text(encoding="utf-8")).get("suites", "informed")
+    return {"format": FORMAT, "recall": recall(rows, how), "defects": rows}
 
 
-def recall(rows: list[dict]) -> dict:
+def recall(rows: list[dict], how: str = "informed") -> dict:
     """found / of, for the defects that the suite got to judge. Two kinds are counted apart: a file
     that the front end refuses, because then no assertion found anything, and a defect that no
     output shows with these parameters. One that no check could settle stays in, as not found."""
@@ -167,9 +177,8 @@ def recall(rows: list[dict]) -> dict:
         "refused_by_front_end": kinds.count(REFUSED),
         "not_visible": kinds.count(DESIGN),
         "undecided": sum(k not in (*FOUND, ESCAPE, MASKED, PROTOCOL) for k in of),
-        "basis": "a count of chosen defects, not a sample; the suites were written with knowledge "
-                 "of them",
-    }  # fmt: skip
+        "basis": BASIS[how],
+    }
 
 
 def text(record: dict) -> str:

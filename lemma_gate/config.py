@@ -75,6 +75,12 @@ class Simulate:
     mode: str = "auto"  # auto: if there is a C++ compiler; on: there must be one; off
     episodes: int = 96  # random runs from the reset on
     cycles: int = 64  # of a run; every eighth one is four times as long
+    # Random runs for each mutant that no assertion has killed in the runs above, and as many that
+    # may break the assume properties, for each mutant that still looks like the design. 0: none.
+    deep_episodes: int = 768
+    # Mutants in one compiled model. Less needs less memory and more time, and finds the same.
+    # 0: all of them in one.
+    meta_chunk_size: int = 128
     confirm: int = 3  # kills of each split that the formal engine repeats as a control
     timeout: int = 1800  # a fuse only
 
@@ -769,6 +775,10 @@ def _check_ranges(config: Config) -> None:
         raise ConfigError(f"'simulation.mode' must be one of: {', '.join(RIC3)}")
     if config.simulation.confirm < 0:
         raise ConfigError("'simulation.confirm' must be at least 0")
+    if min(config.simulation.deep_episodes, config.simulation.meta_chunk_size) < 0:
+        raise ConfigError(
+            "'simulation.deep_episodes' and 'simulation.meta_chunk_size' must be at least 0"
+        )
     if config.effort.witness_margin < 0:
         raise ConfigError("'effort.witness_margin' must be at least 0")
     if config.copy_check.rule not in COPY_RULES:
