@@ -1,6 +1,6 @@
 # Third-party licences
 
-This is the inventory of the lemma-gate appliance 1.0.0, on linux-x64. `appliance/sbom.py` made it from the image itself, together with `sbom.cdx.json`, which has every commit, version and hash. It is an inventory and no legal advice.
+This is the inventory of the lemma-gate appliance 1.0.1, on linux-x64. `appliance/sbom.py` made it from the image itself, together with `sbom.cdx.json`, which has every commit, version and hash. It is an inventory and no legal advice.
 
 ## 1. lemma-gate itself
 
@@ -129,7 +129,7 @@ The base image is `ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690
 | cpp-13 | 13.3.0-6ubuntu2~24.04.2 | see /usr/share/doc/cpp-13/copyright |
 | cpp-13-x86-64-linux-gnu | 13.3.0-6ubuntu2~24.04.2 | see /usr/share/doc/cpp-13-x86-64-linux-gnu/copyright |
 | cpp-x86-64-linux-gnu | 4:13.2.0-7ubuntu1 | see /usr/share/doc/cpp-x86-64-linux-gnu/copyright |
-| curl | 8.5.0-2ubuntu10.17 | BSD-3-Clause, BSD-3-clause, BSD-4-Clause-UC, FSFULLR, GPL-2+ with Autoconf-data exception, GPL-2+ with Libtool exception, GPL-3+ with Autoconf-data exception, … |
+| curl | 8.5.0-2ubuntu10.18 | BSD-3-Clause, BSD-3-clause, BSD-4-Clause-UC, FSFULLR, GPL-2+ with Autoconf-data exception, GPL-2+ with Libtool exception, GPL-3+ with Autoconf-data exception, … |
 | dash | 0.5.12-6ubuntu5 | BSD-3-Clause, BSD-3-clause, GPL-2+, public-domain |
 | debconf | 1.5.86ubuntu1 | BSD-2-clause |
 | debianutils | 5.17build1 | GPL-2+, SMAIL-GPL, public-domain |
@@ -178,8 +178,8 @@ The base image is `ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690
 | libcrypt1 | 1:4.4.36-4build1 | see /usr/share/doc/libcrypt1/copyright |
 | libctf-nobfd0 | 2.42-4ubuntu2.12 | see /usr/share/doc/libctf-nobfd0/copyright |
 | libctf0 | 2.42-4ubuntu2.12 | see /usr/share/doc/libctf0/copyright |
-| libcurl3t64-gnutls | 8.5.0-2ubuntu10.17 | BSD-3-Clause, BSD-3-clause, BSD-4-Clause-UC, FSFULLR, GPL-2+ with Autoconf-data exception, GPL-2+ with Libtool exception, GPL-3+ with Autoconf-data exception, … |
-| libcurl4t64 | 8.5.0-2ubuntu10.17 | BSD-3-Clause, BSD-3-clause, BSD-4-Clause-UC, FSFULLR, GPL-2+ with Autoconf-data exception, GPL-2+ with Libtool exception, GPL-3+ with Autoconf-data exception, … |
+| libcurl3t64-gnutls | 8.5.0-2ubuntu10.18 | BSD-3-Clause, BSD-3-clause, BSD-4-Clause-UC, FSFULLR, GPL-2+ with Autoconf-data exception, GPL-2+ with Libtool exception, GPL-3+ with Autoconf-data exception, … |
+| libcurl4t64 | 8.5.0-2ubuntu10.18 | BSD-3-Clause, BSD-3-clause, BSD-4-Clause-UC, FSFULLR, GPL-2+ with Autoconf-data exception, GPL-2+ with Libtool exception, GPL-3+ with Autoconf-data exception, … |
 | libdb5.3t64 | 5.3.28+dfsg2-7 | Artistic or BSD-3-clause, BSD-3-clause, BSD-3-clause-fjord, GPL, GPL or Artistic, GPL-3, MIT-old, Ms-PL, Sleepycat, Sleepycat and BSD-3-clause, TCL-like, X11, … |
 | libdebconfclient0 | 0.271ubuntu3 | BSD-2-Clause, BSD-2-clause, GPL-2+ |
 | liberror-perl | 0.17029-2ubuntu0.1 | Artistic, Artistic or GPL-1+, GPL-1+, MIT/X11 |
