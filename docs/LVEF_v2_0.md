@@ -262,7 +262,7 @@ Example: a rate of 84.6 % does not pass a threshold of 85 %, in a census or in a
 
 Many faults are noticed by almost every test, so a rate over all of them can hide one hard fault behind a hundred easy ones. `minimal_set` answers with the order of Ammann, Delamaro and Offutt [5]: a fault *a* subsumes a fault *b* if some test shows *a*, and every test that shows *a* shows *b* too. Whoever notices *a* notices *b* as well, so *b* can go.
 
-A test is a pair of a random episode of the simulation and an output of the design, and it shows a fault if that output differs in that episode. So the order comes from the design and its stimulus, and no assertion can make its own set easier. Faults that the same tests show are one element, and it counts as killed only if all of them are. A fault without a test is an element of its own.
+A test is a pair of a random episode of the simulation and an output of the design, and it shows a fault if that output differs in that episode. So the order comes from the design and its stimulus, and no assertion can make its own set easier. Faults that the same tests show are one element, and it counts as killed only if all of them are. A fault without a test is an element of its own. Both halves of the bank run on the same inputs, but the registers without a reset start with other values in the held-out half. Release 1.0 did this without saying so, and the sealed records rest on it. It moves no class.
 
 `certified_rate` = killed elements / elements. It stands beside the certified rate and must not replace it: with more tests, the order can become finer. No gate uses it.
 

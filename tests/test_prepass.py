@@ -139,6 +139,19 @@ def test_the_simulation_keeps_the_assumptions(project, tmp_path):
 
 
 @eda
+def test_the_held_out_half_starts_with_other_power_up_values(project, tmp_path):
+    """The sealed records of 1.0 have the minimal set of their held-out half with these values."""
+    workspace = formal.Workspace(load(project(GOOD, mutation=EVERY)), tmp_path / "work")
+    bank, early = pipeline.build_bank(workspace, 4), workspace.prepass
+    seeds = []
+    for half in (bank.tuning, bank.held_out):
+        early.survivors(equivalence.prover(workspace), half)
+        plan = early._sim._folder / f"plan_{prepass.PLAIN}.txt"
+        seeds.append(int(plan.read_text(encoding="utf-8").split()[3]))
+    assert seeds[1] == seeds[0] + 1
+
+
+@eda
 def test_registers_and_outputs_that_nothing_checks_are_named(grade):
     seen = grade("weak", WEAK)["stages"]["mutation"]["state_and_output_coverage"]
     assert seen["output"]["out_valid"]["status"] == "observed"

@@ -97,6 +97,7 @@ class PrePass:
         self._alone: set[str] = set()  # those that no model has, so the formal engine gets them
         self._stimuli: dict[int, Stimulus] = {}
         self._guided = 0  # how many guided sweeps there were
+        self._halves = 0  # how many halves of the bank had their sweeps
         self._from = ""  # the key of the file that everything came from, if it did
         self._told: dict = {}  # what that file says about the model
         self.controls: dict = {}
@@ -255,7 +256,11 @@ class PrePass:
         assert self._sim is not None
         deep = self._config.simulation.deep_episodes
         found = {m.id: Early() for m in mutants}
-        self._sweep(PLAIN, mutants, found, WHOLE)
+        # The held-out half comes second, and its registers without a reset start with other values.
+        # Release 1.0 did so by accident: it kept the seed of the sweep before. That moves no class,
+        # but the minimal set counts tests, and the sealed records have the set with these values.
+        self._sweep(PLAIN, mutants, found, WHOLE, power=min(self._halves, 1))
+        self._halves += 1
         self.counts["simulated"] += len(mutants)
 
         def left(quiet: bool = False) -> list[Mutant]:
@@ -352,7 +357,8 @@ class PrePass:
         what = [{n: item.text for n, item in lowered}, sorted(self._workspace.graded_assertions)]
         suite = hashlib.sha256(json.dumps(what).encode()).hexdigest()
         if self._suite and suite != self._suite:
-            self._early, self._stimuli, self._sim, self._guided = {}, {}, None, 0
+            self._early, self._stimuli, self._sim = {}, {}, None
+            self._guided = self._halves = 0
         self._suite = suite
 
     def _ready(self, prover: equivalence.Certifier) -> bool:
@@ -408,12 +414,13 @@ class PrePass:
             self._stimuli[number] = self._sim.make(number, episodes, covers, free)
 
     def _sweep(
-        self, number: int, mutants: list[Mutant], found: dict[str, Early], until: int
+        self, number: int, mutants: list[Mutant], found: dict[str, Early], until: int,
+        power: int = 0,
     ) -> None:  # fmt: skip
         assert self.meta is not None and self._sim is not None
         began, sim, stimulus = time.monotonic(), self._sim, self._stimuli[number]
         numbers = {self.meta.numbers[m.id]: m for m in mutants}
-        for mutsel, seen in sim.sweep(stimulus, numbers, until).items():
+        for mutsel, seen in sim.sweep(stimulus, numbers, until, power).items():
             early = found[numbers[mutsel].id]
             if number == PLAIN:
                 early.tests = sorted({(e, p) for e, some in seen.changed if e < stimulus.plain

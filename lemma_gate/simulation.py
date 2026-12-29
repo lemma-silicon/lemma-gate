@@ -557,7 +557,7 @@ class Simulation:
         self._parts[0] |= set(model.flips)
         self.compiled: dict[int, float] = {}  # {part: seconds}
         self._plans: dict[int, list[str]] = {}
-        self._shows: dict[int, str] = {}  # {stimulus: the hash of what the design does}
+        self._shows: dict[tuple[int, int], str] = {}  # {(stimulus, power): what the design does}
 
     @property
     def parts(self) -> int:
@@ -668,7 +668,7 @@ class Simulation:
             lines += [f"field {low + at} {width} {kind} {group}" for at, width in sorted(parts)]
         return lines
 
-    def _write_plan(self, number: int, free: bool) -> None:
+    def _write_plan(self, number: int, free: bool, power: int = 0) -> None:
         """The plan of a stimulus. The masks say what counts in this sweep."""
         graded = set() if free else self._workspace.graded_assertions
         targets = self._config.mutation.coi_targets
@@ -679,6 +679,8 @@ class Simulation:
             "compared": ("lemma_out", [not targets or n in targets for n, _ in self.model.outputs]),
         }  # fmt: skip
         text = list(self._plans[number])
+        word, episodes, cycles, seed, *more = text[0].split()
+        text[0] = " ".join([word, episodes, cycles, str(int(seed) + power), *more])
         for name, (port, bits) in masks.items():
             words = [0] * self.model.sizes[port]
             for k, on in enumerate(bits):
@@ -730,23 +732,26 @@ class Simulation:
     # ------------------------------------------------------------------------- The sweep
 
     def sweep(
-        self, stimulus: Stimulus, numbers: Iterable[int], until: int = WHOLE
+        self, stimulus: Stimulus, numbers: Iterable[int], until: int = WHOLE, power: int = 0
     ) -> dict[int, Seen]:
         """Run these mutants, each until the end of the stimulus, or until its first kill, or until
-        the shortest trace is known on which an output differs."""
+        the shortest trace is known on which an output differs. ``power`` chooses other first values
+        for the registers without a reset, with the same inputs."""
         numbers = sorted(numbers)
-        self._write_plan(stimulus.number, stimulus.free)  # what counts can have changed since
+        # What counts can have changed since.
+        self._write_plan(stimulus.number, stimulus.free, power)
         found: dict[int, Seen] = {n: Seen() for n in numbers}
         for part, inside in enumerate(self._parts):
             if some := [n for n in numbers if n in inside]:
                 self._program(part)
-                self._run(stimulus, part, some, until, found)
+                self._run(stimulus, part, some, until, found, power)
         METER.simulated(len(numbers), sum(map(len, stimulus.rows)))
         return found
 
     def _run(
-        self, stimulus: Stimulus, part: int, numbers: list[int], until: int, found: dict[int, Seen]
-    ) -> None:
+        self, stimulus: Stimulus, part: int, numbers: list[int], until: int, found: dict[int, Seen],
+        power: int,
+    ) -> None:  # fmt: skip
         shares = [numbers[k :: self._jobs] for k in range(min(self._jobs, len(numbers)))]
 
         def ask(k: int) -> list[str]:
@@ -763,7 +768,7 @@ class Simulation:
         with ThreadPoolExecutor(self._jobs) as pool:
             for first, *lines in pool.map(ask, range(len(shares))):
                 shown = first.removeprefix("design ")
-                if self._shows.setdefault(stimulus.number, shown) != shown:
+                if self._shows.setdefault((stimulus.number, power), shown) != shown:
                     raise ToolError(f"the design does something else in part {part} of the model")
                 for line in lines:
                     number, episode, killed, *rest = line.split()
