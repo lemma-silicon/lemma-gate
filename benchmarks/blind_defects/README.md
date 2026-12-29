@@ -22,7 +22,7 @@ python3 benchmarks/real_defects/replay.py --benchmark blind_defects
 
 **On these seven, the kill rate does not say which bug is found.** The suite with the lowest rate finds its bug, and the one with the second highest misses it. A rate over many planted faults is about the suite as a whole, and one bug is one fault.
 
-**Three of the seven grades are not finished** on the machine that made this record. In `axil_interconnect` the wall clock stopped a check of 14 faults, in `ptp_perout` of 4 and in `axi_ram_wr_if` of 1. A fault without an answer counts against the suite, so these rates can only be too low, and by the rules of LVEF such a grade has no verdict. Another machine reaches the clock at other faults. So the replay does not compare the digest where that happened, here or there. It compares everything else.
+**Three of the seven grades are not finished** on the machine that made this record. In `axil_interconnect` the wall clock stopped a check of 14 faults, in `ptp_perout` of 4 and in `axi_ram_wr_if` of 1. A fault without an answer counts against the suite, so these rates can only be too low, and by the rules of LVEF such a grade has no verdict. Another machine reaches the clock at other faults. So the replay does not compare the digest where that happened, here or there. It compares everything else. On an x64 runner of our CI the clock stopped a check of 19, 4 and 4 faults. All results in the table were the same there.
 
 The misses are proven: no assertion that was left can fail on the old file, at any depth. The corrections were opened only after all seven verdicts were written. What the suites did not see:
 
