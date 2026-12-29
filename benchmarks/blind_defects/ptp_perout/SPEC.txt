@@ -1,0 +1,76 @@
+/*
+
+Copyright (c) 2019 Alex Forencich
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+*/
+
+// Language: Verilog 2001
+
+`timescale 1ns / 1ps
+
+/*
+ * PTP period out module
+ */
+module ptp_perout #
+(
+    parameter FNS_ENABLE = 1,
+    parameter OUT_START_S = 48'h0,
+    parameter OUT_START_NS = 30'h0,
+    parameter OUT_START_FNS = 16'h0000,
+    parameter OUT_PERIOD_S = 48'd1,
+    parameter OUT_PERIOD_NS = 30'd0,
+    parameter OUT_PERIOD_FNS = 16'h0000,
+    parameter OUT_WIDTH_S = 48'h0,
+    parameter OUT_WIDTH_NS = 30'd1000,
+    parameter OUT_WIDTH_FNS = 16'h0000
+)
+(
+    input  wire         clk,
+    input  wire         rst,
+
+    /*
+     * Timestamp input from PTP clock
+     */
+    input  wire [95:0]  input_ts_96,
+    input  wire         input_ts_step,
+
+    /*
+     * Control
+     */
+    input  wire         enable,
+    input  wire [95:0]  input_start,
+    input  wire         input_start_valid,
+    input  wire [95:0]  input_period,
+    input  wire         input_period_valid,
+    input  wire [95:0]  input_width,
+    input  wire         input_width_valid,
+
+    /*
+     * Status
+     */
+    output wire         locked,
+    output wire         error,
+
+    /*
+     * Pulse output
+     */
+    output wire         output_pulse
+);

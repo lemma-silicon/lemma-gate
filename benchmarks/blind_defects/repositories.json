@@ -1,0 +1,10 @@
+{
+  "alexforencich/verilog-axis": "48ff7a7e2ef782cf778d47910cf85835c64b1bce",
+  "alexforencich/verilog-axi": "516bd5dadc3365b7f9e225d2af8fe0b8d804fe53",
+  "alexforencich/verilog-ethernet": "77320a9471d19c7dd383914bc049e02d9f4f1ffb",
+  "alexforencich/verilog-i2c": "a65be4045e898a52e791c6ee71f8f79a7cd2e129",
+  "alexforencich/verilog-uart": "1b867e53af738e4a8bc7c839ca2f1c07f40382dc",
+  "pulp-platform/common_cells": "1adcbe9310df0486372aece00843cb9bb19e2278",
+  "pulp-platform/register_interface": "0b1f7ee1cb70518de3cb9e192c24ce751ae5fcc5",
+  "pulp-platform/apb": "4821618d652cb2b219483f037395b902771a44dd"
+}

@@ -1,0 +1,46 @@
+// Copyright 2024 ETH Zurich and University of Bologna.
+// Solderpad Hardware License, Version 0.51, see LICENSE for details.
+// SPDX-License-Identifier: SHL-0.51
+
+// Authors:
+// - Thomas Benz  <tbenz@iis.ee.ethz.ch>
+// - Tobias Senti <tsenti@ethz.ch>
+
+`include "common_cells/assertions.svh"
+`include "common_cells/registers.svh"
+
+/// Stream FIFO that does not cut the timing path. When full; pushing data is allowed if in
+/// the same cycle data is popped. Creates longer timing paths but can use buffer space more
+/// efficiently.
+module cc_passthrough_stream_fifo #(
+    /// Depth can be arbitrary from 2 to 2**32
+    parameter int unsigned Depth       = 32'd8,
+    /// Print information when the simulation launches
+    parameter bit          PrintInfo   = 1'b0,
+    /// If the FIFO is full, allow reading and writing in the same cycle
+    parameter bit          SameCycleRW = 1'b1,
+    /// Type of the FIFO
+    parameter type         data_t      = logic
+) (
+    /// Clock
+    input  logic                 clk_i,
+    /// Asynchronous reset active low
+    input  logic                 rst_ni,
+    /// Synchronous clear active high; clears all sequential logic
+    input  logic                 clr_i,
+    /// Fifo flush. Compared to clr_i, this only clears internal pointers.
+    /// Sufficient for most functional purposes.
+    input  logic                 flush_i,
+    /// data to push into the FIFO
+    input  data_t                data_i,
+    /// input data valid
+    input  logic                 valid_i,
+    /// FIFO is not full
+    output logic                 ready_o,
+    /// output data
+    output data_t                data_o,
+    /// FIFO is not empty
+    output logic                 valid_o,
+    /// pop head from FIFO
+    input  logic                 ready_i
+);

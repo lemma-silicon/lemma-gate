@@ -1,0 +1,94 @@
+/*
+
+Copyright (c) 2019 Alex Forencich
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+*/
+
+// Language: Verilog 2001
+
+`timescale 1ns / 1ps
+
+/*
+ * AXI4 RAM write interface
+ */
+module axi_ram_wr_if #
+(
+    parameter DATA_WIDTH = 32,  // width of data bus in bits
+    parameter ADDR_WIDTH = 16,  // width of address bus in bits
+    parameter STRB_WIDTH = (DATA_WIDTH/8),
+    parameter ID_WIDTH = 8,
+    parameter AWUSER_ENABLE = 0,
+    parameter AWUSER_WIDTH = 1,
+    parameter WUSER_ENABLE = 0,
+    parameter WUSER_WIDTH = 1,
+    parameter BUSER_ENABLE = 0,
+    parameter BUSER_WIDTH = 1
+)
+(
+    input  wire                     clk,
+    input  wire                     rst,
+
+    /*
+     * AXI slave interface
+     */
+    input  wire [ID_WIDTH-1:0]      s_axi_awid,
+    input  wire [ADDR_WIDTH-1:0]    s_axi_awaddr,
+    input  wire [7:0]               s_axi_awlen,
+    input  wire [2:0]               s_axi_awsize,
+    input  wire [1:0]               s_axi_awburst,
+    input  wire                     s_axi_awlock,
+    input  wire [3:0]               s_axi_awcache,
+    input  wire [2:0]               s_axi_awprot,
+    input  wire [3:0]               s_axi_awqos,
+    input  wire [3:0]               s_axi_awregion,
+    input  wire [AWUSER_WIDTH-1:0]  s_axi_awuser,
+    input  wire                     s_axi_awvalid,
+    output wire                     s_axi_awready,
+    input  wire [DATA_WIDTH-1:0]    s_axi_wdata,
+    input  wire [STRB_WIDTH-1:0]    s_axi_wstrb,
+    input  wire                     s_axi_wlast,
+    input  wire [WUSER_WIDTH-1:0]   s_axi_wuser,
+    input  wire                     s_axi_wvalid,
+    output wire                     s_axi_wready,
+    output wire [ID_WIDTH-1:0]      s_axi_bid,
+    output wire [1:0]               s_axi_bresp,
+    output wire [BUSER_WIDTH-1:0]   s_axi_buser,
+    output wire                     s_axi_bvalid,
+    input  wire                     s_axi_bready,
+
+    /*
+     * RAM interface
+     */
+    output wire [ID_WIDTH-1:0]      ram_wr_cmd_id,
+    output wire [ADDR_WIDTH-1:0]    ram_wr_cmd_addr,
+    output wire                     ram_wr_cmd_lock,
+    output wire [3:0]               ram_wr_cmd_cache,
+    output wire [2:0]               ram_wr_cmd_prot,
+    output wire [3:0]               ram_wr_cmd_qos,
+    output wire [3:0]               ram_wr_cmd_region,
+    output wire [AWUSER_WIDTH-1:0]  ram_wr_cmd_auser,
+    output wire [DATA_WIDTH-1:0]    ram_wr_cmd_data,
+    output wire [STRB_WIDTH-1:0]    ram_wr_cmd_strb,
+    output wire [WUSER_WIDTH-1:0]   ram_wr_cmd_user,
+    output wire                     ram_wr_cmd_en,
+    output wire                     ram_wr_cmd_last,
+    input  wire                     ram_wr_cmd_ready
+);
