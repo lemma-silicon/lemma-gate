@@ -508,7 +508,8 @@ def _grade(
         for (name, mutants, _), other in zip(parts, ("held_out", "tuning"), strict=True):
             found = scaling.bounds(bank.population, scores[name], [scores[other]])
             scores[name]["lower_bounds"] = found
-            shown_by = workspace.prepass.shown(mutants)
+            before = scores["tuning"]["mutants"] if name == "held_out" else None
+            shown_by = workspace.prepass.shown(mutants, before)
             scores[name]["minimal_set"] = subsumption.score(scores[name]["mutants"], shown_by)
         workspace.prepass.finish()
         METER.early(workspace.prepass.seconds)

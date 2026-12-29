@@ -53,7 +53,7 @@ from .metamutant import LOOP
 from .mutate import Mutant
 from .simulation import DIFFERENCE, KILL, WHOLE, Stimulus
 from .tools import OutOfMemory, ToolError
-from .verdicts import KILLED_SIM
+from .verdicts import KILLED_SIM, KILLS
 
 Mark = object  # None: stillborn, (): inactive, else equal for the same circuit
 SURVIVORS = "sim_survivors.json"
@@ -69,6 +69,8 @@ class Early:
 
     row: dict | None = None  # if an assertion killed it
     tests: list = field(default_factory=list)  # [(episode, port)] of step 1, see subsumption.py
+    others: list = field(default_factory=list)  # the same with other power-up values, see shown()
+    alike: bool = False  # in step 1 it did what the design does
     facts: dict = field(default_factory=dict)  # for the certifier
     # Inputs up to the first cycle in which an output differs, and whether they break an assumption
     witness: list[dict[str, str]] = field(default_factory=list)
@@ -256,10 +258,9 @@ class PrePass:
         assert self._sim is not None
         deep = self._config.simulation.deep_episodes
         found = {m.id: Early() for m in mutants}
-        # The held-out half comes second, and its registers without a reset start with other values.
-        # Release 1.0 did so by accident: it kept the seed of the sweep before. That moves no class,
-        # but the minimal set counts tests, and the sealed records have the set with these values.
-        self._sweep(PLAIN, mutants, found, WHOLE, power=min(self._halves, 1))
+        self._sweep(PLAIN, mutants, found, WHOLE)
+        if self._halves:
+            self._other_power(mutants, found)
         self._halves += 1
         self.counts["simulated"] += len(mutants)
 
@@ -414,17 +415,16 @@ class PrePass:
             self._stimuli[number] = self._sim.make(number, episodes, covers, free)
 
     def _sweep(
-        self, number: int, mutants: list[Mutant], found: dict[str, Early], until: int,
-        power: int = 0,
+        self, number: int, mutants: list[Mutant], found: dict[str, Early], until: int
     ) -> None:  # fmt: skip
         assert self.meta is not None and self._sim is not None
         began, sim, stimulus = time.monotonic(), self._sim, self._stimuli[number]
         numbers = {self.meta.numbers[m.id]: m for m in mutants}
-        for mutsel, seen in sim.sweep(stimulus, numbers, until, power).items():
+        for mutsel, seen in sim.sweep(stimulus, numbers, until).items():
             early = found[numbers[mutsel].id]
             if number == PLAIN:
-                early.tests = sorted({(e, p) for e, some in seen.changed if e < stimulus.plain
-                                      for p in some})  # fmt: skip
+                early.tests = self._tests(seen)
+                early.alike = not seen.changed and not seen.kills
             if at := seen.witness:
                 episode, cycle = at
                 if not early.witness or cycle + 1 < len(early.witness):
@@ -437,6 +437,19 @@ class PrePass:
                 early.row = self._row(numbers[mutsel], mutsel, kill, stimulus)
         self._spend("sweeps", began)
 
+    def _tests(self, seen: simulation.Seen) -> list[tuple[int, str]]:
+        plain = self._stimuli[PLAIN].plain
+        return sorted({(e, p) for e, some in seen.changed if e < plain for p in some})
+
+    def _other_power(self, mutants: list[Mutant], found: dict[str, Early]) -> None:
+        """Step 1 again for the held-out half, with other first values in the registers without a
+        reset. Only ``shown`` reads it."""
+        assert self.meta is not None and self._sim is not None
+        began, numbers = time.monotonic(), {self.meta.numbers[m.id]: m.id for m in mutants}
+        for mutsel, seen in self._sim.sweep(self._stimuli[PLAIN], numbers, WHOLE, power=1).items():
+            found[numbers[mutsel]].others = self._tests(seen)
+        self._spend("sweeps", began)
+
     def _row(self, mutant: Mutant, mutsel: int, kill: simulation.Kill, stimulus: Stimulus) -> dict:
         return {
             **formal.described(self._config, mutant), "outcome": "killed", "engine_status": "SIM",
@@ -446,11 +459,21 @@ class PrePass:
                            "cycle": kill.cycle, "stimulus": stimulus.origin(kill.episode)},
         }  # fmt: skip
 
-    def shown(self, mutants: list[Mutant]) -> dict[str, set]:
+    def shown(self, mutants: list[Mutant], before: list[dict] | None = None) -> dict[str, set]:
         """{mutant: the tests that show it}, see subsumption.py. A test is an output in one of the
-        episodes that rest on no trace of a solver, so the tests are the same on every machine."""
-        return {m.id: {tuple(t) for t in self._early[m.id].tests}
-                for m in mutants if m.id in self._early}  # fmt: skip
+        episodes that rest on no trace of a solver, so the tests are the same on every machine.
+
+        ``before`` has the rows of the half that was graded first. If a solver had found witnesses
+        for it, release 1.0 ran that half again on them, and then by accident kept the seed of that
+        sweep for the power-up values of the second half. No class depends on it. But the sealed
+        records have the minimal set with these values, so the same choice is made here."""
+        kept = any(
+            row["id"] in self._early and self._early[row["id"]].alike
+            and (row["class"] in KILLS or (row.get("equivalence") or {}).get("assumed") == "FAIL")
+            for row in before or ()
+        )  # fmt: skip
+        return {m.id: {tuple(t) for t in (one.others if kept else one.tests)}
+                for m in mutants if (one := self._early.get(m.id))}  # fmt: skip
 
     def finish(self) -> None:
         """Take the model away when nothing more will be simulated."""

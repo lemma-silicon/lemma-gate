@@ -139,16 +139,25 @@ def test_the_simulation_keeps_the_assumptions(project, tmp_path):
 
 
 @eda
-def test_the_held_out_half_starts_with_other_power_up_values(project, tmp_path):
-    """The sealed records of 1.0 have the minimal set of their held-out half with these values."""
+def test_the_minimal_set_chooses_its_power_up_values_as_release_1_0_did(project, tmp_path):
+    """The seed moves on if a solver had to show that a mutant of the first half differs."""
     workspace = formal.Workspace(load(project(GOOD, mutation=EVERY)), tmp_path / "work")
     bank, early = pipeline.build_bank(workspace, 4), workspace.prepass
-    seeds = []
     for half in (bank.tuning, bank.held_out):
         early.survivors(equivalence.prover(workspace), half)
-        plan = early._sim._folder / f"plan_{prepass.PLAIN}.txt"
-        seeds.append(int(plan.read_text(encoding="utf-8").split()[3]))
-    assert seeds[1] == seeds[0] + 1
+    one, other = bank.tuning[0].id, bank.held_out[0].id
+    early._early[other].tests, early._early[other].others = [(0, "a")], [(1, "b")]
+
+    def chosen(alike: bool, kind: str, assumed: str | None) -> set:
+        early._early[one].alike = alike
+        row = {"id": one, "class": kind, "equivalence": {"assumed": assumed}}
+        return early.shown(bank.held_out, [row])[other]
+
+    assert chosen(True, "CERTIFIED_ESCAPE", "FAIL") == {(1, "b")}
+    assert chosen(True, "KILLED", None) == {(1, "b")}
+    assert chosen(False, "CERTIFIED_ESCAPE", "FAIL") == {(0, "a")}
+    assert chosen(True, "PROVEN_EQUIVALENT_DESIGN", None) == {(0, "a")}
+    assert early.shown(bank.held_out)[other] == {(0, "a")}
 
 
 @eda
