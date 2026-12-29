@@ -1,6 +1,6 @@
 # Offline validation record
 
-**PASS**, lemma-gate 1.0.1, 2026-12-29
+**PASS**, lemma-gate 1.1.0, 2026-12-29
 
 28 checks hold, 0 fail, 0 not made. `appliance/test_offline_lifecycle.sh` made this file. It is a record of one run on one host, and no promise for another one. Run the script on your own host for that.
 
@@ -8,9 +8,9 @@
 | --- | --- |
 | Date | 2026-12-29 |
 | Host | Linux x86_64 |
-| Where | container of lemma-gate:airgapped, sha256:32ad5f85008e, --network none --read-only --cap-drop ALL --pull never |
-| Archive SHA-256 | `d163aadb6a78bd0c85479571f17db6a0f5386802432fa0270ca12f9a73d88c05` |
-| Run | https://github.com/lemma-silicon/lemma-gate/actions/runs/52428647015 |
+| Where | container of lemma-gate:airgapped, sha256:f29688b9b827, --network none --read-only --cap-drop ALL --pull never |
+| Archive SHA-256 | `5bb806615038ec04ea6bf8f5f541b1db348a63a3ac5917a8325cee8d12bfc8be` |
+| Run | https://github.com/lemma-silicon/lemma-gate/actions/runs/52500913471 |
 
 ## Install
 
@@ -26,8 +26,8 @@
 | Result | Check | Seen |
 | --- | --- | --- |
 | holds | the reference project is graded, and --mode enforce gives 1 | exit code 1, mode enforce: exit code 1 |
-| holds | time from the config to both reports | 68 s with 2 workers |
-| holds | the result has the digest of the manifest | 5204d8ba09196f5b896050f77f09b6fcb714b5873242ec4a10e464948dd6591d |
+| holds | time from the config to both reports | 69 s with 2 workers |
+| holds | the result has the digest of the manifest | c345d2f1bfb2ccf1ebaae6955c34ef5c6e3d348ca2103465211a5f8aec7c7282 |
 | holds | JUnit, SARIF, UCIS and the kit are written | 11 files |
 | holds | the portfolio shows an assessed and a planned module | exit code 0, /out/portfolio_report.html |
 
@@ -44,23 +44,23 @@
 
 | Result | Check | Seen |
 | --- | --- | --- |
-| holds | the previous release grades the reference project | exit code 0, disposition        CRITERIA_MET: Every criterion of the policy is met, and no point is open. |
-| holds | it is another release | 0.9.0, then 1.0.1 |
+| holds | the previous release grades the reference project | exit code 0, disposition        Conditional (0 blocking, 1 advisory): Every criterion of the policy is met. The open points need a person who accepts or  |
+| holds | it is another release | 1.0.1, then 1.1.0 |
 | holds | this release reads its record: report | exit code 0, /out/previous/report.html |
 | holds | this release reads its record: report --executive | exit code 0, /out/previous/executive.html |
 | holds | this release reads its record: export | exit code 0, commercial kit: ready for client-hosted verification; statically dual-parser verified |
-| holds | compare asks for a new baseline, because the grading method is another | BASELINE_RESET_REQUIRED |
-| holds | with the method of the previous release, both give the same result for every property and fault | all but the command of the run |
+| holds | compare accepts the record of the previous release as a baseline | CONDITIONALLY_COMPARABLE |
+| holds | both releases give every property and fault the same result | c345d2f1bfb2ccf1ebaae6955c34ef5c6e3d348ca2103465211a5f8aec7c7282 |
 
 ## Rollback
 
 | Result | Check | Seen |
 | --- | --- | --- |
-| holds | the previous release reads a new record of its own method: report | exit code 0, /out/rollback/report.html |
-| holds | the previous release reads a new record of its own method: export | exit code 0, commercial kit: ready for client-hosted verification; statically dual-parser verified |
-| holds | known limit: it does not draw a record of the method certified | exit code 2, lemma-gate: error: witnesses.json shows e0319f84358b, which is not a survivor here |
-| holds | it grades the project again with its own digest from before | c58fe8240d676ef6f97313d20100c44be933f6ed1acaebf05956da66c27b3abb |
-| holds | known limit: it refuses a config with mutation.method, and says so | exit code 2, lemma-gate: error: 'mutation': unknown setting(s): method |
+| holds | it grades the project again with its own digest from before | 5204d8ba09196f5b896050f77f09b6fcb714b5873242ec4a10e464948dd6591d |
+| holds | the previous release reads a new record: report | exit code 0, /out/rollback/report.html |
+| holds | the previous release reads a new record: report --executive | exit code 0, /out/rollback/executive.html |
+| holds | the previous release reads a new record: export | exit code 0, commercial kit: ready for client-hosted verification; statically dual-parser verified |
+| holds | known limit: it refuses a config with a new setting, and names it | exit code 2, lemma-gate: error: 'simulation': unknown setting(s): meta_chunk_size |
 
 ## Browser
 
@@ -73,15 +73,15 @@
 ## What this does not show
 
 - The reference project is small. The time to its first report says nothing about your module.
-- Rollback works for records of the method `bounded`. 0.9.0 does not know the fault classes of `certified`. It refuses to draw such a record if `witnesses.json` is beside it. If not, it draws a page that leaves out the open faults. So read a certified record with 1.0 or later.
-- A `lemma.yaml` with a setting that came with 1.0, such as `mutation.method`, has to lose it before 0.9.0 reads it.
+- A `lemma.yaml` with a setting that came with 1.1, such as `simulation.meta_chunk_size`, has to lose it before 1.0.1 reads it.
+- A suite with a form that came with 1.1, such as a range on the left side or `s_eventually`, stops 1.0.1 with an error. The reference project has none.
 - The archive is not signed. Compare its SHA-256 with one that you got another way.
 
 ## Tools
 
 | Tool | Version |
 | --- | --- |
-| lemma-gate | 1.0.1 |
+| lemma-gate | 1.1.0 |
 | verilator | Verilator 5.055 devel rev v5.054-582-g3b026d650 (mod) |
 | yosys | Yosys 0.71+220 (git sha1 0717fcbab) |
 | sby | SBY v0.71-7-gb21f778 |
