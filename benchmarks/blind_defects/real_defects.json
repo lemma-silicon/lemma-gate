@@ -59,6 +59,7 @@
           "killed": 5,
           "of": 38
         },
+        "stopped_by_the_clock": 4,
         "tuning": {
           "certified_kill_rate": 0.0702,
           "killed": 4,
@@ -93,6 +94,7 @@
           "killed": 32,
           "of": 38
         },
+        "stopped_by_the_clock": 1,
         "tuning": {
           "certified_kill_rate": 0.6552,
           "killed": 38,
@@ -233,6 +235,7 @@
           "killed": 12,
           "of": 29
         },
+        "stopped_by_the_clock": 14,
         "tuning": {
           "certified_kill_rate": 0.4894,
           "killed": 23,

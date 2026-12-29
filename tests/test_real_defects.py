@@ -81,3 +81,25 @@ def test_a_file_that_the_front_end_refuses_is_counted_apart(tmp_path):
     assert found["class"] == real_defects.REFUSED and "polarity" in found["front_end"]
     assert done["recall"]["of"] == 0 and done["recall"]["refused_by_front_end"] == 1
     assert json.dumps(done)
+
+
+def row(name: str, digest: str, killed: int = 3, stopped: int = 0) -> dict:
+    planted = {"held_out": {"killed": killed, "of": 5}, "cross_host_sha256": digest}
+    if stopped:
+        planted[real_defects.CLOCK] = stopped
+    return {"id": name, "planted_faults": planted, "historical_defect": {"found": True}}
+
+
+def test_a_digest_counts_unless_the_clock_stopped_a_check():
+    """The clock excuses the digest of its own grade, and nothing else."""
+
+    def same(found: list, recorded: list) -> tuple:
+        return real_defects.same({"defects": found}, {"defects": recorded})
+
+    assert same([row("a", "1")], [row("a", "1")]) == (True, [])
+    assert same([row("a", "1")], [row("a", "2")]) == (False, [])
+    assert same([row("a", "1", stopped=2)], [row("a", "2")]) == (True, ["a"])
+    assert same([row("a", "1")], [row("a", "2", stopped=2)]) == (True, ["a"])
+    assert same([row("a", "1", 4, stopped=2)], [row("a", "2")]) == (False, ["a"])
+    both = [row("a", "1", stopped=2), row("b", "1")], [row("a", "2"), row("b", "2")]
+    assert same(*both) == (False, ["a"])

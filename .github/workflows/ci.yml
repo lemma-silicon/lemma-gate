@@ -226,7 +226,7 @@ jobs:
   real-defects:
     name: ${{ matrix.name }} recall
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
@@ -267,6 +267,7 @@ jobs:
             log.txt
             out/real_defects.json
             out/REAL_DEFECTS.md
+            out/*/attestation.json
 
   # The benchmarks of 1.0: every fault of the design, one netlist, a simulation before the proofs.
   # Each has to give the recorded result. What this job writes is then signed with the identity of

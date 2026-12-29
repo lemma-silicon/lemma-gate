@@ -30,6 +30,8 @@ FIELDS = {"id", "title", "upstream", "commit", "date", "message", "path", "licen
           "fixed", "defective"}  # fmt: skip
 FOUND = (KILLED, KILLED_LATE)
 # How the suites were written. A manifest says ``suites: blind`` only if its folder shows it.
+CLOCK = "stopped_by_the_clock"  # how many faults had a check that it stopped
+DEPENDS = (CLOCK, "cross_host_sha256")  # what then depends on the machine
 BASIS = {
     "informed": "a count of chosen defects, not a sample; the suites were written with knowledge "
                 "of them",
@@ -130,11 +132,36 @@ def grade(config: Config, out: Path, jobs: int) -> dict:
             "of": score["total"] - score["proven_equivalent_design"],
             "certified_kill_rate": score["certified_kill_rate"],
         }
+    # The wall clock is only a fuse, and another machine reaches it at another fault. So the digest
+    # of such a grade is not the same everywhere, and the record says how many faults it stopped.
+    rows = [m for split in ("tuning", "held_out") for m in mutation[split]["mutants"]]
+    stopped = sum(m.get("stopped_by") == "time_limit" for m in rows)
     return {
         "disposition": record["disposition"],
         **short,
+        **({CLOCK: stopped} if stopped else {}),
         "cross_host_sha256": cross_host_digest(record),
     }
+
+
+def same(found: dict, recorded: dict) -> tuple[bool, list[str]]:
+    """Is it the recorded result? And the defects whose digest says nothing, because the wall clock
+    stopped a check of one of the two grades. All the rest has to be equal there too."""
+    open_ = []
+
+    def rest(record: dict, names: list[str]) -> dict:
+        rows = []
+        for row in record["defects"]:
+            planted = dict(row.get("planted_faults", {}))
+            if row["id"] in names:
+                planted = {k: v for k, v in planted.items() if k not in DEPENDS}
+            rows.append({**row, "planted_faults": planted})
+        return {**record, "defects": rows}
+
+    for record in (found, recorded):
+        open_ += [r["id"] for r in record["defects"] if r.get("planted_faults", {}).get(CLOCK)]
+    names = sorted(set(open_))
+    return rest(found, names) == rest(recorded, names), names
 
 
 def run(
@@ -208,5 +235,7 @@ def text(record: dict) -> str:
                     ("tuning", planted["tuning"]),
                 )
             )
+            if stopped := planted.get(CLOCK):
+                rate += f"<br>the clock stopped a check of {stopped}"
         lines.append(f"| {row['title']} | {link} | {by} | {found['depth'] or '-'} | {rate} |")
     return "\n".join(lines) + "\n"

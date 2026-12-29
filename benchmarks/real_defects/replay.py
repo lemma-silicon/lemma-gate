@@ -8,6 +8,8 @@ cycle, and the certified kill rate of each suite with the cross-host digest of i
 that has to be the same. The digest covers the version of lemma-gate, so another release is compared
 as if it were the one that made the record. Exit code 0 means that the result is the recorded one,
 also if a suite missed a defect.
+
+If the wall clock stopped a check of a grade, its digest is not compared, and everything else is.
 """
 
 import argparse
@@ -58,7 +60,11 @@ def main() -> int:
             found = as_recorded(found, out, version)
     print("\n" + shown)
     recorded = json.loads((folder / "real_defects.json").read_text(encoding="utf-8"))
-    same = json.loads(json.dumps(found)) == recorded
+    same, stopped = real_defects.same(json.loads(json.dumps(found)), recorded)
+    if stopped:
+        names = ", ".join(stopped)
+        print(f"The wall clock stopped a check of {names}, here or in the record.")
+        print("The digest depends on the machine there, so all but the digest is compared.")
     print("identical to the record" if same else "DIFFERENT from the record")
     return 0 if same else 1
 
