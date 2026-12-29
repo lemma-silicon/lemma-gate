@@ -7,11 +7,11 @@ Grading needs no language model, no API key and no network. Every verdict comes 
 ## Grade your own assertions
 
 ```sh
-pip install git+https://github.com/lemma-silicon/lemma-gate@v1.0.0
+pip install git+https://github.com/lemma-silicon/lemma-gate@v1.0.1
 lemma-gate mirror rtl/ --sva sva/ --top my_block --out-dir grade/
 ```
 
-`v1.0.0` is the latest release, and this page describes it. [What is new in 1.0](#new-in-10) lists the differences to 0.9.
+`v1.0.1` is the latest release, and this page describes it. It corrects one defect of `v1.0.0`: a grade that several machines share stopped with an error if a stored answer was damaged. No result changed, so the sealed records below still name 1.0.0. [What is new in 1.0](#new-in-10) lists the differences to 0.9.
 
 You need Python 3.12 or later, and [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-12-09) on your `PATH`.
 
@@ -145,7 +145,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: lemma-silicon/lemma-gate@v1.0.0
+      - uses: lemma-silicon/lemma-gate@v1.0.1
         with:
           config: lemma.yaml
           mode: advisory      # or observe, enforce; without it, the verdict decides
@@ -714,7 +714,7 @@ Four public blocks under LVEF 2.0, with the policy profile `milestone` as it is:
 
 What it cost, as measured by the tool. "Faults per minute" is the check of the faults against the assertions, the same step in both releases. The proofs that a fault escapes or is equivalent come after it and are in the wall time. The laptop has 8 GB of memory and was in normal use. That was not enough for the crossbar: we stopped its run there when the disk filled with swapped memory, so its record is from the x64 CI, where a runner has 16 GB. Its proofs also take longer than one job may run there, so several machines share them ([how](docs/ARCHITECTURE.md#a-grade-on-several-machines)), and their time is added up.
 
-**The rate of the crossbar in this table is lower than before, and is no measure of the speed on one machine.** Each of the machines repeats the setup and the simulation, about 16 minutes of the 18 that a short share takes, and all of that is in the figure. The CI job `speed (xbar_main, one machine)` does the same step on one machine, as v0.6.0 did. In the [run for v1.0.0](https://github.com/lemma-silicon/lemma-gate/actions/runs/52345882096/job/161911850481) it had 4.2 faults per minute with 3 workers, and v0.6.0 had 2.3 with 2.
+**The rate of the crossbar in this table is lower than before, and is no measure of the speed on one machine.** Each of the machines repeats the setup and the simulation, about 16 minutes of the 18 that a short share takes, and all of that is in the figure. The CI job `speed (xbar_main, one machine)` does the same step on one machine, as v0.6.0 did. In the [run for v1.0.0](https://github.com/lemma-silicon/lemma-gate/actions/runs/52345882096/job/161911850481) it had 4.2 faults per minute with 3 workers, and v0.6.0 had 2.3 with 2. A [later run](https://github.com/lemma-silicon/lemma-gate/actions/runs/52396479950) of the same step had 5.4, so the runners differ. The proofs that a fault escapes come after this step and are not in the figure.
 
 <!-- certified cost: written by benchmarks/certified_table.py. Do not edit by hand. -->
 | Block | Cells / flip-flops | Host | Killed in simulation | Left for the solvers | Faults per minute | Before | Peak memory | Wall time |
@@ -734,10 +734,10 @@ Grade one of them again and compare the result with the record:
 python3 benchmarks/replay_certified.py upstream_suite_alert_handler_esc_timer
 ```
 
-The CI does this for all four on x64 Linux, and signs the records that it makes. They are in the [release](https://github.com/lemma-silicon/lemma-gate/releases/tag/v1.0.0):
+The CI does this for all four on x64 Linux, and signs the records that it makes. They are in the [release](https://github.com/lemma-silicon/lemma-gate/releases/tag/v1.0.1):
 
 ```sh
-gh release download v1.0.0 --repo lemma-silicon/lemma-gate --pattern '*.attestation.json'
+gh release download v1.0.1 --repo lemma-silicon/lemma-gate --pattern '*.attestation.json'
 gh attestation verify xbar_main.attestation.json --repo lemma-silicon/lemma-gate
 ```
 

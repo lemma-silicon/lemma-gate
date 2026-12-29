@@ -1,6 +1,6 @@
 {
  "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
- "serialNumber": "urn:uuid:b2290e48-80bd-53ec-b1e2-15638c3f46d1",
+ "serialNumber": "urn:uuid:7d06a188-e6c0-5d6d-8cab-0fbe402a1954",
  "bomFormat": "CycloneDX",
  "specVersion": "1.6",
  "version": 1,
@@ -9,7 +9,7 @@
    "type": "container",
    "bom-ref": "appliance",
    "name": "lemma-gate-appliance",
-   "version": "1.0.0",
+   "version": "1.0.1",
    "properties": [
     {
      "name": "lemma-gate:base_image",
@@ -70,7 +70,7 @@
     {
      "type": "application",
      "name": "appliance/sbom.py",
-     "version": "1.0.0"
+     "version": "1.0.1"
     }
    ]
   }
@@ -78,9 +78,9 @@
  "components": [
   {
    "type": "application",
-   "bom-ref": "pkg:github/lemma-silicon/lemma-gate@v1.0.0",
+   "bom-ref": "pkg:github/lemma-silicon/lemma-gate@v1.0.1",
    "name": "lemma-gate",
-   "version": "1.0.0",
+   "version": "1.0.1",
    "licenses": [
     {
      "license": {
@@ -88,7 +88,7 @@
      }
     }
    ],
-   "purl": "pkg:github/lemma-silicon/lemma-gate@v1.0.0",
+   "purl": "pkg:github/lemma-silicon/lemma-gate@v1.0.1",
    "properties": [
     {
      "name": "lemma-gate:role",
@@ -8284,9 +8284,9 @@
   },
   {
    "type": "library",
-   "bom-ref": "pkg:deb/ubuntu/curl@8.5.0-2ubuntu10.17?arch=amd64",
+   "bom-ref": "pkg:deb/ubuntu/curl@8.5.0-2ubuntu10.18?arch=amd64",
    "name": "curl",
-   "version": "8.5.0-2ubuntu10.17",
+   "version": "8.5.0-2ubuntu10.18",
    "licenses": [
     {
      "license": {
@@ -8344,7 +8344,7 @@
      }
     }
    ],
-   "purl": "pkg:deb/ubuntu/curl@8.5.0-2ubuntu10.17?arch=amd64",
+   "purl": "pkg:deb/ubuntu/curl@8.5.0-2ubuntu10.18?arch=amd64",
    "properties": [
     {
      "name": "lemma-gate:role",
@@ -9934,9 +9934,9 @@
   },
   {
    "type": "library",
-   "bom-ref": "pkg:deb/ubuntu/libcurl3t64-gnutls@8.5.0-2ubuntu10.17?arch=amd64",
+   "bom-ref": "pkg:deb/ubuntu/libcurl3t64-gnutls@8.5.0-2ubuntu10.18?arch=amd64",
    "name": "libcurl3t64-gnutls",
-   "version": "8.5.0-2ubuntu10.17",
+   "version": "8.5.0-2ubuntu10.18",
    "licenses": [
     {
      "license": {
@@ -9994,7 +9994,7 @@
      }
     }
    ],
-   "purl": "pkg:deb/ubuntu/libcurl3t64-gnutls@8.5.0-2ubuntu10.17?arch=amd64",
+   "purl": "pkg:deb/ubuntu/libcurl3t64-gnutls@8.5.0-2ubuntu10.18?arch=amd64",
    "properties": [
     {
      "name": "lemma-gate:role",
@@ -10004,9 +10004,9 @@
   },
   {
    "type": "library",
-   "bom-ref": "pkg:deb/ubuntu/libcurl4t64@8.5.0-2ubuntu10.17?arch=amd64",
+   "bom-ref": "pkg:deb/ubuntu/libcurl4t64@8.5.0-2ubuntu10.18?arch=amd64",
    "name": "libcurl4t64",
-   "version": "8.5.0-2ubuntu10.17",
+   "version": "8.5.0-2ubuntu10.18",
    "licenses": [
     {
      "license": {
@@ -10064,7 +10064,7 @@
      }
     }
    ],
-   "purl": "pkg:deb/ubuntu/libcurl4t64@8.5.0-2ubuntu10.17?arch=amd64",
+   "purl": "pkg:deb/ubuntu/libcurl4t64@8.5.0-2ubuntu10.18?arch=amd64",
    "properties": [
     {
      "name": "lemma-gate:role",
@@ -14907,7 +14907,7 @@
   {
    "ref": "appliance",
    "dependsOn": [
-    "pkg:github/lemma-silicon/lemma-gate@v1.0.0",
+    "pkg:github/lemma-silicon/lemma-gate@v1.0.1",
     "pkg:pypi/pip@24.0",
     "pkg:pypi/pyyaml@6.0.5",
     "suite:aiger@3fcb54954862c99cf45c6cd813087191c01fd215",
@@ -15254,7 +15254,7 @@
     "pkg:deb/ubuntu/cpp-13@13.3.0-6ubuntu2~24.04.2?arch=amd64",
     "pkg:deb/ubuntu/cpp-13-x86-64-linux-gnu@13.3.0-6ubuntu2~24.04.2?arch=amd64",
     "pkg:deb/ubuntu/cpp-x86-64-linux-gnu@4%3A13.2.0-7ubuntu1?arch=amd64",
-    "pkg:deb/ubuntu/curl@8.5.0-2ubuntu10.17?arch=amd64",
+    "pkg:deb/ubuntu/curl@8.5.0-2ubuntu10.18?arch=amd64",
     "pkg:deb/ubuntu/dash@0.5.12-6ubuntu5?arch=amd64",
     "pkg:deb/ubuntu/debconf@1.5.86ubuntu1?arch=all",
     "pkg:deb/ubuntu/debianutils@5.17build1?arch=amd64",
@@ -15303,8 +15303,8 @@
     "pkg:deb/ubuntu/libcrypt1@1%3A4.4.36-4build1?arch=amd64",
     "pkg:deb/ubuntu/libctf-nobfd0@2.42-4ubuntu2.12?arch=amd64",
     "pkg:deb/ubuntu/libctf0@2.42-4ubuntu2.12?arch=amd64",
-    "pkg:deb/ubuntu/libcurl3t64-gnutls@8.5.0-2ubuntu10.17?arch=amd64",
-    "pkg:deb/ubuntu/libcurl4t64@8.5.0-2ubuntu10.17?arch=amd64",
+    "pkg:deb/ubuntu/libcurl3t64-gnutls@8.5.0-2ubuntu10.18?arch=amd64",
+    "pkg:deb/ubuntu/libcurl4t64@8.5.0-2ubuntu10.18?arch=amd64",
     "pkg:deb/ubuntu/libdb5.3t64@5.3.28%2Bdfsg2-7?arch=amd64",
     "pkg:deb/ubuntu/libdebconfclient0@0.271ubuntu3?arch=amd64",
     "pkg:deb/ubuntu/liberror-perl@0.17029-2ubuntu0.1?arch=all",
@@ -15421,7 +15421,7 @@
    ]
   },
   {
-   "ref": "pkg:github/lemma-silicon/lemma-gate@v1.0.0",
+   "ref": "pkg:github/lemma-silicon/lemma-gate@v1.0.1",
    "dependsOn": [
     "pkg:pypi/pyyaml@6.0.5",
     "suite:bitwuzla@8d1eb01093ae54d9b4586456b69c3bf31000a4c2",

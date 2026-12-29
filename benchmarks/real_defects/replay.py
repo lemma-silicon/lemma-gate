@@ -5,8 +5,9 @@
 
 The recorded result has the class of each historical defect, the assertion that found it, its
 cycle, and the certified kill rate of each suite with the cross-host digest of its record. All of
-that has to be the same. Exit code 0 means that the result is the recorded one, also if a suite
-missed a defect.
+that has to be the same. The digest covers the version of lemma-gate, so another release is compared
+as if it were the one that made the record. Exit code 0 means that the result is the recorded one,
+also if a suite missed a defect.
 """
 
 import argparse
@@ -15,11 +16,25 @@ import sys
 import tempfile
 from pathlib import Path
 
-from lemma_gate import real_defects
+from lemma_gate import __version__, real_defects
+from lemma_gate.report import as_version, cross_host_digest
 from lemma_gate.tools import default_jobs
 
 HERE = Path(__file__).resolve().parent
 RECORD = HERE / "real_defects.json"
+RECORDED_BY = "1.0.0"  # the lemma-gate that made RECORD
+
+
+def as_recorded(found: dict, out: Path) -> dict:
+    """The result with the digests that RECORDED_BY gives to the same grades."""
+    rows = []
+    for row in found["defects"]:
+        grade = json.loads((out / row["id"] / "attestation.json").read_text(encoding="utf-8"))
+        planted = row["planted_faults"]
+        assert planted["cross_host_sha256"] == cross_host_digest(grade)
+        same = cross_host_digest(as_version(grade, RECORDED_BY))
+        rows.append({**row, "planted_faults": {**planted, "cross_host_sha256": same}})
+    return {**found, "defects": rows}
 
 
 def main() -> int:
@@ -36,9 +51,12 @@ def main() -> int:
         (out / "real_defects.json").write_text(text, encoding="utf-8")
         shown = real_defects.text(found)
         (out / "REAL_DEFECTS.md").write_text(shown, encoding="utf-8")
+        if __version__ != RECORDED_BY:
+            print(f"this is lemma-gate {__version__}; compared as if it were {RECORDED_BY}")
+            found = as_recorded(found, out)
     print("\n" + shown)
     recorded = json.loads(RECORD.read_text(encoding="utf-8"))
-    same = json.loads(text) == recorded
+    same = json.loads(json.dumps(found)) == recorded
     print("identical to the record" if same else "DIFFERENT from the record")
     return 0 if same else 1
 

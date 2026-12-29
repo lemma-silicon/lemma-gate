@@ -1,16 +1,16 @@
 # Offline validation record
 
-**PASS**, lemma-gate 1.0.0, 2026-12-27
+**PASS**, lemma-gate 1.0.1, 2026-12-29
 
 28 checks hold, 0 fail, 0 not made. `appliance/test_offline_lifecycle.sh` made this file. It is a record of one run on one host, and no promise for another one. Run the script on your own host for that.
 
 | | |
 | --- | --- |
-| Date | 2026-12-27 |
+| Date | 2026-12-29 |
 | Host | Linux x86_64 |
-| Where | container of lemma-gate:airgapped, sha256:5686cd3e0fc7, --network none --read-only --cap-drop ALL --pull never |
-| Archive SHA-256 | `c448ab8279b3c7f0709036c4b39e5da5bb271f492f9103f9ffb7516b7cf5796d` |
-| Run | https://github.com/lemma-silicon/lemma-gate/actions/runs/52149465754 |
+| Where | container of lemma-gate:airgapped, sha256:32ad5f85008e, --network none --read-only --cap-drop ALL --pull never |
+| Archive SHA-256 | `d163aadb6a78bd0c85479571f17db6a0f5386802432fa0270ca12f9a73d88c05` |
+| Run | https://github.com/lemma-silicon/lemma-gate/actions/runs/52428647015 |
 
 ## Install
 
@@ -26,8 +26,8 @@
 | Result | Check | Seen |
 | --- | --- | --- |
 | holds | the reference project is graded, and --mode enforce gives 1 | exit code 1, mode enforce: exit code 1 |
-| holds | time from the config to both reports | 70 s with 2 workers |
-| holds | the result has the digest of the manifest | 8b387519be62338e6e57211d5e4bebcd6a3e29f57ded136e12aa146fc5c0f87e |
+| holds | time from the config to both reports | 68 s with 2 workers |
+| holds | the result has the digest of the manifest | 5204d8ba09196f5b896050f77f09b6fcb714b5873242ec4a10e464948dd6591d |
 | holds | JUnit, SARIF, UCIS and the kit are written | 11 files |
 | holds | the portfolio shows an assessed and a planned module | exit code 0, /out/portfolio_report.html |
 
@@ -45,7 +45,7 @@
 | Result | Check | Seen |
 | --- | --- | --- |
 | holds | the previous release grades the reference project | exit code 0, disposition        CRITERIA_MET: Every criterion of the policy is met, and no point is open. |
-| holds | it is another release | 0.9.0, then 1.0.0 |
+| holds | it is another release | 0.9.0, then 1.0.1 |
 | holds | this release reads its record: report | exit code 0, /out/previous/report.html |
 | holds | this release reads its record: report --executive | exit code 0, /out/previous/executive.html |
 | holds | this release reads its record: export | exit code 0, commercial kit: ready for client-hosted verification; statically dual-parser verified |
@@ -81,7 +81,7 @@
 
 | Tool | Version |
 | --- | --- |
-| lemma-gate | 1.0.0 |
+| lemma-gate | 1.0.1 |
 | verilator | Verilator 5.055 devel rev v5.054-582-g3b026d650 (mod) |
 | yosys | Yosys 0.71+220 (git sha1 0717fcbab) |
 | sby | SBY v0.71-7-gb21f778 |
