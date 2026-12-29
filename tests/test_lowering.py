@@ -31,8 +31,7 @@ def test_a_sequence_becomes_one_register_for_each_open_cycle():
     assert "a:assertproperty(@(posedgec)disableiff(r)(!(" in text
     assert result.triggers == ("lemma_trigger_a",)
     # The left side is remembered once, and an attempt that has succeeded is not kept open.
-    assert "((lemma_seq_a[1])&&!((lemma_seq_a[1]&&(z))))" in text
-    assert text.count("lemma_seq_a[2]") == 3  # it fails, and it completes
+    assert "((lemma_seq_a[1])&&!((z)))" in text and "((lemma_seq_a[2])&&!((z)))" in text
 
 
 def test_a_long_past_becomes_a_shift_register_of_the_same_type():
@@ -227,3 +226,16 @@ def test_the_result_of_a_suite_without_names_is_as_before():
 
     source = "module m;\n a: assert property (@(posedge c)  x  |-> y); // kept\nendmodule\n"
     assert inline(source, lambda token, what: ValueError(what)) is source
+
+
+def test_what_a_sealed_record_holds_keeps_its_words_and_its_size():
+    """Records of 1.0 have the reason of a refusal, and the count of the cells of each assertion."""
+    text = "module m;\n  a_x: assert property (@(posedge clk) a {} c);\nendmodule\n"
+    with pytest.raises(UnsupportedSVA) as error:
+        lower(text.format("|-> strong(##1 b) ##1"))
+    assert str(error.value).endswith(
+        "'a_x' uses 'strong', which the open-source engine cannot check here; use one top-level "
+        "|-> or |=>, bounded ## delays and boolean expressions"
+    )
+    found = lower(text.format("##1 b |=>")).text
+    assert "((lemma_seq_a_x[1]) && !((c)))" in found  # and not !(lemma_seq_a_x[1] && (c))

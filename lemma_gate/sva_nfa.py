@@ -622,12 +622,15 @@ def _by_age(registers: Registers, machine: Automaton, trigger: str) -> tuple[lis
                 onward.setdefault(target, []).append(_all([active, *_words(guard)]))
                 if not guard:
                     certain.add(state)
-        accept = _any(accepted)
         completed += accepted
+        goes_on = [*accepted, *(_any(terms) for terms in onward.values())]
+        if len(now) == 1:  # the state is active anyway, so only the guards of its edges decide
+            edges = machine.edges[next(iter(now))]
+            accepted = [_all(_words(guard)) for guard, target in edges if target == ACCEPT]
+            goes_on = [_all(_words(guard)) for guard, _ in edges]
         if certain != set(now):  # else some state of the attempt always goes on
-            left = [_any(terms) for terms in onward.values()]
-            violated.append(_all([_any(now.values()), f"!{_any([*accepted, *left])}"]))
-        stop = [f"!{accept}"] if accepted else []
+            violated.append(_all([_any(now.values()), f"!{_any(goes_on)}"]))
+        stop = [f"!{_any(accepted)}"] if accepted else []
         now = {t: registers.add(_all([_any(terms), *stop])) for t, terms in onward.items()}
     return violated, completed
 
