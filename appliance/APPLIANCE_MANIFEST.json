@@ -1,6 +1,6 @@
 {
   "schema": "lemma-gate/appliance/v1",
-  "release": "1.0.0",
+  "release": "1.0.1",
   "base_image": "ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09",
   "oss_cad_suite": {
     "release": "2026-12-09",
@@ -10,7 +10,7 @@
     }
   },
   "tools": {
-    "lemma-gate": "1.0.0",
+    "lemma-gate": "1.0.1",
     "verilator": "Verilator 5.055 devel rev v5.054-582-g3b026d650 (mod)",
     "yosys": "Yosys 0.71+220 (git sha1 0717fcbab)",
     "sby": "SBY v0.71-7-gb21f778",
@@ -53,7 +53,7 @@
     "config": "examples/axi_lite_handshake/lemma.yaml",
     "verdict": "PASS",
     "enforce_exit_code": 1,
-    "cross_host_sha256": "8b387519be62338e6e57211d5e4bebcd6a3e29f57ded136e12aa146fc5c0f87e"
+    "cross_host_sha256": "5204d8ba09196f5b896050f77f09b6fcb714b5873242ec4a10e464948dd6591d"
   },
   "differs_on": {
     "linux-arm64": {
@@ -61,7 +61,7 @@
       "tools": {
         "verilator": "Verilator 5.055 devel rev v5.054-583-g482cec57a (mod)"
       },
-      "cross_host_sha256": "415bd94e77c423dd2e5b679acf217934d80925200e8cac06dece379961ca3536"
+      "cross_host_sha256": "f62811736cba39699620ffdbdef24003828fc0341ec2605f3281e6d342c90af6"
     }
   }
 }
