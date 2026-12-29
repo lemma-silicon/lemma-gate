@@ -29,7 +29,6 @@ docker run --rm --name share --memory 14g --memory-swap 17g -e PYTHONHASHSEED=0 
   code=\$?
   chmod -R a+rwX /answers
   exit \$code" 2>&1 | tee log.txt || code=$?
-xargs -r rm -f < known.txt
 if [ -n "${ONLY_SEARCH:-}" ] && grep -q " searched " log.txt; then
   python3 - benchmarks/opentitan_xbar_main/certified/attestation.json answers/machines/golden-*.json answers/machines/proofs-*.json <<'EOF' | tee -a log.txt
 import json, sys
@@ -42,6 +41,7 @@ print(f"measured  {faults} faults in {spent:.0f} s with {parts[0]['workers']} wo
 EOF
   code=0
 fi
+xargs -r rm -f < known.txt # not before the summary, which reads the first machine's notes
 if [ $code = 124 ]; then
   echo "::warning::the share $1 did not finish; the complete run at the end does the rest"
   code=0
