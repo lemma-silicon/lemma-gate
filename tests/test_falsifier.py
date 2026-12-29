@@ -174,14 +174,15 @@ def test_a_part_with_another_design_is_noticed(simulated, monkeypatch):
 @pytest.mark.eda
 def test_a_difference_counts_only_at_the_outputs_that_the_proofs_compare(simulated):
     """With coi_targets the miter looks at some outputs only. A witness at another one would call a
-    mutant different that the miter proves equal."""
+    mutant different that the miter proves equal. The tests of the minimal set are about the design
+    and not about the targets, so they name every output that differs, as in 1.0."""
     workspace, mutants, _ = simulated(mutation={"coi_targets": ["out_valid"]})
     early = workspace.prepass._early
     miter = equivalence.prover(workspace)
     for name, one in early.items():
         if one.witness:
             assert miter._design_facts(mutants[name])["design"] == "FAIL"
-        assert {port for _, port in one.tests} <= {"out_valid"}
+    assert {port for one in early.values() for _, port in one.tests} > {"out_valid"}
 
 
 @pytest.mark.eda

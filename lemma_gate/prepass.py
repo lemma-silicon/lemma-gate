@@ -416,7 +416,7 @@ class PrePass:
         for mutsel, seen in sim.sweep(stimulus, numbers, until).items():
             early = found[numbers[mutsel].id]
             if number == PLAIN:
-                early.tests = sorted({(e, p) for e, _, some in seen.differs if e < stimulus.plain
+                early.tests = sorted({(e, p) for e, some in seen.changed if e < stimulus.plain
                                       for p in some})  # fmt: skip
             if at := seen.witness:
                 episode, cycle = at

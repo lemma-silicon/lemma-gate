@@ -10,6 +10,7 @@
 #include "Vlemma___024root.h"
 #include "verilated.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstdio>
@@ -370,16 +371,17 @@ static int run(const Plan& plan, const char* stimulus, const char* list) {
                 // With several clocks, an output counts where a clock samples it: at a rising edge,
                 // with the value of the step before. The miter compares there too.
                 const bool sampled = c > 0 && rises(plan, episodes[e][c - 1], episodes[e][c]);
+                // Every output is noted, but only a difference at a compared one is a witness.
                 for (int k = 0; sampled && k < LEMMA_OUT; ++k) {
                     changed[k] |= other[k];
-                    if (other[k] && differs < 0) differs = static_cast<int>(c - 1);
+                    if (other[k] & plan.compared[k] && differs < 0) differs = static_cast<int>(c - 1);
                 }
                 settle(m, episodes[e][c]);
                 for (int k = 0; k < LEMMA_OUT; ++k) {
-                    other[k] = (m.lemma_out[k] ^ golden[e][c][k]) & plan.compared[k];
+                    other[k] = m.lemma_out[k] ^ golden[e][c][k];
                     if (plan.clocks) continue;
                     changed[k] |= other[k];
-                    if (other[k] && differs < 0) differs = static_cast<int>(c);
+                    if (other[k] & plan.compared[k] && differs < 0) differs = static_cast<int>(c);
                 }
                 // A trace that breaks an assume property on the mutant kills nothing from there on.
                 valid = valid && !broken(m, plan);
@@ -391,7 +393,8 @@ static int run(const Plan& plan, const char* stimulus, const char* list) {
                 if (until == 2 && differs >= 0) break;
                 rise(m);
             }
-            if (killed < 0 && differs < 0) continue;
+            const bool silent = std::all_of(changed.begin(), changed.end(), [](uint32_t w) { return !w; });
+            if (killed < 0 && silent) continue;
             std::printf("%u %zu %d", number, e, killed);
             for (int k = 0; k < LEMMA_ASSERTED; ++k)
                 for (int b = 0; b < 32; ++b)
@@ -406,7 +409,7 @@ static int run(const Plan& plan, const char* stimulus, const char* list) {
             }
             std::printf("\n");
             if (until == 1 && killed >= 0) break;
-            if (until == 2) shortest = static_cast<size_t>(differs);
+            if (until == 2 && differs >= 0) shortest = static_cast<size_t>(differs);
         }
     }
     std::printf("end\n");

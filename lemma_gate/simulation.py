@@ -78,8 +78,10 @@ class Seen:
     """What the simulation saw of one mutant."""
 
     kills: list[Kill] = field(default_factory=list)
-    # (episode, cycle, ports) of each episode in which an output differed from the design
-    differs: list[tuple[int, int, tuple[str, ...]]] = field(default_factory=list)
+    # (episode, cycle) of each episode in which an output differed that the proofs compare
+    differs: list[tuple[int, int]] = field(default_factory=list)
+    # (episode, ports) of each episode in which any output differed from the design
+    changed: list[tuple[int, tuple[str, ...]]] = field(default_factory=list)
 
     @property
     def first(self) -> Kill | None:
@@ -90,7 +92,7 @@ class Seen:
     @property
     def witness(self) -> tuple[int, int] | None:
         """(episode, cycle) of the shortest trace on which an output differs."""
-        return min(((e, c) for e, c, _ in self.differs), key=lambda w: (w[1], w[0]), default=None)
+        return min(self.differs, key=lambda w: (w[1], w[0]), default=None)
 
 
 def compiler() -> str | None:
@@ -673,7 +675,7 @@ class Simulation:
         masks = {
             "graded": ("lemma_fail", [n in graded for n in self.model.assertions]),
             "assumed": ("lemma_broken", [e or not free for e in self.model.environment]),
-            # The proofs of equivalence compare these outputs, so a difference counts only there.
+            # The proofs of equivalence compare these outputs, so only there it is a witness.
             "compared": ("lemma_out", [not targets or n in targets for n, _ in self.model.outputs]),
         }  # fmt: skip
         text = list(self._plans[number])
@@ -776,8 +778,9 @@ class Simulation:
             seen.kills.append(Kill(episode, killed, tuple(sorted(names)), plain))
         at = next(int(w[1:]) for w in rest if w[0] == "d")
         if at >= 0:
-            changed = tuple(self._names[int(w[1:])] for w in rest if w[0] == "p")
-            seen.differs.append((episode, at, changed))
+            seen.differs.append((episode, at))
+        if ports := tuple(self._names[int(w[1:])] for w in rest if w[0] == "p"):
+            seen.changed.append((episode, ports))
 
 
 # ------------------------------------------------------------------------- Traces of solvers
