@@ -1,0 +1,259 @@
+{
+  "defects": [
+    {
+      "commit": "ac57a22050804f139cd75ef88995e35104c71f5d",
+      "date": "2014-09-25",
+      "historical_defect": {
+        "assertions": [
+          "a_early"
+        ],
+        "class": "KILLED",
+        "depth": 5,
+        "found": true
+      },
+      "id": "eth_axis_rx",
+      "license": "MIT",
+      "message": "see the commit",
+      "path": "rtl/eth_axis_rx.v",
+      "planted_faults": {
+        "cross_host_sha256": "d5f8d428eea4a9035199096342f0bd6fcbad996091d6fdf6e4a3196ed04f35fd",
+        "disposition": "REVIEW_REQUIRED",
+        "held_out": {
+          "certified_kill_rate": 0.5385,
+          "killed": 21,
+          "of": 39
+        },
+        "tuning": {
+          "certified_kill_rate": 0.6207,
+          "killed": 36,
+          "of": 58
+        }
+      },
+      "sha256": {
+        "defective": "2403572fcf1d2b95c72ac78f8d69ece80bb47eefd3b0bad85fbaa14bec1c8679",
+        "fixed": "1981374755fa11ab9b8cfff9329f7073729fd473afdcadc2f83e539032600a4f"
+      },
+      "title": "Defect of eth_axis_rx, corrected on 2014-09-25",
+      "upstream": "https://github.com/alexforencich/verilog-ethernet"
+    },
+    {
+      "commit": "42950abf127e6247d328d3246032db026c698df4",
+      "date": "2021-03-30",
+      "historical_defect": {
+        "assertions": [
+          "a_step_error"
+        ],
+        "class": "KILLED",
+        "depth": 4,
+        "found": true
+      },
+      "id": "ptp_perout",
+      "license": "MIT",
+      "message": "see the commit",
+      "path": "rtl/ptp_perout.v",
+      "planted_faults": {
+        "cross_host_sha256": "23d033ad62a4b87d49bc2cd87d2cfd82c5d11967b93e20b9dacdbbc1836e7ed5",
+        "disposition": "REVIEW_REQUIRED",
+        "held_out": {
+          "certified_kill_rate": 0.1316,
+          "killed": 5,
+          "of": 38
+        },
+        "tuning": {
+          "certified_kill_rate": 0.0702,
+          "killed": 4,
+          "of": 57
+        }
+      },
+      "sha256": {
+        "defective": "dfc0efd0166a5fe8cf80fc4d33272234efc735f8edaec45c8ce43c5586b09acb",
+        "fixed": "940f4602a7f64fe5672bc0baa1979f3cf2b1054fee888b9da40c54f6343b3b00"
+      },
+      "title": "Defect of ptp_perout, corrected on 2021-03-30",
+      "upstream": "https://github.com/alexforencich/verilog-ethernet"
+    },
+    {
+      "commit": "7b33dde0699555b04256e07ed751cc133252efe8",
+      "date": "2019-05-06",
+      "historical_defect": {
+        "assertions": [],
+        "class": "CERTIFIED_ESCAPE",
+        "depth": null,
+        "found": false
+      },
+      "id": "axi_ram_wr_if",
+      "license": "MIT",
+      "message": "see the commit",
+      "path": "rtl/axi_ram_wr_if.v",
+      "planted_faults": {
+        "cross_host_sha256": "7250af57f370907fd0e0a8ea83059eac9706fbefecf0c85f429ca8699b155d21",
+        "disposition": "REVIEW_REQUIRED",
+        "held_out": {
+          "certified_kill_rate": 0.8421,
+          "killed": 32,
+          "of": 38
+        },
+        "tuning": {
+          "certified_kill_rate": 0.6552,
+          "killed": 38,
+          "of": 58
+        }
+      },
+      "sha256": {
+        "defective": "562e1c3ea278776887a88b7dd19468de34f0ac26b1b3d869a86f2c9427badc63",
+        "fixed": "807cc3741722c0eafa4e0f8c8640fe98d698248dee8be0dcb77cec963d1db1fb"
+      },
+      "title": "Defect of axi_ram_wr_if, corrected on 2019-05-06",
+      "upstream": "https://github.com/alexforencich/verilog-axi"
+    },
+    {
+      "commit": "c2bbfab99a332ed87cc5b7461b362d9d086e73e6",
+      "date": "2026-12-15",
+      "historical_defect": {
+        "assertions": [],
+        "class": "CERTIFIED_ESCAPE",
+        "depth": null,
+        "found": false
+      },
+      "id": "cc_lfsr_16bit",
+      "license": "SHL-0.51",
+      "message": "see the commit",
+      "path": "src/cc_lfsr_16bit.sv",
+      "planted_faults": {
+        "cross_host_sha256": "9d1a64150e2b184556440a3bfb11a5be07f295e202a32a950c12ddc70836d00f",
+        "disposition": "REVIEW_REQUIRED",
+        "held_out": {
+          "certified_kill_rate": 0.6667,
+          "killed": 4,
+          "of": 6
+        },
+        "tuning": {
+          "certified_kill_rate": 0.5455,
+          "killed": 6,
+          "of": 11
+        }
+      },
+      "sha256": {
+        "defective": "be5577a6c7543e66a231361c859aa1226472b629f1a26f785cb2c90cbe5cccf7",
+        "fixed": "0e7816cc8fd3e1836f4414c097c60b2dff1ba32d5b509781d936d5e34d7ade05"
+      },
+      "title": "Defect of cc_lfsr_16bit, corrected on 2026-12-15",
+      "upstream": "https://github.com/pulp-platform/common_cells"
+    },
+    {
+      "commit": "c777d27e5aa585f6c53cc68fbbcae6a542d9b1c1",
+      "date": "2026-06-30",
+      "historical_defect": {
+        "assertions": [
+          "a_one_cycle"
+        ],
+        "class": "KILLED",
+        "depth": 4,
+        "found": true
+      },
+      "id": "cc_passthrough_stream_fifo",
+      "license": "SHL-0.51",
+      "message": "see the commit",
+      "path": "src/cc_passthrough_stream_fifo.sv",
+      "planted_faults": {
+        "cross_host_sha256": "a76a2444623ac15c21b5e2276f43310542fa3e08c94032643dfb0ca6b036fe5e",
+        "disposition": "REVIEW_REQUIRED",
+        "held_out": {
+          "certified_kill_rate": 0.9615,
+          "killed": 25,
+          "of": 26
+        },
+        "tuning": {
+          "certified_kill_rate": 0.8919,
+          "killed": 33,
+          "of": 37
+        }
+      },
+      "sha256": {
+        "defective": "6fa8b79d6d375179cfbf5bc369d1a6a5911d5a58d2c38a3a37f6ed86d1a0af1a",
+        "fixed": "68de1c713e40d97950591111dccd37a7546025f7fe6750fa3092826422557352"
+      },
+      "title": "Defect of cc_passthrough_stream_fifo, corrected on 2026-06-30",
+      "upstream": "https://github.com/pulp-platform/common_cells"
+    },
+    {
+      "commit": "0b5fc5b0e0a0b240ed782637386d74cd2f238306",
+      "date": "2021-09-28",
+      "historical_defect": {
+        "assertions": [
+          "a_not_empty"
+        ],
+        "class": "KILLED_LATE",
+        "depth": 29,
+        "found": true
+      },
+      "id": "axis_pipeline_fifo",
+      "license": "MIT",
+      "message": "see the commit",
+      "path": "rtl/axis_pipeline_fifo.v",
+      "planted_faults": {
+        "cross_host_sha256": "f058f493a41ca5703e06f6d068c355c02c9fee7abf5e4edd4ccd099ebfa53d57",
+        "disposition": "REVIEW_REQUIRED",
+        "held_out": {
+          "certified_kill_rate": 0.76,
+          "killed": 19,
+          "of": 25
+        },
+        "tuning": {
+          "certified_kill_rate": 0.5106,
+          "killed": 24,
+          "of": 47
+        }
+      },
+      "sha256": {
+        "defective": "d92dc8e87e4bb5af1225a6cc489712203bd66ac6be925d935055fa8090ada06b",
+        "fixed": "3d7694fb71e61e426efc906bd0a8d52a99ec2db421edf4877cc3c567ce14537b"
+      },
+      "title": "Defect of axis_pipeline_fifo, corrected on 2021-09-28",
+      "upstream": "https://github.com/alexforencich/verilog-axis"
+    },
+    {
+      "commit": "b0cda50abaaa1786dc6685f6b9bca59eecadf4ca",
+      "date": "2019-06-12",
+      "historical_defect": {
+        "assertions": [],
+        "class": "CERTIFIED_ESCAPE",
+        "depth": null,
+        "found": false
+      },
+      "id": "axil_interconnect",
+      "license": "MIT",
+      "message": "see the commit",
+      "path": "rtl/axil_interconnect.v",
+      "planted_faults": {
+        "cross_host_sha256": "23806104d0a8ce2f46541b56a4c68f0855ae8736ec64f06dd3840cf237e7ba1e",
+        "disposition": "REVIEW_REQUIRED",
+        "held_out": {
+          "certified_kill_rate": 0.4138,
+          "killed": 12,
+          "of": 29
+        },
+        "tuning": {
+          "certified_kill_rate": 0.4894,
+          "killed": 23,
+          "of": 47
+        }
+      },
+      "sha256": {
+        "defective": "7fc4edeea6b6bc06f41938fd96737efce4995b54fccef02cb22fcad3018cffc1",
+        "fixed": "667943d12b31718a9e2e374e17bc3ec5c0ec39d78bf91f0e17958cc0833cfd7e"
+      },
+      "title": "Defect of axil_interconnect, corrected on 2019-06-12",
+      "upstream": "https://github.com/alexforencich/verilog-axi"
+    }
+  ],
+  "format": "lemma-real-defects/1",
+  "recall": {
+    "basis": "a count, not a sample; a script chose the defects, and the suites were sealed before their author saw a module, a defect or a fix",
+    "found": 4,
+    "not_visible": 0,
+    "of": 7,
+    "refused_by_front_end": 0,
+    "undecided": 0
+  }
+}

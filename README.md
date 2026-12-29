@@ -70,7 +70,7 @@ lemma-gate check --config examples/axi_lite_handshake/lemma.yaml
 - **Liveness.** `s_eventually` is proven at any depth, or the report has the shortest loop in which a request waits for ever.
 - **Two fast filters before the proofs of equivalence**, see [The kill engine](#the-kill-engine).
 - **One simulation for all machines.** A coordinator simulates every fault once, and the machines that share the proofs start from its file.
-- **Blind recall.** [`benchmarks/blind_defects`](benchmarks/blind_defects/README.md): a script chose seven historical bugs, and the suites were sealed before anybody looked at them.
+- **Blind recall.** [`benchmarks/blind_defects`](benchmarks/blind_defects/README.md): a script chose seven historical bugs, and the suites were sealed before anybody looked at them. They find four. The three misses are in the record too.
 
 The method, the classes and the thresholds are those of 1.0. A suite without the new forms gets the same class for each fault.
 
