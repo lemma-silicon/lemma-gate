@@ -1,6 +1,6 @@
 {
  "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
- "serialNumber": "urn:uuid:7d06a188-e6c0-5d6d-8cab-0fbe402a1954",
+ "serialNumber": "urn:uuid:70d1a627-810c-532c-88e5-0c84c284a663",
  "bomFormat": "CycloneDX",
  "specVersion": "1.6",
  "version": 1,
@@ -9,7 +9,7 @@
    "type": "container",
    "bom-ref": "appliance",
    "name": "lemma-gate-appliance",
-   "version": "1.0.1",
+   "version": "1.1.0",
    "properties": [
     {
      "name": "lemma-gate:base_image",
@@ -70,7 +70,7 @@
     {
      "type": "application",
      "name": "appliance/sbom.py",
-     "version": "1.0.1"
+     "version": "1.1.0"
     }
    ]
   }
@@ -78,9 +78,9 @@
  "components": [
   {
    "type": "application",
-   "bom-ref": "pkg:github/lemma-silicon/lemma-gate@v1.0.1",
+   "bom-ref": "pkg:github/lemma-silicon/lemma-gate@v1.1.0",
    "name": "lemma-gate",
-   "version": "1.0.1",
+   "version": "1.1.0",
    "licenses": [
     {
      "license": {
@@ -88,7 +88,7 @@
      }
     }
    ],
-   "purl": "pkg:github/lemma-silicon/lemma-gate@v1.0.1",
+   "purl": "pkg:github/lemma-silicon/lemma-gate@v1.1.0",
    "properties": [
     {
      "name": "lemma-gate:role",
@@ -14907,7 +14907,7 @@
   {
    "ref": "appliance",
    "dependsOn": [
-    "pkg:github/lemma-silicon/lemma-gate@v1.0.1",
+    "pkg:github/lemma-silicon/lemma-gate@v1.1.0",
     "pkg:pypi/pip@24.0",
     "pkg:pypi/pyyaml@6.0.5",
     "suite:aiger@3fcb54954862c99cf45c6cd813087191c01fd215",
@@ -15421,7 +15421,7 @@
    ]
   },
   {
-   "ref": "pkg:github/lemma-silicon/lemma-gate@v1.0.1",
+   "ref": "pkg:github/lemma-silicon/lemma-gate@v1.1.0",
    "dependsOn": [
     "pkg:pypi/pyyaml@6.0.5",
     "suite:bitwuzla@8d1eb01093ae54d9b4586456b69c3bf31000a4c2",

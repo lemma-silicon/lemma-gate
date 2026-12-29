@@ -617,8 +617,8 @@ def _lowered(
             raise fail(
                 token,
                 f"'{label}' uses '{word}', which the open-source engine cannot check here; "
-                "use one top-level |-> or |=>, sequences of ## delays and [*m:n], and boolean "
-                "expressions",
+                # A mirror record keeps this text, so its digest depends on every word of it.
+                "use one top-level |-> or |=>, bounded ## delays and boolean expressions",
             )
         depth += (word in OPENERS) - (word in CLOSERS)
     if implication is not None and directive in ("cover", "restrict"):

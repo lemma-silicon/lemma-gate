@@ -7,11 +7,11 @@ Grading needs no language model, no API key and no network. Every verdict comes 
 ## Grade your own assertions
 
 ```sh
-pip install git+https://github.com/lemma-silicon/lemma-gate@v1.0.1
+pip install git+https://github.com/lemma-silicon/lemma-gate@v1.1.0
 lemma-gate mirror rtl/ --sva sva/ --top my_block --out-dir grade/
 ```
 
-`v1.0.1` is the latest release, and this page describes it. It corrects one defect of `v1.0.0`: a grade that several machines share stopped with an error if a stored answer was damaged. No result changed, so the sealed records below still name 1.0.0. [What is new in 1.0](#new-in-10) lists the differences to 0.9.
+`v1.1.0` is the latest release, and this page describes it. A suite without the new forms gets the same result for every fault as with 1.0, so the sealed records below still name 1.0.0. [What is new in 1.1](#new-in-11) lists the differences.
 
 You need Python 3.12 or later, and [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-12-09) on your `PATH`.
 
@@ -155,7 +155,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: lemma-silicon/lemma-gate@v1.0.1
+      - uses: lemma-silicon/lemma-gate@v1.1.0
         with:
           config: lemma.yaml
           mode: advisory      # or observe, enforce; without it, the verdict decides
@@ -755,10 +755,10 @@ Grade one of them again and compare the result with the record:
 python3 benchmarks/replay_certified.py upstream_suite_alert_handler_esc_timer
 ```
 
-The CI does this for all four on x64 Linux, and signs the records that it makes. They are in the [release](https://github.com/lemma-silicon/lemma-gate/releases/tag/v1.0.1):
+The CI does this for all four on x64 Linux, and signs the records that it makes. They are in the [release](https://github.com/lemma-silicon/lemma-gate/releases/tag/v1.1.0):
 
 ```sh
-gh release download v1.0.1 --repo lemma-silicon/lemma-gate --pattern '*.attestation.json'
+gh release download v1.1.0 --repo lemma-silicon/lemma-gate --pattern '*.attestation.json'
 gh attestation verify xbar_main.attestation.json --repo lemma-silicon/lemma-gate
 ```
 

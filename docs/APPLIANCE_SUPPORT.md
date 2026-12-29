@@ -118,8 +118,9 @@ the public issue tracker.
   and Jasper. No commercial tool was run by us.
 - SVA that the [open-source engines can check](MULTI_CYCLE_SVA.md). Designs can have several clocks,
   and metastability is not modelled.
-- The CI tests the image on GitHub x64 runners. The arm64 image is built from a pinned archive. It
-  is not part of the CI, and the validation record in this folder is from a run of it. The same tool
+- The CI builds and tests the image on x64 and, since 1.1.0, on arm64 Linux runners of GitHub. On
+  arm64 it runs the tests with the engines and the offline lifecycle. The SBOM, the licence list, the
+  signed records and the validation record in this folder are those of the x64 image. The same tool
   releases are tested on macOS without a container.
 - No text here is a promise about response times. Those stand in the order.
 
