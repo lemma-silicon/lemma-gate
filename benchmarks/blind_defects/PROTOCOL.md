@@ -31,7 +31,7 @@ The author writes `<module>/<module>_sva.sv` and may check it against an empty m
 
 No suite is edited. Nothing is added.
 
-1. The suite runs on the **fixed** module. An assertion that does not hold there is a wrong guess about the specification. It is taken out by name, by this rule and not by choice, and it is listed. The same for one without a proof, and for a cover that is not reached. An assumption is never taken out.
+1. The suite runs on the **fixed** module. An assertion that does not hold there is a wrong guess about the specification. It is taken out by name, by this rule and not by choice, and it is listed. The same for one without a proof, for a cover that is not reached, and for an assertion that is never triggered. An assumption is never taken out.
 2. What is left is graded on planted faults of the fixed module: the certified kill rate.
 3. The same assertions run on the module **before the fix**. The defect is found if one of them fails. Else it is missed, and a miss is reported like a hit.
 4. If a suite has no assertion left, its defect is missed.
