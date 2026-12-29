@@ -45,6 +45,8 @@ class Workspace:
         self.expected_assertions: set[str] = set()
         self.unrated: set[str] = set()  # suspected copies of the RTL, see distance.py
         self.triggers: set[str] = set()
+        self.live: set[str] = set()  # assertions with s_eventually, see liveness.py
+        self.fair: set[str] = set()  # assumptions with it
         self.proven: set[str] = set()  # groups with an unbounded proof, see check_golden
         self.refuted: list[dict] = []  # found by a proof that check_golden made apart
         self.fuse: set[str] = set()  # assertions whose proof the wall clock stopped
@@ -164,17 +166,38 @@ class Workspace:
             n: set(item.assertions) - self.not_built for n, item in self.lowered.items()
         }
         self.expected_assertions = set().union(*self._assertions.values())
+        self.live = {n for item in self.lowered.values() for n in item.live} - self.not_built
+        self.fair = {n for item in self.lowered.values() for n in item.fair}
         self.triggers = {
             t for item in self.lowered.values() for t in item.triggers
             if t.removeprefix(lowering.TRIGGER_PREFIX) not in self.not_built
         }  # fmt: skip
+        self._same_as_slang()
         self._tops = suite.wrappers(list(self._sva.values()))
         for staged, item in self.lowered.items():
             self._write(f"{'inline' if staged in self.inline else 'src'}/{staged}", item.text)
 
+    def _same_as_slang(self) -> None:
+        """Does slang see the same delays, counts and operators in each sequence? The lowering reads
+        the text. A mistake in it would change what is proven, so the syntax tree has to agree."""
+        shapes = {
+            (n, label): s for n, item in self.lowered.items() for label, s in item.shapes.items()
+        }
+        if not shapes or not self.config.mutation.certified or (seen := self.switch) is None:
+            return
+        for (name, label), shape in shapes.items():
+            if (tree := seen.shapes.get(label)) and tree != {shape}:
+                raise lowering.UnsupportedSVA(
+                    f"{name}:{self.lowered[name].lines[label]}: '{label}' is read as {shape}, and "
+                    f"slang reads {' and '.join(sorted(tree))}. Nothing is checked until both agree"
+                )
+
     def _engine_form(self, name: str, text: str, rtl: bool = False) -> lowering.Lowered:
-        aside, several = self.config.suite.set_aside, self.config.multiclock
-        return lowering.lower(text, name, without=aside, rtl=rtl, multiclock=several)
+        config = self.config
+        return lowering.lower(
+            text, name, without=config.suite.set_aside, rtl=rtl, multiclock=config.multiclock,
+            liveness=config.mutation.certified and config.frontend == "slang",
+        )  # fmt: skip
 
     def _with_names(self, file: str, text: str) -> str:
         """The text in which each statement has a name of its own, see ``lowering.distinct``."""
@@ -310,7 +333,8 @@ class Workspace:
             return [*read_slang(), *suite.circuit_only(self.config)]
         return [*read_slang(), *(["--ignore-timing"] if self.inline else [])]
 
-    def _script(self) -> list[str]:
+    def script(self) -> list[str]:
+        """The commands that read the design with its checkers."""
         config = self.config
         words = [*self.reader(), *self.tops(), *ports.arguments(config)]
         words += self.job_sources()
@@ -378,7 +402,7 @@ class Workspace:
             options.append(f"depth {depth or config.formal.depth}")
         options += [f"timeout {timeout}", *more]
         options += multiclock.options(config)
-        script = [*self._script(), *extra]
+        script = [*self.script(), *extra]
         sliced = mode == "cover" and config.mutation.cone_slicing
         if sliced or not traces:
             # Nobody reads the trace of a cover, and on a large design it takes longer to write
@@ -416,10 +440,7 @@ class Workspace:
 
         It is read from the files that the job itself would read, so a mutant is a mutant here."""
         name, top = f"history/{job}.json", self.config.top
-        folder = self.path / "history" / job
-        for inside, path in self.job_files(mutant):
-            (folder / inside).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(self.path / path, folder / inside)
+        folder = self.stage_sources(f"history/{job}", mutant)
         steps = [*script, "flatten", "opt_clean", "write_json history.json"]
         command = ["yosys", "-q", "-p", "; ".join(steps)]
         code, output = run(command, folder, timeout=self.config.formal.timeout)
@@ -430,6 +451,17 @@ class Workspace:
         module = history.add(netlist["modules"][top], self.config)
         self._write(name, json.dumps({"modules": {top: module}}))
         return name
+
+    def stage_sources(self, job: str, mutant: Mutant | None) -> Path:
+        """A folder with the files that a job reads, for a netlist that is made without SBY."""
+        folder = self.path / f"{job}_sources"
+        for inside, path in self.job_files(mutant):
+            (folder / inside).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(self.path / path, folder / inside)
+        return folder
+
+    def drop_sources(self, job: str) -> None:
+        shutil.rmtree(self.path / f"{job}_sources")
 
     def write_sections(self, job: str, sections: dict[str, list[str]]) -> None:
         text = "\n".join(f"[{k}]\n" + "\n".join(v) + "\n" for k, v in sections.items())
@@ -621,8 +653,9 @@ def check_golden(workspace: Workspace, jobs: int, proposal: str = "") -> dict:
                 results[job] = replace(result, status="PASS", message="")
     workspace.proven |= {job for job, r in results.items() if r.status == "PASS"} - short
     soundness = judge_soundness(
-        bmc, merge(list(results.values())), workspace.expected_assertions, sorted(unproven)
-    )
+        bmc, merge(list(results.values())), workspace.expected_assertions, sorted(unproven),
+        bool(workspace.live),
+    )  # fmt: skip
     if still := sorted(set(unproven) & workspace.fuse):
         soundness["stopped_by_wall_clock"] = still
     names = [
@@ -757,12 +790,14 @@ def first_limit(timeout: int) -> int:
 
 
 def judge_soundness(
-    bmc: SbyResult, prove: SbyResult, expected: set[str], unproven: Iterable[str] = ()
-) -> dict:
-    """PASS only if every written assertion was elaborated, checked and proven."""
+    bmc: SbyResult, prove: SbyResult, expected: set[str], unproven: Iterable[str] = (),
+    live: bool = False,
+) -> dict:  # fmt: skip
+    """PASS only if every written assertion was elaborated, checked and proven. ``live``: there are
+    others, which liveness.py checks."""
     missing = sorted(expected - set(bmc.assertions))
     reasons = []
-    if not expected:
+    if not expected and not live:
         reasons.append("the SVA files contain no concurrent assertion")
     if missing and bmc.status != "ERROR":
         reasons.append("not elaborated (is the checker bound?): " + ", ".join(missing))

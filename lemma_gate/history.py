@@ -43,7 +43,7 @@ def without_generated_names(module: dict) -> dict:
 def add(module: dict, config: Config) -> dict:
     """Return the Yosys JSON of a flat module with the history registers."""
     module = without_generated_names(module)
-    netlist = _Netlist(module)
+    netlist = Netlist(module)
     if config.reset:
         _reset_in_first_cycle(netlist, config)
     differ = []
@@ -63,7 +63,7 @@ def _reset_pin(cell: dict) -> str:
     return next((pin for pin in _RESET_PINS if pin in cell["connections"]), "")
 
 
-def _history(netlist: _Netlist, cell: dict) -> list:
+def _history(netlist: Netlist, cell: dict) -> list:
     pin = _reset_pin(cell)
     kept = ("CLK_POLARITY", "WIDTH", *_RESET_PINS[pin])
     wires = {"CLK": cell["connections"]["CLK"], pin: cell["connections"][pin]}
@@ -78,7 +78,7 @@ def _history(netlist: _Netlist, cell: dict) -> list:
     return output
 
 
-def _reset_in_first_cycle(netlist: _Netlist, config: Config) -> None:
+def _reset_in_first_cycle(netlist: Netlist, config: Config) -> None:
     """Between the reset port and the design: active in the first cycle, then the port."""
     assert config.reset is not None
     module, name = netlist.module, config.reset.signal
@@ -98,7 +98,7 @@ def _reset_in_first_cycle(netlist: _Netlist, config: Config) -> None:
         netlist.gate("$or", 1, inner, A=outer, B=waiting)
 
 
-class _Netlist:
+class Netlist:
     """New wires and cells for one module of Yosys JSON."""
 
     def __init__(self, module: dict):

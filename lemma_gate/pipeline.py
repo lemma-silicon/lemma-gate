@@ -21,6 +21,7 @@ from . import (
     export,
     formal,
     lint,
+    liveness,
     multiclock,
     mutate,
     portability,
@@ -266,7 +267,7 @@ def run_check(
     stage, stopped, copies = "soundness", None, None
     try:
         if linted["rtl_with_sva"]["exit_code"] == 0:
-            golden = formal.check_golden(workspace, jobs)
+            golden = liveness.add(formal.check_golden(workspace, jobs), workspace, jobs)
         progress(f"soundness    {golden['soundness']['status']}")
         progress(f"non-vacuity  {golden['non_vacuity']['status']}")
         if config.mutation.certified:

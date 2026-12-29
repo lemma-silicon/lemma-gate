@@ -29,7 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from . import ports
+from . import ports, sva_nfa
 from .config import Config
 from .constants import Constant, number
 from .tools import ToolError, run, shutil
@@ -70,6 +70,8 @@ class Switch:
     # {module: {name: value}} for each module, and "" for the packages (as pkg::NAME)
     constants: dict[str, dict[str, Constant]] = field(default_factory=dict)
     problems: list[str] = field(default_factory=list)  # errors of slang in the checkers
+    # {label: the shapes of its sequences} of each property in a checker, see sva_nfa.shape
+    shapes: dict[str, set[str]] = field(default_factory=dict)
 
     def record(self) -> dict:
         """What stands in the attestation."""
@@ -162,7 +164,7 @@ def understood(
     clocks, resets = reader.clocks_and_resets()
     found = Switch(
         top, reader.ports, reader.parameters, clocks, resets, reader.checkers, reader.built,
-        constants=reader.constants(), problems=problems,
+        constants=reader.constants(), problems=problems, shapes=reader.shapes,
     )  # fmt: skip
     found.dispatch = _dispatch(found)
     return found
@@ -232,6 +234,7 @@ class Reader:
         self.parameters: list[dict] = []
         self.checkers: list[dict] = []
         self.built: list[dict] = []
+        self.shapes: dict[str, set[str]] = {}
         self._packages(design)
 
     def _index(self, design: Node) -> None:
@@ -428,6 +431,17 @@ class Reader:
                 self._driven((path, str(m["addr"])), path, m["initializer"])
             elif kind == "ProceduralBlock" and not self._in_checker(m):
                 self._clocked(m, path)
+            elif kind == "ProceduralBlock":
+                self._property(m)
+
+    def _property(self, node: Node) -> None:
+        """The structure of a concurrent assertion, as slang understands it."""
+        label, body = "", node.get("body")
+        while isinstance(body, dict) and body.get("kind") == "Block":
+            label = _shown(body.get("block", "")) or label
+            body = body.get("body")
+        if isinstance(body, dict) and body.get("kind") == "ConcurrentAssertion" and label:
+            self.shapes.setdefault(label, set()).add(sva_nfa.shape_of_property(body))
 
     def _in_checker(self, node: Node) -> bool:
         return (node.get("source_file") or "") in self._checkers

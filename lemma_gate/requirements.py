@@ -111,7 +111,7 @@ def matrix(
     config, found = workspace.config, []
     known: dict[str, tuple[str, int]] = {}
     for file, lowered in workspace.lowered.items():
-        names = [n for n in lowered.assertions if n not in workspace.not_built]
+        names = [n for n in (*lowered.assertions, *lowered.live) if n not in workspace.not_built]
         again = {r.name: r.label for r in workspace.renames if r.file == file}
         known |= {n: (file, lowered.lines[n]) for n in names}
         if file in texts:

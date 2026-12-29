@@ -33,6 +33,7 @@ from . import (
     equivalence,
     formal,
     lint,
+    liveness,
     pipeline,
     portability,
     ports,
@@ -279,7 +280,8 @@ class AgentSession:
         self._require_open()
         self._require_proposal()
         # The sealed grade has a workspace of its own and proves everything again.
-        self._golden = formal.check_golden(self._workspace, self._jobs, PROPOSAL)
+        golden = formal.check_golden(self._workspace, self._jobs, PROPOSAL)
+        self._golden = liveness.add(golden, self._workspace, self._jobs)
         self._tuning = None
         return self._golden
 
@@ -318,7 +320,7 @@ class AgentSession:
         proposal = self._require_proposal()
         if self._golden is None:
             raise ProtocolError("call evaluate_tuning first")
-        written = self._workspace.expected_assertions
+        written = self._workspace.expected_assertions | self._workspace.live
         failures: dict[str, dict] = {}
         for failure in self._golden["soundness"]["failures"] + self._workspace.refuted:
             if failure["assertion"] in written:

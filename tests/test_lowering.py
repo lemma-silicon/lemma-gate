@@ -31,7 +31,8 @@ def test_a_sequence_becomes_one_register_for_each_open_cycle():
     assert "a:assertproperty(@(posedgec)disableiff(r)(!(" in text
     assert result.triggers == ("lemma_trigger_a",)
     # The left side is remembered once, and an attempt that has succeeded is not kept open.
-    assert "lemma_seq_a[1]&&!(z)" in text and "lemma_seq_a[2]&&!((z))" in text
+    assert "((lemma_seq_a[1])&&!((lemma_seq_a[1]&&(z))))" in text
+    assert text.count("lemma_seq_a[2]") == 3  # it fails, and it completes
 
 
 def test_a_long_past_becomes_a_shift_register_of_the_same_type():
@@ -67,23 +68,19 @@ def test_unlabelled_assertion_gets_a_name_from_its_line():
     "body",
     [
         "x |-> y |-> z",
-        "x[*1:2] |-> y",
+        "x[*0:2] |-> y",
         "x[*] |-> y",
         "x[*0] |-> y",
         "x[*17] |-> y",
         "x[->2] |-> y",
-        "(x ##1 y)[*2] |-> z",
         "s_eventually x",
         "not x",
         "x ##1 y[*N]",
-        "x |-> ##[1:$] y",
         "x |-> ##[*] y",
         "x |-> ##N y",
         "x |-> ##[1:N] y",
         "x |-> ##17 y",
         "x |-> ##16 y ##16 y ##1 y",
-        "x ##[1:2] y |-> z",
-        "x |-> ##[1:2] y ##1 z",
         "x && (y ##1 z)",
         "disable iff ($past(r)) x |-> ##1 y",
         "$past(x, 9)",
@@ -109,6 +106,8 @@ def test_other_temporal_operators_are_errors(body):
         ("a: assert property (@(posedge c) ##1 x |->);", "empty operand"),
         ("a: cover property (@(posedge c) x |-> ##1 y);", "implication in 'cover'"),
         ("a: assert property (@(posedge c) x);" * 2, "duplicate"),
+        ("a: assert property (@(posedge c) x |-> (x ##1 y) throughout z);", "and no sequence"),
+        ("a: assert property (@(posedge c) x |-> ##[1:$] y);", "can never fail.*s_eventually"),
     ],
 )
 def test_errors_name_the_problem(source, message):

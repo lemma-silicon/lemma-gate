@@ -27,7 +27,7 @@ from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import engines, formal, merge, multiclock, ports
+from . import engines, formal, liveness, merge, multiclock, ports
 from .config import Config, ConfigError, Qualifier
 from .history import without_generated_names
 from .mutate import Mutant
@@ -626,6 +626,12 @@ class Certifier(Prover):
                 if search.killed_by:
                     return self._late(row, search, 3, shown)
                 proof = "ERROR"  # the assertion that fails is none of the suite
+        if proof == "PASS" and workspace.live:
+            proof, name, lasso = liveness.on_mutant(workspace, mutant)
+            if proof == "FAIL" and lasso:
+                search.waits(name, lasso)
+                return {**self._late(row, search, 3, shown), "lasso": lasso.record()}
+            proof = "ERROR" if proof == "FAIL" else proof  # a verdict without its trace is none
         row = {**row, "proof": proof, "engine_status": proof}
         if facts["design"] == "FAIL" and workspace.config.output_qualifiers:
             if "protocol" not in facts:
@@ -984,6 +990,10 @@ class _Search:
         self._take(answer.result, least=False)
         if self.killed_by:
             self._to(self.kill_depth)
+
+    def waits(self, name: str, lasso: liveness.Lasso) -> None:
+        """A property with s_eventually fails in a loop, see liveness.py."""
+        self.killed_by, self.kill_depth = [name], lasso.stem + lasso.loop
 
     def _to(self, depth: int) -> None:
         if depth <= self._done:

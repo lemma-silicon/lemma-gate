@@ -12,9 +12,12 @@ that have an exact boolean form:
 also adds a cover of the trigger. If that cover is unreachable, the assertion
 is vacuous.
 
-Bounded sequences (``##k``, ``##[m:n]``, ``b [*k]``) on either side become shift registers, see
-sequence.py, and ``$past(e, k)`` with k > 1 does too. The cover of such an assertion asks for
-one attempt that completes.
+Sequences on either side (``##k``, ``##[m:n]``, ``##[m:$]``, ``[*m:n]``, ``throughout``,
+``intersect``) become automata, see sva_nfa.py, and ``$past(e, k)`` with k > 1 becomes a shift
+register. The cover of such an assertion asks for one attempt that completes.
+
+``s_eventually e`` is no property of single cycles. It becomes a register that says whether an
+attempt still waits, and a mark that liveness.py turns into a question about loops.
 
 Named properties and sequences, ``default clocking`` and ``default disable iff`` are written into
 each assertion first, see inline.py.
@@ -33,16 +36,18 @@ from collections import Counter
 from collections.abc import Callable, Container, Mapping
 from dataclasses import dataclass, field, replace
 
-from . import sequence
+from . import sequence, sva_nfa
 from .constants import Names, NoValue, evaluate
 from .inline import inline
 from .lexer import CLOSERS, OPENERS, Token, match_forward, tokenize
 
 TRIGGER_PREFIX = "lemma_trigger_"
+# Covers that carry the state of a liveness property: true in a cycle in which nothing is owed.
+LIVE_PREFIX, FAIR_PREFIX = "lemma_live_", "lemma_fair_"
 
 _TEMPORAL = {
-    "[*", "[=", "[->", "[+", "#-#", "#=#", "|->", "|=>",
-    "throughout", "within", "intersect", "first_match", "until", "s_until",
+    "[=", "[->", "[+", "#-#", "#=#", "|->", "|=>",
+    "within", "first_match", "until", "s_until",
     "until_with", "s_until_with", "eventually", "s_eventually", "nexttime",
     "s_nexttime", "always", "s_always", "implies", "iff", "and", "or", "not",
     "strong", "weak", "accept_on", "reject_on", "sync_accept_on", "sync_reject_on",
@@ -68,24 +73,6 @@ _LACKING = {
 _MESSAGES = {"$error", "$fatal", "$warning", "$info", "$display"}
 
 
-def _range_on_the_left(label: str, left: list[sequence.Element]) -> str:
-    """What to write in place of ``a ##[m:n] b |-> c``, and why. For the user of the CLI."""
-    ranges = [e for e in left if e.low != e.high]
-    if len(ranges) == 1:
-        first, last = ranges[0].low, ranges[0].high
-        delays = " and ".join(f"##{k}" for k in ((first, last) if last - first == 1 else ()))
-        delays = delays or f"##{first} to ##{last}"
-        advice = f"{last - first + 1} assertions, with {delays} in place of ##[{first}:{last}]"
-    else:
-        advice = "one assertion for each combination of delays"
-    return (
-        f"'{label}' has a range on its left side, which the open-source engine cannot check. "
-        f"Write {advice}. Together they mean the same in IEEE 1800: the right side is due after "
-        "every match. Verilator misses matches that overlap, so there is no reference to test "
-        "the range against (docs/MULTI_CYCLE_SVA.md)"
-    )
-
-
 class UnsupportedSVA(ValueError):
     """The open-source engine cannot check this construct."""
 
@@ -109,6 +96,9 @@ class Lowered:
     assumptions: tuple[str, ...] = ()
     covers: tuple[str, ...] = ()  # those of the source, without the triggers
     lines: dict[str, int] = field(default_factory=dict)  # of each statement that is left
+    live: tuple[str, ...] = ()  # the assertions with s_eventually, see liveness.py
+    fair: tuple[str, ...] = ()  # the assumptions with s_eventually
+    shapes: dict[str, str] = field(default_factory=dict)  # of each property with a sequence
 
 
 def lower(
@@ -118,6 +108,7 @@ def lower(
     without: Container[str] = (),
     rtl: bool = False,
     multiclock: bool = False,
+    liveness: bool = False,
 ) -> Lowered:
     """The same source, with each property in the form that the engine reads.
 
@@ -125,6 +116,7 @@ def lower(
     ``aside`` names it. ``without`` names statements to take out in any case. With ``rtl`` the
     source is a part of the design, and nothing but its statements is touched. ``multiclock`` is
     for a model in which signals also change between two edges of the clock of a property.
+    ``s_eventually`` is an error unless the caller checks ``live`` and ``fair`` (``liveness``).
     """
 
     def fail(token: Token, what: str) -> UnsupportedSVA:
@@ -141,6 +133,8 @@ def lower(
     lines: dict[str, int] = {}
     triggers: list[str] = []
     aside: list[Aside] = []
+    waiting: dict[str, list[str]] = {name: [] for name in _DIRECTIVES}
+    shapes: dict[str, str] = {}
     i = 0
     while i < len(tokens):
         token = tokens[i]
@@ -156,34 +150,36 @@ def lower(
             continue
 
         found = _statement(tokens, i, fail)
-        written, trigger = "", False
+        made = _NOTHING
         try:
-            written, trigger = _lowered(tokens, found, known, fail, multiclock)
+            made = _lowered(tokens, found, known, fail, multiclock, liveness)
             if found.label in without:
-                written = ""
+                made = _NOTHING
                 raise fail(token, "left out by choice, and not because the engine cannot check it")
         except UnsupportedSVA as error:
             if not set_aside and found.label not in without:
                 raise
             reason = str(error).removeprefix(f"{path}:").partition(": ")[2]
             aside.append(Aside(found.label, found.directive, token.line, reason))
-        if written and trigger:
-            triggers.append(TRIGGER_PREFIX + found.label)
-        if written:
-            kept[found.directive].append(found.label)
+        if made.text:
+            triggers += [TRIGGER_PREFIX + found.label] * made.trigger
+            (waiting if made.eventual else kept)[found.directive].append(found.label)
             lines[found.label] = token.line
+            shapes |= {found.label: made.shape} if made.shape else {}
         start, stop = tokens[found.first].start, tokens[found.end].end
-        out += [source[copied:start], written, "\n" * source.count("\n", start, stop)]
+        out += [source[copied:start], made.text, "\n" * source.count("\n", start, stop)]
         copied = stop
         i = found.end + 1
 
     out.append(source[copied:])
-    duplicates = {a for a in kept["assert"] if kept["assert"].count(a) > 1}
+    every = [*kept["assert"], *waiting["assert"]]
+    duplicates = {a for a in every if every.count(a) > 1}
     if duplicates:
         raise UnsupportedSVA(f"{path}: duplicate assertion labels: {sorted(duplicates)}")
     return Lowered(
         "".join(out), tuple(kept["assert"]), tuple(triggers), tuple(aside),
         tuple(kept["assume"]), tuple(kept["cover"]), lines,
+        tuple(waiting["assert"]), tuple(waiting["assume"]), shapes,
     )  # fmt: skip
 
 
@@ -275,7 +271,7 @@ def for_a_second_reader(source: str, names: Container[str]) -> str:
             return ""
         if not any(t.text == GLOBAL_CLOCK for t in tokens[found.opening : found.close]):
             return None
-        return _lowered(tokens, found, {}, _fail_at_line)[0]
+        return _lowered(tokens, found, {}, _fail_at_line).text
 
     return _rewritten(source, write)
 
@@ -577,11 +573,23 @@ def _with_numbers(part: list[Token], known: dict[str, str]) -> list[Token]:
     return out
 
 
+@dataclass(frozen=True)
+class Written:
+    """One statement as the engine reads it."""
+
+    text: str
+    trigger: bool = False  # is a cover of its trigger with it?
+    eventual: bool = False  # is it a liveness property?
+    shape: str = ""  # of its sequences, see sva_nfa.shape
+
+
+_NOTHING = Written("")
+
+
 def _lowered(
     tokens: list[Token], found: Statement, known: dict[str, str], fail: sequence.Fail,
-    multiclock: bool = False,
-) -> tuple[str, bool]:  # fmt: skip
-    """(the statement as the engine reads it, whether a cover of its trigger is with it)."""
+    multiclock: bool = False, liveness: bool = False,
+) -> Written:  # fmt: skip
     directive, label, close = found.directive, found.label, found.close
     # An action block only reports. It cannot change the verdict, and yosys has no use for it,
     # but an unknown statement must not be dropped.
@@ -597,26 +605,27 @@ def _lowered(
         t for k, t in enumerate(tokens[body:close], body)
         if t.text != "$sampled" or tokens[k + 1].text != "("
     ]  # fmt: skip
-    content = sequence.unrolled(_with_numbers(plain, known), label, fail)
-    content = _negation(_unwrapped(content))
+    content = _negation(_unwrapped(_with_numbers(plain, known)))
     depth = 0
     implication = None
+    eventually = _eventually(content) if liveness and not multiclock else None
     for j, token in enumerate(content):
         word = token.text
         if word in ("|->", "|=>") and depth == 0 and implication is None:
             implication = j
-        elif word in _TEMPORAL:
+        elif word in _TEMPORAL and j != eventually:
             raise fail(
                 token,
                 f"'{label}' uses '{word}', which the open-source engine cannot check here; "
-                "use one top-level |-> or |=>, bounded ## delays and boolean expressions",
+                "use one top-level |-> or |=>, sequences of ## delays and [*m:n], and boolean "
+                "expressions",
             )
         depth += (word in OPENERS) - (word in CLOSERS)
     if implication is not None and directive in ("cover", "restrict"):
         raise fail(content[implication], f"'{label}': an implication in '{directive}'")
 
     if clock == GLOBAL_CLOCK:
-        return _in_every_step(content, implication, off, directive, label, fail)
+        return Written(*_in_every_step(content, implication, off, directive, label, fail))
 
     prelude, count = "", 0
 
@@ -633,30 +642,50 @@ def _lowered(
     clocking = f"@({clock}) {iff}"
     ended = f"lemma_off_{label}" if multiclock and off and not any(
         t.kind == "sys" for t in off) else ""  # fmt: skip
-    trigger = ""
-    if any(t.text == "##" for t in content):
+    trigger = shape = ""
+    if eventually is not None or any(t.text in sva_nfa.TEMPORAL for t in content):
+        if any(t.kind == "sys" for t in off):
+            raise fail(content[0], f"'{label}' has a system function in 'disable iff' and "
+                                   "a sequence, which the open-source engine cannot "
+                                   "check")  # fmt: skip
         sides = [[], content]
         if implication is not None:
             sides = [content[:implication], content[implication + 1 :]]
-        left, right = [sequence.parse(side, label, fail, boolean) for side in sides]
-        if not right or (implication is not None and not left):
-            raise fail(content[implication or 0], f"'{label}' has an empty operand")
-        if sequence.has_range(left):
-            raise fail(content[0], _range_on_the_left(label, left))
-        if sequence.has_range(right[:-1]):
-            raise fail(content[0], f"'{label}' has a range that is not the last delay, "
-                                   "which the open-source engine cannot check")  # fmt: skip
-        if any(t.kind == "sys" for t in off):
-            raise fail(content[0], f"'{label}' has a system function in 'disable iff' and "
-                                   "a delay, which the open-source engine cannot "
-                                   "check")  # fmt: skip
-        if implication is not None and content[implication].text == "|=>":
-            right[0] = sequence.later(right[0], 1, 1)
+            if not all(sides):
+                raise fail(content[implication], f"'{label}' has an empty operand")
+        late = implication is not None and content[implication].text == "|=>"
+        left = sva_nfa.read(sides[0], label, fail, boolean)
+        name = f"lemma_seq_{label}"
+        if eventually is not None:
+            wanted = _inside(sides[1])[1:]
+            simple = wanted and wanted[0].text != "["  # s_eventually [m:n] has a limit
+            simple = simple and not any(t.text in sva_nfa.TEMPORAL for t in wanted)
+            if directive not in ("assert", "assume") or not simple:
+                raise fail(content[eventually], f"'{label}' uses 's_eventually' in a form that the "
+                                                "open-source engine cannot check; write "
+                                                "s_eventually with one expression in an assert or "
+                                                "an assume")  # fmt: skip
+            text = _waiting(name, clocking, clock, disable, left, late, boolean(wanted), label,
+                            directive)  # fmt: skip
+            shape = _joined(left, content, implication, "s_eventually")
+            return Written(prelude + text, directive == "assert", True, shape)
+        right = sva_nfa.read(sides[1], label, fail, boolean)
+        assert right is not None
+        shape = _joined(left, content, implication, sva_nfa.shape(right))
         if ended:
             prelude += sequence.disabled_since(ended, clock, disable)
-        monitor = sequence.monitor(f"lemma_seq_{label}", clock, disable, left, right, ended)
+        try:
+            right = sva_nfa.later(right, 1) if late else right
+            monitor = sva_nfa.monitor(name, clock, disable, left, right, ended)
+        except sva_nfa.TooLarge as error:
+            raise fail(content[0], f"'{label}' has a sequence that is too large for the "
+                                   f"open-source engine: {error}") from error  # fmt: skip
         if directive == "cover":
             expression = monitor.completed
+        elif not monitor.violated:
+            raise fail(content[0], f"'{label}' can never fail: IEEE 1800 lets a sequence with "
+                                   "##[m:$] in an assertion wait for ever. Write 's_eventually' "
+                                   "with the expression that has to come")  # fmt: skip
         else:
             expression = f"!({monitor.violated})"
             trigger = monitor.completed if directive == "assert" else ""
@@ -684,10 +713,65 @@ def _lowered(
     trailer = ""
     if trigger:
         trailer = f" {TRIGGER_PREFIX}{label}: cover property ({clocking}({trigger}));"
-    return (
+    return Written(
         f"{prelude}{label}: {directive} property ({clocking}({expression}));{trailer}",
-        bool(trigger),
-    )
+        bool(trigger), shape=shape,
+    )  # fmt: skip
+
+
+def _joined(
+    left: sva_nfa.Sequence | None, content: list[Token], implication: int | None, right: str
+) -> str:
+    """The shape of a property, as ``sva_nfa.shape_of_property`` writes it."""
+    if left is None or implication is None:
+        return right
+    return f"{sva_nfa.shape(left)} {content[implication].text} {right}"
+
+
+def _inside(content: list[Token]) -> list[Token]:
+    """The tokens without parentheses around all of them."""
+    while content and content[0].text == "(" and match_forward(content, 0) == len(content) - 1:
+        content = content[1:-1]
+    return content
+
+
+def _eventually(content: list[Token]) -> int | None:
+    """The place of ``s_eventually`` if it is the first word of the right side, or of a property
+    without an implication."""
+    depth, start = 0, 0
+    for k, token in enumerate(content):
+        if depth == 0 and token.text in ("|->", "|=>"):
+            start = k + 1
+            break
+        depth += (token.text in OPENERS) - (token.text in CLOSERS)
+    inner = _inside(content[start:])
+    if not inner or inner[0].text != "s_eventually":
+        return None
+    return next(k for k in range(start, len(content)) if content[k] is inner[0])
+
+
+def _waiting(
+    name: str, clocking: str, clock: str, disable: str, left: sva_nfa.Sequence | None, late: bool,
+    wanted: str, label: str, directive: str,
+) -> str:  # fmt: skip
+    """The register that says whether an attempt still waits for ``wanted``.
+
+    All attempts that wait are done in the same cycle, so one bit is enough for them. The mark is a
+    cover, since that is the only statement which no other check minds.
+    """
+    registers = sva_nfa.Registers(name)
+    begins = sva_nfa.matches(registers, left)
+    if late:
+        begins = registers.add(begins)
+    owed = registers.new()
+    now = f"({registers.read(owed)} || {begins})"
+    registers.set(owed, f"({now} && !({wanted}))")
+    met = f"!({now} && !({wanted}))" + (f" || ({disable})" if disable else "")
+    mark = f"{LIVE_PREFIX if directive == 'assert' else FAIR_PREFIX}{label}"
+    text = f"{registers.render(clock, disable)}{mark}: cover property (@({clock}) ({met}));"
+    if directive == "assert":
+        text += f" {TRIGGER_PREFIX}{label}: cover property ({clocking}({now} && ({wanted})));"
+    return text
 
 
 def _in_every_step(

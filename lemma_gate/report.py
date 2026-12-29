@@ -112,7 +112,8 @@ def cross_host_digest(attestation: dict) -> str:
 
 
 # What a row says about the trace that showed something, and not about the mutant.
-_TRACE = ("stage", "kill_depth", "kill_depth_is_least", "simulation", "engine_status")
+_TRACE = ("stage", "kill_depth", "kill_depth_is_least", "simulation", "engine_status",
+          "lasso")  # fmt: skip
 
 
 def _without_trace(mutant: dict) -> None:

@@ -113,7 +113,7 @@ def describe(workspace: Workspace) -> dict:
         for name, result in lowered.items()
         for a in result.aside
     ]  # fmt: skip
-    checked = len(workspace.expected_assertions)
+    checked = len(workspace.expected_assertions) + len(workspace.live)
     inline = {}
     if config.suite.inline:
         built = {
