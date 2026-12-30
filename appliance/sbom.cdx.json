@@ -1,6 +1,6 @@
 {
  "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
- "serialNumber": "urn:uuid:70d1a627-810c-532c-88e5-0c84c284a663",
+ "serialNumber": "urn:uuid:cd0d453c-e708-593f-b603-0613d5b76975",
  "bomFormat": "CycloneDX",
  "specVersion": "1.6",
  "version": 1,
@@ -12749,9 +12749,9 @@
   },
   {
    "type": "library",
-   "bom-ref": "pkg:deb/ubuntu/libsqlite3-0@3.45.1-1ubuntu2.12?arch=amd64",
+   "bom-ref": "pkg:deb/ubuntu/libsqlite3-0@3.45.1-1ubuntu2.15?arch=amd64",
    "name": "libsqlite3-0",
-   "version": "3.45.1-1ubuntu2.12",
+   "version": "3.45.1-1ubuntu2.15",
    "licenses": [
     {
      "license": {
@@ -12764,7 +12764,7 @@
      }
     }
    ],
-   "purl": "pkg:deb/ubuntu/libsqlite3-0@3.45.1-1ubuntu2.12?arch=amd64",
+   "purl": "pkg:deb/ubuntu/libsqlite3-0@3.45.1-1ubuntu2.15?arch=amd64",
    "properties": [
     {
      "name": "lemma-gate:role",
@@ -15368,7 +15368,7 @@
     "pkg:deb/ubuntu/libsepol2@3.5-2build1?arch=amd64",
     "pkg:deb/ubuntu/libsframe1@2.42-4ubuntu2.12?arch=amd64",
     "pkg:deb/ubuntu/libsmartcols1@2.39.3-9ubuntu6.7?arch=amd64",
-    "pkg:deb/ubuntu/libsqlite3-0@3.45.1-1ubuntu2.12?arch=amd64",
+    "pkg:deb/ubuntu/libsqlite3-0@3.45.1-1ubuntu2.15?arch=amd64",
     "pkg:deb/ubuntu/libss2@1.47.0-2.4~exp1ubuntu4.1?arch=amd64",
     "pkg:deb/ubuntu/libssh-4@0.10.6-2ubuntu0.6?arch=amd64",
     "pkg:deb/ubuntu/libssl3t64@3.0.13-0ubuntu3.18?arch=amd64",
