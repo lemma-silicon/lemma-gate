@@ -749,6 +749,17 @@ What it cost, as measured by the tool. "Faults per minute" is the check of the f
 
 The simulation phase of `xbar_main`, up to the list of survivors, ends on this laptop with 1.1.0: 1,068 s and 1,336 MB. It killed 791 of the 951 faults. We did not measure that phase alone with 1.0.1, and we did not run the proofs for the other 160 on the laptop. Keep some GB of the disk free. In one run fewer than 400 MB were left, two solver jobs broke off, and the grade ended as `INCOMPLETE`.
 
+**The two fast filters save seconds, not minutes.** They get the faults that still look like the design after the simulation. The counts are from the signed records of 1.1.0. For the time, we ran the equivalence check of 1.0.1 on the same laptop, one fault after the other, only for the faults that a filter settles:
+
+| Block | Shown to differ by the falsifier | Shown to be equal by the fast proof | Left | Solver time saved |
+| --- | --- | --- | --- | --- |
+| `cc_cdc_fifo_gray` | 0 of 1 | 1 of 1 | 0 | 23 s |
+| `alert_handler_esc_timer` | 6 of 18 | 1 of 18 | 11 | about 13 s |
+| `rv_timer` | 0 of 49 | 7 of 49 | 42 | 3 s |
+| `xbar_main` | 0 of 35 | 3 of 35 | 32 | not measured |
+
+The simulation runs and the fast proofs took 0.4, 6 and 15 s on these three blocks. The runs also look for kills, so that is not the cost of the filters alone. On `rv_timer` the filters probably cost more than they save.
+
 <!-- certified cost: written by benchmarks/certified_table.py. Do not edit by hand. -->
 | Block | Cells / flip-flops | Host | Killed in simulation | Left for the solvers | Faults per minute | Before | Peak memory | Wall time |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
