@@ -135,6 +135,10 @@
         "NOT_ISSUED"
       ]
     },
+    "semantic_model": {
+      "description": "Evidence, since lemma-gate 1.1.1. How the engines read a value: every signal is 0 or 1 in every cycle. X and Z are out of scope and fail-closed, see chapter 3 of docs/LVEF_v2_0.md.",
+      "const": "two_state_formal_only"
+    },
     "failed_stages": {
       "type": "array",
       "items": {

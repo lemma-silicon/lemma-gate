@@ -1,6 +1,6 @@
 # Third-party licences
 
-This is the inventory of the lemma-gate appliance 1.1.0, on linux-x64. `appliance/sbom.py` made it from the image itself, together with `sbom.cdx.json`, which has every commit, version and hash. It is an inventory and no legal advice.
+This is the inventory of the lemma-gate appliance 1.1.1, on linux-x64. `appliance/sbom.py` made it from the image itself, together with `sbom.cdx.json`, which has every commit, version and hash. It is an inventory and no legal advice.
 
 ## 1. lemma-gate itself
 

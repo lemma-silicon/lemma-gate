@@ -12,7 +12,7 @@ shows is who ran the grade, where and on which commit. It does not make a result
 import json
 
 from .. import lvef
-from ..report import DIGEST, TELEMETRY, cross_host_digest
+from ..report import DIGEST, SEMANTIC_MODEL, TELEMETRY, cross_host_digest
 from .evidence import Evidence, InteropError
 
 TYPE = "https://github.com/lemma-silicon/lemma-gate/blob/main/docs/LVEF_v2_0.md"
@@ -51,6 +51,7 @@ def predicate(evidence: Evidence) -> dict:
         },
         "measured": a.get(TELEMETRY),
         "decision_support": a["decision_support"],
+        **{k: a[k] for k in (SEMANTIC_MODEL,) if k in a},  # since 1.1.1
     }
 
 

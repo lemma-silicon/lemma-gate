@@ -504,11 +504,16 @@ jobs:
   # What a team without GitHub uses. The image is packed, removed, loaded again and run without
   # a network, and compares itself with its manifest. The exports of that run are checked against
   # their schemas. A Jenkins server reads the Jenkinsfile with its own linter; it does not run
-  # the pipeline.
-  interop:
-    name: interop (air-gapped run, exports, Jenkins linter)
+  # the pipeline. If all of it holds, the archive that was tested here and the manifest are signed,
+  # and both are the files of the release. The protection of main asks for this job by its name.
+  offline-lifecycle:
+    name: offline-lifecycle
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write # the identity of this workflow, for the signature
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -578,3 +583,30 @@ jobs:
         with:
           name: interop-exports
           path: air/
+      - name: Give the archive the name of the release
+        id: archive
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' lemma_gate/__init__.py)
+          name=lemma-gate-$version-linux-x64.tar.gz
+          mkdir appliance-release
+          mv image.tar.gz "appliance-release/$name"
+          mv image.tar.gz.sha256 "appliance-release/$name.sha256"
+          cp appliance/APPLIANCE_MANIFEST.json appliance-release/
+          cd appliance-release
+          test "$(sha256sum "$name" | cut -d' ' -f1)" = "$(cat "$name.sha256")"
+          { echo "Archive: $(stat -c %s "$name") bytes, SHA-256"; echo '```'; sha256sum ./*; echo '```'; } |
+            tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Sign the archive and the manifest
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: |
+            appliance-release/*.tar.gz
+            appliance-release/APPLIANCE_MANIFEST.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'push'
+        with:
+          name: appliance-release
+          path: appliance-release/
+          compression-level: 0 # it is packed already
+          retention-days: 14

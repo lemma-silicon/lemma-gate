@@ -69,8 +69,25 @@ same test on x64 for each commit and keeps its record with the run.
 `verify_appliance.sh --local` checks the tools of a machine without a container. On macOS it runs
 in a sandbox that refuses every connection.
 
-What the check does not show: the archive and the manifest are not signed. Compare the SHA-256 with
-one that you got another way, for example from the release page or by phone.
+### Who made the archive
+
+Since 1.1.1 the CI of lemma-gate signs the archive for x64 and the manifest, with the identity of its
+workflow and the commit. It signs exactly the file that passed the offline lifecycle in the same job.
+On the machine with a network, before you carry them over:
+
+```sh
+gh release download v1.1.1 --repo lemma-silicon/lemma-gate --pattern 'lemma-gate-1.1.1-linux-x64.tar.gz*' \
+  --pattern APPLIANCE_MANIFEST.json
+gh attestation verify lemma-gate-1.1.1-linux-x64.tar.gz --repo lemma-silicon/lemma-gate
+gh attestation verify APPLIANCE_MANIFEST.json --repo lemma-silicon/lemma-gate
+```
+
+Exit code 0 means that this workflow made the file. For a check on the machine without a network, get
+the bundle with `gh attestation download` and the keys with `gh attestation trusted-root`, and give
+both to `gh attestation verify` with `--bundle` and `--custom-trusted-root`.
+
+An archive that you pack yourself with `run_airgapped.sh pack` has no signature of ours, and neither
+has an image for arm64. Compare its SHA-256 with one that you got another way.
 
 ## What is in the image, and under which licence
 
