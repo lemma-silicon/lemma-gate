@@ -270,8 +270,9 @@ def same_method(checks: Checks, old: dict, new: dict, compared) -> None:
     checks.add(UPGRADE, "compare accepts the record of the previous release as a baseline",
                compared.returncode == 0 and "BASELINE_RESET" not in first,
                first or last(compared))  # fmt: skip
-    version = new["tools"]["lemma-gate"]
-    digests = [report.cross_host_digest(r) for r in (report.as_version(old, version), new)]
+    # As the older release writes them: a newer one can add a field that says more.
+    version = old["tools"]["lemma-gate"]
+    digests = [report.cross_host_digest(report.as_version(r, version)) for r in (old, new)]
     checks.add(UPGRADE, "both releases give every property and fault the same result",
                digests[0] == digests[1], digests[1])  # fmt: skip
 
@@ -287,6 +288,8 @@ def rollback_same_method(checks: Checks, previous: Path, project: Path, out: Pat
         made = gate(name.split()[0], "--attestation", path, *words, code=previous)
         checks.add(ROLLBACK, f"the previous release reads a new record: {name}",
                    made.returncode == 0, last(made))  # fmt: skip
+    if not lacks_the_simulation_setting(previous):
+        return
     config = project / "with_new_setting.yaml"
     text = (project / "lemma.yaml").read_text(encoding="utf-8")
     config.write_text(text.rstrip() + "\n" + NEWER_SIMULATION, encoding="utf-8")
@@ -294,6 +297,13 @@ def rollback_same_method(checks: Checks, previous: Path, project: Path, out: Pat
     said = refused.returncode == 2 and "meta_chunk_size" in refused.stderr
     checks.add(ROLLBACK, "known limit: it refuses a config with a new setting, and names it",
                said, last(refused))  # fmt: skip
+
+
+def lacks_the_simulation_setting(previous: Path) -> bool:
+    """``simulation.meta_chunk_size`` came with 1.1. No release after it has a new setting."""
+    text = (previous / "lemma_gate/__init__.py").read_text(encoding="utf-8")
+    version = re.search(r'__version__ = "(\d+)\.(\d+)', text)
+    return version is None or (int(version[1]), int(version[2])) < (1, 1)
 
 
 def rollback(checks: Checks, previous: Path, project: Path, out: Path, old: dict) -> None:
@@ -373,6 +383,8 @@ def limits(rows: list[dict]) -> list[str]:
             "- A `lemma.yaml` with a setting that came with 1.0, such as `mutation.method`, has "
             "to lose it before 0.9.0 reads it.",
         ]
+    if not any("a new setting" in r["check"] for r in rows):
+        return []
     return [
         "- A `lemma.yaml` with a setting that came with 1.1, such as `simulation.meta_chunk_size`, "
         "has to lose it before 1.0.1 reads it.",
@@ -419,7 +431,9 @@ def record(args: argparse.Namespace) -> int:
         "- The reference project is small. The time to its first report says nothing about your "
         "module.",
         *limits(rows),
-        "- The archive is not signed. Compare its SHA-256 with one that you got another way.", "",
+        "- The test does not check who made the archive. The archive of a release is signed: "
+        "`gh attestation verify ARCHIVE --repo lemma-silicon/lemma-gate`, on a host with a "
+        "network. For any other one, compare the SHA-256 with one that you got another way.", "",
         "## Tools", "", "| Tool | Version |", "| --- | --- |",
         *(f"| {k} | {v} |" for k, v in data["tools"].items()), "",
     ]  # fmt: skip

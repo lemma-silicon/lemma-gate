@@ -1,6 +1,6 @@
 # Third-party licences
 
-This is the inventory of the lemma-gate appliance 1.1.0, on linux-x64. `appliance/sbom.py` made it from the image itself, together with `sbom.cdx.json`, which has every commit, version and hash. It is an inventory and no legal advice.
+This is the inventory of the lemma-gate appliance 1.1.1, on linux-x64. `appliance/sbom.py` made it from the image itself, together with `sbom.cdx.json`, which has every commit, version and hash. It is an inventory and no legal advice.
 
 ## 1. lemma-gate itself
 
@@ -243,7 +243,7 @@ The base image is `ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690
 | libsepol2 | 3.5-2build1 | GPL-2, GPL-2+, LGPL-2.1+, Zlib |
 | libsframe1 | 2.42-4ubuntu2.12 | see /usr/share/doc/libsframe1/copyright |
 | libsmartcols1 | 2.39.3-9ubuntu6.7 | BSD-3-clause, BSD-4-clause, BSLA, GPL-2, GPL-2+, GPL-3+, LGPL, LGPL-2+, LGPL-2.1+, LGPL-3+, MIT, public-domain |
-| libsqlite3-0 | 3.45.1-1ubuntu2.12 | GPL-2+, public-domain |
+| libsqlite3-0 | 3.45.1-1ubuntu2.15 | GPL-2+, public-domain |
 | libss2 | 1.47.0-2.4~exp1ubuntu4.1 | Apache-2, BSD-3-Clause, GPL or MIT-US-export, GPL-2, GPL-2+ with Texinfo exception, ISC, Kazlib, LGPL-2, Latex2e |
 | libssh-4 | 0.10.6-2ubuntu0.6 | BSD-2-clause, BSD-3-clause, LGPL-2.1, LGPL-2.1+~OpenSSL, LGPL-2.1+~OpenSSL or BSD-2-clause or BSD-3-clause, public-domain |
 | libssl3t64 | 3.0.13-0ubuntu3.18 | Apache-2.0, Artistic, Artistic or GPL-1+, GPL-1+ |

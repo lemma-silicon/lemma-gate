@@ -60,6 +60,18 @@ CERTIFIED_LIMITS = [
     *LIMITS[2:],
 ]
 
+# How the engines read a value. In the evidence of each record of LVEF 2.0 since 1.1.1.
+SEMANTIC_MODEL, TWO_STATE = "semantic_model", "two_state_formal_only"
+SEMANTIC_SINCE = (1, 1, 1)
+SEMANTICS = {
+    TWO_STATE: "Every signal is 0 or 1 in every cycle. The four-state values X and Z are out of "
+    "scope: nothing is claimed about the propagation of X, about X-optimism or about tri-state "
+    "nets. The gate is fail-closed there. An assertion with $isunknown or $countbits, or with a Z "
+    "literal, is refused and never counted as passed. An X literal, an X that the RTL assigns and "
+    "a register without a reset value stand for an arbitrary 0 or 1, and an assertion has to hold "
+    "for both.",
+}
+
 STRICT_LIMIT = (
     "Strict coverage means that every mutant which lemma-gate makes for these classes was graded "
     "and none was sampled. It does not mean that every weakness of that kind was tried: locks, "
@@ -136,11 +148,14 @@ def as_version(attestation: dict, version: str) -> dict:
 
     For a comparison with a recorded attestation. Only the version of lemma-gate itself and
     the digest over the file are replaced, and a release from before LVEF 1.0 did not write the
-    fields of lvef.py. The telemetry is left out: no two runs take the same.
+    fields of lvef.py, nor one from before 1.1.1 the semantic model. The telemetry is left out: no
+    two runs take the same.
     """
     attestation = without_telemetry(attestation)
     if _release(version) < lvef.SINCE:
         attestation = {k: v for k, v in attestation.items() if k not in lvef.KEYS}
+    if _release(version) < SEMANTIC_SINCE:
+        attestation = {k: v for k, v in attestation.items() if k != SEMANTIC_MODEL}
     body = {**attestation, "tools": {**attestation["tools"], "lemma-gate": version}}
     return {**body, DIGEST: digest(body)}
 
@@ -240,6 +255,8 @@ def build(
         "limits": _with_clocks(limits) if config.multiclock else limits,
         "replay": _replay(config, stages),
     }
+    if config.mutation.certified:  # a record of the method "bounded" keeps its bytes
+        attestation[SEMANTIC_MODEL] = TWO_STATE
     if config.multiclock:
         attestation["settings"]["multiclock"] = {
             "clocks": list(config.clocks),
@@ -300,6 +317,12 @@ def with_replay(attestation: dict, config: Config, extra_sva: tuple[str, ...], a
     if TELEMETRY in attestation:
         body[TELEMETRY] = attestation[TELEMETRY]
     return body
+
+
+def semantics(attestation: dict) -> tuple[str, str]:
+    """(the semantic model, what it means), or two empty texts for a record from before 1.1.1"""
+    model = attestation.get(SEMANTIC_MODEL, "")
+    return model, SEMANTICS.get(model, "")
 
 
 def _with_clocks(limits: list[str]) -> list[str]:
@@ -396,6 +419,11 @@ def render(attestation: dict) -> str:
         f"- Attestation SHA-256: `{attestation[DIGEST]}`",
         f"- Cross-host SHA-256: `{cross_host_digest(attestation)}`",
         f"- Git commit: `{commit}`",
+        *(
+            [f"- Semantic model: `{model}`, see [Limits](#limits)"]
+            if (model := semantics(attestation)[0])
+            else []
+        ),
         "",
         *table(("Stage", "Status", "Detail"), _stage_rows(stages)),
     ]
@@ -491,7 +519,9 @@ def render(attestation: dict) -> str:
         ("Step", "Run in", "Command"),
         [(s["step"], s["cwd"], _code(s["command"])) for s in attestation["replay"]],
     )
-    lines += ["", "## Limits", "", *(f"- {limit}" for limit in attestation["limits"]), ""]
+    model, meaning = semantics(attestation)
+    said = [f"Semantic model `{model}`. {meaning}"] if model else []
+    lines += ["", "## Limits", "", *(f"- {limit}" for limit in [*said, *attestation["limits"]]), ""]
     return "\n".join(lines)
 
 

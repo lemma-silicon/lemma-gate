@@ -45,6 +45,7 @@ from .report import (
     requirement_rows,
     same_result,
     sampled,
+    semantics,
     stage0_rows,
     strict_rows,
     unfinished,
@@ -1179,7 +1180,9 @@ def _stage0(attestation: dict, found: dict) -> str:
 def _limits(found: Material) -> str:
     stages = [(name.replace("_", " "), stage["status"], "; ".join(stage.get("reasons", [])))
               for name, stage in found.attestation["stages"].items()]  # fmt: skip
-    lines = "".join(
+    model, meaning = semantics(found.attestation)
+    said = f"<li>Semantic model <code>{escape(model)}</code>. {escape(meaning)}</li>" * bool(model)
+    lines = said + "".join(
         f"<li>{escape(line)}</li>" for line in [*found.notes, *found.attestation["limits"]]
     )
     tools = "".join(

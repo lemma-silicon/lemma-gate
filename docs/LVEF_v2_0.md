@@ -99,6 +99,16 @@ A record is a JSON object with sorted, deterministic content. It has two layers.
 
 The evidence layer also holds `stage0` (the design as slang elaborates it: ports, widths, parameter values, clock and reset), `copy_check` (chapter 7) and `requirement_traceability` (chapter 10).
 
+**Two-state semantics.** Since lemma-gate 1.1.1 the evidence layer names how the engines read a value: `semantic_model` is `two_state_formal_only`. Every signal is 0 or 1 in every cycle. The four-state values X and Z of IEEE 1800 are out of scope, and the gate is fail-closed there:
+
+| In the source | What happens |
+| --- | --- |
+| `$isunknown`, `$countbits` or a Z literal in an assertion | the assertion is refused. The run stops or ends as `UNSUPPORTED`, unless the statement is set aside by name. It is never counted as passed |
+| an X literal in an assertion, for example `q !== 1'bx` | X is an arbitrary 0 or 1, and the assertion has to hold for both. A check for unknown values therefore fails and does not pass by accident |
+| an X that the RTL assigns, a register without a reset value | an arbitrary 0 or 1 |
+
+So a record says nothing about the propagation of X, about X-optimism or X-pessimism of a simulator, or about tri-state nets. A four-state simulation or an X-propagation tool has to answer that. A record of 1.0.0 to 1.1.0 has no such field, and the same holds for it.
+
 **Pointers.** A decision must name its source: a `file`, a `line`, an `ast_kind` (what stands there) and a `rule_id` (which rule looked at it). This holds for every graded fault, every assumption in `masked_by`, every rule in `excused_by`, every requirement and its links, and every criterion of the disposition.
 
 `verdict` is the answer of the gate of earlier releases, `PASS` or `FAIL`. It uses the same thresholds as the policy. A run that a limit ended has the verdict `NOT_ISSUED`.
@@ -601,6 +611,7 @@ The person who accepts a record should not be the one who wrote the suite. The m
 - The engines are open source and read a subset of SVA. What they cannot read is named, and not graded.
 - `CERTIFIED_ESCAPE` is a statement about this suite, this environment and this one fault. It does not say that the fault matters.
 - The search for copies of the RTL finds what is written like the RTL. It does not find who wrote an assertion, or from which text.
+- Two-state values only. X and Z are out of scope, see `semantic_model` in chapter 3.
 - One time model for each clock setup. Metastability, glitches and timing constraints are not modelled.
 - A high rate on operator faults does not carry over to security weaknesses. This is why the classes are reported on their own.
 

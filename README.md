@@ -7,11 +7,11 @@ Grading needs no language model, no API key and no network. Every verdict comes 
 ## Grade your own assertions
 
 ```sh
-pip install git+https://github.com/lemma-silicon/lemma-gate@v1.1.0
+pip install git+https://github.com/lemma-silicon/lemma-gate@v1.1.1
 lemma-gate mirror rtl/ --sva sva/ --top my_block --out-dir grade/
 ```
 
-`v1.1.0` is the latest release, and this page describes it. A suite without the new forms gets the same result for every fault as with 1.0, so the sealed records below still name 1.0.0. [What is new in 1.1](#new-in-11) lists the differences.
+`v1.1.1` is the latest release, and this page describes it. A suite without the new forms gets the same result for every fault as with 1.0, so the sealed records below still name 1.0.0. [What is new in 1.1](#new-in-11) lists the differences.
 
 You need Python 3.12 or later, and [OSS CAD Suite](https://github.com/YosysHQ/oss-cad-suite-build/releases/tag/2026-12-09) on your `PATH`.
 
@@ -66,6 +66,8 @@ lemma-gate check --config examples/axi_lite_handshake/lemma.yaml
 
 ### New in 1.1
 
+- **1.1.1: two-state semantics by name.** Each record says `"semantic_model": "two_state_formal_only"`. X and Z are out of scope and fail-closed, see [chapter 3 of LVEF 2.0](docs/LVEF_v2_0.md#3-the-record). No result changes.
+- **1.1.1: a signed appliance.** The CI signs the offline archive for x64 and its manifest, see [the appliance](docs/APPLIANCE_SUPPORT.md#who-made-the-archive).
 - **Sequences.** Ranges on both sides of `|->`, `[*m:n]`, `throughout`, `intersect` and `##[1:$]` work, as finite automata. See [docs/MULTI_CYCLE_SVA.md](docs/MULTI_CYCLE_SVA.md).
 - **Liveness.** `s_eventually` is proven at any depth, or the report has the shortest loop in which a request waits for ever.
 - **Two fast filters before the proofs of equivalence**, see [The kill engine](#the-kill-engine).
@@ -155,7 +157,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - uses: lemma-silicon/lemma-gate@v1.1.0
+      - uses: lemma-silicon/lemma-gate@v1.1.1
         with:
           config: lemma.yaml
           mode: advisory      # or observe, enforce; without it, the verdict decides
@@ -212,7 +214,7 @@ Nothing in lemma-gate needs GitHub at run time. Build the image once, push it to
 
 ### The offline appliance
 
-[`appliance/`](appliance) turns the image into something that a CAD team can check by itself. [`APPLIANCE_MANIFEST.json`](appliance/APPLIANCE_MANIFEST.json) names every tool with its version and the SHA-256 of its binaries. `appliance/verify_appliance.sh lemma-gate-0.9.0.tar.gz` compares the image with it, with no network, and grades an example whose result is known.
+[`appliance/`](appliance) turns the image into something that a CAD team can check by itself. [`APPLIANCE_MANIFEST.json`](appliance/APPLIANCE_MANIFEST.json) names every tool with its version and the SHA-256 of its binaries. `appliance/verify_appliance.sh lemma-gate-1.1.1-linux-x64.tar.gz` compares the image with it, with no network, and grades an example whose result is known.
 
 | File | What it is for |
 | --- | --- |
@@ -778,10 +780,10 @@ Grade one of them again and compare the result with the record:
 python3 benchmarks/replay_certified.py upstream_suite_alert_handler_esc_timer
 ```
 
-The CI does this for all four on x64 Linux, and signs the records that it makes. They are in the [release](https://github.com/lemma-silicon/lemma-gate/releases/tag/v1.1.0):
+The CI does this for all four on x64 Linux, and signs the records that it makes. They are in the [release](https://github.com/lemma-silicon/lemma-gate/releases/tag/v1.1.1):
 
 ```sh
-gh release download v1.1.0 --repo lemma-silicon/lemma-gate --pattern '*.attestation.json'
+gh release download v1.1.1 --repo lemma-silicon/lemma-gate --pattern '*.attestation.json'
 gh attestation verify xbar_main.attestation.json --repo lemma-silicon/lemma-gate
 ```
 
@@ -979,6 +981,7 @@ The agent never grades itself. A proposal can add assertions and covers. It cann
 
 ## Limits
 
+- Two-state values only (`semantic_model: two_state_formal_only`). Every signal is 0 or 1. X and Z are out of scope: `$isunknown` and Z literals in an assertion are refused, and an X stands for an arbitrary 0 or 1. X-propagation needs a four-state simulator or a tool of its own.
 - The effort budget is finite. A fault that uses it up has no class, and the reports say so.
 - A kill rate says nothing about faults that these mutants do not contain.
 - The search for assertions that copy the RTL finds what is written like the RTL. A copy in another form still kills mutants in both sets. `port_only_sva` rules out internal signals, not a copy of the logic between the ports.
