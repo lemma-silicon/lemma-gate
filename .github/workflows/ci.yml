@@ -183,7 +183,7 @@ jobs:
         include:
           - check: rv_timer
             folder: opentitan_rv_timer
-            command: replay.py --out /out --exact attestation_x64_linux.json
+            command: replay.py --out /out --time-scale 3 --exact attestation_x64_linux.json
           - check: xbar_main
             folder: opentitan_xbar_main
             command: replay.py --out /out --time-scale 3 --progress --exact attestation_x64_linux.json

@@ -16,13 +16,16 @@ is set to the recorded one before the comparison, and the script says so.
 
 Two solvers run at once, as in the recorded run. The check of some equivalent mutants takes
 about a minute then, and the limit in lemma.yaml is 120 seconds. With more solvers than real
-cores it can run out. That changes no rate, but the script reports a different result.
+cores, or on a slow one, it can run out. That changes no rate, but the script reports a different
+result. --time-scale 3 gives every solver job three times its limit. That can turn "no result in
+time" into a result, and never one result into another. The comparison is the same.
 """
 
 import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -31,6 +34,7 @@ from pathlib import Path
 from fetch import fetch
 
 from lemma_agent.engine import replay, stage_inputs
+from lemma_gate import equivalence, formal
 from lemma_gate.agent_api import PROPOSAL
 from lemma_gate.config import load
 from lemma_gate.report import as_version, cross_host_digest, text
@@ -38,6 +42,23 @@ from lemma_gate.tools import default_jobs
 
 HERE = Path(__file__).resolve().parent
 METHOD = "bounded"  # of the release that sealed this record. Later ones grade in another way.
+
+
+def more_time(scale: int) -> None:
+    """Multiply the time limit in each job file by ``scale``."""
+
+    def scaled(run_sby):
+        def run(job: str, cwd: Path):
+            path = cwd / f"{job}.sby"
+            text = path.read_text("utf-8")
+            text = re.sub(r"(?m)^timeout (\d+)$", lambda m: f"timeout {int(m[1]) * scale}", text)
+            path.write_text(text, "utf-8")
+            return run_sby(job, cwd)
+
+        return run
+
+    for module in (formal, equivalence):
+        module.run_sby = scaled(module.run_sby)
 
 
 def grade(out: Path, jobs: int, exact: Path | None) -> int:
@@ -78,10 +99,13 @@ def main() -> int:
     parser.add_argument("--out", type=Path, help="keep the result in this new directory")
     parser.add_argument("--exact", type=Path, help="a recorded file that must be met exactly")
     parser.add_argument("--jobs", "--max-workers", type=int, default=min(2, default_jobs()))
+    parser.add_argument("--time-scale", type=int, default=1, help="for a slower machine")
     args = parser.parse_args()
     if args.out and args.out.exists() and any(args.out.iterdir()):
         parser.error(f"{args.out} is not empty")
     fetch(HERE / "opentitan")
+    if args.time_scale != 1:
+        more_time(args.time_scale)
     with tempfile.TemporaryDirectory() as scratch:
         return grade(args.out or Path(scratch) / "out", args.jobs, args.exact)
 
